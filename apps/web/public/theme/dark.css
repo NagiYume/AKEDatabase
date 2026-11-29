@@ -1,0 +1,182 @@
+/* Dark theme tokens. Structural and component rules live in light.css. */
+.ake-about { --ake-about-hero: #233246; }
+.ake-ui-directory[data-ake-module="businesscard"] { --businesscard-preview-border: #404044; }
+@scope (body[data-ake-module="spaceship"]) {
+    .ake-ui-directory { --ake-spaceship-icon-filter: brightness(0) invert(13.72549%); }
+}
+@scope (body[data-ake-module="v3_skill"]) {
+    .combatv3-editor {
+        --combatv3-node-entry: #64bfb0;
+        --combatv3-node-damage: #f07d7d;
+        --combatv3-node-support: #82c98f;
+        --combatv3-node-logic: #b994ec;
+        --combatv3-node-timing: #e4c16c;
+        --combatv3-node-movement: #7cabef;
+        --combatv3-node-resource: #e691be;
+        --combatv3-node-reference: #e7aa77;
+        --combatv3-node-data: #75c5df;
+        --combatv3-node-presentation: #b1b4d7;
+        --combatv3-node-other: #aab4bd;
+    }
+}
+:root {
+    --sidebar-bg: #121212;
+    --border-color: #343434;
+    --module-bg: #171717;
+    --active-bg: #262626;
+    --text-color: #e0e0e0;
+    --text-secondary: #b8b8b8;
+    --text-color-secondary: #b8b8b8;
+    --desc-color: #a8a8a8;
+    --ake-ui-nested-heading-color: #a8a8a8;
+    --accent-color: #7fa9d1;
+    --tag-bg: #2b2b2b;
+    --tag-text: #dddddd;
+    --table-header-bg: #202020;
+    --link-color: #7fa9d1;
+    --tooltip-bg: #171717;
+    --tooltip-text: #e0e0e0;
+    --code-color: #d0e0ff;
+    --content-bg: #171717;
+    --icon-bg: #222222;
+    --input-bg: #202020;
+    --loader-color: #aaaaaa;
+    --error-bg: #3a1e2c;
+    --error-border: #b0003a;
+    --error-text: #ffb3c6;
+    --card-bg: #171717;
+    --hover-bg: #242424;
+    --button-bg: #252525;
+
+    --dialog-backdrop: rgba(0, 0, 0, .72);
+    --dialog-surface: #202124;
+    --dialog-header: #27282b;
+    --dialog-border: #424449;
+    --dialog-text: #e5e6e8;
+    --dialog-title: #ffffff;
+    --dialog-muted: #9ea1a7;
+    --dialog-close-hover: #34363a;
+    --dialog-focus: #f0f1f2;
+    --dialog-shadow: 0 22px 60px rgba(0, 0, 0, .56);
+    --control-section-border: #484a50;
+    --control-section-title: #d3d5d8;
+    --control-accent: #f0f1f2;
+    --control-label: #d3d5d8;
+    --control-border: #45484d;
+    --control-border-hover: #85898f;
+    --control-surface: #17191c;
+    --control-surface-hover: #1d1f23;
+    --control-text: #ffffff;
+    --control-select-arrow: #b7bac0;
+    --control-placeholder: #858990;
+    --control-muted: #a0a3a9;
+    --control-row-surface: #292c31;
+    --control-row-hover: #303338;
+    --control-row-border: #36393e;
+    --control-row-border-hover: #50545a;
+    --control-selected-surface: #3a3d42;
+    --control-selected-text: #ffffff;
+    --control-focus-ring: rgba(240, 241, 242, .14);
+    --control-input-shadow: inset 0 1px 2px rgba(0, 0, 0, .24);
+    --control-toggle-border: #5a5d63;
+    --control-toggle-bg: #46494e;
+    --control-toggle-thumb: #e0e1e3;
+    --control-toggle-thumb-checked: #202124;
+    --control-toggle-shadow: 0 1px 3px rgba(0, 0, 0, .36);
+    --control-toggle-inset: inset 0 1px 2px rgba(0, 0, 0, .36);
+    --control-toggle-checked: #f0f1f2;
+    --control-primary: #f0f1f2;
+    --control-primary-hover: #ffffff;
+    --control-primary-text: #17191c;
+    --control-secondary-border: #4b4e54;
+    --control-secondary-bg: #303338;
+    --control-secondary-hover: #3a3d43;
+    --control-secondary-text: #eef0f2;
+    --control-button-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+    --control-button-shadow-hover: 0 5px 12px rgba(0, 0, 0, .38);
+    --control-menu-shadow: 0 16px 40px rgba(0, 0, 0, .48);
+
+    --ake-ui-surface: var(--module-bg);
+    --ake-ui-surface-muted: var(--sidebar-bg);
+    --ake-ui-surface-hover: var(--active-bg);
+    --ake-ui-timeline-track: #383f47;
+    --ake-ui-timeline-fill: var(--accent-color);
+    --ake-ui-border: 1px solid var(--border-color);
+    --ake-ui-shadow-hover: 0 8px 22px rgba(0, 0, 0, .34);
+    --ake-rarity-1: #9a9a9a;
+    --ake-rarity-2: #33c45f;
+    --ake-rarity-3: #6a9cff;
+    --ake-rarity-4: #bd68f1;
+    --ake-rarity-5: #eac544;
+    --ake-rarity-6: #ff5f5f;
+    --ake-change-added: #35a970;
+    --ake-change-modified: #d39a2e;
+    --ake-status-active: #35a970;
+    --ake-status-upcoming: #d39a2e;
+    --ake-status-closed: #858b94;
+
+    --ake-shell-page: #0a0a0a;
+    --ake-shell-main: #0a0a0a;
+    --ake-shell-content: #171717;
+    --ake-shell-sidebar-shadow: 2px 0 10px rgba(0, 0, 0, .5);
+    --ake-shell-brand-text: #ffffff;
+    --ake-shell-brand-mark-border: #454545;
+    --ake-shell-brand-mark-bg: #202020;
+    --ake-shell-brand-mark-ink: #f3f5f7;
+    --ake-shell-brand-mark-shadow: 0 3px 12px rgba(0, 0, 0, .28);
+    --ake-shell-brand-mark-shadow-hover: 0 5px 16px rgba(0, 0, 0, .36);
+    --ake-shell-brand-muted: #a0a0a0;
+    --ake-shell-brand-line: #666666;
+    --ake-scrollbar-track: #121212;
+    --ake-scrollbar-thumb: #555555;
+    --ake-shell-nav-hover: #242424;
+    --ake-shell-nav-active: #f7f8fa;
+    --ake-shell-nav-marker: #32363d;
+    --ake-shell-nav-text: #c8c8c8;
+    --ake-shell-nav-hover-text: #ffffff;
+    --ake-shell-nav-active-text: #252a31;
+    --ake-shell-nav-icon-filter: none;
+    --ake-shell-nav-active-icon-filter: brightness(0) saturate(100%);
+    --ake-shell-priority-border: #666666;
+    --ake-shell-welcome-text: #b8b8b8;
+    --ake-shell-welcome-muted: #aaaaaa;
+    --ake-shell-welcome-surface: #171717;
+    --ake-shell-welcome-border: #3a3a3a;
+    --ake-shell-footer-note: #888888;
+    --ake-shell-footer-border: #303030;
+    --ake-shell-footer-code: #1f1f1f;
+    --ake-shell-tool-border: #4a4a4a;
+    --ake-shell-tool-hover: #242424;
+    --ake-shell-tool-hover-border: #666666;
+    --ake-shell-tool-active: #303030;
+    --ake-shell-settings-border: #4a4a4a;
+    --ake-shell-settings-about: #171717;
+    --ake-shell-settings-about-text: #b8b8b8;
+}
+
+@scope (body[data-ake-module="tech_tree"]) {
+    .ake-ui-directory.ake-ui-tech-tree {
+        --tech-icon-bg: #242b32;
+        --tech-surface: #191e24;
+        --tech-band: #222a32;
+        --tech-card: #303942;
+        --tech-line: #8798a5;
+        --tech-active: #f0cf59;
+        --tech-selected: #4a4430;
+        --tech-text: #e7edf2;
+        --tech-border: #4b5865;
+    }
+}
+
+@scope (body[data-ake-module="gamble"]) {
+    .ake-ui-directory {
+        --gamble-tile-bg: var(--ake-ui-surface-muted);
+        --gamble-symbol-filter: brightness(0) invert(1) opacity(.8);
+    }
+}
+
+.ake-ui-directory[data-ake-module="inn"] {
+    --inn-category-icon-bg: #151a23;
+    --inn-topic-opacity: .24;
+    --inn-topic-surface: #20242c;
+}
