@@ -1,6 +1,12 @@
-AKEData đã chuyển sang tên miền www.akedata.wiki. Tên miền cũ akedata.top hiện chuyển hướng đến đây.
+# Thông báo cập nhật
+
+AKEData 1.4.0 [Mở trang Vue](https://vue.akedata.wiki/)
 
 # Nhật ký cập nhật phiên bản AKEData
+
+### v1.4.0
+
+- 35 trang chính và 14 trang con trong mục Tiện ích đã chuyển sang Vue 3. Giao diện, bố cục và liên kết trực tiếp đến từng mục vẫn được giữ nguyên.
 
 ### v1.3.9
 

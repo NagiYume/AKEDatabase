@@ -1,6 +1,12 @@
-AKEData se ha trasladado al dominio www.akedata.wiki. El dominio anterior, akedata.top, ahora redirige aquí.
+# Actualización
+
+AKEData 1.4.0 [Abrir el sitio en Vue](https://vue.akedata.wiki/)
 
 # Registro de actualizaciones de AKEData
+
+### v1.4.0
+
+- Las 35 páginas principales y las 14 páginas de la sección Varios ahora usan Vue 3. Se conservan los temas, el diseño y los enlaces directos a las entradas.
 
 ### v1.3.9
 

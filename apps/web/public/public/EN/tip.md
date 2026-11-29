@@ -1,10 +1,13 @@
-# Special Announcement
+# Release announcement
 
-AKEData 1.3.11 adds AIC area upgrade details to [Regional Development](/?plugin=region) and fixes the boss level for Nefarious Revealed: Triaggelos Ⅷ in [Umbral Monument](/?plugin=monument&id=indie_group_h09).
-
-AKEData has moved to www.akedata.wiki. The former domain, akedata.top, now redirects here.
+AKEData 1.4.0 is live. The Vue site keeps the familiar navigation, themes and entry links. [Open the Vue site](https://vue.akedata.wiki/)
 
 # AKEData Version Changelog
+
+### v1.4.0
+
+- The 35 main pages and 14 pages under Misc now use Vue 3. Page components load when you open a module.
+- Desktop and mobile layouts are preserved. Bookmarked links still use `plugin` and `id` to open a module or entry.
 
 ### v1.3.11
 

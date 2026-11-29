@@ -1,6 +1,13 @@
-AKEData 已遷移至網域：www.akedata.wiki，原先的 akedata.top 現已重新導向至此。
+# 更新公告
+
+AKEData 1.4.0 已上線。 [前往 Vue 站點](https://vue.akedata.wiki/)
 
 # AKEData 版本更新日誌
+
+### v1.4.0
+
+- 35 個站內主頁面與 14 個雜項子頁面已遷移至 Vue 3，開啟模組時才載入對應元件。
+- 沿用原有主題、桌面與行動版配置，既有條目連結可繼續使用。
 
 ### v1.3.9
 

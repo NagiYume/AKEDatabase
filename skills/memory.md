@@ -1,10 +1,10 @@
 # Vue 分支
 
-部署目标为 Cloudflare Worker `akedatabase-vue`，自定义域名 `vue-cf.akedata.wiki`。`vue.akedata.wiki` 预留给 EdgeOne CDN。构建目录、凭据入口与发布核验见[Vue 站点部署](akedatabase-development/references/vue-deploy.md)。
+部署目标为 Cloudflare Worker `akedatabase-vue`，自定义域名 `vue-cf.akedata.wiki`。`vue.akedata.wiki` 已接入 EdgeOne CDN。构建目录、凭据入口与发布核验见[Vue 站点部署](akedatabase-development/references/vue-deploy.md)。
 
 Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回环地址并打开浏览器。已在原仓库 vue 分支使用现有依赖启动，首页返回 HTTP 200。
 
-当前网站基于 main 的 6ad5ed60，Vue 页面与清单路径见[项目总览](overview.md)。下方早期条目记录旧分支路径。当前工作位于原仓库 vue 分支，未提交。启用入口共 35 个站内页面、14 个杂项子页面和 1 个外链。已核对六份样式表与基线相同，构建与本地浏览器页面对照已执行。网络数据和图形导出仍受实际服务与浏览器影响。
+当前网站基于 main 的 6ad5ed60，Vue 页面与清单路径见[项目总览](overview.md)。下方早期条目记录旧分支路径。迁移提交为 `f59397d4`。1.4.0 正式版的公告位于 `apps/web/public/public/<语言>/tip.md`，关于页更新日志指向 vue 分支。启用入口共 35 个站内页面、14 个杂项子页面和 1 个外链。已核对六份样式表与基线相同，构建与本地浏览器页面对照已执行。网络数据和图形导出仍受实际服务与浏览器影响。
 
 # AKEDatabase 项目记忆
 

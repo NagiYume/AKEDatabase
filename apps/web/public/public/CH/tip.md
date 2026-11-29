@@ -1,14 +1,15 @@
-# 特别公告
+# 更新公告
 
-AKEData 1.3.11 新增[地区建设](/?plugin=region)的基建区域升级资料，并修复[影拓丰碑](/?plugin=monument&id=indie_group_h09)中「凶行揭明·三位一体Ⅷ」的敌人等级。
+AKEData 1.4.0 已上线。您可以在 Vue 站点继续使用熟悉的导航、主题和条目链接。 [Vue 站点](https://vue.akedata.wiki/)
 
-AKEData已迁移至域名：www.akedata.wiki，原先的akedata.top现已重定向至此
-
-您先前的设置（包括隐藏模式开启状态标记以及已存储的Token）由于域名迁移已经全部丢失，非常抱歉给您带来不便，敬请谅解。
-
-欢迎您填写该问卷来向我们进行反馈：[问卷链接](https://v.wjx.cn/vm/tU0gAXM.aspx#)
+欢迎通过[反馈问卷](https://v.wjx.cn/vm/tU0gAXM.aspx#)告诉我们你遇到的问题。
 
 # AKEData版本更新日志
+
+### v1.4.0
+
+- 35 个站内主页面和 14 个杂项子页面已迁移到 Vue 3，打开模块时按需加载页面组件。
+- 桌面与移动端沿用原有布局。收藏链接中的 `plugin` 和 `id` 参数仍可定位模块和条目。
 
 ### v1.3.11
 

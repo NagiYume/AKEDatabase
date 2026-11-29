@@ -31,7 +31,7 @@ onMounted(async () => {
             <p class="ake-ui-page__summary" data-i18n="modules.about.introduction.overview">查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。</p>
             <div class="ake-about__links">
                 <a class="ake-ui-button" href="https://github.com/NagiYume/AKEDatabase" target="_blank" rel="noopener" data-i18n="modules.about.introduction.source">项目源码</a>
-                <a id="aboutChangelog" class="ake-ui-button"  :href="'https://github.com/NagiYume/AKEDatabase/blob/main/public/' + changelogLanguage + '/tip.md'"  target="_blank" rel="noopener" data-i18n="modules.about.introduction.changelog">更新日志</a>
+                <a id="aboutChangelog" class="ake-ui-button"  :href="'https://github.com/NagiYume/AKEDatabase/blob/vue/apps/web/public/public/' + changelogLanguage + '/tip.md'"  target="_blank" rel="noopener" data-i18n="modules.about.introduction.changelog">更新日志</a>
                 <span id="aboutVersion" class="ake-ui-muted" :hidden="!version">{{ versionLabel }}</span>
             </div>
         </header>

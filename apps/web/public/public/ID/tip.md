@@ -1,6 +1,12 @@
-AKEData telah pindah ke domain www.akedata.wiki. Domain lama, akedata.top, kini dialihkan ke sini.
+# Pembaruan
+
+AKEData 1.4.0 [Buka situs Vue](https://vue.akedata.wiki/)
 
 # Catatan Pembaruan Versi AKEData
+
+### v1.4.0
+
+- Sebanyak 35 halaman utama dan 14 halaman di bagian lainnya kini menggunakan Vue 3. Tema, tata letak, dan tautan langsung ke setiap entri tetap dapat digunakan.
 
 ### v1.3.9
 

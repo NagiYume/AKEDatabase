@@ -1,6 +1,12 @@
-AKEData가 www.akedata.wiki로 이전되었습니다. 기존 도메인 akedata.top은 현재 이곳으로 리디렉션됩니다.
+# 업데이트 안내
+
+AKEData 1.4.0 [Vue 사이트 열기](https://vue.akedata.wiki/)
 
 # AKEData 버전 업데이트 내역
+
+### v1.4.0
+
+- 주요 페이지 35개와 기타 메뉴의 하위 페이지 14개를 Vue 3로 이전했습니다. 기존 테마와 화면 구성, 항목별 링크를 계속 사용할 수 있습니다.
 
 ### v1.3.9
 
