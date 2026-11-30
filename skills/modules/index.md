@@ -1,18 +1,18 @@
 # 模块维护索引
 
-按站内名称或模块 ID 查找。覆盖 `plugin/manifest.json` 和 `plugin/misc/manifest.json` 中仍启用的入口，包括隐藏与需要访问权限的页面。各目录的 `SKILL.md` 提供数据流、修改位置和容易影响其他入口的行为。代码链接按仓库布局解析。
+按站内名称或模块 ID 查找。覆盖 `apps/web/public/plugin/manifest.json` 和 `apps/web/public/plugin/misc/manifest.json` 中仍启用的入口，包括隐藏与需要访问权限的页面。各目录的 `SKILL.md` 提供数据流、修改位置和容易影响其他入口的行为。代码链接按仓库布局解析。
 
-网站共用的缓存、生命周期、搜索及版本规则见[项目开发 skill](../akedatabase-development/SKILL.md)，跨模块数据流见[总览](../overview.md)。工具另有 [AKE Data Tool](../ake-data-tool/SKILL.md) 与 [Linux TableCfg 服务](../ake-server-tool/SKILL.md)。
+网站共用的缓存、生命周期、搜索及版本规则见[项目开发 skill](../akedatabase-development/SKILL.md)，跨模块数据流见[总览](../overview.md)。工具由原工具项目维护。
 
 ## 从故障定位到维护入口
 
 | 现象 | 第一处核对 | 下一步 |
 | --- | --- | --- |
-| 多个 v3 页面能进目录，但详情数据异常 | 在页面 HTML 找 `AKEV3.activate` 的参数，追到 [v3-table-data.js](../../plugin/js/v3-table-data.js) 的 `adapters`、`v3Fetch` | 适配器分别生成目录和详情，控制器消费虚拟响应。先区分主表遗漏、关联缺失、展示过滤。独立控制器如商店和档案则从自身取数入口排查。 |
+| 多个 v3 页面能进目录，但详情数据异常 | 从页面控制器的 AKEV3.manifest / AKEV3.detail 参数，追到 [v3-table-data.js](../../apps/web/src/runtime/v3-table-data.js) 的 `adapters`、`manifestWithVersionDiff` | 适配器分别生成目录和详情，控制器直接消费数据对象。先区分主表遗漏、关联缺失、展示过滤。独立控制器如商店和档案则从自身取数入口排查。 |
 | 搜索有命中但进错模块或条目 | [搜索](search/SKILL.md)的 `targetsFor` 与业务模块的条目身份 | 单有表名只能定位候选。取得源键与外键后，再检查顶层路由或杂项的子路由。 |
-| 开启「新增」后全部消失或整批误标 | [ake-data-source.js](../../plugin/js/ake-data-source.js) 选中的版本、调试模式、比较范围与可用基线 | 比较游戏大版本时按前两段分组；Hotfix 范围另选基线。进入业务适配器核对实际比较的条目身份，档案和资产各有自己的比较逻辑。 |
-| 相同怪物在不同玩法显示的结果不一致 | [敌人](v3-enemy/SKILL.md)的模板、变种和等级；关卡的场景与出生 Buff | 查 [ake-stats.js](../../plugin/js/ake-stats.js) 的两个计算阶段，再跟随具体玩法注入的条件与黑板。[项目记忆](../memory.md)记录了可重复核对的算例。 |
-| 通过页面能读到表，却找不到某个补充 Json 或图片 | 先区分表关系与[资产索引](../../plugin/js/ake-asset-index.js)列出的路径及其大小写 | 追 [AKE Data Tool](../ake-data-tool/SKILL.md) 的导出、发布和索引计划；仅凭工作目录已有文件不足以确认网站已经收录。 |
+| 开启「新增」后全部消失或整批误标 | [ake-data-source.js](../../apps/web/src/runtime/ake-data-source.js) 选中的版本、调试模式、比较范围与可用基线 | 比较游戏大版本时按前两段分组；Hotfix 范围另选基线。进入业务适配器核对实际比较的条目身份，档案和资产各有自己的比较逻辑。 |
+| 相同怪物在不同玩法显示的结果不一致 | [敌人](v3-enemy/SKILL.md)的模板、变种和等级；关卡的场景与出生 Buff | 查 [ake-stats.js](../../apps/web/src/runtime/ake-stats.js) 的两个计算阶段，再跟随具体玩法注入的条件与黑板。[项目记忆](../memory.md)记录了可重复核对的算例。 |
+| 通过页面能读到表，却找不到某个补充 Json 或图片 | 先区分表关系与[资产索引](../../apps/web/src/runtime/ake-asset-index.js)列出的路径及其大小写 | 核对数据域的导出、发布和索引计划；仅凭工作目录已有文件不足以确认网站已经收录。 |
 
 ## 角色、养成与物资
 

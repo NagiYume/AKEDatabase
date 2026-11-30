@@ -9,16 +9,16 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_mission`，隐藏。页面在[v3_mission.html](../../../plugin/v3_mission.html)。
-- 相关脚本包括 [module-overview.js](../../../plugin/js/module-overview.js)、[mission.js](../../../plugin/js/mission.js)、[ake-asset-index.js](../../../plugin/js/ake-asset-index.js)。
+- 注册入口 `/?plugin=v3_mission`，隐藏。页面在[V3MissionPage.vue](../../../apps/web/src/pages/V3MissionPage.vue)。
+- 相关脚本包括 [module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[mission.js](../../../apps/web/src/runtime/mission.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 资产目录与基础索引 | [mission.js](../../../plugin/js/mission.js) · `loadCore` |
-| 任务运行文件 | [mission.js](../../../plugin/js/mission.js) · `loadMission` |
-| 运行时对话引用 | [mission.js](../../../plugin/js/mission.js) · `collectRuntimeDialogueRefs` |
+| 资产目录与基础索引 | [mission.js](../../../apps/web/src/runtime/mission.js) · `loadCore` |
+| 任务运行文件 | [mission.js](../../../apps/web/src/runtime/mission.js) · `loadMission` |
+| 运行时对话引用 | [mission.js](../../../apps/web/src/runtime/mission.js) · `collectRuntimeDialogueRefs` |
 
 ## 修改与排查
 

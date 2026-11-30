@@ -5,7 +5,7 @@ description: 维护牌局教学、结算、商店、牌型与多人房间目录�
 
 # 牌局
 
-普通入口 `/?plugin=cardgame`。页面 [cardgame.html](../../../plugin/cardgame.html) 使用 [cardgame.js](../../../plugin/js/cardgame.js) 和 AKECatalog。按玩法、遗物、附术、多人房间筛选，界面词条位于 modules.cardgame。
+普通入口 `/?plugin=cardgame`。页面 [CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 使用 [cardgame.js](../../../apps/web/src/runtime/cardgame.js) 和 AKECatalog。按玩法、遗物、附术、多人房间筛选，界面词条位于 modules.cardgame。
 
 - 巫数乱斗读取 CardGameBlackjack*、CardGameShopGoodsTable、CardGameCardChangTable、CardGameCardEnhanceTable 和 CardGameRelicInfoTable。改牌按 shopGoodsId 与 enhanceType 关联。结算按轮次、名次读取，保留 rank 0。无文案商品保留栏位类型。
 - 环带斗牌以 CardGameDoudizhuCardTypeTable 的两个 cardCombine 数组显示主牌和带牌，演出时间读 LandLoardConst。通用样式来自 CardMaterialTable 和 CardGameConst。

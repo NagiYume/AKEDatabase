@@ -9,17 +9,17 @@ weaponManifest / weaponDetail 合并常规武器和 ForesightWeaponTable 的前�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_weapon`，普通入口。页面在[v3_weapon.html](../../../plugin/v3_weapon.html)。页面调用 `AKEV3.activate('weapon')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-advanced-links.js](../../../plugin/js/ake-advanced-links.js)、[v2-weapon.js](../../../plugin/js/v2-weapon.js)。
+- 注册入口 `/?plugin=v3_weapon`，普通入口。页面在[V3WeaponPage.vue](../../../apps/web/src/pages/V3WeaponPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-advanced-links.js](../../../apps/web/src/runtime/ake-advanced-links.js)、[v2-weapon.js](../../../apps/web/src/runtime/v2-weapon.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 建立武器清单 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `weaponManifest` |
-| 组装详情 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `weaponDetail` |
-| 培养阶段 | [v2-weapon.js](../../../plugin/js/v2-weapon.js) · `renderBreakthrough` |
-| 前瞻 | [v2-weapon.js](../../../plugin/js/v2-weapon.js) · `renderForesightWeaponDetail` |
+| 建立武器清单 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `weaponManifest` |
+| 组装详情 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `weaponDetail` |
+| 培养阶段 | [v2-weapon.js](../../../apps/web/src/runtime/v2-weapon.js) · `renderBreakthrough` |
+| 前瞻 | [v2-weapon.js](../../../apps/web/src/runtime/v2-weapon.js) · `renderForesightWeaponDetail` |
 
 ## 修改与排查
 

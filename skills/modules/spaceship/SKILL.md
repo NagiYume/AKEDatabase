@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=spaceship`，普通入口。页面在[spaceship.html](../../../plugin/spaceship.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-catalog.js](../../../plugin/js/ake-catalog.js)、[spaceship-skills.js](../../../plugin/js/spaceship-skills.js)、[spaceship.js](../../../plugin/js/spaceship.js)。
+- 注册入口 `/?plugin=spaceship`，普通入口。页面在[SpaceshipPage.vue](../../../apps/web/src/pages/SpaceshipPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[spaceship-skills.js](../../../apps/web/src/runtime/spaceship-skills.js)、[spaceship.js](../../../apps/web/src/runtime/spaceship.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 舱室目录 | [spaceship.js](../../../plugin/js/spaceship.js) · `build` |
-| 交互挂载 | [spaceship.js](../../../plugin/js/spaceship.js) · `mountDetail` |
-| 后勤数据 | [spaceship-skills.js](../../../plugin/js/spaceship-skills.js) · `SpaceshipCharSkillTable` |
+| 舱室目录 | [spaceship.js](../../../apps/web/src/runtime/spaceship.js) · `build` |
+| 交互挂载 | [spaceship.js](../../../apps/web/src/runtime/spaceship.js) · `mountDetail` |
+| 后勤数据 | [spaceship-skills.js](../../../apps/web/src/runtime/spaceship-skills.js) · `SpaceshipCharSkillTable` |
 
 ## 修改与排查
 

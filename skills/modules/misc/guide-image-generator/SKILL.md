@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的兔头攻略图生成器模块（guide_image_
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=guide_image_generator`，需要访问权限。页面在[guide_image_generator.html](../../../../plugin/misc/guide_image_generator.html)。
-- 相关脚本包括 [misc-guide-reference-draw.js](../../../../plugin/js/misc-guide-reference-draw.js)、[misc-guide-reference-template.js](../../../../plugin/js/misc-guide-reference-template.js)、[misc-guide-image-generator.js](../../../../plugin/js/misc-guide-image-generator.js)。
+- 杂项子入口 `/?plugin=misc&id=guide_image_generator`，需要访问权限。页面在[GuideImageGeneratorPage.vue](../../../../apps/web/src/pages/GuideImageGeneratorPage.vue)。
+- 相关脚本包括 [misc-guide-reference-draw.js](../../../../apps/web/src/runtime/misc-guide-reference-draw.js)、[misc-guide-reference-template.js](../../../../apps/web/src/runtime/misc-guide-reference-template.js)、[misc-guide-image-generator.js](../../../../apps/web/src/runtime/misc-guide-image-generator.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 横版 | [misc-guide-image-generator.js](../../../../plugin/js/misc-guide-image-generator.js) · `renderHorizontal` |
-| 竖版 | [misc-guide-image-generator.js](../../../../plugin/js/misc-guide-image-generator.js) · `renderVertical` |
-| 配置恢复 | [misc-guide-image-generator.js](../../../../plugin/js/misc-guide-image-generator.js) · `loadConfig` |
+| 横版 | [misc-guide-image-generator.js](../../../../apps/web/src/runtime/misc-guide-image-generator.js) · `renderHorizontal` |
+| 竖版 | [misc-guide-image-generator.js](../../../../apps/web/src/runtime/misc-guide-image-generator.js) · `renderVertical` |
+| 配置恢复 | [misc-guide-image-generator.js](../../../../apps/web/src/runtime/misc-guide-image-generator.js) · `loadConfig` |
 
 ## 修改与排查
 

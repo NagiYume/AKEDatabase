@@ -1,8 +1,16 @@
+# 正式站与测试站
+
+Vue 3 的 1.4.0 前端在 main 和 beta 部署，tools/ 来自切换前的 main（6ad5ed60）。1.3 分支保留旧版前端，域名与部署配置见[网站部署](akedatabase-development/references/vue-deploy.md)。
+
+Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回环地址并打开浏览器。已在原仓库 vue 分支使用现有依赖启动，首页返回 HTTP 200。
+
+当前网站基于 main 的 6ad5ed60，Vue 页面与清单路径见[项目总览](overview.md)。下方早期条目记录旧分支路径。迁移提交为 `f59397d4`。1.4.0 正式版的公告位于 `apps/web/public/public/<语言>/tip.md`，关于页更新日志指向 main 分支。启用入口共 35 个站内页面、14 个杂项子页面和 1 个外链。已核对六份样式表与基线相同，构建与本地浏览器页面对照已执行。网络数据和图形导出仍受实际服务与浏览器影响。
+
 # AKEDatabase 项目记忆
 
 这里保存下一位维护者接手工作所需的版本沿革、决定、依据和未决事项。[总览](overview.md)用于找入口，[开发 skill](akedatabase-development/SKILL.md)维护工作规则。可按版本号、提交、模块名或字段名搜索本文。
 
-## 当前交接
+## 迁移前的项目交接
 
 - **关于页与 AKEBluePrint 入口（2026-11-28）**　`main` 版本 `1.3.11-1`。[关于页](modules/about/SKILL.md)按 README 整理内容，复用三主题共享卡片。赞助名单按金额降序、日期补零，保留原金额配色，新增 LYN 的中文记录及两条 B 站充电记录。`plugin/manifest.json` 与 `plugin/js/index-app.js` 接入 [AKEBluePrint](modules/akeblueprint/SKILL.md) 的桌面、移动导航和模块深链。已静态审阅，未运行浏览器、测试或构建。
 
@@ -38,6 +46,8 @@
 - **待核验 · 合约与怪物**　第二期仍有缺少 Buff 对应关系的指标，见下文「合约与属性」。属性值上下限的完整实现和游戏内结果仍待核验。参考样例有明确期望值，可用于以后获授权的验证。
 
 ## AKEGF 工具认证与接入说明
+
+2026-11-30，PR #17 首次登记 `endfield-gacha-analyzer` 的 RSA-3072 PS256 公钥，kid 为 `jQeibHkESaIoUJPAdPaeaG1Ts7NJ5GAkgqJUvtBSRR4`。PR 附件使用 Vue 站点静态目录。已核对项目归属、PEM 与目录 JSON，样例通过 v1.2 Schema 和验签，修改流水后验签失败。上海生产目录已发布，公开单键接口、目录 JSON、首页与线上公钥验签均已核对。第三方生产站点的签名导入导出往返尚未复验。
 
 2026-11-27，网站 1.3.10 的发布主题为 AKEGFv1.0，档案格式为 v1.1 和 v1.2。同步版本清单、README、中英文公告与更新日志。该版本随完整 beta 合并包含此前的隐藏名片和搜索入口更新。仅核对发布差异，未运行测试、构建或浏览器。
 

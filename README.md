@@ -1,27 +1,25 @@
-# AKEDatabase
+# AKEData · 明日方舟：终末地数据库
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-![Static](https://img.shields.io/badge/Static-HTML%2FCSS%2FJS-blue)
-[![Last Commit](https://img.shields.io/github/last-commit/nagiyume/akedatabase)](https://github.com/nagiyume/AKEDatabase)
+AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。可以按名称查找干员、武器、物品和敌人，也可以查看副本的刷怪配置、追踪材料配方，或阅读机制研究。游戏数据由独立数据域提供，随游戏更新。
 
-> 《明日方舟：终末地》非官方数据查询与研究站。
+**1.4.0 在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-AKEData 为玩家提供角色、武器、敌人、装备、物品、活动、副本、商店、档案等资料查询，也收录游戏机制研究和一些实用的小工具。项目采用静态 HTML、CSS 和 JavaScript 构建，游戏数据与网站代码分离，并由独立数据域提供。
+## 1.4.0 更新
 
-在线使用：[akedata.wiki](https://www.akedata.wiki)
+本次发布将启用的 35 个站内主页面和 14 个杂项子页面迁移到 Vue 3。页面组件按需加载，沿用原有导航、桌面与移动端布局，以及亮色、暗色和护眼主题。原有链接中的 `plugin` 和 `id` 参数可以继续使用。[物品目录](https://www.akedata.wiki/?plugin=v3_item) · [配方流程查看器](https://www.akedata.wiki/?plugin=misc&id=recipe_flow_viewer)
 
-开发与本地运行说明请参阅 [DEVELOPMENT.md](./DEVELOPMENT.md)。
+浏览器按域名保存设置。首次从其他域名访问 Vue 站点时，可以在全局设置中重新选择主题和显示选项。[完整更新日志](./apps/web/public/public/CH/tip.md)
 
-## 最新版本
+## 本地运行与部署
 
-当前版本 **1.3.11**
+安装 Node.js 24 和 pnpm 后，在仓库根目录运行以下命令。Windows 用户也可双击 [start-preview.cmd](./start-preview.cmd) 启动本地预览。
 
-- 地区建设新增基建区域的集成核心面积、升级费用和前置条件，以及仓库存取线升级效果。据点管理补充各级协议容量。[地区建设](https://www.akedata.wiki/?plugin=region)
-- 修复共用场景的高难副本串档。「凶行揭明·三位一体Ⅷ」现在显示 100 级 Boss，关卡推荐等级为 90。[影拓丰碑](https://www.akedata.wiki/?plugin=monument&id=indie_group_h09)
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-完整更新记录见[站内更新日志](./public/CH/tip.md)。
-
-项目数据由 [data.akedata.wiki](https://data.akedata.wiki) 提供。数据版本会随游戏更新维护。
+页面组件位于 `apps/web/src/pages/`，主导航与杂项入口由 `apps/web/public/plugin/` 下的两份清单注册。运行 `pnpm build` 会生成静态站点 `apps/web/dist/`。推送到 `main` 或 `beta` 后，Cloudflare 分别构建正式站和测试站，EdgeOne 提供加速。[部署说明](./skills/akedatabase-development/references/vue-deploy.md)
 
 ## 个人开发者数据调用
 

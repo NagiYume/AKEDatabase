@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的Buff模块（v3_buff）。目录按资产索�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_buff`，普通入口。页面在[v3_buff.html](../../../plugin/v3_buff.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[v3-buff-data.js](../../../plugin/js/v3-buff-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[v3-buff.js](../../../plugin/js/v3-buff.js)。
+- 注册入口 `/?plugin=v3_buff`，普通入口。页面在[V3BuffPage.vue](../../../apps/web/src/pages/V3BuffPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[v3-buff-data.js](../../../apps/web/src/runtime/v3-buff-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[v3-buff.js](../../../apps/web/src/runtime/v3-buff.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 资源列表 | [v3-buff.js](../../../plugin/js/v3-buff.js) · `loadManifest` |
-| 归属目录 | [v3-buff.js](../../../plugin/js/v3-buff.js) · `buildDirectory` |
-| 解析单个 Buff | [v3-buff-data.js](../../../plugin/js/v3-buff-data.js) · `analyzeBuff` |
+| 资源列表 | [v3-buff.js](../../../apps/web/src/runtime/v3-buff.js) · `loadManifest` |
+| 归属目录 | [v3-buff.js](../../../apps/web/src/runtime/v3-buff.js) · `buildDirectory` |
+| 解析单个 Buff | [v3-buff-data.js](../../../apps/web/src/runtime/v3-buff-data.js) · `analyzeBuff` |
 
 ## 修改与排查
 

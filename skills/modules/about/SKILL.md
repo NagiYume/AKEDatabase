@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的关于模块（about）。页面展示项目�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=about`，普通入口。页面在[about.html](../../../plugin/about.html)。
-- 相关脚本包括 [about.js](../../../plugin/js/about.js)。
+- 注册入口 `/?plugin=about`，普通入口。页面在[AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue)。
+- 相关脚本包括 [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 读取名单 | [about.js](../../../plugin/js/about.js) · `loadSponsors` |
-| 名单与语言可见性 | [sponsors.json](../../../public/CH/about/sponsors.json) · `languages` |
-| 显示名单 | [about.js](../../../plugin/js/about.js) · `renderSponsor` |
-| 页面样式 | [light.css](../../../theme/light.css) · `@scope (.ake-about)` |
+| 读取名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `loadSponsors` |
+| 名单与语言可见性 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) · `languages` |
+| 显示名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `renderSponsor` |
+| 页面样式 | [light.css](../../../apps/web/public/theme/light.css) · `@scope (.ake-about)` |
 
 ## 修改与排查
 

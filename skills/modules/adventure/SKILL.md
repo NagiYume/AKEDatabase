@@ -9,16 +9,16 @@ AdventureTaskTable 通过 belongingGroup 关联任务组，阶段奖励、世界
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=adventure`，隐藏。页面在[adventure.html](../../../plugin/adventure.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-catalog.js](../../../plugin/js/ake-catalog.js)、[adventure.js](../../../plugin/js/adventure.js)。
+- 注册入口 `/?plugin=adventure`，隐藏。页面在[AdventurePage.vue](../../../apps/web/src/pages/AdventurePage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[adventure.js](../../../apps/web/src/runtime/adventure.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 分类条目 | [adventure.js](../../../plugin/js/adventure.js) · `build` |
-| 任务所属组 | [adventure.js](../../../plugin/js/adventure.js) · `belongingGroup` |
-| 世界等级解锁 | [adventure.js](../../../plugin/js/adventure.js) · `taskUnlockGroupId` |
+| 分类条目 | [adventure.js](../../../apps/web/src/runtime/adventure.js) · `build` |
+| 任务所属组 | [adventure.js](../../../apps/web/src/runtime/adventure.js) · `belongingGroup` |
+| 世界等级解锁 | [adventure.js](../../../apps/web/src/runtime/adventure.js) · `taskUnlockGroupId` |
 
 ## 修改与排查
 

@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=racing_dungeon_tasks`，杂项内。页面在[racing_dungeon_tasks.html](../../../../plugin/misc/racing_dungeon_tasks.html)。
-- 相关脚本包括 [misc-racing-dungeon-tasks.js](../../../../plugin/js/misc-racing-dungeon-tasks.js)。
+- 杂项子入口 `/?plugin=misc&id=racing_dungeon_tasks`，杂项内。页面在[RacingDungeonTasksPage.vue](../../../../apps/web/src/pages/RacingDungeonTasksPage.vue)。
+- 相关脚本包括 [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 配置缺失时的回退 | [misc-racing-dungeon-tasks.js](../../../../plugin/js/misc-racing-dungeon-tasks.js) · `FALLBACK_GAME_ID` |
-| 任务条件 | [misc-racing-dungeon-tasks.js](../../../../plugin/js/misc-racing-dungeon-tasks.js) · `conditionView` |
-| 奖励项 | [misc-racing-dungeon-tasks.js](../../../../plugin/js/misc-racing-dungeon-tasks.js) · `rewardItems` |
+| 配置缺失时的回退 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `FALLBACK_GAME_ID` |
+| 任务条件 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `conditionView` |
+| 奖励项 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `rewardItems` |
 
 ## 修改与排查
 

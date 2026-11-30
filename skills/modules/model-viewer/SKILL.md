@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的模型查看器模块（model-viewer）。独
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=model-viewer`，隐藏。页面在[model-viewer.html](../../../plugin/model-viewer.html)。
-- 相关脚本包括 [ake-renderer.js](../../../plugin/js/ake-renderer.js)、[ake-model-viewer.js](../../../plugin/js/ake-model-viewer.js)。
+- 注册入口 `/?plugin=model-viewer`，隐藏。页面在[ModelViewerPage.vue](../../../apps/web/src/pages/ModelViewerPage.vue)。
+- 相关脚本包括 [ake-renderer.js](../../../apps/web/public/plugin/js/ake-renderer.js)、[ake-model-viewer.js](../../../apps/web/src/runtime/ake-model-viewer.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 挂载独立或嵌入视图 | [ake-model-viewer.js](../../../plugin/js/ake-model-viewer.js) · `akeInitModelViewer` |
-| 角色与动画 | [ake-model-viewer.js](../../../plugin/js/ake-model-viewer.js) · `loadSelectedCharacter` |
-| 按需加载 | [ake-character-model-viewer.js](../../../plugin/js/ake-character-model-viewer.js) · `rendererScript` |
+| 挂载独立或嵌入视图 | [ake-model-viewer.js](../../../apps/web/src/runtime/ake-model-viewer.js) · `akeInitModelViewer` |
+| 角色与动画 | [ake-model-viewer.js](../../../apps/web/src/runtime/ake-model-viewer.js) · `loadSelectedCharacter` |
+| 按需加载 | [ake-character-model-viewer.js](../../../apps/web/src/runtime/ake-character-model-viewer.js) · `rendererScript` |
 
 ## 修改与排查
 

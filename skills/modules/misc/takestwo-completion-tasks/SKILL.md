@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=takestwo_completion_tasks`，杂项内。页面在[takestwo_completion_tasks.html](../../../../plugin/misc/takestwo_completion_tasks.html)。
-- 相关脚本包括 [misc-takestwo-completion-tasks.js](../../../../plugin/js/misc-takestwo-completion-tasks.js)。
+- 杂项子入口 `/?plugin=misc&id=takestwo_completion_tasks`，杂项内。页面在[TakestwoCompletionTasksPage.vue](../../../../apps/web/src/pages/TakestwoCompletionTasksPage.vue)。
+- 相关脚本包括 [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 缺省关卡 | [misc-takestwo-completion-tasks.js](../../../../plugin/js/misc-takestwo-completion-tasks.js) · `KNOWN_NORMAL_DUNGEONS` |
-| 阶段关联 | [misc-takestwo-completion-tasks.js](../../../../plugin/js/misc-takestwo-completion-tasks.js) · `configuredDungeonIds` |
-| 完成度目标 | [misc-takestwo-completion-tasks.js](../../../../plugin/js/misc-takestwo-completion-tasks.js) · `completionTasks` |
+| 缺省关卡 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `KNOWN_NORMAL_DUNGEONS` |
+| 阶段关联 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `configuredDungeonIds` |
+| 完成度目标 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `completionTasks` |
 
 ## 修改与排查
 

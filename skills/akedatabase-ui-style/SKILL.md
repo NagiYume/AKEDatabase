@@ -9,14 +9,14 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 ## 先选页面结构
 
-读取相近页面的 HTML、实际加载的 JS、`plugin/js/ake-ui.js` 和相关主题选择器。不要只复制类名；确认父子结构、属性、事件绑定与移动端结构。按需读 [现有实现与样式来源](references/existing-patterns.md)，其中数值是审阅快照，当前源码优先。
+读取相近 Vue 页面的模板、实际导入的 JS、`apps/web/src/runtime/ake-ui.js` 和相关主题选择器。不要只复制类名；确认父子结构、属性、事件绑定与移动端结构。按需读 [现有实现与样式来源](references/existing-patterns.md)，其中数值是审阅快照，当前源码优先。
 
 | 页面用途 | 优先选择 | 参考入口 |
 | --- | --- | --- |
-| 条目目录、搜索与详情 | `ake-ui-directory`，业务适配由 `AKECatalog.mount` 接入 | `plugin/spaceship.html`、`plugin/js/ake-catalog.js` |
-| 目录包含分类选择 | 同一目录骨架，按业务增加共享筛选控件 | `plugin/tutorial.html`、`plugin/v3_item.html` |
-| 搜索结果、工具或操作页 | `ake-ui-detail` 或已有 `ake-ui-tool` 结构，按需组合 toolbar、结果区、状态区 | `plugin/search.html` 及其加载的脚本 |
-| 已有实体的另一种展示 | 复用该实体当前渲染器与详情头结构 | `plugin/v3_item.html` → `plugin/js/v2-item.js` |
+| 条目目录、搜索与详情 | `ake-ui-directory`，业务适配由 `AKECatalog.mount` 接入 | `apps/web/src/pages/SpaceshipPage.vue`、`apps/web/src/runtime/ake-catalog.js` |
+| 目录包含分类选择 | 同一目录骨架，按业务增加共享筛选控件 | `apps/web/src/pages/TutorialPage.vue`、`apps/web/src/pages/V3ItemPage.vue` |
+| 搜索结果、工具或操作页 | `ake-ui-detail` 或已有 `ake-ui-tool` 结构，按需组合 toolbar、结果区、状态区 | `apps/web/src/pages/SearchPage.vue` 及其加载的脚本 |
+| 已有实体的另一种展示 | 复用该实体当前渲染器与详情头结构 | `apps/web/src/pages/V3ItemPage.vue` → `apps/web/src/runtime/v2-item.js` |
 
 风格统一不要求每页都有侧栏、统计、巨幅图片或筛选器。左侧优先保留搜索、必要筛选和条目；标题、计数、说明仅在有实际用途时加入，用户要求精简时不补回。不得为了套模板添加无关控件。
 
@@ -54,7 +54,7 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 图标使用真实素材关联及现有图标／材料组件。保留原有容器的缩放、缺图回退和加载处理，不强制所有图片裁成同一种比例。稀有度、类别色和详情强调色只在有明确业务语义时使用；帝江号的图标底色、滤镜和填充比例不是全站默认值。
 
-已有组件无法表达新功能时可补充 CSS。共享结构写入 `theme/light.css`，模块特有规则限定作用域；审阅 dark/yellow 并补齐相应主题变量，按开发规范更新三份 `cssversion`。不能在模块 HTML 内放 `<style>`、加载独立 CSS，或用内联布局／颜色绕开 CSS 边界。共享组件既有的数据驱动变量接口可按其原有语义使用。
+已有组件无法表达新功能时可补充 CSS。共享结构写入 `apps/web/public/theme/light.css`，模块特有规则限定作用域；审阅 dark/yellow 并补齐相应主题变量，按开发规范更新三份 `cssversion`。不能在模块 HTML 内放 `<style>`、加载独立 CSS，或用内联布局／颜色绕开 CSS 边界。共享组件既有的数据驱动变量接口可按其原有语义使用。
 
 ## 移动端与交互状态
 

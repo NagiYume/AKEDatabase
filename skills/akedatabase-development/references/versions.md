@@ -10,3 +10,5 @@
 - 仅修改规则、开发文档或独立工具且不改变网站资源/行为时，不为此刷新网站版本。
 - TableCfg 版本、资产索引 revision、根清单 sharedRevision 各有语义，不能为了相同而强行同步。
 - 未获当前任务明确授权，不修改 README、公告、更新日志或 `public/*/tip.md`。用户提到“发版”时，即默认授权并要求同步更新 README、站内公告和更新日志；当前维护入口为 `public/CH/tip.md`、`public/EN/tip.md`，同时更新 `version.json` 的 `tipversion`。仅声明或调整版本号但未表达发版意图时，不视为文档授权。
+
+正式站和测试站的首页源文件为 apps/web/index.html。Vite 使用内容哈希管理构建分块，部署 apps/web/dist 整体，首页 CDN 清理规则仍适用。根 version.json 由开发服务器和构建插件提供。公共 CSS 的 URL 保持 /theme/ 前缀。

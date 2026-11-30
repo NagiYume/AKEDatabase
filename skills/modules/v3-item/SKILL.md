@@ -9,16 +9,16 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_item`，普通入口。页面在[v3_item.html](../../../plugin/v3_item.html)。页面调用 `AKEV3.activate('item')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[v2-item.js](../../../plugin/js/v2-item.js)。
+- 注册入口 `/?plugin=v3_item`，普通入口。页面在[V3ItemPage.vue](../../../apps/web/src/pages/V3ItemPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[v2-item.js](../../../apps/web/src/runtime/v2-item.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 来源与用途 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `itemDetail` |
-| 获取途径 | [v2-item.js](../../../plugin/js/v2-item.js) · `renderObtainWays` |
-| 配方展示 | [v2-item.js](../../../plugin/js/v2-item.js) · `renderCraftRecipes` |
+| 来源与用途 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `itemDetail` |
+| 获取途径 | [v2-item.js](../../../apps/web/src/runtime/v2-item.js) · `renderObtainWays` |
+| 配方展示 | [v2-item.js](../../../apps/web/src/runtime/v2-item.js) · `renderCraftRecipes` |
 
 ## 修改与排查
 

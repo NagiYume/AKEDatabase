@@ -5,20 +5,20 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 # 全局设置
 
-侧栏底部的设置按钮与弹窗主要在 index-app.js。清单另注册 settings.html 小页面，settings.js 的 init 只连接本页主题与隐藏开关。
+侧栏底部的设置按钮与弹窗主要在 index-app.js。独立 SettingsPage.vue 页面绑定主题与隐藏开关。
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=settings`，底部设置。页面在[settings.html](../../../plugin/settings.html)。
-- 相关脚本包括 [index-app.js](../../../plugin/js/index-app.js)、[settings.js](../../../plugin/js/settings.js)。
+- 注册入口 `/?plugin=settings`，底部设置。页面在[SettingsPage.vue](../../../apps/web/src/pages/SettingsPage.vue)。
+- 相关脚本包括 [index-app.js](../../../apps/web/src/runtime/index-app.js)、[SettingsPage.vue](../../../apps/web/src/pages/SettingsPage.vue)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 首页设置弹窗 | [index-app.js](../../../plugin/js/index-app.js) · `settingsModal` |
-| 怪物属性项目 | [index-app.js](../../../plugin/js/index-app.js) · `modalEnemyAttrEnabled` |
-| 模块内基础控件 | [settings.js](../../../plugin/js/settings.js) · `init` |
+| 首页设置弹窗 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `settingsModal` |
+| 怪物属性项目 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `modalEnemyAttrEnabled` |
+| 模块内基础控件 | [SettingsPage.vue](../../../apps/web/src/pages/SettingsPage.vue) · `onActivated` |
 
 ## 修改与排查
 

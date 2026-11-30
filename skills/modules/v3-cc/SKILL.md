@@ -9,17 +9,17 @@ ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_cc`，普通入口。页面在[v3_cc.html](../../../plugin/v3_cc.html)。页面调用 `AKEV3.activate('cc')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-stats.js](../../../plugin/js/ake-stats.js)、[ake-combat-data.js](../../../plugin/js/ake-combat-data.js)、[ake-enemy-renderer.js](../../../plugin/js/ake-enemy-renderer.js)、[v2-cc.js](../../../plugin/js/v2-cc.js)。
+- 注册入口 `/?plugin=v3_cc`，普通入口。页面在[V3CcPage.vue](../../../apps/web/src/pages/V3CcPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-cc.js](../../../apps/web/src/runtime/v2-cc.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 分期数据 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `ccDetail` |
-| 指标数值 | [v2-cc.js](../../../plugin/js/v2-cc.js) · `buildAllTagValueMaps` |
-| 当前期关卡 | [v2-cc.js](../../../plugin/js/v2-cc.js) · `renderDungeonSection` |
-| 属性计算 | [ake-stats.js](../../../plugin/js/ake-stats.js) · `analyzeAttrWithModifiers` |
+| 分期数据 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `ccDetail` |
+| 指标数值 | [v2-cc.js](../../../apps/web/src/runtime/v2-cc.js) · `buildAllTagValueMaps` |
+| 当前期关卡 | [v2-cc.js](../../../apps/web/src/runtime/v2-cc.js) · `renderDungeonSection` |
+| 属性计算 | [ake-stats.js](../../../apps/web/src/runtime/ake-stats.js) · `analyzeAttrWithModifiers` |
 
 ## 修改与排查
 
@@ -27,7 +27,7 @@ ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等�
 
 第一期历史 tagTerms 与第二期服务端文本、黑板并存。未映射、明确空黑板、合法数值零要区分；项目记忆保留 112402 与开天将算例。
 
-站位图由 `renderSpawnMap` 绘制，复用 [AKECombatData.spawnMapProjection](../../../plugin/js/ake-combat-data.js)。切换波次时沿用该刷怪器所有波次共同确定的范围，网格间距与敌人标记使用相同的 X/Z 比例。
+站位图由 `renderSpawnMap` 绘制，复用 [AKECombatData.spawnMapProjection](../../../apps/web/src/runtime/ake-combat-data.js)。切换波次时沿用该刷怪器所有波次共同确定的范围，网格间距与敌人标记使用相同的 X/Z 比例。
 
 专项依据见[合约数据契约](../../akedatabase-development/references/data-contracts.md#危机合约数据)。
 

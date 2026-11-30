@@ -9,16 +9,16 @@ monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameI
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=monument`，普通入口。页面在[monument.html](../../../plugin/monument.html)。页面调用 `AKEV3.activate('monument')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-stats.js](../../../plugin/js/ake-stats.js)、[ake-combat-data.js](../../../plugin/js/ake-combat-data.js)、[ake-enemy-renderer.js](../../../plugin/js/ake-enemy-renderer.js)、[v2-dungeon.js](../../../plugin/js/v2-dungeon.js)。
+- 注册入口 `/?plugin=monument`，普通入口。页面在[MonumentPage.vue](../../../apps/web/src/pages/MonumentPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 期次 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `monumentPeriodData` |
-| 专题系列 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `monumentManifest` |
-| 共用详情 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `dungeonDetail` |
+| 期次 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `monumentPeriodData` |
+| 专题系列 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `monumentManifest` |
+| 共用详情 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `dungeonDetail` |
 
 ## 修改与排查
 

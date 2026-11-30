@@ -9,16 +9,16 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=factory`，隐藏。页面在[factory.html](../../../plugin/factory.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-catalog.js](../../../plugin/js/ake-catalog.js)、[factory.js](../../../plugin/js/factory.js)。
+- 注册入口 `/?plugin=factory`，隐藏。页面在[FactoryPage.vue](../../../apps/web/src/pages/FactoryPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[factory.js](../../../apps/web/src/runtime/factory.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 设施类型数据 | [factory.js](../../../plugin/js/factory.js) · `specifications` |
-| 各规格参数容器 | [factory.js](../../../plugin/js/factory.js) · `unitData` |
-| 关联与收录 | [factory.js](../../../plugin/js/factory.js) · `build` |
+| 设施类型数据 | [factory.js](../../../apps/web/src/runtime/factory.js) · `specifications` |
+| 各规格参数容器 | [factory.js](../../../apps/web/src/runtime/factory.js) · `unitData` |
+| 关联与收录 | [factory.js](../../../apps/web/src/runtime/factory.js) · `build` |
 
 ## 修改与排查
 

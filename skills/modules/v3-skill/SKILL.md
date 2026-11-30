@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的战斗模块（v3_skill）。由索引中的 
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_skill`，普通入口。页面在[v3_skill.html](../../../plugin/v3_skill.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-action-graph.js](../../../plugin/js/ake-action-graph.js)、[v3-skill-data.js](../../../plugin/js/v3-skill-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-action-graph-view.js](../../../plugin/js/ake-action-graph-view.js)、[v3-skill.js](../../../plugin/js/v3-skill.js)。
+- 注册入口 `/?plugin=v3_skill`，普通入口。页面在[V3SkillPage.vue](../../../apps/web/src/pages/V3SkillPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-action-graph.js](../../../apps/web/src/runtime/ake-action-graph.js)、[v3-skill-data.js](../../../apps/web/src/runtime/v3-skill-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-action-graph-view.js](../../../apps/web/src/runtime/ake-action-graph-view.js)、[v3-skill.js](../../../apps/web/src/runtime/v3-skill.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 资源列表 | [v3-skill.js](../../../plugin/js/v3-skill.js) · `fetchManifest` |
-| 静态语义解析 | [v3-skill-data.js](../../../plugin/js/v3-skill-data.js) · `analyzeSkill` |
-| 节点与时间轴 | [v3-skill.js](../../../plugin/js/v3-skill.js) · `renderWorkspace` |
+| 资源列表 | [v3-skill.js](../../../apps/web/src/runtime/v3-skill.js) · `fetchManifest` |
+| 静态语义解析 | [v3-skill-data.js](../../../apps/web/src/runtime/v3-skill-data.js) · `analyzeSkill` |
+| 节点与时间轴 | [v3-skill.js](../../../apps/web/src/runtime/v3-skill.js) · `renderWorkspace` |
 
 ## 修改与排查
 

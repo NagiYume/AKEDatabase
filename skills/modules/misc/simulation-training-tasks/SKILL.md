@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的演武集算任务模块（simulation_trainin
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=simulation_training_tasks`，杂项内。页面在[simulation_training_tasks.html](../../../../plugin/misc/simulation_training_tasks.html)。
-- 相关脚本包括 [misc-simulation-training-tasks.js](../../../../plugin/js/misc-simulation-training-tasks.js)。
+- 杂项子入口 `/?plugin=misc&id=simulation_training_tasks`，杂项内。页面在[SimulationTrainingTasksPage.vue](../../../../apps/web/src/pages/SimulationTrainingTasksPage.vue)。
+- 相关脚本包括 [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 活动范围 | [misc-simulation-training-tasks.js](../../../../plugin/js/misc-simulation-training-tasks.js) · `ACTIVITY_ID` |
-| 达成条件 | [misc-simulation-training-tasks.js](../../../../plugin/js/misc-simulation-training-tasks.js) · `conditionView` |
-| 任务分类 | [misc-simulation-training-tasks.js](../../../../plugin/js/misc-simulation-training-tasks.js) · `category` |
+| 活动范围 | [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js) · `ACTIVITY_ID` |
+| 达成条件 | [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js) · `conditionView` |
+| 任务分类 | [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js) · `category` |
 
 ## 修改与排查
 

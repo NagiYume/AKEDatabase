@@ -9,16 +9,16 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=baker`，普通入口。页面在[baker.html](../../../plugin/baker.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[baker.js](../../../plugin/js/baker.js)。
+- 注册入口 `/?plugin=baker`，普通入口。页面在[BakerPage.vue](../../../apps/web/src/pages/BakerPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[baker.js](../../../apps/web/src/runtime/baker.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 联系人和话题 | [baker.js](../../../plugin/js/baker.js) · `buildRows` |
-| 消息与分支 | [baker.js](../../../plugin/js/baker.js) · `renderConversation` |
-| 表情素材 | [baker.js](../../../plugin/js/baker.js) · `loadStickerIndex` |
+| 联系人和话题 | [baker.js](../../../apps/web/src/runtime/baker.js) · `buildRows` |
+| 消息与分支 | [baker.js](../../../apps/web/src/runtime/baker.js) · `renderConversation` |
+| 表情素材 | [baker.js](../../../apps/web/src/runtime/baker.js) · `loadStickerIndex` |
 
 ## 修改与排查
 
