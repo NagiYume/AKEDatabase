@@ -47,6 +47,8 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 ## AKEGF 工具认证与接入说明
 
+2026-11-30，PR #17 首次登记 `endfield-gacha-analyzer` 的 RSA-3072 PS256 公钥，kid 为 `jQeibHkESaIoUJPAdPaeaG1Ts7NJ5GAkgqJUvtBSRR4`。PR 附件使用 Vue 站点静态目录。已核对项目归属、PEM 与目录 JSON，样例通过 v1.2 Schema 和验签，修改流水后验签失败。上海生产目录已发布，公开单键接口、目录 JSON、首页与线上公钥验签均已核对。第三方生产站点的签名导入导出往返尚未复验。
+
 2026-11-27，网站 1.3.10 的发布主题为 AKEGFv1.0，档案格式为 v1.1 和 v1.2。同步版本清单、README、中英文公告与更新日志。该版本随完整 beta 合并包含此前的隐藏名片和搜索入口更新。仅核对发布差异，未运行测试、构建或浏览器。
 
 2026-11-27，上海服务器启用 `https://verify.akedata.wiki/admin`。nginx 提供管理页与静态资源，将 `/admin/v1/` 的 API 请求转发给同一回环管理服务。已通过 `nginx -t`，HTTPS 页面和资源返回 200，旧口令鉴权机制在新入口实测有效，无口令或错误口令返回 401。通过无效 PEM 和缺失指纹分别核对了 POST、DELETE 转发，公开目录 GET 返回 200、POST 返回 405。未做浏览器交互或修改生产密钥。nginx 部署前备份为 `/opt/akegf-verify/backups/admin-https-20261127T075134Z.cZxMeL1o`。
