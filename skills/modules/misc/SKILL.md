@@ -24,6 +24,6 @@ description: 维护 AKEDatabase 的杂项模块（misc）。父模块从 plugin/
 
 新增或改名从 normalizeManifest、parseRoute、buildRoute 与 loadSubmodule 查；子页面通过 Vue 单文件组件导出 createController(context)，事件和计时器优先使用 context 提供的清理接口。
 
-父模块有请求取消与 loadGeneration 检查；快速切换时旧任务应释放。子页 HTML 使用 pluginversion.misc，脚本按对应路径的 jsversion 加载。
+父模块有请求取消与 loadGeneration 检查，快速切换时旧任务应释放。父模块与搜索共用的子页清单通过 `?v=<appversion>` 更新，子页 Vue 模板及脚本随 Vite 内容哈希分包发布。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

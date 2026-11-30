@@ -1,14 +1,9 @@
 # 版本
 
-- `version.json` 的 `totime` 和 `desc` 用于下一次数据更新的预告时间和说明，禁止改动。
-- 每次修改项目文件时更新 `version.json` 的 `updatedAt`，记录本次最后改动时间。使用北京时间（Asia/Shanghai）和 `YYYY-MM-DD HH:mm:ss` 格式。仅修改规则、开发文档或独立工具时也要更新该时间。
-- 首页 `index.html` 作为稳定入口，后续开发尽量不修改；优先通过已有外部脚本、模块和 `version.json` 实现更新。正式站与 beta 的首页 HTML 使用 EdgeOne 30 天节点缓存，浏览器仍重新验证，首页查询参数不参与缓存键；更新 `version.json` 不会使旧首页 HTML 自动失效。
-- 确需修改 `index.html` 时，必须在对话交付说明中明确告知用户本次修改了首页，并提醒用户在部署后手动清除受影响站点的 EdgeOne 首页缓存（`/`、`/index`、`/index.html`）。不要仅依靠版本号变化或普通刷新，也不要代替用户自动清除缓存，除非当前任务另有明确授权。
-- 以用户声明的基础版本为准；未重新指定时沿用当前版本的基础部分。每次需要让浏览器获取一组新的可见网站行为或资源时，递增一次 `基础版本-pre{x}`；同一轮内部的连续编辑如果仍需用户刷新查看新内容，也属于新的可见迭代，应递增到下一个 `pre`。同一迭代内不能因工具调用、压缩上下文或重复读取文件再次递增。版本号用于 `version.json` 资源查询参数，是浏览器缓存失效边界，不能只在会话开始时设置一次。
-- 用户明确指定正式版、修订号、候选版时按其要求。版本值不加 `v`。
-- 同步 `appversion`、所有实际受影响模块的 `pluginversion`、修改/新增脚本的 `jsversion`，未受影响条目保持不变。共享脚本需追踪 HTML 和动态加载入口。
-- 仅修改规则、开发文档或独立工具且不改变网站资源/行为时，不为此刷新网站版本。
-- TableCfg 版本、资产索引 revision、根清单 sharedRevision 各有语义，不能为了相同而强行同步。
-- 未获当前任务明确授权，不修改 README、公告、更新日志或 `public/*/tip.md`。用户提到“发版”时，即默认授权并要求同步更新 README、站内公告和更新日志；当前维护入口为 `public/CH/tip.md`、`public/EN/tip.md`，同时更新 `version.json` 的 `tipversion`。仅声明或调整版本号但未表达发版意图时，不视为文档授权。
+- 每次修改项目文件时更新根 `version.json` 的 `updatedAt`（北京时间，`YYYY-MM-DD HH:mm:ss`）。仅修改规则、开发文档或独立工具时也更新该时间。保留 `updatedBy` 现有署名。`totime` 和 `desc` 用于下次数据更新预告，禁止改动。
+- `appversion` 是唯一手工维护的网站版本号，值不加 `v`。用户指定正式版、修订号或候选版时采用指定值。否则沿用当前基础版本，每次交付需要用户刷新查看的可见迭代递增一次 `基础版本-pre{x}`。仅修改规则、开发文档或独立工具且不改变网站行为或资源时只更新 `updatedAt`。
+- Vite 将版本配置注入入口，页面用构建时的 `appversion` 启动，用同版本的 `/version.json` 异步更新展示信息。数据源地址、清单路径和调试配置随构建生效。Vite 模块和模板使用构建产物的内容哈希，`public/` 中仍保留固定 URL 的站内资源使用 `?v=<appversion>`。不再维护 `pluginversion`、`jsversion`、`cssversion`、`htmlversion` 或 `tipversion`。
+- TableCfg 版本、资产索引 revision 和数据根清单 sharedRevision 继续按各自的数据规则维护。
+- 未获当前任务授权，不修改 README、公告和更新日志。用户要求发版时同步更新 README、站内公告和更新日志；Vue 版的公告维护入口为 `apps/web/public/public/CH/tip.md` 和 `apps/web/public/public/EN/tip.md`。构建为各语言公告计算正文哈希，正文修改后随构建发布。仅调整版本号不视为发版授权。
 
-正式站和测试站的首页源文件为 apps/web/index.html。Vite 使用内容哈希管理构建分块，部署 apps/web/dist 整体，首页 CDN 清理规则仍适用。根 version.json 由开发服务器和构建插件提供。公共 CSS 的 URL 保持 /theme/ 前缀。
+正式站和测试站的首页源文件为 `apps/web/index.html`。保留稳定首页源文件，发布时部署整个 `apps/web/dist`。EdgeOne 对 `/`、`/index`、`/index.html` 使用 30 天节点缓存，排除首页查询参数。只要构建后的首页引用变更，即使首页源码没有编辑，也需部署成功后手动清除这三个入口缓存。若本轮直接编辑了首页源文件，在交付说明中注明。代为清除首页缓存需有当前任务授权。

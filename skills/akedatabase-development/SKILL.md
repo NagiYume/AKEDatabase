@@ -14,7 +14,7 @@ description: 按任务定位 AKEDatabase 审阅、开发和发版所需的项目
 | 取数、计算或收录 | 读[数据与扩展性](references/table-data.md)。追踪表关系读 [TableCfg 分析](../tablecfg-analysis/SKILL.md)，来源例外或诊断读[数据契约](references/data-contracts.md)，配方画布读[配方约定](references/recipe-flow.md)。 |
 | 搜索，或新增模块、调整用表、关联、收录、路由 | 读[搜索索引维护](references/search.md)。 |
 | 正式站和测试站预览、构建或部署到 Cloudflare | 读[Vue 站点部署](references/vue-deploy.md)。 |
-| 修改仓库文件或发版 | 读[版本与发版规则](references/versions.md)，更新 `version.json` 的最后改动时间，并按实际影响判断是否递增网站版本。 |
+| 修改仓库文件或发版 | 读[版本与发版规则](references/versions.md)。更新 `version.json` 的 `updatedAt`，按实际影响判断是否递增唯一的网站版本号 `appversion`。 |
 | 入口不明、跨模块数据流、接续历史决定 | 按关键词定位[总览](../overview.md)或[项目记忆](../memory.md)的相关段落，例如 `rg -n -F -C 2 '模块名' skills/memory.md`。先核对当前分支源码与差异。 |
 
 ## 接续项目工作

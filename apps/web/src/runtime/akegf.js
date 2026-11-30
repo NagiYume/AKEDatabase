@@ -14,7 +14,7 @@ export default function initialize() {
     const menu = root.querySelector('.ake-ui-directory__mobile-button');
     const closeButton = overlay.querySelector('[data-close]');
     const language = window.akeI18n.getLanguageInfo().directory;
-    const version = window.__akeBootstrapVersion?.pluginversion?.akegf || '';
+    const version = window.__akeBootstrapVersion?.appversion || '';
     const suffix = '?v=' + encodeURIComponent(version);
     const dataPath = '/plugin/data/akegf/';
     const registry = 'https://verify.akedata.wiki/v1/providers';

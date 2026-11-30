@@ -21,7 +21,6 @@ export default function initialize() {
     const visitedPages = new Map();
     const bootstrapVersion = window.__akeBootstrapVersion || {};
 
-    const configuredJsVersions = bootstrapVersion.jsversion || {};
     let html2canvasPromise = null;
     let moduleSearchPromise = null;
     function prepareModuleSearch() {
@@ -303,9 +302,8 @@ export default function initialize() {
     }
 
     window.akeRenderMarkdown = async function (source, documentUrl, headingPrefix) {
-        const path = 'plugin/js/article-markdown.js';
-        const url = new URL('/' + path, location.href);
-        url.searchParams.set('v', configuredJsVersions[path] || bootstrapVersion.appversion || '');
+        const url = new URL('/plugin/js/article-markdown.js', location.href);
+        url.searchParams.set('v', bootstrapVersion.appversion);
         if (window.__akeForceRefreshTimestamp) url.searchParams.set('t', window.__akeForceRefreshTimestamp);
         const { renderMarkdown } = await import(/* @vite-ignore */ url.href);
         return renderMarkdown(source, documentUrl, headingPrefix);
@@ -315,13 +313,20 @@ export default function initialize() {
         if (tipModal) tipModal.hidden = true;
     }
 
+    function currentTip() {
+        const directory = window.akeI18n?.getLanguageInfo?.().directory || 'CH';
+        return {
+            directory,
+            hash: __AKE_TIP_HASHES__[directory],
+            storageKey: 'akedata-tip-hash:' + directory
+        };
+    }
+
     async function showTip() {
         if (!tipModal || !tipModalBody) return;
-        const version = await window.akeVersionReady;
-        const tipVersion = String(version?.tipversion || '').trim();
-        const directory = window.akeI18n?.getLanguageInfo?.().directory || 'CH';
+        const { directory, hash, storageKey } = currentTip();
         const url = new URL(`/public/${directory}/tip.md`, window.location.href);
-        if (tipVersion) url.searchParams.set('v', tipVersion);
+        if (hash) url.searchParams.set('v', hash);
         try {
             const response = await fetch(url.href, {
                 cache: 'force-cache',
@@ -332,7 +337,7 @@ export default function initialize() {
             tipModalBody.replaceChildren(await window.akeRenderMarkdown(markdown, url.href, 'tip-heading-'));
             tipModal.hidden = false;
             closeTipModal?.focus();
-            if (tipVersion) storage.set('akedata-tipversion', tipVersion);
+            if (hash) storage.set(storageKey, hash);
         } catch (error) {
             console.warn(`无法加载网站公告：${url.pathname}`, error);
         }
@@ -340,14 +345,13 @@ export default function initialize() {
 
     async function showUpdatedTip() {
         if (tipCheckStarted) return;
-        const version = await window.akeVersionReady;
-        const tipVersion = String(version?.tipversion || '').trim();
-        if (!tipVersion || storage.get('akedata-tipversion') === tipVersion) return;
+        const { hash, storageKey } = currentTip();
+        if (!hash || storage.get(storageKey) === hash) return;
         tipCheckStarted = true;
         try {
             await showTip();
         } finally {
-            if (storage.get('akedata-tipversion') !== tipVersion) tipCheckStarted = false;
+            if (storage.get(storageKey) !== hash) tipCheckStarted = false;
         }
     }
 
@@ -692,10 +696,7 @@ export default function initialize() {
             themeLink.disabled = true;
         } else {
             const themeUrl = new URL(`theme/${lowerTheme}.css`, window.location.href);
-            if (window.akeVersion) {
-                const themeKey = themeUrl.pathname.replace(/^\/+/, '');
-                themeUrl.searchParams.set('v', window.akeVersion.cssversion?.[themeKey] || window.akeVersion.appversion);
-            }
+            themeUrl.searchParams.set('v', bootstrapVersion.appversion);
             if (window.__akeForceRefreshTimestamp) themeUrl.searchParams.set('t', window.__akeForceRefreshTimestamp);
             themeLink.disabled = false;
             themeLink.href = themeUrl.href;
@@ -1815,9 +1816,9 @@ export default function initialize() {
         });
         if (document.readyState === 'complete') setTimeout(preloadTextTable, 0);
         else window.addEventListener('load', preloadTextTable, { once: true });
-        await window.akeVersionReady;
         renderVersionInfo();
-        if (!deepPlugin) showUpdatedTip();
+        void window.akeVersionReady.then(renderVersionInfo);
+        if (!deepPlugin) void showUpdatedTip();
         initTheme();
 
         const savedLevelSettings = storage.get('akedata-levelSettings');

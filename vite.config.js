@@ -1,11 +1,29 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sirv from 'sirv'
+import siteVersion from './version.json'
+
+const publicText = resolve('apps/web/public/public')
+const tipHashes = Object.fromEntries(
+  readdirSync(publicText, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(({ name }) => [name, resolve(publicText, name, 'tip.md')])
+    .filter(([, path]) => existsSync(path))
+    .map(([language, path]) => [
+      language,
+      createHash('sha256').update(readFileSync(path)).digest('hex')
+    ])
+)
 
 export default defineConfig({
   root: 'apps/web',
+  define: {
+    __AKE_SITE_VERSION__: JSON.stringify(siteVersion),
+    __AKE_TIP_HASHES__: JSON.stringify(tipHashes)
+  },
   plugins: [
     vue({template: {transformAssetUrls: false, compilerOptions: {isCustomElement: tag => tag === 'endfield-viewer'}}}),
     {
