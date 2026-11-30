@@ -16,9 +16,9 @@ import { createApp } from 'vue'
 import App from './App.vue'
 
 createApp(App).mount(document.body)
-await bootstrap()
+bootstrap()
 
-async function bootstrap() {
+function bootstrap() {
     let styleGateTimer = null;
     const releaseStyleGate = () => {
         document.documentElement.classList.remove('ake-styles-pending');
@@ -78,7 +78,10 @@ async function bootstrap() {
     shellRevealTimer = setTimeout(() => void revealNavigationShell({ waitForImages: false }), 5000);
 
     const requestedRefresh = new URLSearchParams(location.search).get('t');
-    window.__akeBootstrapVersionPromise = (async () => {
+    const version = Object.freeze(__AKE_SITE_VERSION__);
+    window.__akeBootstrapVersion = version;
+    window.akeVersion = version;
+    window.akeVersionReady = (async () => {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
@@ -89,17 +92,25 @@ async function bootstrap() {
                 signal: controller.signal
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return await response.json();
+            const metadata = await response.json();
+            if (metadata?.appversion === version.appversion) {
+                const { updatedAt, updatedBy, totime, desc } = metadata;
+                window.akeVersion = Object.freeze({
+                    ...version,
+                    updatedAt: updatedAt ?? version.updatedAt,
+                    updatedBy: updatedBy ?? version.updatedBy,
+                    totime: totime ?? version.totime,
+                    desc: desc ?? version.desc
+                });
+            }
         } catch (error) {
-            console.warn('无法读取 version.json，将使用无版本启动资源。', error);
-            return null;
+            console.warn('无法读取 version.json，将使用构建时的网站信息。', error);
         } finally {
             clearTimeout(timeout);
         }
+        return window.akeVersion;
     })();
-    const version = await window.__akeBootstrapVersionPromise;
-    window.__akeBootstrapVersion = version;
-    const isPreRelease = String(version?.appversion || '').toLowerCase().includes('pre');
+    const isPreRelease = version.appversion.toLowerCase().includes('pre');
     document.documentElement.classList.toggle('ake-pre-release', isPreRelease);
     const brandBadge = document.querySelector('#brandHome .brand-badge');
     if (brandBadge && isPreRelease) brandBadge.textContent = 'beta';
@@ -141,17 +152,11 @@ async function bootstrap() {
         watermark.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svgSource)}")`;
         document.body.appendChild(watermark);
     }
-    const refreshTimestamp = version?.debugmode === true ? String(Date.now()) : requestedRefresh;
+    const refreshTimestamp = version.debugmode === true ? String(Date.now()) : requestedRefresh;
     window.__akeForceRefreshTimestamp = refreshTimestamp || '';
-    const resourceKey = src => new URL(src, location.href).pathname.replace(/^\/+/, '');
-    const currentResourceVersion = src => {
-        const key = resourceKey(src);
-        return version?.cssversion?.[key] || version?.jsversion?.[key] || version?.appversion || '';
-    };
     const resourceUrl = src => {
         const url = new URL(src, location.href);
-        const resourceVersion = currentResourceVersion(src);
-        if (resourceVersion) url.searchParams.set('v', resourceVersion);
+        url.searchParams.set('v', version.appversion);
         if (refreshTimestamp) url.searchParams.set('t', refreshTimestamp);
         return url.href;
     };

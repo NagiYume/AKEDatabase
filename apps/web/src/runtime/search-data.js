@@ -475,7 +475,7 @@ export default function initialize() {
         const diagnostics = { received: raw.length, duplicates: 0, invalid: 0, issues: [], context: contextKey() };
         if (visible.has('misc')) {
             try {
-                const version = window.__akeBootstrapVersion?.pluginversion?.misc || '';
+                const version = window.__akeBootstrapVersion?.appversion || '';
                 const response = await (window.akeFetch || fetch)(`/plugin/misc/manifest.json?v=${encodeURIComponent(version)}`, { signal });
                 if (!response.ok) throw new Error(`Misc manifest: HTTP ${response.status}`);
                 const child = (await response.json()).find(module => module.id === 'gamble');

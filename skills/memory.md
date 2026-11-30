@@ -6,6 +6,8 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 当前网站基于 main 的 6ad5ed60，Vue 页面与清单路径见[项目总览](overview.md)。下方早期条目记录旧分支路径。迁移提交为 `f59397d4`。1.4.0 正式版的公告位于 `apps/web/public/public/<语言>/tip.md`，关于页更新日志指向 main 分支。启用入口共 35 个站内页面、14 个杂项子页面和 1 个外链。已核对六份样式表与基线相同，构建与本地浏览器页面对照已执行。网络数据和图形导出仍受实际服务与浏览器影响。
 
+- **1.4.0-2 版本简化和入口缓存（2026-12-01）**　main 工作区将 `appversion` 设为唯一手工维护的网站版本号。入口、数据缓存和固定 URL 的资源使用构建时版本，`/version.json` 异步更新同版本的展示信息。Vue 分包和各语言公告使用内容哈希，规范见[版本规则](akedatabase-development/references/versions.md)。EdgeOne 已将正式站和 beta 的带哈希 `/assets/` 加入现有长缓存，API 回读确认原有规则一致；两个站点的入口脚本均实测命中，带 `t` 请求仍绕过缓存。新前端尚未构建、提交或部署。
+
 # AKEDatabase 项目记忆
 
 这里保存下一位维护者接手工作所需的版本沿革、决定、依据和未决事项。[总览](overview.md)用于找入口，[开发 skill](akedatabase-development/SKILL.md)维护工作规则。可按版本号、提交、模块名或字段名搜索本文。

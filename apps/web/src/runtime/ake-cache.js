@@ -3,7 +3,6 @@ export default function initialize() {
     const DB_VERSION = 2;
     const RESPONSE_STORE = 'responses';
     const META_STORE = 'meta';
-    const VERSION_URL = '/version.json';
     const pendingRequests = new Map();
     const memoryResponses = new Map();
     const progressRequests = new Map();
@@ -346,46 +345,6 @@ export default function initialize() {
 
     window.akeStorage = storage;
 
-    function validVersion(value) {
-        const validVersionMap = map => map && typeof map === 'object' && !Array.isArray(map) &&
-            Object.values(map).every(version => typeof version === 'string' && version.length > 0);
-        return value &&
-            typeof value.appversion === 'string' &&
-            validVersionMap(value.pluginversion) &&
-            validVersionMap(value.jsversion) &&
-            validVersionMap(value.cssversion) &&
-            typeof value.updatedAt === 'string';
-    }
-
-    async function loadVersion() {
-        try {
-            let version = window.__akeBootstrapVersionPromise
-                ? await window.__akeBootstrapVersionPromise
-                : window.__akeBootstrapVersion;
-            if (!version && !window.__akeBootstrapVersionPromise) {
-                const controller = new AbortController();
-                const timeout = setTimeout(() => controller.abort(), 10000);
-                try {
-                    const url = new URL(VERSION_URL, window.location.href);
-                    const refresh = window.__akeForceRefreshTimestamp || new URLSearchParams(location.search).get('t');
-                    if (refresh) url.searchParams.set('t', refresh);
-                    const response = await fetch(url.href, { cache: refresh ? 'no-store' : 'default', signal: controller.signal });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    version = await response.json();
-                } finally {
-                    clearTimeout(timeout);
-                }
-            }
-            if (!validVersion(version)) throw new Error('版本文件格式无效');
-            window.akeVersion = Object.freeze(version);
-            return version;
-        } catch (error) {
-            console.warn('无法读取 version.json，持久数据缓存已停用。', error);
-            window.akeVersion = null;
-            return null;
-        }
-    }
-
     function openDatabase() {
         if (!('indexedDB' in window)) return Promise.resolve(null);
         return new Promise(resolve => {
@@ -466,16 +425,6 @@ export default function initialize() {
         const url = normalizeUrl(request);
         return url?.origin === window.location.origin &&
             (url.pathname.startsWith('/plugin/') || url.pathname.startsWith('/theme/'));
-    }
-
-    function applicationResourceVersion(resource, version) {
-        const raw = typeof resource === 'string' ? resource : resource?.url;
-        if (!raw || !version) return '';
-        const url = new URL(raw, window.location.href);
-        const explicitVersion = url.searchParams.get('v');
-        if (explicitVersion) return explicitVersion;
-        const key = url.pathname.replace(/^\/+/, '');
-        return version.cssversion?.[key] || version.jsversion?.[key] || version.appversion || '';
     }
 
     function isPublicResource(request) {
@@ -570,22 +519,19 @@ export default function initialize() {
         if (!idbWriteFlush) idbWriteFlush = setTimeout(flushIdbWrites, 0);
     }
 
-    const versionPromise = loadVersion();
-    const databaseOpenPromise = openDatabase();
-    const serviceWorkerPromise = versionPromise.then(registerServiceWorker);
-    const databasePromise = Promise.all([versionPromise, databaseOpenPromise]).then(async ([version, db]) => ({
+    const version = window.__akeBootstrapVersion;
+    const serviceWorkerPromise = registerServiceWorker(version);
+    const databasePromise = openDatabase().then(async db => ({
         version,
         db: await Promise.race([
             prepareDatabase(db, version),
             new Promise(resolve => setTimeout(() => resolve(null), 5000))
         ])
     }));
-    window.akeVersionReady = versionPromise;
     window.akeServiceWorkerReady = serviceWorkerPromise;
     window.akeCacheReady = databasePromise;
 
     window.akeFetch = async function (resource, init) {
-        const version = await versionPromise;
         const trackProgress = init?.akeProgress !== false;
         const request = new Request(resource, init);
         const url = normalizeUrl(request);
@@ -600,8 +546,7 @@ export default function initialize() {
         if (!cacheable) {
             if (version && isApplicationResource(request)) {
                 const appUrl = new URL(request.url);
-                const resourceVersion = applicationResourceVersion(request, version);
-                if (resourceVersion) appUrl.searchParams.set('v', resourceVersion);
+                if (!appUrl.searchParams.get('v')) appUrl.searchParams.set('v', version.appversion);
                 if (forceRefresh) appUrl.searchParams.set('t', forceRefreshTimestamp);
                 return fetch(appUrl.href, {
                     method: request.method,

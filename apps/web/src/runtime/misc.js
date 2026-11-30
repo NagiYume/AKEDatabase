@@ -31,8 +31,7 @@ export default function initialize() {
 
     function manifestUrl() {
         const url = new URL(MANIFEST_URL, window.location.href);
-        const version = window.__akeBootstrapVersion || {};
-        const resourceVersion = version.pluginversion?.misc || version.appversion;
+        const resourceVersion = window.__akeBootstrapVersion?.appversion;
         if (resourceVersion) url.searchParams.set('v', resourceVersion);
         if (window.__akeForceRefreshTimestamp) url.searchParams.set('t', window.__akeForceRefreshTimestamp);
         return url;
