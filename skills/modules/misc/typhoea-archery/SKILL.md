@@ -9,17 +9,17 @@ TyphoeaArcheryLevelTable、每日训练、模拟训练组与关卡等表组织�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=typhoea_archery`，杂项内。页面在[typhoea_archery.html](../../../../plugin/misc/typhoea_archery.html)。
-- 相关脚本包括 [misc-typhoea-archery.js](../../../../plugin/js/misc-typhoea-archery.js)。
+- 杂项子入口 `/?plugin=misc&id=typhoea_archery`，杂项内。页面在[TyphoeaArcheryPage.vue](../../../../apps/web/src/pages/TyphoeaArcheryPage.vue)。
+- 相关脚本包括 [misc-typhoea-archery.js](../../../../apps/web/src/runtime/misc-typhoea-archery.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 芯片显示 | [misc-typhoea-archery.js](../../../../plugin/js/misc-typhoea-archery.js) · `chipView` |
-| 模拟关卡组 | [misc-typhoea-archery.js](../../../../plugin/js/misc-typhoea-archery.js) · `simLevelGroupId` |
-| 地区入口 | [region.js](../../../../plugin/js/region.js) · `buildArcheryData` |
+| 芯片显示 | [misc-typhoea-archery.js](../../../../apps/web/src/runtime/misc-typhoea-archery.js) · `chipView` |
+| 模拟关卡组 | [misc-typhoea-archery.js](../../../../apps/web/src/runtime/misc-typhoea-archery.js) · `simLevelGroupId` |
+| 地区入口 | [region.js](../../../../apps/web/src/runtime/region.js) · `buildArcheryData` |
 
 ## 修改与排查
 

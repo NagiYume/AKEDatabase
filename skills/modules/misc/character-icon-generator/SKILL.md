@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的角色图标生成器模块（character_icon_
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=character_icon_generator`，杂项内。页面在[character_icon_generator.html](../../../../plugin/misc/character_icon_generator.html)。
-- 相关脚本包括 [misc-character-icon-generator.js](../../../../plugin/js/misc-character-icon-generator.js)。
+- 杂项子入口 `/?plugin=misc&id=character_icon_generator`，杂项内。页面在[CharacterIconGeneratorPage.vue](../../../../apps/web/src/pages/CharacterIconGeneratorPage.vue)。
+- 相关脚本包括 [misc-character-icon-generator.js](../../../../apps/web/src/runtime/misc-character-icon-generator.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 导出尺寸 | [misc-character-icon-generator.js](../../../../plugin/js/misc-character-icon-generator.js) · `getOutputDimensions` |
-| 图层绘制 | [misc-character-icon-generator.js](../../../../plugin/js/misc-character-icon-generator.js) · `renderPreview` |
-| 保存 PNG | [misc-character-icon-generator.js](../../../../plugin/js/misc-character-icon-generator.js) · `downloadPng` |
+| 导出尺寸 | [misc-character-icon-generator.js](../../../../apps/web/src/runtime/misc-character-icon-generator.js) · `getOutputDimensions` |
+| 图层绘制 | [misc-character-icon-generator.js](../../../../apps/web/src/runtime/misc-character-icon-generator.js) · `renderPreview` |
+| 保存 PNG | [misc-character-icon-generator.js](../../../../apps/web/src/runtime/misc-character-icon-generator.js) · `downloadPng` |
 
 ## 修改与排查
 

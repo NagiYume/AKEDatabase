@@ -1,0 +1,24 @@
+<script setup>
+defineProps({rows: Array, activeId: String, showIds: Boolean, emptyMessage: String})
+</script>
+
+<template>
+  <div v-if="!rows.length" class="ake-ui-state" data-state="empty" data-density="compact">{{ emptyMessage }}</div>
+  <button v-for="row in rows" :key="row.id" type="button" class="ake-ui-directory__item" data-layout="entity" data-density="regular"
+    :class="{'is-active': row.id === activeId}" :aria-current="row.id === activeId ? 'true' : undefined" :data-catalog-id="row.id"
+    :style="row.iconBackground ? {'--ake-ui-nav-accent': row.iconBackground} : undefined">
+    <span v-if="row.icon" class="ake-ui-directory__item-media">
+      <span v-if="row.iconBackground" class="ake-ui-icon-tile" :style="{'--ake-ui-icon-tile-bg': row.iconBackground, '--ake-spaceship-icon-filter': row.iconOriginalColors ? 'none' : undefined}">
+        <img class="ake-ui-directory__item-icon" :src="row.icon" alt="" loading="lazy" decoding="async">
+      </span>
+      <img v-else class="ake-ui-directory__item-icon" :src="row.icon" alt="" loading="lazy" decoding="async">
+    </span>
+    <span class="ake-ui-directory__item-copy">
+      <span v-if="row.name" class="ake-ui-directory__item-heading"><strong class="ake-ui-directory__item-title">{{ row.name }}</strong></span>
+      <span v-if="showIds || row.group || row.subtitle" class="ake-ui-directory__item-supporting">
+        <small v-if="showIds" class="ake-ui-directory__item-id">{{ row.id }}</small>
+        <small v-else class="ake-ui-directory__item-subtitle">{{ [row.group, row.subtitle].filter(Boolean).join(' · ') }}</small>
+      </span>
+    </span>
+  </button>
+</template>

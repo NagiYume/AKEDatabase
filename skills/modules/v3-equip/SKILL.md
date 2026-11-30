@@ -9,16 +9,16 @@ equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_equip`，普通入口。页面在[v3_equip.html](../../../plugin/v3_equip.html)。页面调用 `AKEV3.activate('equip')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-advanced-links.js](../../../plugin/js/ake-advanced-links.js)、[v2-equip.js](../../../plugin/js/v2-equip.js)。
+- 注册入口 `/?plugin=v3_equip`，普通入口。页面在[V3EquipPage.vue](../../../apps/web/src/pages/V3EquipPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-advanced-links.js](../../../apps/web/src/runtime/ake-advanced-links.js)、[v2-equip.js](../../../apps/web/src/runtime/v2-equip.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 套装与独立部件 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `equipManifest` |
-| 关联材料与属性 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `equipDetail` |
-| 获取方式 | [v2-equip.js](../../../plugin/js/v2-equip.js) · `renderAcquisition` |
+| 套装与独立部件 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `equipManifest` |
+| 关联材料与属性 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `equipDetail` |
+| 获取方式 | [v2-equip.js](../../../apps/web/src/runtime/v2-equip.js) · `renderAcquisition` |
 
 ## 修改与排查
 

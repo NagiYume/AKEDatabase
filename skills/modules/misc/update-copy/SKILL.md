@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的更新文案生成模块（update_copy）。�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=update_copy`，需要访问权限。页面在[update_copy.html](../../../../plugin/misc/update_copy.html)。
-- 相关脚本包括 [ake-asset-index.js](../../../../plugin/js/ake-asset-index.js)、[misc-update-copy.js](../../../../plugin/js/misc-update-copy.js)。
+- 杂项子入口 `/?plugin=misc&id=update_copy`，需要访问权限。页面在[UpdateCopyPage.vue](../../../../apps/web/src/pages/UpdateCopyPage.vue)。
+- 相关脚本包括 [ake-asset-index.js](../../../../apps/web/src/runtime/ake-asset-index.js)、[misc-update-copy.js](../../../../apps/web/src/runtime/misc-update-copy.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 比较范围 | [misc-update-copy.js](../../../../plugin/js/misc-update-copy.js) · `definitions` |
-| 提取稳定身份 | [misc-update-copy.js](../../../../plugin/js/misc-update-copy.js) · `build` |
-| 双版本比较 | [misc-update-copy.js](../../../../plugin/js/misc-update-copy.js) · `generate` |
+| 比较范围 | [misc-update-copy.js](../../../../apps/web/src/runtime/misc-update-copy.js) · `definitions` |
+| 提取稳定身份 | [misc-update-copy.js](../../../../apps/web/src/runtime/misc-update-copy.js) · `build` |
+| 双版本比较 | [misc-update-copy.js](../../../../apps/web/src/runtime/misc-update-copy.js) · `generate` |
 
 ## 修改与排查
 

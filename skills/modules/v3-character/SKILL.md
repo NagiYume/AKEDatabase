@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_character`，普通入口。页面在[v3_character.html](../../../plugin/v3_character.html)。页面调用 `AKEV3.activate('character')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-voice-player.js](../../../plugin/js/ake-voice-player.js)、[ake-model-viewer.js](../../../plugin/js/ake-model-viewer.js)、[ake-character-model-viewer.js](../../../plugin/js/ake-character-model-viewer.js)、[ake-advanced-links.js](../../../plugin/js/ake-advanced-links.js)、[v2-character.js](../../../plugin/js/v2-character.js)。
+- 注册入口 `/?plugin=v3_character`，普通入口。页面在[V3CharacterPage.vue](../../../apps/web/src/pages/V3CharacterPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-voice-player.js](../../../apps/web/src/runtime/ake-voice-player.js)、[ake-model-viewer.js](../../../apps/web/src/runtime/ake-model-viewer.js)、[ake-character-model-viewer.js](../../../apps/web/src/runtime/ake-character-model-viewer.js)、[ake-advanced-links.js](../../../apps/web/src/runtime/ake-advanced-links.js)、[v2-character.js](../../../apps/web/src/runtime/v2-character.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 目录与前瞻合并 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `characterManifest` |
-| 单角色用表与材料 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `characterDetail` |
-| 正式详情 | [v2-character.js](../../../plugin/js/v2-character.js) · `renderDetail` |
-| 前瞻详情 | [v2-character.js](../../../plugin/js/v2-character.js) · `renderForesightCharacterDetail` |
+| 目录与前瞻合并 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `characterManifest` |
+| 单角色用表与材料 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `characterDetail` |
+| 正式详情 | [v2-character.js](../../../apps/web/src/runtime/v2-character.js) · `renderDetail` |
+| 前瞻详情 | [v2-character.js](../../../apps/web/src/runtime/v2-character.js) · `renderForesightCharacterDetail` |
 
 ## 修改与排查
 

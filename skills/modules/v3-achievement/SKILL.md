@@ -9,16 +9,16 @@ achievementManifest 读 AchievementTypeTable.achievementGroupData 与 Achievemen
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_achievement`，普通入口。页面在[v3_achievement.html](../../../plugin/v3_achievement.html)。页面调用 `AKEV3.activate('achievement')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[achievement.js](../../../plugin/js/achievement.js)。
+- 注册入口 `/?plugin=v3_achievement`，普通入口。页面在[V3AchievementPage.vue](../../../apps/web/src/pages/V3AchievementPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[achievement.js](../../../apps/web/src/runtime/achievement.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 目录与分组 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `achievementManifest` |
-| 组内引用 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `achievementDetail` |
-| 等级与条件 | [achievement.js](../../../plugin/js/achievement.js) · `renderAchievementLevels` |
+| 目录与分组 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `achievementManifest` |
+| 组内引用 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `achievementDetail` |
+| 等级与条件 | [achievement.js](../../../apps/web/src/runtime/achievement.js) · `renderAchievementLevels` |
 
 ## 修改与排查
 

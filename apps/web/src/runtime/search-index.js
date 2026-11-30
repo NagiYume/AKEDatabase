@@ -1,0 +1,828 @@
+export default function initialize() {
+// Module table dependencies, not proof that every field is displayed.
+// Shared I18nTextTable_<language> hydration is infrastructure, not module ownership.
+// Maintain alongside module adapters; see the repository development skill.
+window.AKESearchIndex = {
+  "businesscard": {
+    "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable"],
+    "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/runtime/ake-catalog.js"],
+    "coverage": "Theme names displayed from ItemTable via BusinessCardTopicTable.itemId. CharacterTable supplies the fixed preview operators and does not define theme search results."
+  },
+  "inn": {
+    "tables": ["ItemTable", "RewardTable", "InnDishTable", "InnDrinkTable", "InnTopicTable", "InnCharSkillTable", "InnSkillTable", "InnLevelTable", "InnExpansionTable", "InnMilestoneTable", "InnMilestoneLevelTable", "InnRequirementTable", "InnAffixTable", "InnDishCategoryTable", "InnRandomRuleTable", "InnDescribeTable", "InnGoodsRandomTable", "InnManagementConst", "CharacterTable", "CropObtainWayTable", "InnRanchAnimalTable", "ShopGoodsTable", "InnRanchFeedTable", "InnRanchStableGroupTable", "SoilMgrTable", "SoilMgrFeatureTable", "InnRanchStateTable", "InnRanchStableId2GroupId", "RanchConst", "FactorySoilConst"],
+    "sources": ["apps/web/src/pages/InnPage.vue", "apps/web/src/runtime/inn.js", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"],
+    "coverage": "Grouped inn and farming categories with recipe cards, topic summaries and combined operator bonus rules. Chef routes remain compatible but individual character bonuses are not displayed or indexed."
+  },
+  "search": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/pages/SearchPage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "tech_tree": {
+    "tables": [
+      "DomainDataTable",
+      "DungeonTable",
+      "FacSTTBuildingDomainLimitTechTable",
+      "FacSTTCategoryTable",
+      "FacSTTConditionTable",
+      "FacSTTGroupTable",
+      "FacSTTLayerTable",
+      "FacSTTNodeTable",
+      "FacSTTPackConditionTable",
+      "FactoryBuildingItemTable",
+      "FactoryBuildingTable",
+      "FactoryMachineCrafterTable",
+      "FactoryMachineCraftModeTable",
+      "ItemTable",
+      "MachineId2MachineTechIdTable",
+      "RewardTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/tech-tree.js",
+      "apps/web/src/runtime/tech-tree-view.js",
+      "apps/web/src/pages/TechTreePage.vue"
+    ]
+  },
+  "factory": {
+    "tables": [
+      "DomainDataTable",
+      "FacSTTBuildingDomainLimitTechTable",
+      "FacSTTNodeTable",
+      "FactoryBatteryItemTable",
+      "FactoryBattleTable",
+      "FactoryBoxValveTable",
+      "FactoryBuildingItemTable",
+      "FactoryBuildingTable",
+      "FactoryFluidConsumeTable",
+      "FactoryFluidContainerTable",
+      "FactoryFluidPumpInTable",
+      "FactoryFluidPumpOutTable",
+      "FactoryFluidSprayTable",
+      "FactoryFluidValveTable",
+      "FactoryFuelItemTable",
+      "FactoryGasContainerTable",
+      "FactoryGasMinerTable",
+      "FactoryGridBeltTable",
+      "FactoryGridConnecterTable",
+      "FactoryGridRouterTable",
+      "FactoryHubTable",
+      "FactoryLiquidConnectorTable",
+      "FactoryLiquidPipeTable",
+      "FactoryLiquidRouterTable",
+      "FactoryMachineCrafterTable",
+      "FactoryMachineCraftGroupTable",
+      "FactoryMachineCraftModeTable",
+      "FactoryMachineCraftTable",
+      "FactoryMinerTable",
+      "FactoryPowerPoleTable",
+      "FactoryPowerStationTable",
+      "FactoryQuickBarTypeTable",
+      "FactoryStoragerTable",
+      "FactoryTransmuterTable",
+      "FactoryUndergroundPipeTable",
+      "ItemTable",
+      "MachineId2MachineTechIdTable",
+      "RewardTable"
+    ],
+    "sources": [
+      "apps/web/src/pages/FactoryPage.vue",
+      "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/factory.js"
+    ]
+  },
+  "spaceship": {
+    "coverage": "Room details: room:0, room:1, room:2, room:5 and credit. Logistics filter includes all character skill slots and levels, unknown rooms and unassigned skills; raw configuration is excluded.",
+    "tables": [
+      "CharacterTable",
+      "ItemTable",
+      "RewardTable",
+      "SpaceshipCharSkillTable",
+      "SpaceshipClueDataIndex2IdTable",
+      "SpaceshipCommandCenterLvTable",
+      "SpaceshipControlCenterLvTable",
+      "SpaceshipCreditTable",
+      "SpaceshipDomainMoneyExchangeRateDataTable",
+      "SpaceshipGrowCabinFormulaTable",
+      "SpaceshipGrowCabinFormulaShowingTypeTable",
+      "SpaceshipGrowCabinLvTable",
+      "SpaceshipGrowCabinSeedFormulaTable",
+      "SpaceshipGuestRoomClueLvTable",
+      "SpaceshipGuestRoomLvTable",
+      "SpaceshipManufactureFormulaTable",
+      "SpaceshipManufacturingStationLvTable",
+      "SpaceshipRoomLvHelperTable",
+      "SpaceshipRoomAttrTypeTable",
+      "SpaceshipRoomLvTable",
+      "SpaceshipRoomTypeTable",
+      "SpaceshipSkillTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/spaceship.js",
+      "apps/web/src/runtime/spaceship-skills.js",
+      "apps/web/src/pages/SpaceshipPage.vue"
+    ]
+  },
+  "adventure": {
+    "tables": [
+      "AdventureBookStageRewardTable",
+      "AdventureLevelTable",
+      "AdventureTaskGroupTable",
+      "AdventureTaskTable",
+      "AdventureWorldLevelTable",
+      "AdventureWorldLevelUnlockTaskGroupTable",
+      "DailyActivationRewardTable",
+      "DomainDataTable",
+      "ItemTable",
+      "RewardTable",
+      "SystemJumpTable",
+      "TextTable"
+    ],
+    "sources": [
+      "apps/web/src/pages/AdventurePage.vue",
+      "apps/web/src/runtime/adventure.js",
+      "apps/web/src/runtime/ake-catalog.js"
+    ]
+  },
+  "tutorial": {
+    "tables": [
+      "EnemyTemplateDisplayInfoTable",
+      "ItemTable",
+      "PrtsAllItem",
+      "RewardTable",
+      "WikiCategoryTable",
+      "WikiEntryDataTable",
+      "WikiEntryTable",
+      "WikiGroupTable",
+      "WikiTutorialPageByEntryTable",
+      "WikiTutorialPageTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-asset-index.js",
+      "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/tutorial.js",
+      "apps/web/src/pages/TutorialPage.vue"
+    ]
+  },
+  "settings": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/pages/SettingsPage.vue",
+      "apps/web/src/pages/SettingsPage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "hidden-example": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/pages/HiddenExamplePage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "model-viewer": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/runtime/ake-model-viewer.js",
+      "apps/web/public/plugin/js/ake-renderer.js",
+      "apps/web/src/pages/ModelViewerPage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "v3_buff": {
+    "tables": [
+      "CharacterTable",
+      "CharGrowthTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-buff-data.js",
+      "apps/web/src/runtime/v3-buff.js",
+      "apps/web/src/pages/V3BuffPage.vue"
+    ],
+    "coverage": "BuffData assets determine buff membership; listed tables supply ownership."
+  },
+  "v3_skill": {
+    "tables": [
+      "CharacterTable",
+      "CharGrowthTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
+      "PotentialTalentEffectTable",
+      "SkillPatchTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-skill-data.js",
+      "apps/web/src/runtime/ake-action-graph.js",
+      "apps/web/src/runtime/ake-action-graph-view.js",
+      "plugin/js/vendor/dagre-3.1.1/dagre.min.js",
+      "apps/web/src/runtime/v3-skill.js",
+      "apps/web/src/pages/V3SkillPage.vue"
+    ],
+    "coverage": "SkillData assets determine skill membership; listed tables supply descriptions and ownership."
+  },
+  "akegf": {
+    "tables": [],
+    "sources": ["apps/web/src/pages/AkegfPage.vue", "apps/web/src/runtime/akegf.js"],
+    "coverage": "Markdown page IDs home, standard, validator and partners address static documents; no TableCfg record routes."
+  },
+  "akeblueprint": {
+    "tables": [],
+    "sources": ["plugin/manifest.json"],
+    "coverage": "External navigation link with no local entries or TableCfg record routes."
+  },
+  "about": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/pages/AboutPage.vue",
+      "apps/web/src/pages/AboutPage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "asset": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/pages/AssetPage.vue",
+      "apps/web/src/runtime/asset.js"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "research": {
+    "tables": [],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/pages/ResearchPage.vue"
+    ],
+    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+  },
+  "misc": {
+    "versionComparison": {
+      "entryId": "update_copy",
+      "coverage": "Names are generated from two user-selected snapshots; current-version text hits cannot prove an added entry or an exact jump.",
+      "tables": ["CharacterTable", "WeaponBasicTable", "EnemyTemplateDisplayInfoTable", "EquipTable", "ActivityTable", "ShopGroupTable", "ShopTable", "CashShopGroupTable", "CashShopTable", "ShopGoodsTable", "CashShopGoodsTable", "RewardTable", "ItemTable", "GachaWeaponPoolTable", "GiftpackCashShopGoodsDataTable", "CashShopHideInGameTable", "AchievementTable", "AchievementTypeTable", "DungeonSeriesTable", "SeasonTowerTable", "ActivityContingencyContractTable", "PrtsAllItem", "PrtsReading", "RichContentTable", "RadioTable", "ReadingPopUpTable", "DialogTextTable", "SNSChatTable", "SNSDialogTable", "SNSDialogTopicTable"]
+    },
+    "tables": [
+      "AchievementTable",
+      "AchievementTypeTable",
+      "CashShopGoodsTable",
+      "CashShopGroupTable",
+      "CashShopHideInGameTable",
+      "CashShopTable",
+      "DialogTextTable",
+      "DungeonSeriesTable",
+      "EnemyTemplateDisplayInfoTable",
+      "GachaWeaponPoolTable",
+      "GiftpackCashShopGoodsDataTable",
+      "PrtsAllItem",
+      "PrtsReading",
+      "RadioTable",
+      "ReadingPopUpTable",
+      "RichContentTable",
+      "SeasonTowerTable",
+      "ShopGoodsTable",
+      "ShopGroupTable",
+      "ShopTable",
+      "SNSChatTable",
+      "SNSDialogTable",
+      "SNSDialogTopicTable",
+      "ActivityConditionalMultiStageCompleteConditionTable",
+      "ActivityConditionalMultiStageTable",
+      "ActivityConditionalMultiStageTaskCompleteConditionTable",
+      "ActivityConditionalMultiStageTaskConfigTable",
+      "ActivityContingencyContractTable",
+      "ActivityContingencyContractTaskGroupTable",
+      "ActivityRacingDungeonMilestoneTable",
+      "ActivityRacingDungeonTable",
+      "ActivityTable",
+      "ActivityWeeklyTaskMileStoneTable",
+      "ActivityWeeklyTaskTable",
+      "AttributeFilterTable",
+      "AttributeShowConfigTable",
+      "BattlePassConditionTable",
+      "BattlePassLevelTable",
+      "BattlePassOverrideLevelTable",
+      "BattlePassSeasonTable",
+      "BattlePassTaskGroupTable",
+      "BattlePassTaskLabelMapTable",
+      "BattlePassTaskLabelTable",
+      "BattlePassTaskSubLabelMapTable",
+      "BattlePassTaskTable",
+      "BattlePassTrackTable",
+      "CharacterTable",
+      "CharGrowthTable",
+      "ContingencyContractTable",
+      "DomainDataTable",
+      "DungeonTable",
+      "EquipFormulaChainTable",
+      "EquipFormulaTable",
+      "EquipTable",
+      "FactoryBuildingTable",
+      "FactoryEnvDisplayTable",
+      "FactoryFluidConsumeItemTable",
+      "FactoryFluidConsumeTable",
+      "FactoryFluidPumpInTable",
+      "FactoryFuelItemTable",
+      "FactoryGasMinerTable",
+      "FactoryHubCraftTable",
+      "FactoryMachineCraftGroupTable",
+      "FactoryMachineCraftTable",
+      "FactoryManualCraftTable",
+      "FactoryMinerTable",
+      "FactoryPowerStationTable",
+      "FactoryVaporizerTable",
+      "HyperlinkTextTable",
+      "ItemTable",
+      "PotentialTalentEffectTable",
+      "RewardTable",
+      "RichTextStyleTable",
+      "SimulationTrainingConst",
+      "SkillPatchTable",
+      "SpaceshipGrowCabinFormulaTable",
+      "SpaceshipGrowCabinSeedFormulaTable",
+      "SpaceshipManufactureFormulaTable",
+      "TimeRangeTable",
+      "TyphoeaArcheryChipTable",
+      "TyphoeaArcheryConst",
+      "TyphoeaArcheryDailyLevelId2RankId",
+      "TyphoeaArcheryDailyTrainTable",
+      "TyphoeaArcheryLevelTable",
+      "TyphoeaArcherySimulateTrainGroupTable",
+      "TyphoeaArcherySimulateTrainTable",
+      "TyphoeaShootingRangeAffixCombinationTable",
+      "TyphoeaShootingRangeAffixTable",
+      "WeaponBasicTable",
+      "WikiDefaultCraftTable",
+      "ActivityCommonCoinRewardTable",
+      "ActivityCommonUIMilestoneTable",
+      "EnemyTable",
+      "GambleBattleCardPoolTable",
+      "GambleBattleCardTable",
+      "GambleBattleConst",
+      "GambleBattleEnemyBuffTable",
+      "GambleBattleHandTypePoolTable",
+      "GambleBattleHandTypeTable"
+    ],
+    "sources": [
+      "apps/web/src/pages/GamblePage.vue",
+      "apps/web/src/runtime/gamble.js",
+      "apps/web/src/runtime/life-catalog.js",
+      "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/ake-watermark.js",
+      "apps/web/src/runtime/misc-character-icon-generator.js",
+      "apps/web/src/runtime/misc-character-skill-popup-generator.js",
+      "apps/web/src/runtime/misc-contingency-contract-tasks.js",
+      "apps/web/src/runtime/misc-guide-image-generator.js",
+      "apps/web/src/runtime/misc-guide-reference-draw.js",
+      "apps/web/src/runtime/misc-guide-reference-template.js",
+      "apps/web/src/runtime/misc-protocol-pass-tasks.js",
+      "apps/web/src/runtime/misc-racing-dungeon-tasks.js",
+      "apps/web/src/runtime/misc-recipe-flow-viewer.js",
+      "apps/web/src/runtime/misc-simulation-training-tasks.js",
+      "apps/web/src/runtime/misc-takestwo-completion-tasks.js",
+      "apps/web/src/runtime/misc-typhoea-archery.js",
+      "apps/web/src/runtime/misc-watermark-decoder.js",
+      "apps/web/src/runtime/misc-update-copy.js",
+      "apps/web/src/runtime/ake-asset-index.js",
+      "apps/web/src/runtime/misc-weekly-tasks.js",
+      "apps/web/src/runtime/misc.js",
+      "apps/web/src/pages/MiscPage.vue",
+      "apps/web/src/pages/CharacterIconGeneratorPage.vue",
+      "apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue",
+      "apps/web/src/pages/ContingencyContractTasksPage.vue",
+      "apps/web/src/pages/GuideImageGeneratorPage.vue",
+      "apps/web/src/pages/ProtocolPassTasksPage.vue",
+      "apps/web/src/pages/RacingDungeonTasksPage.vue",
+      "apps/web/src/pages/RecipeFlowViewerPage.vue",
+      "apps/web/src/pages/SimulationTrainingTasksPage.vue",
+      "apps/web/src/pages/TakestwoCompletionTasksPage.vue",
+      "apps/web/src/pages/TyphoeaArcheryPage.vue",
+      "apps/web/src/pages/WatermarkDecoderPage.vue",
+      "apps/web/src/pages/UpdateCopyPage.vue",
+      "apps/web/src/pages/WeeklyTasksPage.vue"
+    ]
+  },
+  "baker": {
+    "tables": [
+      "ItemTable",
+      "SNSChatTable",
+      "SNSDialogOptionTable",
+      "SNSDialogTable",
+      "SNSDialogTopicTable"
+    ],
+    "sources": [
+      "apps/web/src/pages/BakerPage.vue",
+      "apps/web/src/runtime/baker.js",
+      "apps/web/src/runtime/module-overview.js"
+    ]
+  },
+  "v3_archive": {
+    "tables": [
+      "DialogTextTable",
+      "DomainDataTable",
+      "LevelDescTable",
+      "PrtsAllItem",
+      "PrtsCategory",
+      "PrtsFirstLv",
+      "PrtsInvestigate",
+      "PrtsNote",
+      "PrtsPage",
+      "PrtsReading",
+      "RadioTable",
+      "ReadingPopUpIconTable",
+      "ReadingPopUpTable",
+      "RichContentTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-voice-player.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-archive.js",
+      "apps/web/src/runtime/ake-asset-index.js",
+      "apps/web/src/pages/V3ArchivePage.vue"
+    ],
+    "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
+  },
+  "v3_cc": {
+    "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
+    "tables": [
+      "ActivityConditionalMultiStageTaskConfigTable",
+      "ActivityContingencyContractTable",
+      "ActivityContingencyContractTaskGroupTable",
+      "ActivityTable",
+      "CcTagTable",
+      "CcTagTipTable",
+      "ContingencyContractKeyLockTable",
+      "ContingencyContractLevelTable",
+      "ContingencyContractTable",
+      "DungeonTable",
+      "ItemTable",
+      "RewardTable",
+      "ShopGoodsTable",
+      "ShopGroupTable",
+      "ShopTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-combat-data.js",
+      "apps/web/src/runtime/ake-enemy-renderer.js",
+      "apps/web/src/runtime/ake-stats.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v2-cc.js",
+      "apps/web/src/runtime/v3-table-data.js#cc",
+      "apps/web/src/pages/V3CcPage.vue"
+    ]
+  },
+  "season_tower": {
+    "tables": [
+      "ActivityTable",
+      "DungeonSeriesTable",
+      "DungeonTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
+      "GameMechanicGroupTable",
+      "GameMechanicTable",
+      "IntroTable",
+      "ItemTable",
+      "RewardTable",
+      "SeasonTowerConst",
+      "SeasonTowerDungeonTable",
+      "SeasonTowerGameGroupTable",
+      "SeasonTowerRankTable",
+      "SeasonTowerTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-combat-data.js",
+      "apps/web/src/runtime/ake-enemy-renderer.js",
+      "apps/web/src/runtime/ake-stats.js",
+      "apps/web/src/runtime/season-tower.js",
+      "apps/web/src/pages/SeasonTowerPage.vue"
+    ]
+  },
+  "cardgame": {
+    "tables": ["GameplayGuideTable", "TextTable", "CardGameConst", "CardMaterialTable", "CardGameBlackjackConst", "CardGameBlackjackRoundSettleTable", "CardGameBlackjackEffectTable", "CardGameCardChangTable", "CardGameCardEnhanceTable", "CardGameRelicInfoTable", "CardGameShopGoodsTable", "CardGameDoudizhuCardTypeTable", "LandLoardConst", "MultiplayerGameConst", "MultiplayerEmojiInfoTable", "MultiplayerEmojiTabTable", "MultiplayerNpcPoolInfoTable", "MultiplayerGameCenterTable", "CharacterTable", "UserAvatarTable", "AchievementTable", "ItemTable", "RewardTable"],
+    "sources": ["apps/web/src/pages/CardgamePage.vue", "apps/web/src/runtime/cardgame.js", "apps/web/src/runtime/ake-catalog.js"]
+  },
+  "monument": {
+    "tables": [
+      "ActivityConditionalMultiStageCompleteConditionTable",
+      "ActivityConditionalMultiStageTable",
+      "ActivityTable",
+      "DungeonSeriesTable",
+      "DungeonTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
+      "HighDifficultyBossGameTable",
+      "HighDifficultyBossGroupTable",
+      "HighDifficultySeriesTable",
+      "HighDifficultyGameIdToSeriesIdTable",
+      "ItemTable",
+      "RewardTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-combat-data.js",
+      "apps/web/src/runtime/ake-enemy-renderer.js",
+      "apps/web/src/runtime/ake-stats.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v2-dungeon.js",
+      "apps/web/src/runtime/v3-table-data.js#monument",
+      "apps/web/src/pages/MonumentPage.vue"
+    ]
+  },
+  "v3_achievement": {
+    "tables": [
+      "AchievementTable",
+      "AchievementTypeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/achievement.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-table-data.js#achievement",
+      "apps/web/src/pages/V3AchievementPage.vue"
+    ]
+  },
+  "v3_dungeon": {
+    "tables": [
+      "DungeonSeriesTable",
+      "DungeonTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
+      "ItemTable",
+      "RewardTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-combat-data.js",
+      "apps/web/src/runtime/ake-enemy-renderer.js",
+      "apps/web/src/runtime/ake-stats.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v2-dungeon.js",
+      "apps/web/src/runtime/v3-table-data.js#dungeon",
+      "apps/web/src/pages/V3DungeonPage.vue"
+    ]
+  },
+  "v3_item": {
+    "tables": [
+      "EquipFormulaChainTable",
+      "EquipFormulaTable",
+      "EquipItemTable",
+      "FactoryBuildingTable",
+      "FactoryEnvDisplayTable",
+      "FactoryHubCraftTable",
+      "FactoryMachineCraftGroupTable",
+      "FactoryMachineCraftTable",
+      "FactoryManualCraftTable",
+      "ItemIconCompositeTable",
+      "ItemListByShowingTypeTable",
+      "ItemListByTypeTable",
+      "ItemShowingTypeTable",
+      "ItemTable",
+      "ItemTypeTable",
+      "SpaceshipGrowCabinFormulaTable",
+      "SpaceshipGrowCabinSeedFormulaTable",
+      "SpaceshipManufactureFormulaTable",
+      "SystemJumpTable",
+      "UseItemTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v2-item.js",
+      "apps/web/src/runtime/v3-table-data.js#item",
+      "apps/web/src/pages/V3ItemPage.vue"
+    ]
+  },
+  "v3_shop": {
+    "tables": [
+      "ActivityShopAdditionalTable",
+      "ActivityTable",
+      "CashShopGoodsTable",
+      "CashShopGroupTable",
+      "CashShopHideInGameTable",
+      "CashShopHintTextTable",
+      "CashShopRechargeTable",
+      "CashShopRecommendTable",
+      "CashShopTable",
+      "DomainDataTable",
+      "GachaWeaponPoolContentTable",
+      "GachaWeaponPoolTable",
+      "GiftpackCashShopGoodsDataTable",
+      "ItemTable",
+      "RewardTable",
+      "ShopChannelDevelopmentTable",
+      "ShopGoodsTable",
+      "ShopGoodsTagCommonTable",
+      "ShopGoodsTagTable",
+      "ShopGroupDomainTable",
+      "ShopGroupTable",
+      "ShopMonthlyPassRewardTable",
+      "ShopTable",
+      "TimeRangeTable",
+      "WeaponBasicTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-shop.js",
+      "apps/web/src/pages/V3ShopPage.vue"
+    ]
+  },
+  "region": {
+    "tables": [
+      "DomainDataTable",
+      "DomainDepotLevelTable",
+      "DomainDepotTable",
+      "FacPanelStoreActionDescTable",
+      "FacPanelStoreConditionDescTable",
+      "FacSTTNodeTable",
+      "FactoryFreeBusTable",
+      "FactoryGasMinerTable",
+      "FactoryLevelRegionTable",
+      "FactoryMainRegionTable",
+      "FactoryMinerTable",
+      "FactoryPanelStoreTable",
+      "FactorySewageTreatPlantStoreTable",
+      "ItemTable",
+      "KiteStationLevelTable",
+      "LevelDescTable",
+      "RecycleBinTable",
+      "RewardTable",
+      "SettlementBasicDataTable",
+      "SettlementTagTable",
+      "ShopChannelDevelopmentTable",
+      "ShopGoodsTable",
+      "SimulationTrainingLevelTable",
+      "TyphoeaArcheryConst",
+      "TyphoeaArcheryLevelTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-asset-index.js",
+      "apps/web/src/runtime/region.js",
+      "apps/web/src/pages/RegionPage.vue"
+    ]
+  },
+  "v3_mission": {
+    "tables": [
+      "CharacterTable",
+      "DialogOptionTable",
+      "DialogSummaryTable",
+      "DialogTextTable",
+      "EnemyTemplateDisplayInfoTable",
+      "ItemTable",
+      "LevelDescTable",
+      "MissionExtraInfoTable",
+      "MissionTypeInfoTable",
+      "NpcTable",
+      "RadioTable",
+      "RewardTable",
+      "SNSChatTable",
+      "SNSDialogOptionTable",
+      "SNSDialogTable",
+      "TextTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/mission.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/pages/V3MissionPage.vue"
+    ],
+    "coverage": "MissionRuntimeAsset and its asset index determine mission membership; listed tables provide auxiliary text."
+  },
+  "v3_activity": {
+    "tables": [
+      "ActivityArknightsBirthMultiStageTable",
+      "ActivityBenefitsTable",
+      "ActivityCharTrial",
+      "ActivityConditionalMultiStageTable",
+      "ActivityConditionalMultiStageTaskConfigTable",
+      "ActivityDungeonFightingStageTable",
+      "ActivityLevelRewardsTable",
+      "ActivityRacingDungeonMilestoneTable",
+      "ActivityReflowTable",
+      "ActivityTable",
+      "ActivityTagTable",
+      "ActivityWeeklyTaskMileStoneTable",
+      "CheckInRewardTable",
+      "DungeonTable",
+      "GachaCharPoolTable",
+      "GachaWeaponPoolTable",
+      "InstructionBook",
+      "ItemTable",
+      "RewardTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/activity.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/v3-table-data.js#activity",
+      "apps/web/src/pages/V3ActivityPage.vue"
+    ]
+  },
+  "v3_equip": {
+    "tables": [
+      "AdventureLevelTable",
+      "AttributeFilterTable",
+      "AttributeShowConfigTable",
+      "EquipConst",
+      "EquipEnhanceCostTable",
+      "EquipEnhanceGuaranteeTimesRuleTable",
+      "EquipFormulaChainTable",
+      "EquipFormulaReverseTable",
+      "EquipFormulaTable",
+      "EquipPackFormulaTable",
+      "EquipPackTable",
+      "EquipSuitTable",
+      "EquipTable",
+      "EquipTechConst",
+      "ItemTable",
+      "RewardTable",
+      "ShopChannelDevelopmentTable",
+      "ShopGoodsTable",
+      "ShopTable",
+      "SkillPatchTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/ake-advanced-links.js",
+      "apps/web/src/runtime/v2-equip.js",
+      "apps/web/src/runtime/v3-table-data.js#equip",
+      "apps/web/src/pages/V3EquipPage.vue"
+    ]
+  },
+  "v3_enemy": {
+    "tables": [
+      "DisplayEnemyTypeTable",
+      "DistributionInfoTable",
+      "EnemyAbilityDescTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-stats.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/ake-advanced-links.js",
+      "apps/web/src/runtime/v2-enemy.js",
+      "apps/web/src/runtime/v3-table-data.js#enemy",
+      "apps/web/src/pages/V3EnemyPage.vue"
+    ]
+  },
+  "v3_weapon": {
+    "tables": [
+      "ForesightGrowthStageTable",
+      "ForesightWeaponGemwishlistTable",
+      "ForesightWeaponTable",
+      "GemTable",
+      "GemTagKeyToWeaponTable",
+      "ItemTable",
+      "SkillPatchTable",
+      "WeaponBasicTable",
+      "WeaponBreakThroughTemplateTable",
+      "WeaponTalentTemplateTable",
+      "WeaponUpgradeTemplateSumTable",
+      "WeaponUpgradeTemplateTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/ake-advanced-links.js",
+      "apps/web/src/runtime/v2-weapon.js",
+      "apps/web/src/runtime/v3-table-data.js#weapon",
+      "apps/web/src/pages/V3WeaponPage.vue"
+    ]
+  },
+  "v3_character": {
+    "tables": [
+      "AIBarkText",
+      "AudioDialog",
+      "CharacterPotentialTable",
+      "CharacterTable",
+      "CharGrowthTable",
+      "CharProfessionTable",
+      "CharWpnRecommendTable",
+      "DialogTextTable",
+      "ForesightCharGrowthTable",
+      "ForesightCharWpnRecommendTable",
+      "ForesightGrowthStageTable",
+      "ItemTable",
+      "PotentialTalentEffectTable",
+      "ResponsiveDialog",
+      "RewardTable",
+      "SkillPatchTable",
+      "SpaceshipCharSkillTable",
+      "SpaceshipSkillTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/ake-voice-player.js",
+      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/ake-advanced-links.js",
+      "apps/web/src/runtime/v2-character.js",
+      "apps/web/src/runtime/v3-table-data.js#character",
+      "apps/web/src/pages/V3CharacterPage.vue"
+    ]
+  }
+};
+}

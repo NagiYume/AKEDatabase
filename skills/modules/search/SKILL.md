@@ -9,17 +9,17 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=search`，置顶搜索。页面在[search.html](../../../plugin/search.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[life-catalog.js](../../../plugin/js/life-catalog.js)、[search-index.js](../../../plugin/js/search-index.js)、[search-data.js](../../../plugin/js/search-data.js)、[search.js](../../../plugin/js/search.js)。
+- 注册入口 `/?plugin=search`，置顶搜索。页面在[SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[search-index.js](../../../apps/web/src/runtime/search-index.js)、[search-data.js](../../../apps/web/src/runtime/search-data.js)、[search.js](../../../apps/web/src/runtime/search.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 文本 ID 精度 | [search-data.js](../../../plugin/js/search-data.js) · `parseResponse` |
-| 记录归属 | [search-data.js](../../../plugin/js/search-data.js) · `targetsFor` |
-| 结果分组 | [search.js](../../../plugin/js/search.js) · `groupedResults` |
-| 高级搜索与分页 | [search.html](../../../plugin/search.html) · `searchAdvanced`，[search.js](../../../plugin/js/search.js) · `renderResults` |
+| 文本 ID 精度 | [search-data.js](../../../apps/web/src/runtime/search-data.js) · `parseResponse` |
+| 记录归属 | [search-data.js](../../../apps/web/src/runtime/search-data.js) · `targetsFor` |
+| 结果分组 | [search.js](../../../apps/web/src/runtime/search.js) · `groupedResults` |
+| 高级搜索与分页 | [SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue) · `searchAdvanced`，[search.js](../../../apps/web/src/runtime/search.js) · `renderResults` |
 
 ## 修改与排查
 

@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的合约任务模块（contingency_contract_tas
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=contingency_contract_tasks`，杂项内。页面在[contingency_contract_tasks.html](../../../../plugin/misc/contingency_contract_tasks.html)。
-- 相关脚本包括 [misc-contingency-contract-tasks.js](../../../../plugin/js/misc-contingency-contract-tasks.js)。
+- 杂项子入口 `/?plugin=misc&id=contingency_contract_tasks`，杂项内。页面在[ContingencyContractTasksPage.vue](../../../../apps/web/src/pages/ContingencyContractTasksPage.vue)。
+- 相关脚本包括 [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 任务期 | [misc-contingency-contract-tasks.js](../../../../plugin/js/misc-contingency-contract-tasks.js) · `ACTIVITY_ID` |
-| 目标 | [misc-contingency-contract-tasks.js](../../../../plugin/js/misc-contingency-contract-tasks.js) · `conditionView` |
-| 解锁 | [misc-contingency-contract-tasks.js](../../../../plugin/js/misc-contingency-contract-tasks.js) · `releaseView` |
+| 任务期 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `ACTIVITY_ID` |
+| 目标 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `conditionView` |
+| 解锁 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `releaseView` |
 
 ## 修改与排查
 

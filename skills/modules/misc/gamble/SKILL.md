@@ -9,17 +9,17 @@ life-catalog.js 的 definitions.gamble 按 hand、card、pool、effect、milesto
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=gamble`，杂项内。页面在[gamble.html](../../../../plugin/misc/gamble.html)。
-- 相关脚本包括 [v3-table-data.js](../../../../plugin/js/v3-table-data.js)、[ake-catalog.js](../../../../plugin/js/ake-catalog.js)、[life-catalog.js](../../../../plugin/js/life-catalog.js)、[gamble.js](../../../../plugin/js/gamble.js)。
+- 杂项子入口 `/?plugin=misc&id=gamble`，杂项内。页面在[GamblePage.vue](../../../../apps/web/src/pages/GamblePage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../../apps/web/src/runtime/life-catalog.js)、[gamble.js](../../../../apps/web/src/runtime/gamble.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 类别业务内容 | [life-catalog.js](../../../../plugin/js/life-catalog.js) · `renderGamble` |
-| 牌型视觉 | [gamble.js](../../../../plugin/js/gamble.js) · `handVisual` |
-| 单条内容 | [gamble.js](../../../../plugin/js/gamble.js) · `content` |
+| 类别业务内容 | [life-catalog.js](../../../../apps/web/src/runtime/life-catalog.js) · `renderGamble` |
+| 牌型视觉 | [gamble.js](../../../../apps/web/src/runtime/gamble.js) · `handVisual` |
+| 单条内容 | [gamble.js](../../../../apps/web/src/runtime/gamble.js) · `content` |
 
 ## 修改与排查
 

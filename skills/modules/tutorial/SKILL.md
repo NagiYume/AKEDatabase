@@ -9,16 +9,16 @@ WikiGroupTable / WikiCategoryTable 提供目录；WikiEntryDataTable 与 WikiTut
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=tutorial`，隐藏。页面在[tutorial.html](../../../plugin/tutorial.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-asset-index.js](../../../plugin/js/ake-asset-index.js)、[ake-catalog.js](../../../plugin/js/ake-catalog.js)、[tutorial.js](../../../plugin/js/tutorial.js)。
+- 注册入口 `/?plugin=tutorial`，隐藏。页面在[TutorialPage.vue](../../../apps/web/src/pages/TutorialPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tutorial.js](../../../apps/web/src/runtime/tutorial.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 教程条目与页面集合 | [tutorial.js](../../../plugin/js/tutorial.js) · `build` |
-| 多来源教程页合并 | [tutorial.js](../../../plugin/js/tutorial.js) · `pagesByTutorial` |
-| 关联敌人 | [tutorial.js](../../../plugin/js/tutorial.js) · `refMonsterTemplateId` |
+| 教程条目与页面集合 | [tutorial.js](../../../apps/web/src/runtime/tutorial.js) · `build` |
+| 多来源教程页合并 | [tutorial.js](../../../apps/web/src/runtime/tutorial.js) · `pagesByTutorial` |
+| 关联敌人 | [tutorial.js](../../../apps/web/src/runtime/tutorial.js) · `refMonsterTemplateId` |
 
 ## 修改与排查
 

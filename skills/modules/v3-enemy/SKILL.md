@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的敌人模块（v3_enemy）。目录以 EnemyT
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_enemy`，普通入口。页面在[v3_enemy.html](../../../plugin/v3_enemy.html)。页面调用 `AKEV3.activate('enemy')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-stats.js](../../../plugin/js/ake-stats.js)、[ake-advanced-links.js](../../../plugin/js/ake-advanced-links.js)、[v2-enemy.js](../../../plugin/js/v2-enemy.js)。
+- 注册入口 `/?plugin=v3_enemy`，普通入口。页面在[V3EnemyPage.vue](../../../apps/web/src/pages/V3EnemyPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-advanced-links.js](../../../apps/web/src/runtime/ake-advanced-links.js)、[v2-enemy.js](../../../apps/web/src/runtime/v2-enemy.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 模板和变种关联 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `enemyDetail` |
-| 构建变种行 | [v2-enemy.js](../../../plugin/js/v2-enemy.js) · `buildVariantRows` |
-| 分阶段应用修正 | [ake-stats.js](../../../plugin/js/ake-stats.js) · `analyzeAttrWithModifiers` |
+| 模板和变种关联 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `enemyDetail` |
+| 构建变种行 | [v2-enemy.js](../../../apps/web/src/runtime/v2-enemy.js) · `buildVariantRows` |
+| 分阶段应用修正 | [ake-stats.js](../../../apps/web/src/runtime/ake-stats.js) · `analyzeAttrWithModifiers` |
 
 ## 修改与排查
 

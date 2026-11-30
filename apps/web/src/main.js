@@ -1,0 +1,207 @@
+import initAkeImageFallback from './runtime/ake-image-fallback.js'
+import initAkeDataSource from './runtime/ake-data-source.js'
+import initIndexParseFallback from './runtime/index-parse-fallback.js'
+import initI18n from './runtime/i18n.js'
+import initAkeUi from './runtime/ake-ui.js'
+import initToast from './runtime/toast.js'
+import initAkeCache from './runtime/ake-cache.js'
+import initAkeDataWorker from './runtime/ake-data-worker.js'
+import initAkeDataLoader from './runtime/ake-data-loader.js'
+import initAkeAssetIndex from './runtime/ake-asset-index.js'
+import initSidebarResize from './runtime/sidebar-resize.js'
+import initModuleViewState from './runtime/module-view-state.js'
+import initV3TableData from './runtime/v3-table-data.js'
+import initIndexApp from './runtime/index-app.js'
+import { createApp } from 'vue'
+import App from './App.vue'
+
+createApp(App).mount(document.body)
+await bootstrap()
+
+async function bootstrap() {
+    let styleGateTimer = null;
+    const releaseStyleGate = () => {
+        document.documentElement.classList.remove('ake-styles-pending');
+        if (styleGateTimer) {
+            clearTimeout(styleGateTimer);
+            styleGateTimer = null;
+        }
+    };
+    styleGateTimer = setTimeout(releaseStyleGate, 3000);
+
+    let shellRevealPromise = null;
+    let shellRevealTimer = null;
+    let shellObserver = null;
+    const revealNavigationShell = (options = {}) => {
+        if (shellRevealPromise) return shellRevealPromise;
+        if (shellRevealTimer) {
+            clearTimeout(shellRevealTimer);
+            shellRevealTimer = null;
+        }
+        shellObserver?.disconnect();
+        const parts = Array.from(document.querySelectorAll('[data-ake-shell-part]'));
+        shellRevealPromise = (async () => {
+            if (options.waitForImages !== false) {
+                const images = parts.flatMap(part => Array.from(part.querySelectorAll('img')));
+                const pendingImages = images.filter(image => !image.complete).map(image => new Promise(resolve => {
+                    image.addEventListener('load', resolve, { once: true });
+                    image.addEventListener('error', resolve, { once: true });
+                }));
+                if (pendingImages.length) {
+                    await Promise.race([
+                        Promise.all(pendingImages),
+                        new Promise(resolve => setTimeout(resolve, 450))
+                    ]);
+                }
+            }
+            parts.forEach(part => {
+                part.hidden = false;
+                part.classList.add('ake-shell-enter');
+                const finishEntry = () => part.classList.remove('ake-shell-enter');
+                part.addEventListener('animationend', finishEntry, { once: true });
+                setTimeout(finishEntry, 240);
+            });
+        })();
+        return shellRevealPromise;
+    };
+    window.__akeRevealNavigationShell = revealNavigationShell;
+
+    const moduleList = document.getElementById('moduleListContainer');
+    const navigationIsReady = () => Boolean(moduleList?.querySelector(
+        '.module-item, .ake-ui-state[data-state="empty"], .ake-ui-state[data-state="error"]'
+    ));
+    shellObserver = new MutationObserver(() => {
+        if (navigationIsReady()) void revealNavigationShell();
+    });
+    if (moduleList) shellObserver.observe(moduleList, { childList: true, subtree: true });
+    if (navigationIsReady()) void revealNavigationShell();
+    shellRevealTimer = setTimeout(() => void revealNavigationShell({ waitForImages: false }), 5000);
+
+    const requestedRefresh = new URLSearchParams(location.search).get('t');
+    window.__akeBootstrapVersionPromise = (async () => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        try {
+            const url = new URL('/version.json', location.href);
+            if (requestedRefresh) url.searchParams.set('t', requestedRefresh);
+            const response = await fetch(url.href, {
+                cache: requestedRefresh ? 'no-store' : 'default',
+                signal: controller.signal
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return await response.json();
+        } catch (error) {
+            console.warn('无法读取 version.json，将使用无版本启动资源。', error);
+            return null;
+        } finally {
+            clearTimeout(timeout);
+        }
+    })();
+    const version = await window.__akeBootstrapVersionPromise;
+    window.__akeBootstrapVersion = version;
+    const isPreRelease = String(version?.appversion || '').toLowerCase().includes('pre');
+    document.documentElement.classList.toggle('ake-pre-release', isPreRelease);
+    const brandBadge = document.querySelector('#brandHome .brand-badge');
+    if (brandBadge && isPreRelease) brandBadge.textContent = 'beta';
+    if (isPreRelease) {
+        const svgNamespace = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNamespace, 'svg');
+        svg.setAttribute('xmlns', svgNamespace);
+        svg.setAttribute('width', '340');
+        svg.setAttribute('height', '180');
+        svg.setAttribute('viewBox', '0 0 340 180');
+
+        const group = document.createElementNS(svgNamespace, 'g');
+        group.setAttribute('transform', 'rotate(-24 170 90)');
+        const addWatermarkLine = (content, y, fontSize, fontWeight) => {
+            const text = document.createElementNS(svgNamespace, 'text');
+            text.textContent = content;
+            text.setAttribute('x', '170');
+            text.setAttribute('y', String(y));
+            text.setAttribute('fill', '#969696');
+            text.setAttribute('fill-opacity', '0.1');
+            text.setAttribute('font-family', 'Segoe UI, Microsoft YaHei, sans-serif');
+            text.setAttribute('font-size', String(fontSize));
+            text.setAttribute('font-weight', String(fontWeight));
+            text.setAttribute('text-anchor', 'middle');
+            if (content.length > 30) {
+                text.setAttribute('textLength', '280');
+                text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+            }
+            group.appendChild(text);
+        };
+        addWatermarkLine(location.hostname || 'localhost', 82, 16, 600);
+        addWatermarkLine('测试版本，仅供参考', 108, 14, 500);
+        svg.appendChild(group);
+
+        const watermark = document.createElement('div');
+        watermark.className = 'pre-release-watermark';
+        watermark.setAttribute('aria-hidden', 'true');
+        const svgSource = new XMLSerializer().serializeToString(svg);
+        watermark.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svgSource)}")`;
+        document.body.appendChild(watermark);
+    }
+    const refreshTimestamp = version?.debugmode === true ? String(Date.now()) : requestedRefresh;
+    window.__akeForceRefreshTimestamp = refreshTimestamp || '';
+    const resourceKey = src => new URL(src, location.href).pathname.replace(/^\/+/, '');
+    const currentResourceVersion = src => {
+        const key = resourceKey(src);
+        return version?.cssversion?.[key] || version?.jsversion?.[key] || version?.appversion || '';
+    };
+    const resourceUrl = src => {
+        const url = new URL(src, location.href);
+        const resourceVersion = currentResourceVersion(src);
+        if (resourceVersion) url.searchParams.set('v', resourceVersion);
+        if (refreshTimestamp) url.searchParams.set('t', refreshTimestamp);
+        return url.href;
+    };
+    const baseLink = document.getElementById('base-style');
+    if (baseLink) {
+        baseLink.addEventListener('load', releaseStyleGate, { once: true });
+        baseLink.addEventListener('error', releaseStyleGate, { once: true });
+        baseLink.href = resourceUrl('/theme/light.css');
+    } else {
+        releaseStyleGate();
+    }
+    const themeLink = document.getElementById('theme-style');
+    if (themeLink) themeLink.removeAttribute('href');
+    const guideImageLink = document.getElementById('guide-image-generator-style');
+    if (guideImageLink) guideImageLink.href = resourceUrl('/theme/guide-image-generator.css');
+    const assetLink = document.getElementById('asset-style');
+    if (assetLink) assetLink.href = resourceUrl('/theme/asset.css');
+    const modelViewerStyleLink = document.getElementById('model-viewer-style');
+    if (modelViewerStyleLink) modelViewerStyleLink.href = resourceUrl('/theme/model-viewer.css');
+    try {
+        initAkeImageFallback();
+        initAkeDataSource();
+        initIndexParseFallback();
+        initI18n();
+        initAkeUi();
+        initToast();
+        initAkeCache();
+        initAkeDataWorker();
+        initAkeDataLoader();
+        initAkeAssetIndex();
+        initSidebarResize();
+        initModuleViewState();
+        initV3TableData();
+        initIndexApp();
+
+    } catch (error) {
+        releaseStyleGate();
+        void revealNavigationShell({ waitForImages: false });
+        const content = document.getElementById('contentArea');
+        if (content) {
+            const state = document.createElement('div');
+            state.className = 'ake-ui-state';
+            state.dataset.state = 'error';
+            state.dataset.layout = 'page';
+            state.setAttribute('role', 'alert');
+            const message = document.createElement('p');
+            message.className = 'ake-ui-state__message';
+            message.textContent = window.akeI18n?.t('errors.startup', { message: error.message }, `Startup failed: ${error.message}`) || error.message;
+            state.appendChild(message);
+            content.replaceChildren(state);
+        }
+    }
+}

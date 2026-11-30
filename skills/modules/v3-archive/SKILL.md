@@ -9,16 +9,16 @@ buildIndexes 汇合 Prts 系列表、RichContentTable、RadioTable、地图与�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_archive`，普通入口。页面在[v3_archive.html](../../../plugin/v3_archive.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-voice-player.js](../../../plugin/js/ake-voice-player.js)、[v3-archive.js](../../../plugin/js/v3-archive.js)。
+- 注册入口 `/?plugin=v3_archive`，普通入口。页面在[V3ArchivePage.vue](../../../apps/web/src/pages/V3ArchivePage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-voice-player.js](../../../apps/web/src/runtime/ake-voice-player.js)、[v3-archive.js](../../../apps/web/src/runtime/v3-archive.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 来源聚合 | [v3-archive.js](../../../plugin/js/v3-archive.js) · `buildIndexes` |
-| 关卡阅读引用 | [v3-archive.js](../../../plugin/js/v3-archive.js) · `indexedReadingReferences` |
-| 情报采集 | [v3-archive.js](../../../plugin/js/v3-archive.js) · `renderInvestigation` |
+| 来源聚合 | [v3-archive.js](../../../apps/web/src/runtime/v3-archive.js) · `buildIndexes` |
+| 关卡阅读引用 | [v3-archive.js](../../../apps/web/src/runtime/v3-archive.js) · `indexedReadingReferences` |
+| 情报采集 | [v3-archive.js](../../../apps/web/src/runtime/v3-archive.js) · `renderInvestigation` |
 
 ## 修改与排查
 

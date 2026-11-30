@@ -9,17 +9,17 @@ description: 维护 AKEDatabase 的图片水印解析器模块（watermark_decod
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=watermark_decoder`，需要访问权限。页面在[watermark_decoder.html](../../../../plugin/misc/watermark_decoder.html)。
-- 相关脚本包括 [ake-watermark.js](../../../../plugin/js/ake-watermark.js)、[misc-watermark-decoder.js](../../../../plugin/js/misc-watermark-decoder.js)。
+- 杂项子入口 `/?plugin=misc&id=watermark_decoder`，需要访问权限。页面在[WatermarkDecoderPage.vue](../../../../apps/web/src/pages/WatermarkDecoderPage.vue)。
+- 相关脚本包括 [ake-watermark.js](../../../../apps/web/src/runtime/ake-watermark.js)、[misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 图片输入 | [misc-watermark-decoder.js](../../../../plugin/js/misc-watermark-decoder.js) · `selectFile` |
-| 解析 | [misc-watermark-decoder.js](../../../../plugin/js/misc-watermark-decoder.js) · `decodeSelectedFile` |
-| 结果 | [misc-watermark-decoder.js](../../../../plugin/js/misc-watermark-decoder.js) · `renderMetadata` |
+| 图片输入 | [misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js) · `selectFile` |
+| 解析 | [misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js) · `decodeSelectedFile` |
+| 结果 | [misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js) · `renderMetadata` |
 
 ## 修改与排查
 

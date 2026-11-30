@@ -9,20 +9,20 @@ description: 维护 AKEDatabase 的杂项模块（misc）。父模块从 plugin/
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=misc`，普通入口。页面在[misc.html](../../../plugin/misc.html)。
-- 相关脚本包括 [misc.js](../../../plugin/js/misc.js)。
+- 注册入口 `/?plugin=misc`，普通入口。页面在[MiscPage.vue](../../../apps/web/src/pages/MiscPage.vue)。
+- 相关脚本包括 [misc.js](../../../apps/web/src/runtime/misc.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 解析子条目 | [misc.js](../../../plugin/js/misc.js) · `parseRoute` |
-| 加载与切换 | [misc.js](../../../plugin/js/misc.js) · `loadSubmodule` |
-| 生成子路由 | [misc.js](../../../plugin/js/misc.js) · `buildRoute` |
+| 解析子条目 | [misc.js](../../../apps/web/src/runtime/misc.js) · `parseRoute` |
+| 加载与切换 | [misc.js](../../../apps/web/src/runtime/misc.js) · `loadSubmodule` |
+| 生成子路由 | [misc.js](../../../apps/web/src/runtime/misc.js) · `buildRoute` |
 
 ## 修改与排查
 
-新增或改名从 normalizeManifest、parseRoute、buildRoute 与 loadSubmodule 查；子控制器通过 AKEMisc.register 注册，事件和计时器优先使用 context 提供的清理接口。
+新增或改名从 normalizeManifest、parseRoute、buildRoute 与 loadSubmodule 查；子页面通过 Vue 单文件组件导出 createController(context)，事件和计时器优先使用 context 提供的清理接口。
 
 父模块有请求取消与 loadGeneration 检查；快速切换时旧任务应释放。子页 HTML 使用 pluginversion.misc，脚本按对应路径的 jsversion 加载。
 

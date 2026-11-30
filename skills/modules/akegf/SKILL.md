@@ -5,11 +5,11 @@ description: 维护终末地抽卡交换格式说明与下载模块。
 
 # AKEGF
 
-公开路由 `/?plugin=akegf&id=<page>` 的 page 与 Markdown 文件基名一致，可取 home、standard、validator、partners。省略 id 时选择 home。目录通过公共路由同步地址，缓存视图使用 data-ake-current-page 保留当前页。[模块片段](../../../plugin/akegf.html) 和 [模块脚本](../../../plugin/js/akegf.js) 维护桌面侧栏、移动目录、下载和校验操作。
+公开路由 `/?plugin=akegf&id=<page>` 的 page 与 Markdown 文件基名一致，可取 home、standard、validator、partners。省略 id 时选择 home。目录通过公共路由同步地址，缓存视图使用 data-ake-current-page 保留当前页。[模块片段](../../../apps/web/src/pages/AkegfPage.vue) 和 [模块脚本](../../../apps/web/src/runtime/akegf.js) 维护桌面侧栏、移动目录、下载和校验操作。
 
-首页、标准化文档、格式校验工具、合作项目按站点 14 种语言维护。模块通过 akeI18n.getLanguageInfo().directory 选择 public/<语言>/akegf，例如[简中](../../../public/CH/akegf)、[英文](../../../public/EN/akegf)、[日文](../../../public/JP/akegf)。每个目录包含 home.md、standard.md、validator.md、partners.md。按钮和反馈文案使用 modules.akegf 翻译键。正文使用研究模块共用的 [Markdown 解析器](../../../plugin/js/article-markdown.js)，通过 marked.js 解析文章，highlight.js 负责围栏代码块。校验表单的用户 JSON 始终作为文本处理。
+首页、标准化文档、格式校验工具、合作项目按站点 14 种语言维护。模块通过 akeI18n.getLanguageInfo().directory 选择 public/<语言>/akegf，例如[简中](../../../apps/web/public/public/CH/akegf)、[英文](../../../apps/web/public/public/EN/akegf)、[日文](../../../apps/web/public/public/JP/akegf)。每个目录包含 home.md、standard.md、validator.md、partners.md。按钮和反馈文案使用 modules.akegf 翻译键。正文使用研究模块共用的 [Markdown 解析器](../../../apps/web/public/plugin/js/article-markdown.js)，通过 marked.js 解析文章，highlight.js 负责围栏代码块。校验表单的用户 JSON 始终作为文本处理。
 
-[下载目录](../../../plugin/data/akegf) 提供 v1.1 和 v1.2 的独立 JSON Schema。站内随包提供 Ajv 2020，按档案声明版本检查结构，再按缺省国服规则核对角色分组及组内流水唯一性。兼容规则同一主版本内适用，x.1 导入方读取 x.1 与 x.2，x.2 导入方只接受通过验签的 x.2。新增主版本时同步两份 Schema、页内导入版本选项和版本清单。更新标准时同步独立 AKEGF-SchemaVerify 的格式校验规则、示例和各语言文档（含首页 Schema 代码块）。正文和下载资源使用 AKEGF 模块版本作为缓存参数。
+[下载目录](../../../apps/web/public/plugin/data/akegf) 提供 v1.1 和 v1.2 的独立 JSON Schema。站内随包提供 Ajv 2020，按档案声明版本检查结构，再按缺省国服规则核对角色分组及组内流水唯一性。兼容规则同一主版本内适用，x.1 导入方读取 x.1 与 x.2，x.2 导入方只接受通过验签的 x.2。新增主版本时同步两份 Schema、页内导入版本选项和版本清单。更新标准时同步独立 AKEGF-SchemaVerify 的格式校验规则、示例和各语言文档（含首页 Schema 代码块）。正文和下载资源使用 AKEGF 模块版本作为缓存参数。
 
 流水始终需要 kind，只有 draw 额外要求 pool_id、item_name、rarity 和 gacha_ts。赠礼及 unknown 等其他事件保留已有值并省略缺项。示例赠送武器刻意缺少 rarity，用于核对导入导出是否保留缺失状态。
 

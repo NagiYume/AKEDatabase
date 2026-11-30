@@ -12,7 +12,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 ## 确定模块边界
 
 - 从当前任务确定展示对象、用户操作、条目粒度和明确排除的内容。数据表的存在不代表应把它单独做成模块；与现有页面属于同一对象时，先判断是否适合新增详情区或子视图。
-- 查阅当前分支、工作区改动、`plugin/manifest.json`、`version.json`，选择唯一且稳定的模块 ID。导航 ID、HTML 根节点、控制器、版本与搜索条目应使用一致标识。
+- 查阅当前分支、工作区改动、`apps/web/public/plugin/manifest.json`、`version.json`，选择唯一且稳定的模块 ID。导航 ID、HTML 根节点、控制器、版本与搜索条目应使用一致标识。
 - 结合用户要求和邻近模块确定导航位置、标题、图标与可见性。没有明确要求时沿用最相近新模块的约定并在交付说明，不把隐藏或公开作为所有新模块的固定默认。
 - 确定条目 ID 的业务含义。单一实体通常沿用源 ID；混合对象可使用 `kind:id`，但必须记录解析方式并让页面、搜索与跨模块链接一致。不要用数组下标、排序位置或本地化名称作为稳定 ID。
 
@@ -27,26 +27,26 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 
 ## 选择现有接入方式
 
-先阅读最相近模块的 HTML、实际加载脚本及公共实现，再决定是否新增脚本。下面是定位入口，不是需要整份复制的模板。
+先阅读最相近的 Vue 页面组件、实际导入的脚本及公共实现，再决定是否新增脚本。下面是定位入口，不是需要整份复制的模板。
 
 | 场景 | 优先参考 | 判断要点 |
 | --- | --- | --- |
-| 数据目录、搜索列表与详情 | `plugin/spaceship.html`、`plugin/js/ake-catalog.js` | 使用共享 `AKECatalog.mount`，由业务脚本提供数据转换与详情 |
-| 已有对象的独立数据范围 | `plugin/monument.html`、`plugin/js/v3-table-data.js`、`plugin/js/v2-dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
-| 特殊交互子视图 | `plugin/js/spaceship-skills.js` 及其调用处 | 通过详情挂载与清理接口接入，独立管理交互状态 |
+| 数据目录、搜索列表与详情 | `apps/web/src/pages/SpaceshipPage.vue`、`apps/web/src/runtime/ake-catalog.js` | 使用共享 `AKECatalog.mount`，由业务脚本提供数据转换与详情 |
+| 已有对象的独立数据范围 | `apps/web/src/pages/MonumentPage.vue`、`apps/web/src/runtime/v3-table-data.js`、`apps/web/src/runtime/v2-dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
+| 特殊交互子视图 | `apps/web/src/runtime/spaceship-skills.js` 及其调用处 | 通过详情挂载与清理接口接入，独立管理交互状态 |
 
 这些文件包含各自的业务特例。例如帝江号的固定舱室范围、颜色与图标规则不应自动成为新模块的要求；旧页面中遗留的专属布局也不优先于公共组件。
 
 采用 `AKECatalog` 时，阅读当前 `mount` 实现，确认 `tables`、`primary`、`build`、详情渲染及可选 `mountDetail` 的实际语义与回调签名。不要仅凭字段名推断必需表行为或复制过时调用。
 
-HTML 应是由路由加载的页面片段，按依赖顺序加载公共数据脚本、共享组件和业务脚本。目录布局复用 `ake-ui-directory`；遵循组件使用的 `data-catalog-*` 标记。保留移动列表的打开、关闭与遮罩结构，避免只实现桌面侧栏。
+页面使用 Vue 单文件组件，由清单的 page 字段按需导入。共享逻辑以 ES 模块导入。目录布局复用 `ake-ui-directory`；遵循组件使用的 `data-catalog-*` 标记。保留移动列表的打开、关闭与遮罩结构，避免只实现桌面侧栏。
 
 ## 界面与生命周期
 
 实现界面前读取 [页面风格统一](../akedatabase-ui-style/SKILL.md)，按页面用途选择目录、详情或工具结构，并查阅对应组件来源。
 
 - 复用 `AKEUI`、已有 `ake-ui-*`、文本解析、物品卡片和链接组件。适配新功能可编写与整体风格一致的 CSS，遵循项目开发规范中的三主题规则。
-- 界面文案放入 `public/CH/i18n.json` 和 `public/EN/i18n.json` 的合适命名空间，优先复用已有公共键。游戏名称和描述仍读文本表，不复制到界面语言文件。
+- 界面文案放入 `apps/web/public/public/CH/i18n.json` 和 `apps/web/public/public/EN/i18n.json` 的合适命名空间，优先复用已有公共键。游戏名称和描述仍读文本表，不复制到界面语言文件。
 - 图标从源字段和已知资产路径取得，沿用现有资源地址处理。缺图和空名称提供可读回退；不能只按猜测的文件名生成大量失效链接。
 - 明确加载中、合法空列表、无匹配结果、缺失条目和加载失败的显示。筛选应改变实际数据集合，排序使用语义一致的原始值，不比较格式化文本。
 - 使用稳定条目 ID 恢复选择与处理深链。无匹配深链应走现有未找到流程，不悄悄选中第一项造成“跳转成功”的错觉。
@@ -60,12 +60,12 @@ HTML 应是由路由加载的页面片段，按依赖顺序加载公共数据脚
 
 | 接点 | 要完成的内容 |
 | --- | --- |
-| `plugin/<module>.html` | 页面片段、根标识、依赖顺序与移动端结构 |
-| `plugin/js/` | 新业务转换或复用适配器；必要的挂载、选择和释放能力 |
-| `plugin/manifest.json` | 唯一 `id`、标题键、`contentFile`、位置及适用的图标/可见性字段 |
-| `public/CH/i18n.json`、`public/EN/i18n.json` | 导航及模块界面文案，保留占位符语义 |
-| `plugin/js/search-index.js` | 实际用到的主表、关联表和代码来源，包含动态依赖 |
-| `plugin/js/search-data.js` | 根据命中字段、记录键和真实关联生成模块与条目 ID |
+| `apps/web/src/pages/<Name>Page.vue` | 页面片段、根标识、依赖顺序与移动端结构 |
+| `apps/web/src/runtime/` | 新业务转换或复用适配器；必要的挂载、选择和释放能力 |
+| `apps/web/public/plugin/manifest.json` | 唯一 `id`、标题键、`page`、位置及适用的图标/可见性字段 |
+| `apps/web/public/public/CH/i18n.json`、`apps/web/public/public/EN/i18n.json` | 导航及模块界面文案，保留占位符语义 |
+| `apps/web/src/runtime/search-index.js` | 实际用到的主表、关联表和代码来源，包含动态依赖 |
+| `apps/web/src/runtime/search-data.js` | 根据命中字段、记录键和真实关联生成模块与条目 ID |
 | `version.json` | 按项目规范更新实际受影响的模块、脚本及资源版本 |
 | 模块 skill、索引与项目记忆 | 同轮创建本模块独立 skill，登记索引并写入记忆；路径、内容和后续维护要求见[开发规则的「接续项目工作」](../akedatabase-development/SKILL.md#接续项目工作) |
 

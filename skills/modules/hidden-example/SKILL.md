@@ -9,14 +9,14 @@ description: 维护 AKEDatabase 的隐藏模块示例模块（hidden-example）�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=hidden-example`，隐藏。页面在[hidden.html](../../../plugin/hidden.html)。
+- 注册入口 `/?plugin=hidden-example`，隐藏。页面在[HiddenExamplePage.vue](../../../apps/web/src/pages/HiddenExamplePage.vue)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 占位文案 | [hidden.html](../../../plugin/hidden.html) · `data-i18n` |
-| 导航登记 | [manifest.json](../../../plugin/manifest.json) · `hidden-example` |
+| 占位文案 | [HiddenExamplePage.vue](../../../apps/web/src/pages/HiddenExamplePage.vue) · `data-i18n` |
+| 导航登记 | [manifest.json](../../../apps/web/public/plugin/manifest.json) · `hidden-example` |
 
 ## 修改与排查
 

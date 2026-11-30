@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的资产模块（asset）。资产页使用统�
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=asset`，普通入口。页面在[asset.html](../../../plugin/asset.html)。
-- 相关脚本包括 [ake-asset-index.js](../../../plugin/js/ake-asset-index.js)、[asset.js](../../../plugin/js/asset.js)。
+- 注册入口 `/?plugin=asset`，普通入口。页面在[AssetPage.vue](../../../apps/web/src/pages/AssetPage.vue)。
+- 相关脚本包括 [ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)、[asset.js](../../../apps/web/src/runtime/asset.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 版本维度 | [asset.js](../../../plugin/js/asset.js) · `parseAssetVersion` |
-| 文件记录与标记 | [asset.js](../../../plugin/js/asset.js) · `makeFile` |
-| 停止旧列表 | [asset.js](../../../plugin/js/asset.js) · `stopProgressiveRender` |
+| 版本维度 | [asset.js](../../../apps/web/src/runtime/asset.js) · `parseAssetVersion` |
+| 文件记录与标记 | [asset.js](../../../apps/web/src/runtime/asset.js) · `makeFile` |
+| 停止旧列表 | [asset.js](../../../apps/web/src/runtime/asset.js) · `stopProgressiveRender` |
 
 ## 修改与排查
 

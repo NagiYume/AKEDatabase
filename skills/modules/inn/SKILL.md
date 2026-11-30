@@ -9,16 +9,16 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=inn`，普通入口。页面在[inn.html](../../../plugin/inn.html)。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[ake-catalog.js](../../../plugin/js/ake-catalog.js)、[life-catalog.js](../../../plugin/js/life-catalog.js)、[inn.js](../../../plugin/js/inn.js)。
+- 注册入口 `/?plugin=inn`，普通入口。页面在[InnPage.vue](../../../apps/web/src/pages/InnPage.vue)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[inn.js](../../../apps/web/src/runtime/inn.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 经营和农牧目录 | [life-catalog.js](../../../plugin/js/life-catalog.js) · `definitions.inn` |
-| 制作原料与解锁 | [inn.js](../../../plugin/js/inn.js) · `recipe` |
-| 分类卡片挂载 | [inn.js](../../../plugin/js/inn.js) · `mountDetail` |
+| 经营和农牧目录 | [life-catalog.js](../../../apps/web/src/runtime/life-catalog.js) · `definitions.inn` |
+| 制作原料与解锁 | [inn.js](../../../apps/web/src/runtime/inn.js) · `recipe` |
+| 分类卡片挂载 | [inn.js](../../../apps/web/src/runtime/inn.js) · `mountDetail` |
 
 ## 修改与排查
 

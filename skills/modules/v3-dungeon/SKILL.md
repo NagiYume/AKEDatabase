@@ -9,16 +9,16 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_dungeon`，普通入口。页面在[v3_dungeon.html](../../../plugin/v3_dungeon.html)。页面调用 `AKEV3.activate('dungeon')`，先由适配器生成数据，再交给控制器。
-- 相关脚本包括 [v3-table-data.js](../../../plugin/js/v3-table-data.js)、[module-overview.js](../../../plugin/js/module-overview.js)、[ake-stats.js](../../../plugin/js/ake-stats.js)、[ake-combat-data.js](../../../plugin/js/ake-combat-data.js)、[ake-enemy-renderer.js](../../../plugin/js/ake-enemy-renderer.js)、[v2-dungeon.js](../../../plugin/js/v2-dungeon.js)。
+- 注册入口 `/?plugin=v3_dungeon`，普通入口。页面在[V3DungeonPage.vue](../../../apps/web/src/pages/V3DungeonPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 系列范围 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `dungeonManifest` |
-| 系列内关卡与资源 | [v3-table-data.js](../../../plugin/js/v3-table-data.js) · `dungeonDetail` |
-| 关卡详情 | [v2-dungeon.js](../../../plugin/js/v2-dungeon.js) · `renderDungeonCard` |
+| 系列范围 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `dungeonManifest` |
+| 系列内关卡与资源 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `dungeonDetail` |
+| 关卡详情 | [v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js) · `renderDungeonCard` |
 
 ## 修改与排查
 
@@ -28,6 +28,6 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 renderDungeonCard 与影拓丰碑共用。危机合约在自己的控制器按 gameId 筛关，不要在共享 dungeonDetail 裁掉同系列其他关卡。
 
-站位图读取刷怪配置中各波次的 `action.position.x/z`。`renderSpawnMap` 调用 [AKECombatData.spawnMapProjection](../../../plugin/js/ake-combat-data.js)，按全部波次的最大坐标绝对值确定两轴共同范围。网格间距、敌人标记共用同一比例，原点在中心，正 Z 朝上。
+站位图读取刷怪配置中各波次的 `action.position.x/z`。`renderSpawnMap` 调用 [AKECombatData.spawnMapProjection](../../../apps/web/src/runtime/ake-combat-data.js)，按全部波次的最大坐标绝对值确定两轴共同范围。网格间距、敌人标记共用同一比例，原点在中心，正 Z 朝上。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)
