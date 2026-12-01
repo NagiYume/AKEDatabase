@@ -7,6 +7,7 @@
 | 终末地寻访记录分析 | v1.2 | 支持 | 支持 |
 | otae bot | v1.2 | 支持 | 支持 |
 | 终末地·抽卡记录评分 | v1.1 | 支持 | 支持 |
+| 终末地抽卡分析器 | v1.1 / v1.2 | v1.1 临时预览，v1.2 验签导入 | v1.1 导出，v1.2 签名导出 |
 
 ## AKEData
 
@@ -43,3 +44,11 @@
 项目地址：[shixincro.top](https://shixincro.top/)
 
 项目作者：[小鳄鱼释心](https://github.com/shixincro/)
+
+## 终末地抽卡分析器
+
+提供抽卡记录云同步、卡池统计和数据迁移。v1.1 档案可在当前会话预览并导出。v1.2 档案通过验签后可保存为私人档案，支持下载原档或由本站重新签名。能与官方导入记录核对一致的站内流水也可签名导出为 v1.2。
+
+项目地址：[ef-gacha.mogujun.icu](https://ef-gacha.mogujun.icu/)
+
+项目作者：[MoguJunn](https://github.com/MoguJunn)
