@@ -113,7 +113,10 @@ export default function initialize() {
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
             if (!visible.has(module) || id === undefined || id === null || id === '') return;
-            if (module === 'gamble') { module = 'misc'; id = `gamble/${encodeURIComponent(id)}`; }
+            if (module === 'gamble' || module === 'businesscard') {
+                id = module + '/' + encodeURIComponent(id);
+                module = 'misc';
+            }
             // Keep in sync with the explicit page scope in spaceship.js.
             if (module === 'spaceship' && !['room:0', 'room:1', 'room:2', 'room:5', 'credit', 'logistics'].includes(String(id))) return;
             const target = { module, id: String(id), title: plain(label) };
@@ -478,9 +481,11 @@ export default function initialize() {
                 const version = window.__akeBootstrapVersion?.appversion || '';
                 const response = await (window.akeFetch || fetch)(`/plugin/misc/manifest.json?v=${encodeURIComponent(version)}`, { signal });
                 if (!response.ok) throw new Error(`Misc manifest: HTTP ${response.status}`);
-                const child = (await response.json()).find(module => module.id === 'gamble');
-                if (child && !child.disabled && (!child.hidden || window.akeData.getConfig().showHidden === true)
-                    && window.akeData.isTokenUnlocked(child.token)) visible.add('gamble');
+                for (const child of await response.json()) {
+                    if (!['gamble', 'businesscard'].includes(child.id)) continue;
+                    if (!child.disabled && (!child.hidden || window.akeData.getConfig().showHidden === true)
+                        && window.akeData.isTokenUnlocked(child.token)) visible.add(child.id);
+                }
             } catch (error) {
                 abortCheck(signal);
                 diagnostics.issues.push({ kind: 'misc-manifest-unavailable', message: error.message });

@@ -30,7 +30,7 @@ export default defineConfig({
       name: 'ake-version',
       configureServer(server) {
         // Serve the local data snapshot in development without copying it into dist.
-        for (const directory of ['TableCfg', 'Json', 'images', 'cc_data']) {
+        for (const directory of ['TableCfg', 'Json', 'images', 'cc_data', 'Prefab']) {
           server.middlewares.use('/public/' + directory, sirv(resolve('public', directory), { dev: true }))
         }
         server.middlewares.use('/version.json', (_req, res) => {

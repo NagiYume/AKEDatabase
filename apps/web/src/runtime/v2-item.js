@@ -291,6 +291,17 @@ export function createItemDetailRenderer(itemTypeMap) {
             html += renderCraftRecipes(data);
             html += renderObtainWays(data);
             html += renderExtraTables(data);
+            const cardTopics = data.businessCardTopicIds || [];
+            if (cardTopics.length) {
+                const label = t('viewBusinessCardPreview');
+                const links = cardTopics.map(topicId => window.AKEUI.entryLinkHtml({
+                    plugin: 'misc',
+                    id: 'businesscard/' + encodeURIComponent(topicId),
+                    label,
+                    className: 'ake-ui-button'
+                }));
+                html += '<div>' + links.join(' ') + '</div>';
+            }
             html += '</div>';
             return html;
         }

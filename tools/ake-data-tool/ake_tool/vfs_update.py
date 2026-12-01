@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path, PurePosixPath
 from threading import Event, RLock
@@ -22,6 +23,32 @@ from .file_copy import assert_no_linked_files, is_linked_file
 from .file_facts import file_digest, remember_digest
 from .models import DownloadEntry, ProgressEvent, null_progress
 from .parallel_files import map_files
+
+
+@contextmanager
+def lock_work_vfs(root):
+    lock_path = root / '.vfs-update.lock'
+    with lock_path.open('a+b') as lock:
+        # OS-owned lock is released on crashes, unlike an existence-only lockfile.
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            lock.write(b'0')
+            lock.flush()
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
 
 
 def identity(latest):
@@ -325,31 +352,12 @@ class VfsUpdater:
     def prepare(self, latest, entries, entry_parts, blocks, game_roots=()):
         """Commit versions independently; never remove bases before staging succeeds."""
         self.root.mkdir(parents=True, exist_ok=True)
-        lock_path = self.root / '.vfs-update.lock'
-        with lock_path.open('a+b') as lock:
-            # OS-owned lock is released on crashes, unlike an existence-only lockfile.
-            if os.name == 'nt':
-                import msvcrt
-                lock.seek(0)
-                lock.write(b'0')
-                lock.flush()
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            try:
-                # Reload after taking the lock; plans can outlive another update.
-                fresh = VfsUpdater(self.root, self.client, self.downloader, self.token, self.progress,
-                                   self.legacy_records)
-                self.records = fresh.records
-                return self._prepare(latest, entries, entry_parts, blocks, game_roots)
-            finally:
-                if os.name == 'nt':
-                    lock.seek(0)
-                    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
-                else:
-                    fcntl.flock(lock, fcntl.LOCK_UN)
+        with lock_work_vfs(self.root):
+            # Reload after taking the lock; plans can outlive another update.
+            fresh = VfsUpdater(self.root, self.client, self.downloader, self.token, self.progress,
+                               self.legacy_records)
+            self.records = fresh.records
+            return self._prepare(latest, entries, entry_parts, blocks, game_roots)
 
     def _prepare(self, latest, entries, entry_parts, blocks, game_roots):
         assert_no_linked_files(self.vfs, '工作 VFS')

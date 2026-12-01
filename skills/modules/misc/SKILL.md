@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的杂项模块（misc）。父模块从 plugin/
 
 # 杂项
 
-父模块从 plugin/misc/manifest.json 注册并过滤子页面。路由由子模块 ID 与可选条目组成，例如 `recipe_flow_viewer/<条目>`，父路由固定为 misc。
+父模块从 plugin/misc/manifest.json 注册并过滤子页面。路由由子模块 ID 与可选条目组成，例如 `recipe_flow_viewer/<条目>`，父路由固定为 misc。首项为模型预览，第二项为名片预览。名片预览接受主题 ID 子路由。
 
 ## 从哪里开始
 

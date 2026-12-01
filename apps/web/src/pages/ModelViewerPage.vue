@@ -1,23 +1,18 @@
 <script>
 import { loadLibrary } from '../libraries.js'
+import initAkeModelViewer from '../runtime/ake-model-viewer.js'
+
+export function createController(context) {
+  return initAkeModelViewer(context.root)
+}
 
 export async function prepare() {
   await loadLibrary("/plugin/js/ake-renderer.js")
 }
 </script>
 
-<script setup>
-import { onMounted, onBeforeUnmount } from 'vue'
-
-import initAkeModelViewer from '../runtime/ake-model-viewer.js'
-
-let dispose
-onMounted(() => { dispose = initAkeModelViewer() })
-onBeforeUnmount(() => dispose?.())
-</script>
-
 <template>
-<div class="ake-ui-page model-viewer" id="modelViewerModule" data-ake-module="model-viewer">
+<div class="ake-ui-page model-viewer" id="modelViewerModule" data-ake-module="model-viewer" data-misc-module="model-viewer">
     <header class="ake-ui-section model-viewer__header">
         <div class="model-viewer__controls">
             <div class="model-viewer__fields">

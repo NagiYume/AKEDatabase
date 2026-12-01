@@ -2,13 +2,15 @@
 
 AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。可以按名称查找干员、武器、物品和敌人，也可以查看副本的刷怪配置、追踪材料配方，或阅读机制研究。游戏数据由独立数据域提供，随游戏更新。
 
-**1.4.0 在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
+**在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.4.0 更新
+## 1.4.1 更新
 
-本次发布将启用的 35 个站内主页面和 14 个杂项子页面迁移到 Vue 3。页面组件按需加载，沿用原有导航、桌面与移动端布局，以及亮色、暗色和护眼主题。原有链接中的 `plugin` 和 `id` 参数可以继续使用。[物品目录](https://www.akedata.wiki/?plugin=v3_item) · [配方流程查看器](https://www.akedata.wiki/?plugin=misc&id=recipe_flow_viewer)
+- 「杂项」第一项为「模型预览」，第二项为「名片预览」。打开物品模块中的名片主题详情，在底部点击「查看预览」即可打开对应主题。
+- 名片预览按游戏 Prefab 渲染主题，可切换展开与简略模式、并排对照或放大查看。头像、头像框、干员、奖章和名片文字可编辑，草稿保存在当前浏览器。
+- 资产页根据资产索引生成目录和搜索结果，支持查看 Prefab 的文件版本。AKE Data Tool 支持按容器正则解析 Prefab，并通过「资产上传」同步相应文件与索引。
 
-浏览器按域名保存设置。首次从其他域名访问 Vue 站点时，可以在全局设置中重新选择主题和显示选项。[完整更新日志](./apps/web/public/public/CH/tip.md)
+[完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 
 ## 本地运行与部署
 

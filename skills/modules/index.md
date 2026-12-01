@@ -70,8 +70,6 @@
 | [资产](asset/SKILL.md) | `asset` | 普通入口 |
 | [研究](research/SKILL.md) | `research` | 普通入口 |
 | [关于](about/SKILL.md) | `about` | 普通入口 |
-| [模型查看器](model-viewer/SKILL.md) | `model-viewer` | 隐藏 |
-| [名片预览](businesscard/SKILL.md) | `businesscard` | 隐藏 |
 | [隐藏模块示例](hidden-example/SKILL.md) | `hidden-example` | 隐藏 |
 | [杂项](misc/SKILL.md) | `misc` | 普通入口 |
 
@@ -79,6 +77,8 @@
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
+| [模型预览](model-viewer/SKILL.md) | `model-viewer` | 杂项内 |
+| [名片预览](businesscard/SKILL.md) | `businesscard` | 杂项内 |
 | [百趣演武](misc/gamble/SKILL.md) | `gamble` | 杂项内 |
 | [更新文案生成](misc/update-copy/SKILL.md) | `update_copy` | 需要访问权限 |
 | [每周任务](misc/weekly-tasks/SKILL.md) | `weekly_tasks` | 杂项内 |

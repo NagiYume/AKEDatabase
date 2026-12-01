@@ -62,6 +62,7 @@ from .image_paths import (
     ImageParsingConfig,
     normalize_image_profile,
 )
+from .config import CARD_REGEX
 from .image_assets import ImageAssetPipeline
 from .models import CancellationToken, LatestInfo, ProgressEvent
 from .pipeline import Pipeline
@@ -315,6 +316,7 @@ class AssetUploadWorker(QObject):
         image_config: ImageParsingConfig | None = None,
         manual_update: bool = False,
         include_globalbuff: bool = False,
+        include_prefab: bool = False,
     ) -> None:
         super().__init__()
         self.action = action
@@ -326,6 +328,7 @@ class AssetUploadWorker(QObject):
         self.image_config = image_config
         self.manual_update = manual_update
         self.include_globalbuff = include_globalbuff
+        self.include_prefab = include_prefab
         self.token = CancellationToken()
 
     @pyqtSlot()
@@ -340,6 +343,7 @@ class AssetUploadWorker(QObject):
                     image_config=self.image_config,
                     manual_update=self.manual_update,
                     include_globalbuff=self.include_globalbuff,
+                    include_prefab=self.include_prefab,
                 )
             elif self.action == "sync":
                 result = manager.sync_assets(
@@ -556,7 +560,8 @@ class MainWindow(QMainWindow):
         self.step_checks["upload"].setVisible(enabled)
         self.single_step_buttons[-1].setVisible(enabled)
         self.watch_upload_r2_check.setVisible(enabled)
-        for controls in self.image_controls.values():
+        for profile in IMAGE_PROFILES:
+            controls = self.image_controls[profile]
             controls["read_cloud_check"].setVisible(enabled)
             controls["config_sync_button"].setVisible(enabled)
 
@@ -636,6 +641,15 @@ class MainWindow(QMainWindow):
         globalbuff_scroll.setWidgetResizable(True)
         globalbuff_scroll.setWidget(globalbuff_page)
         self.tabs.addTab(globalbuff_scroll, "GlobalBuff 解析")
+
+        prefab_page = QWidget()
+        prefab_root = QVBoxLayout(prefab_page)
+        prefab_root.setContentsMargins(20, 18, 20, 18)
+        prefab_root.setSpacing(20)
+        prefab_scroll = QScrollArea()
+        prefab_scroll.setWidgetResizable(True)
+        prefab_scroll.setWidget(prefab_page)
+        self.tabs.addTab(prefab_scroll, "Prefab解析")
 
         json_page = QWidget()
         json_page.setMinimumWidth(1120)
@@ -1123,6 +1137,7 @@ class MainWindow(QMainWindow):
 
         self._build_image_page(image_root, IMAGE_PROFILE_STANDARD)
         self._build_image_page(full_image_root, IMAGE_PROFILE_FULL)
+        self._build_image_page(prefab_root, "prefab")
         self._build_json_parse_page(json_parse_root)
         self._build_globalbuff_page(globalbuff_root)
         self._build_json_page(json_root)
@@ -1173,7 +1188,7 @@ class MainWindow(QMainWindow):
     def _build_json_page(self, root: QVBoxLayout) -> None:
         title = QLabel("资产上传")
         title.setObjectName("pageTitle")
-        subtitle = QLabel("比较并同步本地图片、Json 数据至 Cloudflare R2")
+        subtitle = QLabel("比较并同步图片、Json、GlobalBuff 和 Prefab 至 Cloudflare R2")
         subtitle.setObjectName("subtitle")
         root.addWidget(title)
         root.addWidget(subtitle)
@@ -1199,6 +1214,8 @@ class MainWindow(QMainWindow):
         selection_layout.addWidget(self.asset_images_full_check)
         selection_layout.addWidget(self.asset_json_check)
         selection_layout.addWidget(self.asset_globalbuff_check)
+        self.asset_prefab_check = QCheckBox("Prefab 数据")
+        selection_layout.addWidget(self.asset_prefab_check)
         selection_layout.addWidget(self.asset_delta_check)
         selection_layout.addWidget(self.asset_manual_check)
         selection_layout.addStretch()
@@ -1229,7 +1246,7 @@ class MainWindow(QMainWindow):
         policy_group = QGroupBox("同步策略")
         policy_layout = QVBoxLayout(policy_group)
         policy = QLabel(
-            "比较操作读取 R2 根目录 asset-sync-index.json，按路径、大小和 MD5 比较本地图片、Json 与 GlobalBuff 数据；"
+            "比较操作读取 R2 根目录 asset-sync-index.json，按路径、大小和 MD5 比较本地图片、Json、Prefab 与 GlobalBuff 数据；"
             "Json 子目录 manifest.json 仅作兼容保留，不再由本工具生成或更新。正式同步会复用当前差异计划，并先删除远端多余对象，"
             "再上传新增或变更文件。比较和正式同步都会检查整个 R2 Bucket，"
             "预计或实际占用超过 10 GB 时只会提醒，不会阻止上传。图片只比较所选 profile 的正则作用域，"
@@ -1349,6 +1366,8 @@ class MainWindow(QMainWindow):
         self.asset_json_check.toggled.connect(self._invalidate_asset_selection)
         self.asset_globalbuff_check.toggled.connect(lambda checked: self._enforce_asset_selection_exclusive(self.asset_globalbuff_check, checked))
         self.asset_globalbuff_check.toggled.connect(self._invalidate_asset_selection)
+        self.asset_prefab_check.toggled.connect(lambda checked: self._enforce_asset_selection_exclusive(self.asset_prefab_check, checked))
+        self.asset_prefab_check.toggled.connect(self._invalidate_asset_selection)
         self.asset_delta_check.toggled.connect(
             lambda checked: self._enforce_asset_selection_exclusive(
                 self.asset_delta_check, checked
@@ -1463,13 +1482,15 @@ class MainWindow(QMainWindow):
         self.r2_version_table.itemSelectionChanged.connect(self._update_r2_delete_button)
 
     def _build_image_page(self, root: QVBoxLayout, profile: str) -> None:
-        profile = normalize_image_profile(profile)
+        is_prefab = profile == "prefab"
+        asset_name = "Prefab" if is_prefab else "图片"
+        stage_prefix = "prefab" if is_prefab else "image"
         controls: dict[str, object] = {}
         self.image_controls[profile] = controls
-        title = QLabel("图片解析" if profile == IMAGE_PROFILE_STANDARD else "图片解析（完整）")
+        title = QLabel("Prefab解析" if is_prefab else "图片解析" if profile == IMAGE_PROFILE_STANDARD else "图片解析（完整）")
         title.setObjectName("pageTitle")
         subtitle = QLabel(
-            "合并游戏本体 VFS 与热更新覆盖，使用 Python 解析并发布到 public/images"
+            f"合并游戏本体 VFS 与热更新覆盖，使用 Python 解析并发布到 public/{'Prefab' if is_prefab else 'images'}"
         )
         subtitle.setObjectName("subtitle")
         root.addWidget(title)
@@ -1478,7 +1499,7 @@ class MainWindow(QMainWindow):
         relation_group = QGroupBox("VFS 与热更新关系")
         relation_layout = QVBoxLayout(relation_group)
         relation = QLabel(
-            "每次图片任务都会先查询官方最新 Seed/Hotfix，并以远端 main/initial 索引为目标。"
+            f"每次{asset_name}任务都会先查询官方最新 Seed/Hotfix，并以远端 main/initial 索引为目标。"
             "StreamingAssets 与 Persistent 只作为本地缓存；索引或 MD5 不匹配的文件会从最新 Hotfix "
             "按需下载。只处理 Bundle、InitialBundle、BundleManifest，并在解析前后复查版本。"
         )
@@ -1487,7 +1508,7 @@ class MainWindow(QMainWindow):
         relation_layout.addWidget(relation)
         root.addWidget(relation_group)
 
-        image_version_group = QGroupBox("最新图片资源版本")
+        image_version_group = QGroupBox(f"最新{asset_name}资源版本")
         image_version_layout = QGridLayout(image_version_group)
         game_value = self._version_value("尚未检查")
         seed_value = self._version_value("—")
@@ -1504,7 +1525,7 @@ class MainWindow(QMainWindow):
         image_version_layout.setColumnStretch(2, 2)
         root.addWidget(image_version_group)
 
-        filter_group = QGroupBox("图片容器正则")
+        filter_group = QGroupBox(f"{asset_name}容器正则")
         filter_layout = QVBoxLayout(filter_group)
         filter_row = QHBoxLayout()
         filter_edit = QLineEdit()
@@ -1521,7 +1542,7 @@ class MainWindow(QMainWindow):
         filter_row.addWidget(filter_edit, 1)
         filter_row.addWidget(filter_reset_button)
         filter_layout.addLayout(filter_row)
-        filter_hint = QLabel("输入框中无需添加引号；也兼容直接粘贴完整参数。请填写有效的图片路径正则。")
+        filter_hint = QLabel("输入框中无需添加引号；也兼容直接粘贴完整参数。请填写有效的资源路径正则。")
         filter_hint.setObjectName("pathHint")
         filter_layout.addWidget(filter_hint)
 
@@ -1565,23 +1586,24 @@ class MainWindow(QMainWindow):
         rule_content_edit.returnPressed.connect(lambda: self._add_image_filter_rule(profile))
         filter_layout.addWidget(rule_table)
 
-        cloud_row = QHBoxLayout()
-        read_cloud_check = QCheckBox("读取云端配置")
-        config_source_label = QLabel("等待读取云端配置")
-        config_source_label.setObjectName("statusLabel")
-        config_detail_label = QLabel("—")
-        config_detail_label.setObjectName("pathHint")
-        config_sync_button = QPushButton("将配置同步到远端")
-        config_sync_button.setObjectName("secondaryButton")
-        cloud_row.addWidget(read_cloud_check)
-        cloud_row.addWidget(config_source_label)
-        cloud_row.addStretch()
-        cloud_row.addWidget(config_sync_button)
-        filter_layout.addLayout(cloud_row)
-        filter_layout.addWidget(config_detail_label)
+        if not is_prefab:
+            cloud_row = QHBoxLayout()
+            read_cloud_check = QCheckBox("读取云端配置")
+            config_source_label = QLabel("等待读取云端配置")
+            config_source_label.setObjectName("statusLabel")
+            config_detail_label = QLabel("—")
+            config_detail_label.setObjectName("pathHint")
+            config_sync_button = QPushButton("将配置同步到远端")
+            config_sync_button.setObjectName("secondaryButton")
+            cloud_row.addWidget(read_cloud_check)
+            cloud_row.addWidget(config_source_label)
+            cloud_row.addStretch()
+            cloud_row.addWidget(config_sync_button)
+            filter_layout.addLayout(cloud_row)
+            filter_layout.addWidget(config_detail_label)
         root.addWidget(filter_group)
 
-        steps_group = QGroupBox("图片流程 · 可勾选组合运行，也可单步执行")
+        steps_group = QGroupBox(f"{asset_name}流程 · 可勾选组合运行，也可单步执行")
         steps_layout = QGridLayout(steps_group)
         steps_layout.setContentsMargins(18, 24, 18, 18)
         steps_layout.setSpacing(10)
@@ -1589,10 +1611,10 @@ class MainWindow(QMainWindow):
         step_status: dict[str, QLabel] = {}
         single_buttons: list[QPushButton] = []
         specs = [
-            ("image_analyze", "1. 检查最新版本/索引"),
-            ("image_prepare", "2. 合并并校验 VFS"),
-            ("image_extract", "3. Python 解析图片"),
-            ("image_publish", "4. 发布到 public"),
+            (f"{stage_prefix}_analyze", "1. 检查最新版本/索引"),
+            (f"{stage_prefix}_prepare", "2. 合并并校验 VFS"),
+            (f"{stage_prefix}_extract", f"3. Python 解析{asset_name}"),
+            (f"{stage_prefix}_publish", "4. 发布到 public"),
         ]
         for index, (stage, text) in enumerate(specs):
             card = QFrame()
@@ -1615,9 +1637,10 @@ class MainWindow(QMainWindow):
             single_buttons.append(single)
         root.addWidget(steps_group)
 
-        ignore_map_check = QCheckBox("无视map导出")
-        ignore_map_check.setToolTip("忽略历史 map 差异，导出所有符合当前正则的图片；重启后自动关闭。")
-        root.addWidget(ignore_map_check)
+        if not is_prefab:
+            ignore_map_check = QCheckBox("无视map导出")
+            ignore_map_check.setToolTip("忽略历史 map 差异，导出所有符合当前正则的图片；重启后自动关闭。")
+            root.addWidget(ignore_map_check)
 
         actions = QHBoxLayout()
         run_all_button = QPushButton("一键解析并发布")
@@ -1639,7 +1662,7 @@ class MainWindow(QMainWindow):
         status_frame.setObjectName("statusFrame")
         status_layout = QVBoxLayout(status_frame)
         status_row = QHBoxLayout()
-        status_label = QLabel("等待云端配置")
+        status_label = QLabel("就绪" if is_prefab else "等待云端配置")
         status_label.setObjectName("statusLabel")
         percent_label = QLabel("")
         status_row.addWidget(status_label)
@@ -1653,7 +1676,7 @@ class MainWindow(QMainWindow):
         status_layout.addWidget(progress_bar)
         root.addWidget(status_frame)
 
-        log_group = QGroupBox("图片任务日志")
+        log_group = QGroupBox(f"{asset_name}任务日志")
         log_layout = QVBoxLayout(log_group)
         log = QPlainTextEdit()
         log.setReadOnly(True)
@@ -1677,12 +1700,7 @@ class MainWindow(QMainWindow):
                 "rule_remove_button": rule_remove_button,
                 "rule_clear_button": rule_clear_button,
                 "rule_table": rule_table,
-                "read_cloud_check": read_cloud_check,
-                "config_source_label": config_source_label,
-                "config_detail_label": config_detail_label,
-                "config_sync_button": config_sync_button,
                 "step_checks": step_checks,
-                "ignore_map_check": ignore_map_check,
                 "step_status": step_status,
                 "single_buttons": single_buttons,
                 "run_all_button": run_all_button,
@@ -1697,11 +1715,20 @@ class MainWindow(QMainWindow):
         )
         run_all_button.clicked.connect(
             lambda: self._start_image_steps(
-                ["image_analyze", "image_prepare", "image_extract", "image_publish"], profile
+                list(step_checks), profile
             )
         )
         run_selected_button.clicked.connect(lambda: self._run_selected_image_steps(profile))
         cancel_button.clicked.connect(self._cancel_image_task)
+        if is_prefab:
+            self._set_image_filter_rules(profile, self.config.prefab_filter_rules, rebuild=False)
+            filter_edit.setText(self.config.prefab_containers_filter)
+            open_output_button.clicked.connect(lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(str(self.config.image_work_root / "prefab-output"))))
+            return
+        controls.update(read_cloud_check=read_cloud_check, config_source_label=config_source_label,
+                        config_detail_label=config_detail_label, config_sync_button=config_sync_button,
+                        ignore_map_check=ignore_map_check)
         open_output_button.clicked.connect(self._open_image_output)
         read_cloud_check.toggled.connect(
             lambda checked, selected=profile: self._on_cloud_config_toggle(selected, checked)
@@ -2008,6 +2035,10 @@ class MainWindow(QMainWindow):
         self._set_image_filter_rules(profile, [])
 
     def _reset_image_filter_rules(self, profile: str) -> None:
+        if profile == "prefab":
+            self._set_image_filter_rules(profile, [{"mode": "include", "content": CARD_REGEX}])
+            self.image_controls[profile]["filter_edit"].setText(CARD_REGEX)
+            return
         rules = (
             default_image_filter_rules()
             if profile == IMAGE_PROFILE_STANDARD
@@ -2126,7 +2157,8 @@ class MainWindow(QMainWindow):
 
     def _on_cloud_config_toggle(self, profile: str, checked: bool) -> None:
         self.config = replace(self.config, image_read_cloud_config=checked)
-        for selected, controls in self.image_controls.items():
+        for selected in IMAGE_PROFILES:
+            controls = self.image_controls[selected]
             checkbox = controls["read_cloud_check"]
             if isinstance(checkbox, QCheckBox) and checkbox.isChecked() != checked:
                 checkbox.blockSignals(True)
@@ -2408,6 +2440,8 @@ class MainWindow(QMainWindow):
             game_streaming_assets_dir=self.streaming_assets_edit.text().strip(),
             game_persistent_dir=self.persistent_edit.text().strip(),
             image_work_dir=self.image_work_edit.text().strip(),
+            prefab_containers_filter=normalize_containers_filter(self.image_controls["prefab"]["filter_edit"].text()),
+            prefab_filter_rules=self._image_filter_rules_from_table("prefab"),
             image_verify_md5=self.image_md5_check.isChecked(),
             image_containers_filter=standard.image_containers_filter,
             image_filter_rules=standard.to_dict()["image_filter_rules"],
@@ -2512,7 +2546,7 @@ class MainWindow(QMainWindow):
             return
         if source is self.asset_manual_check:
             incompatible = (self.asset_images_check, self.asset_images_full_check,
-                            self.asset_json_check, self.asset_globalbuff_check, self.asset_delta_check)
+                            self.asset_json_check, self.asset_globalbuff_check, self.asset_prefab_check, self.asset_delta_check)
         elif source is self.asset_images_check:
             incompatible = (self.asset_images_full_check, self.asset_manual_check)
         elif source is self.asset_images_full_check:
@@ -2622,7 +2656,7 @@ class MainWindow(QMainWindow):
 
     def _asset_plan_ready(self) -> bool:
         include_json, include_images = self._asset_selection()
-        return include_json or include_images or self.asset_globalbuff_check.isChecked()
+        return include_json or include_images or self.asset_globalbuff_check.isChecked() or self.asset_prefab_check.isChecked()
 
     def _refresh_asset_action_buttons(self) -> None:
         idle = not any(
@@ -2679,6 +2713,7 @@ class MainWindow(QMainWindow):
             f"实际待上传数量：{counts.get('upload', 0) + counts.get('overwrite', 0)}\n"
             f"普通 Json 比较：{'完整目录比较' if include_json else '未选择'}\n"
             f"GlobalBuff 比较：{'已选择' if plan.get('include_globalbuff') else '未选择'}\n"
+            f"Prefab 比较：{'本次发布到 public 的文件' if plan.get('include_prefab') else '未选择'}\n"
             f"正式资产版本：{plan.get('asset_version') or '—'}\n"
             f"Map 上传版本：{plan.get('image_map_upload_version') or '—'}\n"
             f"Map 文件：{plan.get('image_map_upload_file') or '—'}\n"
@@ -2687,7 +2722,7 @@ class MainWindow(QMainWindow):
             f"过程中峰值：{int(plan.get('peak_projected_total_bytes', 0)) / 1_000_000_000:.2f} GB"
             "（10 GB 仅作提醒）\n\n"
             + "差异来自 data.akedata.wiki 最新资产索引；同步成功后会更新该索引。\n"
-            + "图片只会新增/覆盖且不会删除历史对象；Json 和 GlobalBuff 在各自所选范围内按差异同步。"
+            + "图片和 Prefab 按所选范围新增或覆盖，Json 和 GlobalBuff 在各自所选范围内按差异同步。"
             + sync_note
             + "是否继续？",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -2713,8 +2748,9 @@ class MainWindow(QMainWindow):
         include_json, include_images = self._asset_selection()
         image_profile = self._selected_image_profile()
         include_globalbuff = self.asset_globalbuff_check.isChecked()
-        if not (include_json or include_images or include_globalbuff):
-            QMessageBox.warning(self, "未选择资产", "请至少选择图片、Json 或 GlobalBuff 数据。")
+        include_prefab = self.asset_prefab_check.isChecked()
+        if not (include_json or include_images or include_globalbuff or include_prefab):
+            QMessageBox.warning(self, "未选择资产", "请至少选择图片、Json、Prefab 或 GlobalBuff 数据。")
             return
         if action == "sync" and (
             not self._asset_plan_ready() or not self._json_plan_result
@@ -2739,6 +2775,9 @@ class MainWindow(QMainWindow):
                 return
             sources.append(str(json_root))
             remotes.append(f"{self.config.r2_remote}:{self.config.r2_bucket}/public/Json")
+        if include_prefab:
+            sources.append(str(self.config.public_root / "Prefab"))
+            remotes.append(f"{self.config.r2_remote}:{self.config.r2_bucket}/public/Prefab")
         if include_globalbuff:
             sources.append(str(self.config.public_root / 'Dump' / 'GlobalBuffData'))
             remotes.append(f"{self.config.r2_remote}:{self.config.r2_bucket}/public/Dump/GlobalBuffData")
@@ -2768,6 +2807,7 @@ class MainWindow(QMainWindow):
             ),
             manual_update=self.asset_manual_check.isChecked(),
             include_globalbuff=include_globalbuff,
+            include_prefab=include_prefab,
         )
         worker.moveToThread(thread)
         thread.started.connect(worker.execute)
@@ -3372,11 +3412,13 @@ class MainWindow(QMainWindow):
         if not stages:
             QMessageBox.warning(self, "没有步骤", "请至少勾选一个素材流程步骤。")
             return
-        stage_kinds = {"json" if stage.startswith("json_") else "globalbuff" if stage.startswith("globalbuff_") else "image" for stage in stages}
+        stage_kinds = {"json" if stage.startswith("json_") else "globalbuff" if stage.startswith("globalbuff_") else "prefab" if stage.startswith("prefab_") else "image" for stage in stages}
         if len(stage_kinds) != 1:
-            QMessageBox.warning(self, "步骤类型不一致", "图片与 Json 步骤必须在各自分页中运行。")
+            QMessageBox.warning(self, "步骤类型不一致", "请在对应的解析页运行各自的步骤。")
             return
         self._image_task_kind = stage_kinds.pop()
+        if self._image_task_kind == "prefab":
+            self._image_active_profile = "prefab"
         if self._image_task_kind == "image":
             if self.image_config_thread is not None:
                 QMessageBox.warning(self, "配置尚未就绪", "请等待本次启动的云端配置读取完成。")
@@ -3387,7 +3429,7 @@ class MainWindow(QMainWindow):
         try:
             self.config.validate_images(
                 require_sources=bool(
-                    {"image_analyze", "image_prepare", "json_analyze", "json_prepare"}
+                    {"image_analyze", "image_prepare", "json_analyze", "json_prepare", "prefab_analyze", "prefab_prepare"}
                     & set(stages)
                 )
             )
@@ -3425,7 +3467,7 @@ class MainWindow(QMainWindow):
             assert isinstance(percent_label, QLabel) and isinstance(status_label, QLabel)
             progress_bar.setRange(0, 0)
             percent_label.setText("")
-            status_label.setText("正在启动图片任务…")
+            status_label.setText("正在启动 Prefab 任务…" if self._image_task_kind == "prefab" else "正在启动图片任务…")
             self._append_image_log(
                 f"开始执行步骤：{', '.join(stages)}", self._image_active_profile
             )
@@ -3434,7 +3476,7 @@ class MainWindow(QMainWindow):
         worker = ImageAssetWorker(
             stages,
             self.config,
-            image_profile=self._image_active_profile,
+            image_profile=self._image_active_profile if self._image_task_kind == "image" else IMAGE_PROFILE_STANDARD,
             image_config=(
                 self.image_effective_configs[self._image_active_profile]
                 if self._image_task_kind == "image"
@@ -3567,7 +3609,7 @@ class MainWindow(QMainWindow):
         progress_bar.setRange(0, 1000)
         progress_bar.setValue(1000)
         percent_label.setText("100%")
-        status_label.setText("所选 Json 流程步骤已完成" if is_json else "所选图片流程步骤已完成")
+        status_label.setText("所选流程步骤已完成")
         for stage in self._image_requested_stages:
             status_map[stage].setText("完成")
             status_map[stage].setStyleSheet("color: #15803d; font-weight: 600;")
@@ -3582,6 +3624,14 @@ class MainWindow(QMainWindow):
                     f"{remote_count} 个 / {remote_bytes / 1024**2:.2f} MiB"
                 )
                 self._append_json_parse_log(json.dumps(result, ensure_ascii=False, indent=2))
+            elif self._image_task_kind == "prefab":
+                for field in ("game", "seed", "hotfix"):
+                    if value := result.get(f"prefab_{field}_version"):
+                        controls[f"{field}_value"].setText(str(value))
+                if "prefab_remote_files" in result:
+                    controls["remote_value"].setText(str(result["prefab_remote_files"]) + " 个")
+                self._append_image_log(json.dumps(result, ensure_ascii=False, indent=2), "prefab")
+                self._invalidate_asset_selection()
             elif "image_game_version" in result:
                 game_value = controls["game_value"]
                 seed_value = controls["seed_value"]
@@ -3616,6 +3666,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, 'GlobalBuff 解析失败', message)
             return
         is_json = self._image_task_kind == "json"
+        task_name = "Json" if is_json else "Prefab" if self._image_task_kind == "prefab" else "图片"
         controls = self.image_controls[self._image_active_profile]
         progress_bar = self.json_parse_progress_bar if is_json else controls["progress_bar"]
         percent_label = self.json_parse_percent_label if is_json else controls["percent_label"]
@@ -3626,7 +3677,7 @@ class MainWindow(QMainWindow):
         progress_bar.setRange(0, 1000)
         progress_bar.setValue(0)
         percent_label.setText("")
-        status_label.setText("Json 任务失败" if is_json else "图片任务失败")
+        status_label.setText(f"{task_name}任务失败")
         if self._image_active_stage in status_map:
             status = status_map[self._image_active_stage]
             status.setText("失败")
@@ -3634,10 +3685,11 @@ class MainWindow(QMainWindow):
         if is_json:
             self._append_json_parse_log(f"[错误] {message}")
         else:
-            self._image_upload_invalid_reasons[self._image_active_profile] = message
-            self._refresh_image_upload_eligibility()
+            if self._image_task_kind == "image":
+                self._image_upload_invalid_reasons[self._image_active_profile] = message
+                self._refresh_image_upload_eligibility()
             self._append_image_log(f"[错误] {message}", self._image_active_profile)
-        QMessageBox.critical(self, "Json 任务失败" if is_json else "图片任务失败", message)
+        QMessageBox.critical(self, f"{task_name}任务失败", message)
 
     def _on_image_cancelled(self) -> None:
         if self._image_task_kind == 'globalbuff':
@@ -3648,6 +3700,7 @@ class MainWindow(QMainWindow):
             self.globalbuff_status_label.setText('GlobalBuff 解析已取消')
             return
         is_json = self._image_task_kind == "json"
+        task_name = "Json" if is_json else "Prefab" if self._image_task_kind == "prefab" else "图片"
         controls = self.image_controls[self._image_active_profile]
         progress_bar = self.json_parse_progress_bar if is_json else controls["progress_bar"]
         percent_label = self.json_parse_percent_label if is_json else controls["percent_label"]
@@ -3658,7 +3711,7 @@ class MainWindow(QMainWindow):
         progress_bar.setRange(0, 1000)
         progress_bar.setValue(0)
         percent_label.setText("")
-        status_label.setText("Json 任务已取消" if is_json else "图片任务已取消")
+        status_label.setText(f"{task_name}任务已取消")
         if self._image_active_stage in status_map:
             status = status_map[self._image_active_stage]
             status.setText("已取消")
@@ -3667,8 +3720,9 @@ class MainWindow(QMainWindow):
         if is_json:
             self._append_json_parse_log(message)
         else:
-            self._image_upload_invalid_reasons[self._image_active_profile] = "任务已取消"
-            self._refresh_image_upload_eligibility()
+            if self._image_task_kind == "image":
+                self._image_upload_invalid_reasons[self._image_active_profile] = "任务已取消"
+                self._refresh_image_upload_eligibility()
             self._append_image_log(message, self._image_active_profile)
 
     def _on_image_thread_finished(self) -> None:
@@ -3732,14 +3786,14 @@ class MainWindow(QMainWindow):
                 "ignore_map_check",
                 "config_sync_button",
             ):
-                widget = controls[key]
+                widget = controls.get(key)
                 if isinstance(widget, QWidget):
                     widget.setEnabled(available)
             cancel = controls["cancel_button"]
             if isinstance(cancel, QPushButton):
                 cancel.setEnabled(
                     image_busy
-                    and self._image_task_kind == "image"
+                    and self._image_task_kind in ("image", "prefab")
                     and profile == self._image_active_profile
                 )
             for button in controls["single_buttons"]:
@@ -3761,6 +3815,7 @@ class MainWindow(QMainWindow):
         self._update_r2_delete_button()
         self.asset_json_check.setEnabled(available)
         self.asset_globalbuff_check.setEnabled(available)
+        self.asset_prefab_check.setEnabled(available)
         self.asset_manual_check.setEnabled(available)
         self._refresh_image_upload_eligibility()
         include_json, _ = self._asset_selection()

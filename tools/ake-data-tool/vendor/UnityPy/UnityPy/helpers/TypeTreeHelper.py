@@ -95,11 +95,11 @@ def get_ref_type_node(ref_object: dict, assetfile: SerializedFile) -> Optional[T
         ns = typ.ns
         asm = typ.asm
 
-    if not assetfile or not assetfile.ref_types:
-        raise ValueError("SerializedFile has no ref_types")
-
+    # A null managed reference carries no payload and needs no type metadata.
     if cls == "":
         return None
+    if not assetfile or not assetfile.ref_types:
+        raise ValueError(f"SerializedFile has no ref_types for {cls} {ns} {asm}")
 
     for ref_type in assetfile.ref_types:
         if cls == ref_type.m_ClassName and ns == ref_type.m_NameSpace and asm == ref_type.m_AssemblyName:

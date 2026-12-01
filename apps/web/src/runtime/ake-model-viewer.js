@@ -1,4 +1,4 @@
-export default function initialize() {
+export default function initialize(standalone) {
     'use strict';
 
     window.akeInitModelViewer = function (root, options = {}) {
@@ -366,6 +366,5 @@ export default function initialize() {
         viewer.remove();
     };
     };
-    const standalone = document.getElementById('modelViewerModule');
     if (standalone) return window.akeInitModelViewer(standalone);
 }

@@ -28,6 +28,7 @@ from .asset_maps import (
 )
 from .config import AppConfig
 from .image_parser_identity import image_parser_digest
+from .prefabs import published_files as published_prefab_files
 from .errors import AkeToolError, CancelledError, ValidationError
 from .asset_index import (
     index_digest,
@@ -906,7 +907,7 @@ class ReleaseManager:
             raise ValidationError("索引上传后回读不一致")
         return {"updated": len(plan["updates"]), "revision": now, "digest": index_digest(verified)}
 
-    def _asset_specs(self, include_json: bool, include_images: bool, include_globalbuff: bool = False) -> list[dict[str, Any]]:
+    def _asset_specs(self, include_json: bool, include_images: bool, include_globalbuff: bool = False, include_prefab: bool = False) -> list[dict[str, Any]]:
         specs: list[dict[str, Any]] = []
         if include_images:
             specs.append(
@@ -930,8 +931,11 @@ class ReleaseManager:
             specs.append({'kind': 'dump', 'label': 'GlobalBuff',
                           'source': self.config.public_root / 'Dump',
                           'remote': f'{self.remote_base}/public/Dump'})
+        if include_prefab:
+            specs.append({'kind': 'prefab', 'label': 'Prefab', 'source': self.config.public_root / 'Prefab',
+                          'remote': f'{self.remote_base}/public/Prefab'})
         if not specs:
-            raise ValidationError("请至少选择图片或 Json 资产")
+            raise ValidationError("请至少选择一种资产")
         return specs
 
     def _json_publish_skip_paths(self) -> frozenset[str]:
@@ -995,8 +999,9 @@ class ReleaseManager:
         if not isinstance(datasets, dict):
             raise ValidationError("asset-sync-index.json 缺少 datasets，无法汇总资产大小")
         all_datasets = list(datasets.values())
-        if isinstance(asset_index.get('dumpData'), dict):
-            all_datasets.append(asset_index['dumpData'])
+        for key in ('dumpData', 'prefabData'):
+            if isinstance(asset_index.get(key), dict):
+                all_datasets.append(asset_index[key])
         for dataset in all_datasets:
             files = dataset.get("files") if isinstance(dataset, dict) else None
             if not isinstance(files, dict):
@@ -1044,17 +1049,18 @@ class ReleaseManager:
         image_config: ImageParsingConfig | None = None,
         manual_update: bool = False,
         include_globalbuff: bool = False,
+        include_prefab: bool = False,
     ) -> dict[str, Any]:
         self.token.raise_if_cancelled()
         manual_update = bool(manual_update)
-        if manual_update and include_globalbuff:
-            raise ValidationError('手动更新不能与 GlobalBuff 同时选择')
+        if manual_update and (include_globalbuff or include_prefab):
+            raise ValidationError('手动更新不能与 GlobalBuff 或 Prefab 同时选择')
         if not manual_update and not self.config.rclone.is_file():
             raise FileNotFoundError(f"rclone 不存在：{self.config.rclone}")
         if manual_update:
             include_json = True
             include_images = True
-        specs = self._asset_specs(include_json, include_images, include_globalbuff)
+        specs = self._asset_specs(include_json, include_images, include_globalbuff, include_prefab)
         if local_compare:
             raise ValidationError("本地差异比对已停用；资产比较必须读取 data 站最新索引")
         json_skip_paths = self._json_publish_skip_paths() if include_json else frozenset()
@@ -1148,6 +1154,8 @@ class ReleaseManager:
                 )
             elif spec['kind'] == 'json':
                 current = scan_dataset(source, 'json', skip_json_manifests=True, skip_paths=json_skip_paths)['files']
+            elif spec['kind'] == 'prefab':
+                current = published_prefab_files(self.config, asset_version, self.token)
             elif spec['kind'] == 'dump':
                 current = {f'GlobalBuffData/{p}': value for p, value in published_globalbuff_files(self.config, asset_version).items()}
             else:
@@ -1158,6 +1166,8 @@ class ReleaseManager:
                     matcher=matcher if spec["kind"] == "images" else None,
                 )["files"]
             baseline = remote_index.get('dumpData') if spec['kind'] == 'dump' else remote_index["datasets"].get(spec["kind"])
+            if spec["kind"] == "prefab":
+                baseline = remote_index.get("prefabData", {"root": "public/Prefab", "files": {}})
             if baseline is None and spec['kind'] == 'dump':
                 baseline = {'root': 'public/Dump', 'files': {}}
             if not isinstance(baseline, dict) or not isinstance(baseline.get("files"), dict):
@@ -1223,7 +1233,7 @@ class ReleaseManager:
             overwrite_paths = difference["overwrite_paths"]
             index_update_paths = difference["index_update_paths"]
             current_scope = difference["current_scope_files"]
-            if spec["kind"] == "images":
+            if spec["kind"] in ("images", "prefab"):
                 delete_paths = []
             if spec["kind"] == "images" and image_delta_upload_enabled:
                 self.progress(
@@ -1284,6 +1294,7 @@ class ReleaseManager:
             "include_json": include_json,
             "json_skip_paths": sorted(json_skip_paths),
             "include_globalbuff": include_globalbuff,
+            "include_prefab": include_prefab,
             "include_images": include_images,
             "manual_update": manual_update,
             "compare_mode": "remote",
@@ -1354,7 +1365,8 @@ class ReleaseManager:
         if compare_mode != "remote":
             raise ValidationError("资产比较计划的比对方式无效，请重新比较")
         expected_specs = self._asset_specs(
-            bool(plan.get("include_json")), bool(plan.get("include_images")), bool(plan.get('include_globalbuff'))
+            bool(plan.get("include_json")), bool(plan.get("include_images")), bool(plan.get('include_globalbuff')),
+            bool(plan.get('include_prefab'))
         )
         datasets = plan.get("datasets")
         if not isinstance(datasets, list) or len(datasets) != len(expected_specs):
@@ -1378,6 +1390,15 @@ class ReleaseManager:
                     paths = self._validate_relative_path_list(dataset.get(key), f'Json {key}')
                     if any(path.casefold() in json_skip_paths for path in paths):
                         raise ValidationError('Json 比较计划包含已跳过的解析失败路径，请重新比较')
+            if expected['kind'] == 'prefab':
+                version = str(plan.get('asset_version', ''))
+                files = published_prefab_files(self.config, version, self.token)
+                if (dataset.get('asset_version') != version or files != dataset.get('current_files')
+                        or dataset.get('delete_paths') or dataset.get('index_update_paths')):
+                    raise ValidationError('Prefab 发布内容在比较后变化，请重新比较')
+                for action in ('upload_paths', 'overwrite_paths'):
+                    if not set(self._validate_relative_path_list(dataset[action], action)).issubset(files):
+                        raise ValidationError('Prefab 上传范围超出本次发布清单')
             if expected['kind'] == 'dump':
                 if dataset.get('kind') != 'dump' or dataset.get('asset_version') != plan.get('asset_version'):
                     raise ValidationError('GlobalBuff 资产版本与比较计划不一致')
@@ -1390,8 +1411,8 @@ class ReleaseManager:
                     if any(not path.startswith('GlobalBuffData/') for path in paths):
                         raise ValidationError('GlobalBuff 比较计划超出 GlobalBuffData 范围')
         manual_update = bool(plan.get("manual_update", False))
-        if manual_update and plan.get('include_globalbuff'):
-            raise ValidationError('手动更新不能与 GlobalBuff 同时选择')
+        if manual_update and (plan.get('include_globalbuff') or plan.get('include_prefab')):
+            raise ValidationError('手动更新不能与 GlobalBuff 或 Prefab 同时选择')
         if manual_update and not (
             bool(plan.get("include_json")) and bool(plan.get("include_images"))
         ):
@@ -1704,6 +1725,7 @@ class ReleaseManager:
                 action = (
                     "图片传输阶段已完成，准备更新资产索引；不删除历史图片"
                     if dataset.get("kind") == "images"
+                    else "上传本次发布的新增或变更文件" if dataset["kind"] == "prefab"
                     else "先删除远端多余项，再上传新增或变更文件"
                 )
                 message = action if dataset.get("kind") == "images" else f"开始同步{label}；{action}"
@@ -1725,16 +1747,18 @@ class ReleaseManager:
             revision = datetime.now(timezone.utc).isoformat()
             next_index = merge_asset_index(
                 remote_index,
-                [dataset for dataset in datasets if dataset.get("total_changes") and dataset.get('kind') != 'dump'],
+                [dataset for dataset in datasets if dataset.get("total_changes") and dataset.get('kind') not in ('dump', 'prefab')],
                 current_asset_version,
                 revision,
             )
-            dump_dataset = next((dataset for dataset in datasets if dataset.get('kind') == 'dump' and dataset.get('total_changes')), None)
-            if dump_dataset:
-                old = next_index.get('dumpData') or {'root': 'public/Dump', 'files': {}}
-                next_index['dumpData'] = {**old, 'files': merge_dataset_records(
-                    old['files'], dump_dataset['current_files'], dump_dataset, current_asset_version)}
-                next_index = validate_asset_index(next_index, allow_v1=False)
+            for dataset in datasets:
+                if dataset['kind'] not in ('dump', 'prefab') or not dataset['total_changes']:
+                    continue
+                key, root = ('dumpData', 'public/Dump') if dataset['kind'] == 'dump' else ('prefabData', 'public/Prefab')
+                old = next_index.get(key) or {'root': root, 'files': {}}
+                next_index[key] = {**old, 'files': merge_dataset_records(
+                    old['files'], dataset['current_files'], dataset, current_asset_version)}
+            next_index = validate_asset_index(next_index, allow_v1=False)
             if any(dataset.get("kind") == "json" for dataset in datasets if dataset.get("total_changes")):
                 next_index = validate_level_data_dialog_metadata(next_index)
             if self.before_index_upload is not None:
@@ -1792,7 +1816,7 @@ class ReleaseManager:
             ProgressEvent(
                 "asset_upload",
                 "资产与索引发布完成"
-                if manual_update or map_commit.get("image_map_commit_skipped")
+                if not image_map_record or manual_update or map_commit.get("image_map_commit_skipped")
                 else "资产、索引与 Asset map 发布完成",
                 1,
                 1,
@@ -2093,6 +2117,10 @@ class ReleaseManager:
             dataset.get("overwrite_paths"), f"{label}覆盖"
         )
         transfer_paths = upload_paths + overwrite_paths
+        if dataset.get('kind') == 'prefab':
+            files = published_prefab_files(self.config, dataset['asset_version'], self.token)
+            if files != dataset['current_files'] or delete_paths or not set(transfer_paths).issubset(files):
+                raise ValidationError('Prefab 文件或同步范围已变化，请重新比较')
         if dataset.get('kind') == 'dump':
             if any(not path.startswith('GlobalBuffData/') for path in transfer_paths + delete_paths):
                 raise ValidationError('GlobalBuff 上传路径超出 GlobalBuffData 范围')

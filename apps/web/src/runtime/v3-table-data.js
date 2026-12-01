@@ -926,12 +926,13 @@ export default function initialize() {
     async function itemDetail(id, version) {
         const [items, types, jumps, composites, showing, useItems, equipItems, machineCrafts, machineCraftGroups,
             manualCrafts, hubCrafts, buildings, equipFormulas, growFormulas, seedFormulas, spaceshipFormulas,
-            factoryEnvironments, i18n, equipChains] = await Promise.all([
+            factoryEnvironments, i18n, equipChains, cardTopics] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), table('FactoryMachineCraftTable', version), table('FactoryMachineCraftGroupTable', version),
             table('FactoryManualCraftTable', version), table('FactoryHubCraftTable', version), table('FactoryBuildingTable', version), table('EquipFormulaTable', version),
             table('SpaceshipGrowCabinFormulaTable', version), table('SpaceshipGrowCabinSeedFormulaTable', version), table('SpaceshipManufactureFormulaTable', version),
-            table('FactoryEnvDisplayTable', version), loadI18n(), table('EquipFormulaChainTable', version)
+            table('FactoryEnvDisplayTable', version), loadI18n(), table('EquipFormulaChainTable', version),
+            table('BusinessCardTopicTable', version, { optional: true })
         ]);
         const item = items[id] || {};
         const flattenGroups = rows => (rows || []).flatMap(row => row.group || []);
@@ -973,7 +974,12 @@ export default function initialize() {
         });
         recipeRows.sort((a, b) => a.kind.localeCompare(b.kind, languageInfo().htmlLang) || a.recipeId.localeCompare(b.recipeId, 'en'));
         const recipeItemIds = new Set(recipeRows.flatMap(row => row.inputs.concat(row.outputs).map(entry => entry.id)));
+        const businessCardTopicIds = Object.entries(cardTopics)
+            .filter(([, topic]) => topic.itemId === id)
+            .sort(([, a], [, b]) => (a.sort ?? Infinity) - (b.sort ?? Infinity))
+            .map(([topicId]) => topicId);
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
+            businessCardTopicIds,
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,
             craftitemtable: pick(items, Array.from(recipeItemIds)) };

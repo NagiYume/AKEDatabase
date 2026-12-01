@@ -24,6 +24,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 描述或数值缺失看 renderProperties / renderUseEffects；材料、产物方向错误看 renderCraftRecipes 和共享适配器。装备模板配方用 equipmentRecipeVariants，工业环境用 factoryEnvironment。
 
+名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
+
 杂项配方流程查看器会对同批关系建立上下游。新增一种生产来源时，对照两处的方向、单位及替代配方。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

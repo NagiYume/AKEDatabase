@@ -30,6 +30,10 @@ from .vfs_validation_cache import normalize_validation_records
 
 TOOL_ROOT = Path(__file__).resolve().parent.parent
 TOOLS_ROOT = TOOL_ROOT.parent
+CARD_REGEX = (r'^assets/beyond/dynamicassets/gameplay/ui/prefabs/'
+              r'(?:friend/friendbusinesscard/[^/]+|common/widgets/businesscard/[^/]+|'
+              r'friend/(?:friendbusinesscard(?:root|preview)panel|friendthemechangepanel))\.prefab$')
+
 CONFIG_FILE = TOOL_ROOT / "config.local.json"
 EXAMPLE_CONFIG_FILE = TOOL_ROOT / "config.example.json"
 LEGACY_IMAGE_CONTAINERS_FILTER = (
@@ -125,6 +129,8 @@ class AppConfig:
     )
     # VFS 始终复制为独立文件，工作目录需预留 36+ GiB 空间。
     image_work_dir: str = r"E:\AKEImageWork"
+    prefab_containers_filter: str = CARD_REGEX
+    prefab_filter_rules: list[dict[str, str]] = field(default_factory=lambda: [{"mode": "include", "content": CARD_REGEX}])
     image_verify_md5: bool = True
     image_containers_filter: str = DEFAULT_IMAGE_CONTAINERS_FILTER
     image_filter_rules: list[dict[str, str]] = field(default_factory=default_image_filter_rules)
@@ -276,6 +282,14 @@ class AppConfig:
     def from_dict(cls, raw: dict[str, Any]) -> "AppConfig":
         allowed = cls.__dataclass_fields__.keys()
         values = {key: value for key, value in raw.items() if key in allowed}
+        if "prefab_containers_filter" not in raw:
+            if raw.get("prefab_mode") == "all":
+                values["prefab_containers_filter"] = r".*"
+                values["prefab_filter_rules"] = [{"mode": "include", "content": r".*"}]
+            elif raw.get("prefab_mode") == "rules" and raw.get("prefab_filter_rules"):
+                values["prefab_containers_filter"] = build_containers_filter(raw["prefab_filter_rules"])
+            else:
+                values.pop("prefab_filter_rules", None)
         values["enable_r2"] = raw.get("enable_r2") is True
         values["asset_upload_from_delta_map"] = raw.get("asset_upload_from_delta_map") is True
         values["asset_manual_update"] = raw.get("asset_manual_update") is True

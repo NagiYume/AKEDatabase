@@ -4,9 +4,9 @@ export default function initialize() {
 // Maintain alongside module adapters; see the repository development skill.
 window.AKESearchIndex = {
   "businesscard": {
-    "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable"],
-    "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/runtime/ake-catalog.js"],
-    "coverage": "Theme names displayed from ItemTable via BusinessCardTopicTable.itemId. CharacterTable supplies the fixed preview operators and does not define theme search results."
+    "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable", "UserAvatarTable", "UserAvatarTableFrame", "CharProfessionTable", "CharTypeTable", "RarityColorTable", "CharLevelUpTable", "GlobalConst", "ActivityTable", "ActivityContingencyContractTable", "TextTable", "DomainDataTable", "AchievementTable", "SeasonTowerTable", "SeasonTowerRankTable"],
+    "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/BusinesscardEditor.vue", "apps/web/src/BusinesscardPreview.vue", "apps/web/src/runtime/ake-catalog.js"],
+    "coverage": "Theme names displayed from ItemTable via BusinessCardTopicTable.itemId. Exact results open misc with businesscard/<topic ID>. Profile editor dependencies do not define theme search results."
   },
   "inn": {
     "tables": ["ItemTable", "RewardTable", "InnDishTable", "InnDrinkTable", "InnTopicTable", "InnCharSkillTable", "InnSkillTable", "InnLevelTable", "InnExpansionTable", "InnMilestoneTable", "InnMilestoneLevelTable", "InnRequirementTable", "InnAffixTable", "InnDishCategoryTable", "InnRandomRuleTable", "InnDescribeTable", "InnGoodsRandomTable", "InnManagementConst", "CharacterTable", "CropObtainWayTable", "InnRanchAnimalTable", "ShopGoodsTable", "InnRanchFeedTable", "InnRanchStableGroupTable", "SoilMgrTable", "SoilMgrFeatureTable", "InnRanchStateTable", "InnRanchStableId2GroupId", "RanchConst", "FactorySoilConst"],
@@ -570,6 +570,7 @@ window.AKESearchIndex = {
   },
   "v3_item": {
     "tables": [
+      "BusinessCardTopicTable",
       "EquipFormulaChainTable",
       "EquipFormulaTable",
       "EquipItemTable",
