@@ -12,6 +12,8 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 # AKEDatabase 项目记忆
 
+- **TableCfg 逐表索引（2026-12-02，main）**　桌面 `ake_tool/release.py` 与 Linux `ake_server/storage.py` 向 `asset-sync-index.json` 的 `tableCfgData.versions[版本ID]` 写入对应目录和逐表 size、MD5、version，根清单仍决定已发布版本与 latest。桌面删除同时清理对应索引；两端用 R2 ETag 条件提交以保留并发写入。桌面环境更新后需安装 `requirements.txt` 中的 boto3。本轮已部署 `ake-tablecfg.service`、恢复自动监听，并按计划回填 27 个版本共 19,716 条记录；HTTP 抽查最新和最早版本的 ItemTable 大小与 MD5，回读核对既有索引字段与 manifest。服务器备份位于 `/opt/ake-tablecfg/backup-tablecfg-index.VU8MsHPp`。桌面上传及删除、服务后续新版本自动发布未实跑；源码与 [DATA API](../DATA_API.md) 留在本地 main 工作区。维护流程见[数据契约](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。
+
 - **网站爬取规则（2026-12-02，main）**　`apps/web/public/robots.txt` 随 Vue 站点发布为 `/robots.txt`，允许所有爬虫访问，注释建议通过 [数据调用指南](../DATA_API.md) 获取结构化数据。仅更新版本时间。静态核对了 Vite 根目录和文件内容，待部署生效。
 
 - **工具目录忽略规则（2026-12-02，main）**　三个工具各自维护 `.gitignore`，`tools/.gitignore` 仅处理同层的 R2 本地配置。已用 Git 核对新增源码、示例配置、本地工作区和凭据的匹配结果。

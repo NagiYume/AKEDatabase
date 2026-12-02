@@ -31,6 +31,7 @@ from .image_parser_identity import image_parser_digest
 from .prefabs import published_files as published_prefab_files
 from .errors import AkeToolError, CancelledError, ValidationError
 from .asset_index import (
+    INDEX_SCHEMA_VERSION,
     index_digest,
     _json_meta,
     merge_asset_index,
@@ -40,6 +41,7 @@ from .asset_index import (
     scan_dataset,
     validate_asset_index,
     validate_level_data_dialog_metadata,
+    validate_table_cfg_data,
 )
 from .hotfix_api import HotfixClient
 from .image_config_cloud import PUBLIC_ASSET_INDEX_URL
@@ -52,6 +54,8 @@ from .image_paths import (
 from .models import CancellationToken, LatestInfo, ProgressCallback, ProgressEvent
 from .public_http import public_download_headers, read_public_bytes
 from .file_copy import assert_no_linked_files
+from .file_facts import file_digest
+from .r2_metadata import R2Metadata
 
 
 COMMON_RCLONE_ARGS = [
@@ -149,6 +153,7 @@ def build_manifest(
     previous_latest = str(previous.get("latest", "")).strip()
     latest = version_id if publish_latest or not previous_latest else previous_latest
     return {
+        **previous,
         "schemaVersion": 1,
         "latest": latest,
         "sharedRevision": str(previous.get("sharedRevision", hotfix_version)),
@@ -234,6 +239,13 @@ class ReleaseManager:
             appcode=config.appcode,
         )
         self.before_index_upload = before_index_upload
+        self._metadata: R2Metadata | None = None
+
+    @property
+    def metadata(self) -> R2Metadata:
+        if self._metadata is None:
+            self._metadata = R2Metadata(self.config, self.token, self._capture_rclone_result)
+        return self._metadata
 
     @property
     def repo_root(self) -> Path:
@@ -476,45 +488,38 @@ class ReleaseManager:
             raise ValidationError("data 站 asset-sync-index.json 不是有效 JSON") from exc
         return validate_asset_index(payload, allow_v1=True)
 
-    def _upload_remote_asset_index(self, value: dict[str, Any]) -> None:
+    def _upload_remote_asset_index(self, value: dict[str, Any], expected_digest: str) -> None:
         clean = validate_asset_index(value, allow_v1=False)
-        temporary: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", prefix="ake-asset-index-", delete=False) as stream:
-                json.dump(clean, stream, ensure_ascii=False, indent=2)
-                stream.write("\n")
-                temporary = Path(stream.name)
-            self._stream_rclone(
-                [
-                    "copyto",
-                    str(temporary),
-                    self.asset_index_remote,
-                    *self.rclone_args,
-                    "--no-check-dest",
-                    "--header-upload",
-                    "Cache-Control: no-cache, max-age=0",
-                ],
-                "asset_upload",
-            )
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
+        current, etag = self.metadata.read("asset-sync-index.json")
+        if index_digest(current) != expected_digest or not self.metadata.write("asset-sync-index.json", clean, etag):
+            raise ValidationError("远端资产索引已变化，请重新比较后同步")
 
     def _read_remote_asset_index_exact(self) -> dict[str, Any]:
-        result = self._capture_rclone_result(
-            ["cat", self.asset_index_remote, "--s3-no-check-bucket"]
-        )
-        if result.returncode != 0:
-            raise AkeToolError(
-                (result.stderr or "").strip()
-                or f"回读 asset-sync-index.json 失败，退出码 {result.returncode}"
-            )
-        try:
-            return validate_asset_index(json.loads(result.stdout), allow_v1=False)
-        except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as exc:
-            if isinstance(exc, ValidationError):
-                raise
-            raise ValidationError("回读的 R2 asset-sync-index.json 不是有效 JSON") from exc
+        value, _ = self.metadata.read("asset-sync-index.json")
+        return validate_asset_index(value, allow_v1=False)
+
+    def _commit_table_cfg_index(self, version: str, record: dict[str, Any] | None) -> None:
+        if record is not None:
+            validate_table_cfg_data({"versions": {version: record}})
+        for _ in range(4):
+            index, etag = self.metadata.read("asset-sync-index.json")
+            if (index.get("schemaVersion") != INDEX_SCHEMA_VERSION or not index.get("revision")
+                    or not isinstance(index.get("datasets"), dict)):
+                raise ValidationError("远端资产索引结构无效")
+            versions = validate_table_cfg_data(index.setdefault("tableCfgData", {"versions": {}}))["versions"]
+            if versions.get(version) == record:
+                return
+            if record is None:
+                versions.pop(version)
+            else:
+                versions[version] = record
+            index["revision"] = index["updatedAt"] = datetime.now(timezone.utc).isoformat()
+            if self.metadata.write("asset-sync-index.json", index, etag):
+                verified = self._read_remote_asset_index_exact()
+                if verified.get("tableCfgData", {}).get("versions", {}).get(version) != record:
+                    raise ValidationError(f"TableCfg 索引回读失败：{version}")
+                return
+        raise ValidationError(f"远端资产索引持续变化，TableCfg 索引提交延期：{version}")
 
     @property
     def map_remote_base(self) -> str:
@@ -837,7 +842,7 @@ class ReleaseManager:
         latest = self._read_public_asset_index()
         if self._asset_index_digest(latest) != before_digest:
             raise ValidationError("远端并发修改：读取配置后资产索引已变化，请重新同步")
-        self._upload_remote_asset_index(next_index)
+        self._upload_remote_asset_index(next_index, before_digest)
         after_counts = {
             kind: len(dataset.get("files", {}))
             for kind, dataset in next_index["datasets"].items()
@@ -901,7 +906,7 @@ class ReleaseManager:
         validate_level_data_dialog_metadata(remote)
         if self.before_index_upload is not None:
             self.before_index_upload()
-        self._upload_remote_asset_index(remote)
+        self._upload_remote_asset_index(remote, plan["beforeDigest"])
         verified = self._read_remote_asset_index_exact()
         if index_digest(verified) != index_digest(remote):
             raise ValidationError("索引上传后回读不一致")
@@ -1763,9 +1768,7 @@ class ReleaseManager:
                 next_index = validate_level_data_dialog_metadata(next_index)
             if self.before_index_upload is not None:
                 self.before_index_upload()
-            # Single-writer workflow: the baseline was checked once at execution
-            # entry. Confirm the final write below rather than re-fetching it.
-            self._upload_remote_asset_index(next_index)
+            self._upload_remote_asset_index(next_index, self._asset_index_digest(remote_index))
             verified_index = self._read_remote_asset_index_exact()
             if any(dataset.get("kind") == "json" for dataset in datasets if dataset.get("total_changes")):
                 verified_index = validate_level_data_dialog_metadata(verified_index)
@@ -2199,7 +2202,9 @@ class ReleaseManager:
         pending_dir = self.config.work_root / "r2-delete-pending"
         pending_marker = pending_dir / f"{normalized_id}.json"
 
-        manifest = self._read_remote_manifest()
+        manifest, manifest_etag = self.metadata.read("manifest.json")
+        if not isinstance(manifest.get("versions"), list):
+            raise ValidationError("R2 manifest.json 缺少版本列表")
         target = next(
             (
                 item
@@ -2237,18 +2242,15 @@ class ReleaseManager:
             # 先让 manifest 停止引用目标版本，再删除数据。若 purge 失败，只会留下不可见的孤立数据，
             # 本地 pending 标记允许用户从未刷新的列表中重试精确目录清理。
             self.progress(ProgressEvent("r2_delete", f"正在从 manifest 移除版本：{normalized_id}"))
-            self._upload_remote_manifest(new_manifest)
+            self._upload_remote_manifest(new_manifest, manifest_etag)
             verification = self._read_remote_manifest()
             if any(
                 isinstance(item, dict) and str(item.get("id", "")).strip() == normalized_id
                 for item in verification.get("versions", [])
             ):
                 raise ValidationError(f"R2 manifest.json 校验失败，版本仍然存在：{normalized_id}")
+            new_manifest = verification
             expected_latest = str(new_manifest.get("latest", "")).strip()
-            if str(verification.get("latest", "")).strip() != expected_latest:
-                raise ValidationError(
-                    f"R2 manifest.json latest 校验失败：预期 {expected_latest or '空'}"
-                )
         else:
             if not pending_marker.is_file():
                 raise ValidationError(f"R2 manifest.json 中不存在版本：{normalized_id}")
@@ -2262,6 +2264,7 @@ class ReleaseManager:
             expected_latest = str(manifest.get("latest", "")).strip()
             self.progress(ProgressEvent("r2_delete", f"继续清理上次未完成的 R2 删除：{normalized_id}"))
 
+        self._commit_table_cfg_index(normalized_id, None)
         self.progress(ProgressEvent("r2_delete", f"正在删除 R2 数据：{table_remote}"))
         try:
             self._stream_rclone(
@@ -2270,7 +2273,7 @@ class ReleaseManager:
             )
         except Exception as exc:
             raise AkeToolError(
-                f"版本已从 manifest 移除，但 R2 数据清理失败；目标可能成为孤立目录：{table_remote}。{exc}"
+                f"版本已从 manifest 和资产索引移除，但 R2 数据清理失败：{table_remote}。{exc}"
             ) from exc
 
         remaining = self._capture_rclone(
@@ -2307,34 +2310,10 @@ class ReleaseManager:
     def _upload_remote_manifest(
         self,
         manifest: dict[str, Any],
-        stage: str = "r2_delete",
+        etag: str | None,
     ) -> None:
-        temporary_path: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                suffix=".json",
-                prefix="akedata-manifest-delete-",
-                delete=False,
-            ) as stream:
-                json.dump(manifest, stream, ensure_ascii=False, indent=2)
-                stream.write("\n")
-                temporary_path = Path(stream.name)
-            self._stream_rclone(
-                [
-                    "copyto",
-                    str(temporary_path),
-                    f"{self.remote_base}/manifest.json",
-                    *self.rclone_args,
-                    "--header-upload",
-                    "Cache-Control: no-cache, max-age=0",
-                ],
-                stage,
-            )
-        finally:
-            if temporary_path is not None:
-                temporary_path.unlink(missing_ok=True)
+        if not self.metadata.write("manifest.json", manifest, etag):
+            raise ValidationError("远端 manifest.json 已变化，请重试 TableCfg 操作")
 
     def upload_table_cfg(
         self,
@@ -2348,33 +2327,32 @@ class ReleaseManager:
         table_root = self.config.public_root / "TableCfg"
         if not table_root.is_dir():
             raise FileNotFoundError(f"待上传 TableCfg 不存在：{table_root}")
+        assert_no_linked_files(table_root, "TableCfg 发布目录")
 
         game_version, hotfix_version = resolve_r2_versions(latest)
 
         remote_base = f"{self.config.r2_remote}:{self.config.r2_bucket}"
-        table_remote = f"{remote_base}/public/{game_version}/{hotfix_version}/TableCfg"
+        table_path = f"public/{game_version}/{hotfix_version}/TableCfg"
+        table_remote = f"{remote_base}/{table_path}"
         version_id = f"{game_version}@{hotfix_version}"
         pending_dir = self.config.work_root / "release-pending"
         pending_marker = pending_dir / f"{game_version}@{hotfix_version}.json"
         existing = self._capture_rclone(["lsf", table_remote, "--s3-no-check-bucket", "--max-depth", "1"], allow_failure=True)
-        manifest_text = self._capture_rclone(
-            ["cat", f"{remote_base}/manifest.json", "--s3-no-check-bucket"],
-            allow_failure=True,
-        )
-        try:
-            remote_manifest = json.loads(manifest_text) if manifest_text.strip() else None
-        except json.JSONDecodeError as exc:
-            raise ValidationError("R2 manifest.json 不是有效 JSON") from exc
-        manifest_has_version = any(
-            isinstance(item, dict) and str(item.get("id", "")) == version_id
-            for item in (remote_manifest or {}).get("versions", [])
-        )
-        current_latest = str((remote_manifest or {}).get("latest", "")).strip()
+        remote_manifest, manifest_etag = self.metadata.read("manifest.json", allow_missing=True)
+        if manifest_etag is not None and not isinstance(remote_manifest.get("versions"), list):
+            raise ValidationError("R2 manifest.json 缺少版本列表")
+        entry = next((item for item in remote_manifest.get("versions", [])
+                      if isinstance(item, dict) and item.get("id") == version_id), None)
+        manifest_has_version = entry is not None
+        if entry and entry.get("tableCfgPath") != table_path:
+            raise ValidationError(f"R2 manifest.json 中 TableCfg 目录不一致：{version_id}")
+        current_latest = str(remote_manifest.get("latest", "")).strip()
         if (
             existing.strip()
             and manifest_has_version
             and (not publish_latest or current_latest == version_id)
         ):
+            self._commit_table_cfg_index(version_id, self.metadata.table_record(version_id, table_path))
             pending_marker.unlink(missing_ok=True)
             self.progress(ProgressEvent("upload", f"R2 版本已完整存在，跳过重复上传：{version_id}", 1, 1))
             return self._upload_result(
@@ -2406,6 +2384,7 @@ class ReleaseManager:
                     table_remote,
                     *self.rclone_args,
                     "--immutable",
+                    "--checksum",
                     "--header-upload",
                     "Cache-Control: public, max-age=31536000, immutable",
                 ],
@@ -2419,6 +2398,18 @@ class ReleaseManager:
         else:
             self.progress(ProgressEvent("upload", f"R2 数据已存在，仅更新 latest 指针：{version_id}"))
 
+        record = self.metadata.table_record(version_id, table_path)
+        if not manifest_has_version or not existing.strip():
+            local_files = {}
+            for path in table_root.rglob("*.json"):
+                if path.is_file():
+                    local_files[path.relative_to(table_root).as_posix()] = {
+                        "size": path.stat().st_size, "md5": file_digest(path, token=self.token), "version": version_id,
+                    }
+            if record["files"] != local_files:
+                raise ValidationError(f"R2 TableCfg 文件清单与本地待发布数据不一致：{version_id}")
+        self._commit_table_cfg_index(version_id, record)
+
         published_at = datetime.now(timezone.utc).isoformat()
         manifest = build_manifest(
             remote_manifest,
@@ -2428,58 +2419,22 @@ class ReleaseManager:
             publish_latest=publish_latest,
         )
 
-        temporary_path: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                suffix=".json",
-                prefix="akedata-manifest-",
-                delete=False,
-            ) as stream:
-                json.dump(manifest, stream, ensure_ascii=False, indent=2)
-                stream.write("\n")
-                temporary_path = Path(stream.name)
-            self._stream_rclone(
-                [
-                    "copyto",
-                    str(temporary_path),
-                    f"{remote_base}/manifest.json",
-                    *self.rclone_args,
-                    "--header-upload",
-                    "Cache-Control: no-cache, max-age=0",
-                ],
-                "upload",
-            )
-        finally:
-            if temporary_path is not None:
-                temporary_path.unlink(missing_ok=True)
-
-        verification_text = self._capture_rclone(
-            ["cat", f"{remote_base}/manifest.json", "--s3-no-check-bucket"]
-        )
-        try:
-            verification = json.loads(verification_text)
-        except json.JSONDecodeError as exc:
-            raise ValidationError("上传后的 R2 manifest.json 不是有效 JSON") from exc
-        expected_latest = str(manifest.get("latest", ""))
-        if str(verification.get("latest", "")) != expected_latest:
-            raise ValidationError(
-                f"R2 manifest.json 校验失败：latest={verification.get('latest')!r}，预期 {expected_latest!r}"
-            )
+        self._upload_remote_manifest(manifest, manifest_etag)
+        verification = self._read_remote_manifest()
+        actual_latest = str(verification.get("latest", ""))
         if not any(
-            isinstance(item, dict) and str(item.get("id", "")) == version_id
+            isinstance(item, dict) and item.get("id") == version_id and item.get("tableCfgPath") == table_path
             for item in verification.get("versions", [])
         ):
             raise ValidationError(f"R2 manifest.json 校验失败：缺少版本 {version_id}")
         pending_marker.unlink(missing_ok=True)
-        latest_message = "并设为 latest" if expected_latest == version_id else f"；latest 保持 {expected_latest}"
+        latest_message = "并设为 latest" if actual_latest == version_id else f"；latest 为 {actual_latest}"
         self.progress(ProgressEvent("upload", f"R2 发布完成：{version_id} {latest_message}", 1, 1))
         return self._upload_result(
             version_id,
             table_remote,
             remote_base,
-            published_latest=expected_latest == version_id,
+            published_latest=actual_latest == version_id,
         )
 
     @staticmethod
