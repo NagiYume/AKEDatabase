@@ -1,5 +1,10 @@
 # 正式站与测试站
 
+- **物品内嵌配方（1.4.2-pre6，main 未提交）**　物品模块内嵌完整链路，和左栏共用条目选择。内嵌版省略搜索框，图内切换保持当前标签和查看器位置。物品和装备的制造方案共用投入产出卡片。Edge 在本地预览核对壤晶、点剑短刃的两套材料和装备套装弹层，并验证已开启新标签设置时的图内切换。[物品模块](modules/v3-item/SKILL.md)
+
+- **配方流程查看器（2026-12-02，main 未提交）**　页面采用 WikiCraftingTree 面板尺寸、配置和 Wiki 原图，按物品保存手动默认配方。背景静态近似。已对照游戏中容武陵电池及其详情底栏，用独立有界面 Edge 检查本地预览，实测隐藏开关控制相关教学、设置源矿默认配方及切换制造链路。pre3 在 Edge 核对打开详情、展开分支和全屏时的整图边界，并实测壤晶节点的切换按钮。pre4 使用物品背景层作边框，固定滚轮步长，改由 html-to-image 导出实际图形；Edge 通过导出按钮得到 9484×2750 电池链路 PNG，已比对图标、稀有度线和整图连线。Vue 页面、runtime、light.css 与用表索引已更新。ake-data-tool 新增 wiki-crafting-tree 正则范围，1.7.2@12286495-6 的 6 个 Prefab 已上传，逐文件回读大小及 MD5 一致，资产索引 revision 为 2026-12-02T14:11:12.251225+00:00。[模块维护](modules/misc/recipe-flow-viewer/SKILL.md)
+
+
 Vue 3 的 1.4.0 前端在 main 和 beta 部署，tools/ 来自切换前的 main（6ad5ed60）。1.3 分支保留旧版前端，域名与部署配置见[网站部署](akedatabase-development/references/vue-deploy.md)。
 
 Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回环地址并打开浏览器。已在原仓库 vue 分支使用现有依赖启动，首页返回 HTTP 200。

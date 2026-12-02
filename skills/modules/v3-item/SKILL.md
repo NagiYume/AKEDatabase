@@ -28,6 +28,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 物品属性的未获得展示时段来自 ItemTable.notObtainShowTimeId，仅在 notObtainShow 未允许一直展示时适用。礼物流行时段来自同物品键的 GiftItemTable.finishPopularTimeId，并要求 isPopular。isShowPopularFinishTime 为 false 时隐藏截止时间。两者读取国服时段并参与物品版本差分。
 
+物品页与流程图共用 recipe-data.js 归一化的配方。获取方式取产物，参与配方取材料。recipe-row.js 绘制设备、用时和带数量的物品图标；设备经 FactoryBuildingItemReverseTable.itemId 跳转。所有有配方的条目及工业物品都内嵌流程图。图内切换复用左侧目录的 select，在同一页更新当前条目，按查看器原来的屏幕坐标调整详情滚动。
+
 杂项配方流程查看器会对同批关系建立上下游。新增一种生产来源时，对照两处的方向、单位及替代配方。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

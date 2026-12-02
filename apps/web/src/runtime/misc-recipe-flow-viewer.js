@@ -1,31 +1,13 @@
+import { RECIPE_TABLES, normalizeRecipes, entries, list, number, formatNumber } from './recipe-data.js';
+
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'recipe_flow_viewer';
     const DEFAULT_ITEM_ID = 'item_proc_battery_5';
     const MAX_DEPTH = 10;
     const TABLE_NAMES = [
-        'ItemTable',
-        'FactoryMachineCraftTable',
-        'FactoryMachineCraftGroupTable',
-        'FactoryManualCraftTable',
-        'FactoryHubCraftTable',
-        'FactoryBuildingTable',
-        'FactoryEnvDisplayTable',
-        'EquipFormulaTable',
-        'EquipFormulaChainTable',
-        'SpaceshipGrowCabinFormulaTable',
-        'SpaceshipGrowCabinSeedFormulaTable',
-        'SpaceshipManufactureFormulaTable',
-        'FactoryFuelItemTable',
-        'FactoryPowerStationTable',
-        'FactoryMinerTable',
-        'FactoryGasMinerTable',
-        'FactoryFluidPumpInTable',
-        'FactoryFluidConsumeItemTable',
-        'FactoryFluidConsumeTable',
-        'FactoryVaporizerTable',
-        'WikiDefaultCraftTable'
+        ...RECIPE_TABLES,
+        'WikiDefaultCraftTable', 'WikiEntryDataReverseTable', 'WikiCraftJumpTable', 'DungeonSeriesTable', 'FactoryBuildingItemReverseTable', 'RarityColorTable'
     ];
 
     return mount(context);
@@ -44,10 +26,9 @@ export default function createController(context) {
         const resultsRoot = root.querySelector('#recipeFlowViewerResults');
         const selectedRoot = root.querySelector('#recipeFlowViewerSelected');
         const upstreamRoot = root.querySelector('#recipeFlowViewerUpstream');
-        const downstreamRoot = root.querySelector('#recipeFlowViewerDownstream');
+        const panel = selectedRoot.closest('.recipe-flow-panel');
+        const zoomInfo = root.querySelector('#recipeFlowViewerZoom');
         const statusRoot = root.querySelector('#recipeFlowViewerStatus');
-        const upstreamCountRoot = root.querySelector('#recipeFlowViewerUpstreamCount');
-        const downstreamCountRoot = root.querySelector('#recipeFlowViewerDownstreamCount');
         const fullscreenButton = root.querySelector('#recipeFlowViewerFullscreen');
         const exportButton = root.querySelector('#recipeFlowViewerExport');
 
@@ -57,48 +38,75 @@ export default function createController(context) {
         let byOutput = new Map();
         let byInput = new Map();
         let defaultCraftTable = {};
-        let environmentTextTable = {};
+        let wikiEntries, jumpTable, dungeonSeries, buildingItems, rarityColors;
+        let inspected = null;
+        let visibleRecipes = new Map();
+        const preferencePrefix = 'ake.recipeFlow.default.';
+        const sessionPreferences = new Map();
+        let zoomTimer;
         let selectedId = DEFAULT_ITEM_ID;
         let expandedCraftKeys = new Set();
         let expandedRepeatedKeys = new Set();
-        let graphZoom = 1;
-        const GRAPH_ZOOM = Object.freeze({ min: .1, max: 2.5, step: .1 });
+        let graphZoom = .64;
+        const GRAPH_ZOOM = { min: .5, max: 1, wheelStep: .1, hideDelay: 2 };
         const GRAPH_VIEWPORT_HEIGHT = 520;
-        const GRAPH_LAYOUT = Object.freeze({
-            itemButtonWidth: 112,
-            itemButtonHeight: 112,
-            itemColumnWidth: 160,
-            recipeWidth: 260,
-            recipeHeight: 52,
-            columnGap: 52,
-            rowStep: 184,
-            padding: 56,
+        const GRAPH_LAYOUT = {
+            itemButtonWidth: 120,
+            itemButtonHeight: 120,
+            itemColumnWidth: 188,
+            recipeWidth: 210,
+            recipeHeight: 72,
+            columnGap: 196,
+            rowStep: 270,
+            moreGap: 130,
+            padding: 100,
             maxDepth: MAX_DEPTH
-        });
+        };
 
-        function entries(value) {
-            if (Array.isArray(value)) return value.map((row, index) => [String(row?.id || index), row || {}]);
-            return Object.entries(value || {});
-        }
-
-        function list(value) {
-            if (Array.isArray(value)) return value;
-            if (value && typeof value === 'object') return Object.values(value);
-            return [];
-        }
-
-        function number(value, fallback) {
-            const result = Number(value);
-            return Number.isFinite(result) ? result : (fallback ?? 0);
-        }
-
-        function flattenBundles(value) {
-            return list(value).flatMap(row => Array.isArray(row?.group) ? row.group : [row]).map(row => {
-                const id = row?.id || row?.itemId || row?.itemID;
-                if (!id) return null;
-                const rawCount = row?.count ?? row?.num ?? row?.itemCount ?? row?.amount ?? 1;
-                return { id: String(id), count: number(rawCount, 1) };
-            }).filter(Boolean);
+        async function loadPanelLayout() {
+            const file = 'assets/beyond/dynamicassets/gameplay/ui/prefabs/wiki/wikicraftingtreepanel.prefab.json';
+            const source = await window.akeDataSource.ready;
+            const url = new URL(window.akeDataSource.resolveUrl('/public/Prefab/' + file), location.href);
+            if (!source.debugMode) {
+                const record = (await window.akeAssetIndex.ready).prefabData?.files?.[file];
+                if (!record) throw new Error(actionText('索引缺少配方树面板', 'Crafting tree panel missing from index'));
+                url.searchParams.set('md5', record.md5);
+                url.searchParams.set('v', record.version);
+            }
+            const response = await fetch(url, { signal: context.signal });
+            if (!response.ok) throw new Error('WikiCraftingTreePanel HTTP ' + response.status);
+            const doc = await response.json();
+            for (const { type, data } of Object.values(doc.objects)) {
+                if (type === 'RectTransform' && data) {
+                    const name = doc.objects[data.m_GameObject.m_PathID]?.data?.m_Name;
+                    if (name === 'WikiCraftingTreeItemWidget') {
+                        GRAPH_LAYOUT.itemColumnWidth = data.m_SizeDelta.x;
+                    } else if (name === 'WikiCraftingTreeBuildingWidget') {
+                        GRAPH_LAYOUT.recipeWidth = data.m_SizeDelta.x;
+                    }
+                }
+                const settings = data?.itemList;
+                if (!Array.isArray(settings) || !settings.some(entry => entry?.name === 'ZOOM_MIN')) continue;
+                const values = Object.fromEntries(settings.map(entry => [entry.name, entry.floatValue]));
+                GRAPH_ZOOM.min = values.ZOOM_MIN;
+                GRAPH_ZOOM.max = values.ZOOM_MAX;
+                GRAPH_ZOOM.hideDelay = values.ZOOM_RATIO_TIP_HIDE_DELAY;
+                GRAPH_LAYOUT.rowStep = values.ITEM_CELL_HEIGHT_CT;
+                GRAPH_LAYOUT.moreGap = values.MORE_CRAFT_CELL_GAP_HEIGHT;
+                panel.style.setProperty('--recipe-fade-duration', values.ALPHA_ANIM_TIME + 's');
+            }
+            panel.style.setProperty('--recipe-item-width', GRAPH_LAYOUT.itemButtonWidth + 'px');
+            panel.style.setProperty('--recipe-item-height', GRAPH_LAYOUT.itemButtonHeight + 'px');
+            const images = {
+                main: 'icon_wiki_ct_skip',
+                toggle: 'bg_wiki_crafting_tree_superfluity',
+                expand: 'icon_wiki_crafting_tree_superfluity_open', collapse: 'icon_wiki_crafting_tree_superfluity_close',
+                change: 'bg_wiki_crafting_tree_switch', choice: 'bg_wiki_select_recipe', wiki: '../common/icon_tips_wiki', tutorial: '../factory/factechtree/deco_factechtree_icon'
+            };
+            for (const [key, name] of Object.entries(images)) {
+                const path = new URL('/public/images/assets/beyond/arts/ui/sprites/wiki/' + name + '.png', location.origin).pathname;
+                panel.style.setProperty('--recipe-' + key, 'url("' + window.akeDataSource.resolveUrl(path) + '")');
+            }
         }
 
         function itemInfo(id) {
@@ -113,13 +121,6 @@ export default function createController(context) {
 
         function tableText(value, fallback) {
             return text(value, fallback || '');
-        }
-
-        function formatNumber(value) {
-            const numeric = number(value, 0);
-            return Number.isInteger(numeric)
-                ? numeric.toLocaleString()
-                : numeric.toLocaleString(undefined, { maximumFractionDigits: 3 });
         }
 
         function formatDuration(milliseconds) {
@@ -185,341 +186,16 @@ export default function createController(context) {
             return Array.isArray(row.obtainWayIds) && row.obtainWayIds.length > 0;
         }
 
-        function environmentInfo(value, environments) {
-            return window.AKEV3.factoryEnvironment(value, environments, environmentTextTable);
-        }
-
-        function addRecipe(recipe) {
-            const inputs = (recipe.inputs || []).filter(entry => entry?.id);
-            const outputs = (recipe.outputs || []).filter(entry => entry?.id);
-            if (!inputs.length && !outputs.length) return;
-            recipes.push({
-                recipeId: String(recipe.recipeId || ''),
-                kind: recipe.kind || '',
-                kindOrder: number(recipe.kindOrder, 99),
-                inputOrder: number(recipe.inputOrder, recipe.kindOrder ?? 99),
-                name: recipe.name || '',
-                inputs,
-                outputs,
-                meta: recipe.meta || '',
-                environment: recipe.environment && typeof recipe.environment === 'object'
-                    ? recipe.environment : null,
-                durationMs: number(recipe.durationMs, 0),
-                destination: recipe.destination || '',
-                facilityId: String(recipe.facilityId || ''),
-                facilityName: recipe.facilityName || '',
-                facilityIconId: recipe.facilityIconId || '',
-                isEquipment: recipe.isEquipment === true,
-                isSummary: recipe.isSummary === true,
-                summaryText: recipe.summaryText || '',
-                sortId1: number(recipe.sortId1, 999999),
-                sortId2: number(recipe.sortId2, 999999)
-            });
-        }
-
-        function normalizeRecipes(data) {
-            const [
-                items,
-                machineCrafts,
-                machineGroups,
-                manualCrafts,
-                hubCrafts,
-                buildings,
-                environments,
-                equipFormulas,
-                equipChains,
-                growFormulas,
-                seedFormulas,
-                spaceshipFormulas,
-                fuelItems,
-                powerStations,
-                miners,
-                gasMiners,
-                fluidPumps,
-                fluidConsumeItems,
-                fluidConsumes,
-                vaporizers,
-                defaultCrafts
-            ] = data;
-            itemTable = items || {};
-            recipes = [];
-
-            entries(machineCrafts).forEach(([recipeId, row]) => {
-                const group = machineGroups?.[String(row.formulaGroupId)] || {};
-                const building = buildings?.[String(row.machineId)] || {};
-                const environment = environmentInfo(row.gasEnv, environments);
-                const meta = [
-                    tableText(building.name, row.machineId || ''),
-                    environment?.name
-                ].filter(Boolean).join(' / ');
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.machine', null, 'Machine'),
-                    kindOrder: 10,
-                    inputOrder: 20,
-                    name: tableText(row.formulaDesc, ''),
-                    inputs: flattenBundles(row.ingredients),
-                    outputs: flattenBundles(row.outcomes),
-                    meta,
-                    environment,
-                    durationMs: number(row.progressRound, 0) * number(group.msPerRound, 0),
-                    facilityId: row.machineId,
-                    facilityName: tableText(building.name, row.machineId || ''),
-                    facilityIconId: building.iconOnPanel || '',
-                    sortId1: row.sortId
-                });
-            });
-
-            entries(manualCrafts).forEach(([recipeId, row]) => {
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.manual', null, 'Manual'),
-                    kindOrder: 30,
-                    inputOrder: 40,
-                    name: tableText(row.name, ''),
-                    inputs: flattenBundles(row.ingredients),
-                    outputs: flattenBundles(row.outcomes),
-                    sortId1: row.sortId
-                });
-            });
-
-            entries(hubCrafts).forEach(([recipeId, row]) => {
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.hub', null, 'Hub'),
-                    kindOrder: 20,
-                    inputOrder: 30,
-                    name: tableText(row.name, ''),
-                    inputs: flattenBundles(row.ingredients),
-                    outputs: flattenBundles(row.outcomes),
-                    meta: row.usableLevel ? t('usableLevel', { level: row.usableLevel }, 'Unlock level ' + row.usableLevel) : '',
-                    sortId1: row.sortId
-                });
-            });
-
-            entries(equipFormulas).forEach(([formulaId, row]) => {
-                window.AKEV3.equipmentRecipeVariants(formulaId, row, equipChains).forEach(variant => {
-                    const outputId = row.outcomeEquipId;
-                    if (!outputId) return;
-                    const outputName = itemInfo(String(outputId)).name;
-                    const level = row.level ? t('equipmentLevel', { level: row.level }, 'Level ' + row.level) : '';
-                    const chainName = t('equipmentChain', { chain: variant.chainId }, 'Chain ' + variant.chainId);
-                    addRecipe({
-                        recipeId: variant.recipeId,
-                        kind: t('kinds.equipment', null, 'Equipment'),
-                        kindOrder: 40,
-                        inputOrder: 70,
-                        name: outputName + ' ' + chainName,
-                        inputs: variant.inputs,
-                        outputs: variant.outputs,
-                        meta: level,
-                        isEquipment: true
-                    });
-                });
-            });
-
-            entries(growFormulas).forEach(([recipeId, row]) => {
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.grow', null, 'Grow cabin'),
-                    kindOrder: 70,
-                    inputOrder: 80,
-                    name: tableText(row.name, ''),
-                    inputs: row.seedItemId ? [{ id: String(row.seedItemId), count: number(row.seedItemCount, 1) }] : [],
-                    outputs: row.outcomeItemId ? [{ id: String(row.outcomeItemId), count: number(row.outcomeItemCount, 1) }] : [],
-                    meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : '',
-                    durationMs: number(row.totalProgress, 0)
-                });
-            });
-
-            entries(seedFormulas).forEach(([recipeId, row]) => {
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.seed', null, 'Seed collection'),
-                    kindOrder: 71,
-                    inputOrder: 81,
-                    name: tableText(row.name, ''),
-                    inputs: row.materialItemId ? [{ id: String(row.materialItemId), count: number(row.materialItemCount, 1) }] : [],
-                    outputs: row.outcomeseedItemId ? [{ id: String(row.outcomeseedItemId), count: number(row.outcomeseedItemCount, 1) }] : [],
-                    meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : ''
-                });
-            });
-
-            entries(spaceshipFormulas).forEach(([recipeId, row]) => {
-                addRecipe({
-                    recipeId,
-                    kind: t('kinds.spaceship', null, 'Spaceship'),
-                    kindOrder: 72,
-                    inputOrder: 82,
-                    name: tableText(row.name, ''),
-                    inputs: [],
-                    outputs: row.outcomeItemId ? [{ id: String(row.outcomeItemId), count: 1 }] : [],
-                    meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : '',
-                    durationMs: number(row.totalProgress, 0)
-                });
-            });
-
-            entries(miners).forEach(([buildingId, row]) => {
-                const building = buildings?.[String(buildingId)] || {};
-                list(row.mineable).forEach((mineable, index) => {
-                    const outputId = mineable?.miningItemId;
-                    if (!outputId) return;
-                    const inputs = [];
-                    const consumeId = mineable.consumeItem?.id;
-                    const consumeCount = number(mineable.consumeItem?.count, 0);
-                    if (consumeId && consumeCount > 0) inputs.push({ id: String(consumeId), count: consumeCount });
-                    const separator = String(outputId).indexOf('_');
-                    if (separator >= 0) inputs.push({
-                        id: 'item_minepoint' + String(outputId).slice(separator),
-                        count: 1
-                    });
-                    addRecipe({
-                        recipeId: 'source:miner:' + buildingId + ':' + outputId + ':' + index,
-                        kind: t('kinds.miner', null, 'Mining'),
-                        kindOrder: 40,
-                        inputOrder: 50,
-                        name: t('sourceMining', null, 'Mining source'),
-                        inputs,
-                        outputs: [{ id: String(outputId), count: 1 }],
-                        meta: tableText(building.name, buildingId),
-                        durationMs: number(row.msPerRound, 0) / Math.max(0.001, number(mineable.produceRate, 1)),
-                        facilityId: buildingId,
-                        facilityName: tableText(building.name, buildingId),
-                        facilityIconId: building.iconOnPanel || '',
-                        sortId1: itemTable[outputId]?.sortId1,
-                        sortId2: itemTable[outputId]?.sortId2
-                    });
-                });
-            });
-
-            entries(gasMiners).forEach(([buildingId, row]) => {
-                const building = buildings?.[String(buildingId)] || {};
-                list(row.mineable).forEach((mineable, index) => {
-                    const outputId = mineable?.miningItemId;
-                    if (!outputId) return;
-                    const marker = String(outputId).indexOf('gas');
-                    if (marker < 0) return;
-                    addRecipe({
-                        recipeId: 'source:gas:' + buildingId + ':' + outputId + ':' + index,
-                        kind: t('kinds.gasMiner', null, 'Gas collection'),
-                        kindOrder: 50,
-                        inputOrder: 51,
-                        name: t('sourceGas', null, 'Gas source'),
-                        inputs: [{ id: 'item_gaspoint' + String(outputId).slice(marker + 3), count: 1 }],
-                        outputs: [{ id: String(outputId), count: 1 }],
-                        meta: tableText(building.name, buildingId),
-                        durationMs: number(row.msPerRound, 0),
-                        facilityId: buildingId,
-                        facilityName: tableText(building.name, buildingId),
-                        facilityIconId: building.iconOnPanel || '',
-                        sortId1: itemTable[outputId]?.sortId1,
-                        sortId2: itemTable[outputId]?.sortId2
-                    });
-                });
-            });
-
-            entries(fluidPumps).forEach(([buildingId, row]) => {
-                const building = buildings?.[String(buildingId)] || {};
-                list(row.enableLiquidIds).forEach((outputId, index) => {
-                    const liquidId = String(outputId || '');
-                    const marker = liquidId.indexOf('liquid');
-                    if (marker < 0) return;
-                    const pointId = 'item_liquidpoint' + liquidId.slice(marker + 6);
-                    if (!itemTable[pointId]) return;
-                    addRecipe({
-                        recipeId: 'source:pump:' + buildingId + ':' + liquidId + ':' + index,
-                        kind: t('kinds.pump', null, 'Liquid pump'),
-                        kindOrder: 60,
-                        inputOrder: 52,
-                        name: t('sourceLiquid', null, 'Liquid source'),
-                        inputs: [{ id: pointId, count: 1 }],
-                        outputs: [{ id: liquidId, count: 1 }],
-                        meta: tableText(building.name, buildingId),
-                        durationMs: number(row.msPerRound, 0),
-                        facilityId: buildingId,
-                        facilityName: tableText(building.name, buildingId),
-                        facilityIconId: building.iconOnPanel || '',
-                        sortId1: itemTable[liquidId]?.sortId1,
-                        sortId2: itemTable[liquidId]?.sortId2
-                    });
-                });
-            });
-
-            entries(fluidConsumeItems).forEach(([itemId, row]) => {
-                list(row.buildingIds).forEach((buildingId, index) => {
-                    const consume = fluidConsumes?.[String(buildingId)] || {};
-                    const building = buildings?.[String(buildingId)] || {};
-                    addRecipe({
-                        recipeId: 'use:fluid:' + itemId + ':' + buildingId + ':' + index,
-                        kind: t('kinds.fluid', null, 'Fluid use'),
-                        kindOrder: 85,
-                        inputOrder: 50,
-                        name: t('fluidConsume', null, 'Fluid consumption'),
-                        inputs: [{ id: String(itemId), count: 1 }],
-                        outputs: [],
-                        meta: tableText(building.name, buildingId),
-                        durationMs: number(consume.msPerRound, 0),
-                        destination: t('consumed', null, 'Consumed by facility'),
-                        facilityId: buildingId,
-                        facilityName: tableText(building.name, buildingId),
-                        facilityIconId: building.iconOnPanel || ''
-                    });
-                });
-            });
-
-            entries(vaporizers).forEach(([buildingId, row]) => {
-                const building = buildings?.[String(buildingId)] || {};
-                list(row.groups).forEach((group, index) => {
-                    if (!group?.consumeItem) return;
-                    const environment = environmentInfo(group.genEnv, environments);
-                    const meta = [
-                        environment?.name,
-                        t('consumeRate', { rate: group.consumeRate }, 'Rate ' + number(group.consumeRate, 0))
-                    ].filter(Boolean).join(' / ');
-                    addRecipe({
-                        recipeId: 'use:vaporizer:' + buildingId + ':' + index,
-                        kind: t('kinds.vaporizer', null, 'Environment use'),
-                        kindOrder: 86,
-                        inputOrder: 60,
-                        name: t('vaporizerUse', null, 'Vaporizer'),
-                        inputs: [{ id: String(group.consumeItem), count: number(group.consumeRate, 1) }],
-                        outputs: [],
-                        meta,
-                        environment,
-                        destination: tableText(building.name, buildingId),
-                        facilityId: buildingId,
-                        facilityName: tableText(building.name, buildingId),
-                        facilityIconId: building.iconOnPanel || ''
-                    });
-                });
-            });
-
-            const powerStation = Object.values(powerStations || {})[0] || {};
-            entries(fuelItems).forEach(([fuelId, row]) => {
-                const progressRound = number(row.progressRound, 0);
-                const powerProvide = number(row.powerProvide, 0);
-                const durationMs = progressRound * number(powerStation.msPerRound, 0);
-                addRecipe({
-                    recipeId: 'fuel:' + fuelId,
-                    kind: t('kinds.fuel', null, 'Fuel'),
-                    kindOrder: 80,
-                    inputOrder: 10,
-                    name: t('fuelUse', null, 'Power station fuel'),
-                    inputs: [{ id: String(fuelId), count: 1 }],
-                    outputs: [],
-                    meta: t('fuelMeta', {
-                        energy: formatNumber(row.fuelEnergy),
-                        power: formatNumber(powerProvide),
-                        rounds: formatNumber(progressRound)
-                    }, formatNumber(row.fuelEnergy) + ' energy / ' + formatNumber(powerProvide) + ' power / ' + formatNumber(progressRound) + ' rounds'),
-                    durationMs,
-                    destination: t('powerStation', null, 'Power station')
-                });
-            });
-
-            recipes.sort((a, b) => a.kindOrder - b.kindOrder || a.sortId1 - b.sortId1 ||
-                a.sortId2 - b.sortId2 || a.recipeId.localeCompare(b.recipeId, 'en'));
-            defaultCraftTable = defaultCrafts || {};
+        function indexRecipes(tableData, environmentTextTable) {
+            const [defaults, entriesByItem, jumps, series, buildingItemRows, colors] = tableData.slice(RECIPE_TABLES.length);
+            itemTable = tableData[0] || {};
+            wikiEntries = entriesByItem || {};
+            jumpTable = jumps || {};
+            dungeonSeries = series || {};
+            buildingItems = buildingItemRows || {};
+            rarityColors = colors || {};
+            recipes = normalizeRecipes(tableData, environmentTextTable);
+            defaultCraftTable = defaults || {};
             byOutput = new Map();
             byInput = new Map();
             recipes.forEach(recipe => {
@@ -540,7 +216,7 @@ export default function createController(context) {
             return '<button class="ake-ui-tree__item" type="button" role="option" data-recipe-flow-item="' +
                 escape(id) + '" title="' + escape(title) + '">' +
                 '<span class="ake-ui-tree__item-title">' + escape(label || info.name) + '</span>' +
-                '<span class="ake-ui-tree__item-subtitle">' + escape(subtitle || id) + '</span></button>';
+                '<span class="ake-ui-tree__item-subtitle">' + escape(subtitle || '') + '</span></button>';
         }
 
         function renderPickerResults() {
@@ -576,19 +252,52 @@ export default function createController(context) {
             return '<div class="ake-ui-state" data-density="compact"><p>' + escape(message) + '</p></div>';
         }
 
-        function renderSelected() {
-            const info = itemInfo(selectedId);
-            const title = showHidden() ? info.name + ' [' + selectedId + ']' : info.name;
-            selectedRoot.innerHTML =
-                '<div class="ake-ui-card" data-card-kind="recipe-flow-item">' +
-                    '<header class="ake-ui-card__header">' +
-                        itemIcon(selectedId, 'ake-ui-section__icon') +
-                        '<div class="ake-ui-card__heading"><h3 class="ake-ui-card__title">' +
-                            escape(info.name) + '</h3><small class="ake-ui-card__id">' +
-                            escape(title) + '</small></div>' +
-                    '</header>' +
-                    '<div class="ake-ui-card__body"><span class="ake-ui-badge">' +
-                        escape(t('selected', null, 'Selected')) + '</span></div></div>';
+        function rarityColor(itemId) {
+            const value = rarityColors[itemTable[itemId]?.rarity]?.color;
+            return /^[0-9a-f]{6}$/i.test(value) ? '#' + value : '#999';
+        }
+
+        function closeInspector() {
+            inspected = null;
+            selectedRoot.hidden = true;
+            selectedRoot.replaceChildren();
+            panel.querySelector('.recipe-flow-chain-switch')?.remove();
+            panel.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        }
+
+        function showInspector(button, selection) {
+            closeInspector();
+            inspected = selection;
+            button.setAttribute('aria-pressed', 'true');
+            const { itemId, recipe } = selection;
+            const info = itemId && itemInfo(itemId);
+            if (itemId && button.closest('.recipe-flow-graph-node')) {
+                const change = document.createElement('button');
+                change.type = 'button';
+                change.className = 'recipe-flow-chain-switch';
+                change.dataset.flowSwitch = '';
+                change.disabled = !wikiEntries[itemId] || itemId === selectedId;
+                change.textContent = itemId === selectedId ? actionText('链路主体', 'Main item') :
+                    actionText('切换制造链路', 'Switch production chain');
+                button.after(change);
+            }
+            const title = info?.name || recipeFacilityLabel(recipe);
+            const desc = info ? escape(text(info.row.desc)) : recipe?.isSummary ?
+                escape(recipe.summaryText) : recipeFormula(recipe);
+            const actions = [];
+            const jump = jumpTable[itemId];
+            if (showHidden() && jump?.blackboxId) {
+                const series = entries(dungeonSeries).find(([, row]) => list(row.includeDungeonIds).includes(jump.blackboxId));
+                if (series) actions.push('<a class="flow-tutorial" href="/?plugin=v3_dungeon&amp;id=' +
+                    encodeURIComponent(series[0]) + '">' + escape(actionText('相关教学', 'Related tutorial')) + '</a>');
+            }
+            if (info) actions.push('<a class="flow-wiki" href="/?plugin=v3_item&amp;id=' + encodeURIComponent(itemId) +
+                '">' + escape(actionText('查看百科', 'View encyclopedia')) + '</a>');
+            selectedRoot.style.setProperty('--flow-rarity', rarityColor(itemId));
+            selectedRoot.innerHTML = (info ? itemIcon(itemId, 'recipe-flow-inspector-icon') : facilityIcon(recipe)) +
+                '<div class="flow-description"><h3>' + escape(title) + '</h3><div class="flow-description-text">' + desc +
+                '</div></div><nav class="flow-inspector-actions">' + actions.join('') + '</nav>';
+            selectedRoot.hidden = false;
         }
 
         function recipeFormula(recipe) {
@@ -599,15 +308,6 @@ export default function createController(context) {
                 '&rarr;</span><div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
                 escape(t('outputs', null, 'Outputs')) + '</div>' + materialList(recipe.outputs, 'noOutputs') +
                 '</div></div></div>';
-        }
-
-        function recipeExtra(recipe) {
-            let html = '';
-            if (recipe.meta) html += '<div class="ake-ui-card__meta"><span class="ake-ui-badge">' +
-                escape(recipe.meta) + '</span></div>';
-            if (recipe.destination) html += '<div><strong>' + escape(t('destination', null, 'Destination')) +
-                '</strong> ' + escape(recipe.destination) + '</div>';
-            return html;
         }
 
         function facilityIcon(recipe) {
@@ -628,7 +328,13 @@ export default function createController(context) {
 
         function producerList(itemId) {
             const producers = (byOutput.get(itemId) || []).slice().sort(recipeSort);
-            const preferredId = String(defaultCraftTable[itemId] || '');
+            let preference = sessionPreferences.get(itemId);
+            if (!sessionPreferences.has(itemId)) {
+                try { preference = localStorage.getItem(preferencePrefix + itemId); } catch { preference = null; }
+                sessionPreferences.set(itemId, preference);
+            }
+            const preferredId = producers.some(recipe => recipe.recipeId === preference)
+                ? preference : String(defaultCraftTable[itemId] || '');
             let preferredIndex = preferredId ? producers.findIndex(recipe => recipe.recipeId === preferredId) : -1;
             if (preferredIndex < 0) {
                 preferredIndex = producers.findIndex(recipe => recipe.kindOrder !== 30);
@@ -694,22 +400,12 @@ export default function createController(context) {
             const subtitle = options.reason || (isDirectSource(itemId)
                 ? t('directSource', null, 'Directly obtainable') : '');
             let html = '<div class="recipe-flow-graph-node recipe-flow-graph-node--item ' +
-                stateClasses + '"><button class="recipe-flow-node" type="button" data-recipe-flow-item="' +
-                escape(itemId) + '" title="' + escape(title) + '" aria-label="' + escape(title) + '">' +
+                stateClasses + '" style="--flow-rarity:' + rarityColor(itemId) + '"><button class="recipe-flow-node" type="button" aria-pressed="false" data-recipe-flow-item="' +
+                escape(itemId) + '" title="' + escape([title, subtitle].filter(Boolean).join(' · ')) + '" aria-label="' + escape(title) + '">' +
+                (options.isTarget ? '<span class="recipe-flow-main-marker" aria-hidden="true"></span>' : '') +
                 '<span class="recipe-flow-node__icon">' +
                 (icon || '<span class="recipe-flow-node__icon-placeholder" aria-hidden="true"></span>') +
-                '</span><strong>' + escape(info.name) + '</strong>' +
-                (subtitle ? '<small>' + escape(subtitle) + '</small>' : '') + '</button>';
-            if (options.showCraftToggle) {
-                const label = options.craftExpanded
-                    ? t('collapse', null, 'Collapse')
-                    : t('otherRecipes', null, 'Other recipes');
-                html += '<button class="recipe-flow-toggle recipe-flow-toggle--craft" type="button" ' +
-                    'data-recipe-flow-craft-toggle="' + escape(options.craftKey) + '" aria-expanded="' +
-                    (options.craftExpanded ? 'true' : 'false') + '"><span class="recipe-flow-toggle__label">' +
-                    escape(label) + '</span><span class="recipe-flow-toggle__count">' +
-                    escape(formatNumber(options.producerCount - 1)) + '</span></button>';
-            }
+                '</span></button>';
             if (options.showRepeatToggle) {
                 const label = options.repeatExpanded
                     ? t('collapse', null, 'Collapse')
@@ -722,19 +418,6 @@ export default function createController(context) {
             return html + '</div>';
         }
 
-        function recipeQuantityLabel(entriesToRender, direction) {
-            if (!entriesToRender.length) return '';
-            const title = entriesToRender.map(entry => itemInfo(entry.id).name + ' x' + formatNumber(entry.count)).join(', ');
-            const label = entriesToRender.map(entry => 'x' + formatNumber(entry.count)).join(' / ');
-            const position = direction === 'input'
-                ? 'left:4px;'
-                : 'right:4px;';
-            return '<span class="ake-ui-badge" data-density="compact" title="' +
-                escape(title) + '" style="position:absolute;top:50%;' + position +
-                'max-width:48px;overflow:hidden;transform:translateY(-50%);white-space:nowrap;font-size:.56rem;padding:1px 3px">' +
-                escape(label) + '</span>';
-        }
-
         function recipeEnvironmentMarkup(environment) {
             if (!environment?.name) return '';
             const color = /^#[0-9a-f]{6}$/i.test(environment.color) ? environment.color : '#ffffff';
@@ -742,7 +425,7 @@ export default function createController(context) {
                 escape(color) + '" style="color:' + escape(color) + '">' + escape(environment.name) + '</span>';
         }
 
-        function graphRecipeMarkup(recipe, isAlternative, isDownstream) {
+        function graphRecipeMarkup(recipe, isAlternative, isDownstream, key, showDefault) {
             const stateClass = [
                 isAlternative ? 'is-alternative' : 'is-primary',
                 isDownstream ? 'is-downstream' : ''
@@ -750,14 +433,17 @@ export default function createController(context) {
             const detail = recipe.summaryText || formatDuration(recipe.durationMs);
             return '<div class="recipe-flow-graph-node recipe-flow-graph-node--recipe ' + stateClass + '" style="width:' +
                 GRAPH_LAYOUT.recipeWidth + 'px;height:' + GRAPH_LAYOUT.recipeHeight + 'px">' +
-                '<div class="recipe-flow-machine" style="position:relative;width:100%;padding-left:58px;padding-right:58px" title="' + escape(recipeFacilityLabel(recipe)) + '">' +
-                recipeQuantityLabel(recipe.inputs, 'input') + recipeQuantityLabel(recipe.outputs, 'output') +
+                '<button type="button" aria-pressed="false" data-flow-recipe="' + escape(key) + '" class="recipe-flow-machine"  title="' + escape(recipeFacilityLabel(recipe)) + '">' +
                 '<span class="recipe-flow-machine__icon">' +
                 (facilityIcon(recipe) || '<span class="recipe-flow-machine__icon-placeholder" aria-hidden="true"></span>') +
                 '</span><span class="recipe-flow-machine__copy"><strong>' +
                 escape(recipeFacilityLabel(recipe)) + '</strong><small>' + escape(detail) +
                 recipeEnvironmentMarkup(recipe.environment) +
-                '</small></span></div></div>';
+                '</small></span></button>' + (showDefault ?
+                    '<button type="button" class="recipe-flow-set-default" data-flow-default-key="' + escape(key) +
+                    '"' + (isAlternative ? '' : ' disabled') + '>' + escape(isAlternative ?
+                        actionText('设为默认配方', 'Set as default recipe') : actionText('默认配方', 'Default recipe')) +
+                    '</button>' : '') + '</div>';
         }
 
         function graphPath(from, to) {
@@ -768,11 +454,15 @@ export default function createController(context) {
             if (Math.abs(from.anchorY - to.anchorY) < 1) {
                 return 'M ' + startX + ' ' + from.anchorY + ' H ' + endX;
             }
-            return 'M ' + startX + ' ' + from.anchorY + ' H ' + middleX + ' V ' + to.anchorY + ' H ' + endX;
+            const dx = Math.sign(endX - startX);
+            const dy = Math.sign(to.anchorY - from.anchorY);
+            const r = Math.min(24, Math.abs(endX - startX) / 4, Math.abs(to.anchorY - from.anchorY) / 2);
+            return `M ${startX} ${from.anchorY} H ${middleX - dx*r} Q ${middleX} ${from.anchorY} ${middleX} ${from.anchorY + dy*r} V ${to.anchorY - dy*r} Q ${middleX} ${to.anchorY} ${middleX + dx*r} ${to.anchorY} H ${endX}`;
         }
 
         function renderProductionGraph() {
             const graph = { nodes: [], nodeMap: new Map(), lines: [], seenItemIds: new Set() };
+            visibleRecipes = new Map();
             let nodeSeed = 0;
 
             function addNode(node) {
@@ -783,7 +473,7 @@ export default function createController(context) {
             }
 
             function addItemNode(itemId, left, centerRow, options) {
-                const toggleCount = (options.showCraftToggle ? 1 : 0) + (options.showRepeatToggle ? 1 : 0);
+                const toggleCount = options.showRepeatToggle ? 1 : 0;
                 const height = GRAPH_LAYOUT.itemButtonHeight + (toggleCount ? 7 : 0) + toggleCount * 30;
                 const centerY = centerRow * GRAPH_LAYOUT.rowStep;
                 const buttonLeft = left + (GRAPH_LAYOUT.itemColumnWidth - GRAPH_LAYOUT.itemButtonWidth) / 2;
@@ -803,6 +493,7 @@ export default function createController(context) {
             }
 
             function addRecipeNode(recipe, left, centerRow, options) {
+                visibleRecipes.set(options.key, { recipe, owner: options.owner, itemId: buildingItems[recipe.facilityId]?.itemId });
                 const centerY = centerRow * GRAPH_LAYOUT.rowStep;
                 return addNode({
                     key: options.key,
@@ -814,7 +505,7 @@ export default function createController(context) {
                     anchorLeft: left,
                     anchorRight: left + GRAPH_LAYOUT.recipeWidth,
                     anchorY: centerY,
-                    html: graphRecipeMarkup(recipe, options.isAlternative, options.isDownstream)
+                    html: graphRecipeMarkup(recipe, options.isAlternative, options.isDownstream, options.key, options.showDefault)
                 });
             }
 
@@ -836,7 +527,7 @@ export default function createController(context) {
                         repeated ? t('repeatNode', null, 'Repeated item') : '';
                     const node = addItemNode(itemId, left, startRow + .5, {
                         craftKey,
-                        isTarget: itemId === selectedId,
+                        isTarget: craftKey === 'original',
                         isSource: isDirectSource(itemId),
                         isRepeated: repeated,
                         reason,
@@ -872,7 +563,7 @@ export default function createController(context) {
                     craftKey,
                     producerCount: producers.length,
                     craftExpanded: expandedCraftKeys.has(craftKey),
-                    isTarget: itemId === selectedId,
+                    isTarget: craftKey === 'original',
                     isSource: isDirectSource(itemId),
                     isRepeated: repeated,
                     repeatExpanded,
@@ -881,10 +572,12 @@ export default function createController(context) {
                     reason: ''
                 });
                 branches.forEach(branch => {
-                    const recipeRow = (branch.branchStart + branch.branchBottom) / 2;
+                    const recipeRow = branch.branchStart + .5;
                     const recipeKey = craftKey + ':recipe:' + branch.recipe.recipeId + ':' + branch.producerIndex;
                     const recipeNode = addRecipeNode(branch.recipe, recipeLeft, recipeRow, {
                         key: recipeKey,
+                        owner: itemId,
+                        showDefault: expandedCraftKeys.has(craftKey),
                         isAlternative: branch.producerIndex > 0,
                         isDownstream: false
                     });
@@ -892,6 +585,18 @@ export default function createController(context) {
                     addLine(recipeNode, node, lineType);
                     branch.inputs.forEach(input => addLine(input.node, recipeNode, lineType));
                 });
+                if (producers.length > 1) {
+                    const expanded = expandedCraftKeys.has(craftKey);
+                    const last = branches[branches.length - 1];
+                    const top = (last.branchStart + .5) * GRAPH_LAYOUT.rowStep + GRAPH_LAYOUT.moreGap;
+                    const label = expanded ? t('collapse', null, 'Collapse') : t('otherRecipes', null, 'Other recipes');
+                    const more = addNode({ left: recipeLeft, top: top - 27, width: GRAPH_LAYOUT.recipeWidth, height: 54,
+                        anchorLeft: recipeLeft, anchorRight: recipeLeft + GRAPH_LAYOUT.recipeWidth, anchorY: top,
+                        html: '<button type="button" class="recipe-flow-toggle recipe-flow-more" data-recipe-flow-craft-toggle="' +
+                            escape(craftKey) + '" aria-expanded="' + expanded + '">' + escape(label) +
+                            ' <span aria-hidden="true">⇆</span></button>' });
+                    addLine(more, node, 'translucent');
+                }
                 return { top: startRow, bottom: cursor, row: itemRow, node };
             }
 
@@ -949,8 +654,11 @@ export default function createController(context) {
                     anchorRight: line.from.anchorRight + offsetX, anchorY: line.from.anchorY + offsetY };
                 const to = { ...line.to, left: line.to.left + offsetX, anchorLeft: line.to.anchorLeft + offsetX,
                     anchorRight: line.to.anchorRight + offsetX, anchorY: line.to.anchorY + offsetY };
-                return '<path class="recipe-flow-line recipe-flow-line--' + line.lineType + '" d="' +
-                    graphPath(from, to) + '" marker-end="url(#recipe-flow-arrow)"/>';
+                // SVG presentation attributes travel with the graph into the PNG snapshot.
+                const stroke = line.lineType === 'dotted' ? 'stroke-width="8" stroke-dasharray="2 13"' :
+                    line.lineType === 'translucent' ? 'stroke-width="4" opacity=".46"' : 'stroke-width="6"';
+                return '<path fill="none" stroke="#494a49" stroke-linecap="round" stroke-linejoin="round" ' + stroke + ' d="' +
+                    graphPath(from, to) + '"/>';
             }).join('');
             const nodeMarkup = graph.nodes.map(node =>
                 '<div class="recipe-flow-graph-node-position" style="left:' + (node.left + offsetX) + 'px;top:' +
@@ -965,44 +673,8 @@ export default function createController(context) {
                 scaledHeight + 'px"><div class="recipe-flow-graph" style="width:' + width + 'px;height:' +
                 height + 'px;transform:scale(' + graphZoom + ');transform-origin:0 0">' +
                 '<svg class="recipe-flow-lines" width="' + width + '" height="' + height + '" viewBox="0 0 ' +
-                width + ' ' + height + '" aria-hidden="true"><defs><marker id="recipe-flow-arrow" markerWidth="8" markerHeight="8" ' +
-                'refX="7" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z"></path></marker></defs>' +
+                width + ' ' + height + '" aria-hidden="true">' +
                 lineMarkup + '</svg><div class="recipe-flow-nodes">' + nodeMarkup + '</div></div></div></div>';
-        }
-
-        function renderUpstreamSection() {
-            const producerCount = (byOutput.get(selectedId) || []).length;
-            upstreamCountRoot.textContent = producerCount
-                ? t('recipeCount', { count: producerCount }, producerCount + ' recipes')
-                : '';
-            return renderProductionGraph();
-        }
-
-        function renderConsumerRecipe(recipe) {
-            const card = '<div class="ake-ui-card" data-card-kind="recipe-flow" data-density="regular">';
-            const title = recipe.name || t('unnamedRecipe', null, 'Unnamed recipe');
-            const id = showHidden() ? '<small class="ake-ui-card__id">' + escape(recipe.recipeId) + '</small>' : '';
-            if (recipe.isSummary) {
-                return card + '<header class="ake-ui-card__header"><span class="ake-ui-badge">' +
-                    escape(recipe.kind) + '</span><span class="ake-ui-card__heading"><span class="ake-ui-card__title">' +
-                    escape(title) + '</span>' + id + '</span></header><div class="ake-ui-card__body"><span class="ake-ui-muted">' +
-                    escape(recipe.summaryText) + '</span></div></div>';
-            }
-            let html = card + '<header class="ake-ui-card__header"><span class="ake-ui-badge">' +
-                escape(recipe.kind) + '</span><span class="ake-ui-card__heading"><span class="ake-ui-card__title">' +
-                escape(title) + '</span>' + id + '</span><span class="ake-ui-card__header-end"><small>' +
-                escape(formatDuration(recipe.durationMs)) + '</small></span></header><div class="ake-ui-card__body">' +
-                recipeFormula(recipe) + recipeExtra(recipe);
-            return html + '</div></div>';
-        }
-
-        function renderDownstreamSection() {
-            const consumers = consumerList(selectedId);
-            downstreamCountRoot.textContent = consumers.length
-                ? t('recipeCount', { count: consumers.length }, consumers.length + ' recipes') : '';
-            if (!consumers.length) return emptyState(t('noUses', null, 'No immediate uses'));
-            return '<div class="ake-ui-card-grid" data-size="full">' +
-                downstreamList(selectedId).map(renderConsumerRecipe).join('') + '</div>';
         }
 
         function safeFilename(value) {
@@ -1020,9 +692,9 @@ export default function createController(context) {
 
         function updateFullscreenState() {
             const canvas = currentGraphCanvas();
-            const active = canvas && document.fullscreenElement === canvas;
+            const active = canvas && document.fullscreenElement === panel;
             if (canvas) {
-                const height = active ? '100vh' : GRAPH_VIEWPORT_HEIGHT + 'px';
+                const height = active ? '100%' : 'clamp(440px, 72vh, 900px)';
                 canvas.style.height = height;
                 canvas.style.maxHeight = height;
                 canvas.style.width = active ? '100vw' : '';
@@ -1043,157 +715,6 @@ export default function createController(context) {
             }
         }
 
-        function waitForGraphImages(graph) {
-            const images = Array.from(graph.querySelectorAll('img'));
-            return Promise.all(images.map(image => new Promise(resolve => {
-                image.loading = 'eager';
-                image.decoding = 'sync';
-                if (image.complete) {
-                    resolve();
-                    return;
-                }
-                image.addEventListener('load', resolve, { once: true });
-                image.addEventListener('error', resolve, { once: true });
-                window.setTimeout(resolve, 8000);
-            })));
-        }
-
-        const EXPORT_COLORS = Object.freeze({
-            background: '#f3f5f7',
-            surface: '#ffffff',
-            muted: '#eef1f4',
-            border: '#cfd6de',
-            text: '#1f2a36',
-            description: '#657384',
-            machine: '#3f4a56',
-            machineBorder: '#677482',
-            accent: '#c08720',
-            accentText: '#8a5a00',
-            accentBackground: '#fff4d8',
-            line: '#7b8794'
-        });
-
-        function setExportStyles(element, styles) {
-            Object.entries(styles).forEach(([property, value]) => {
-                element.style.setProperty(property, value);
-            });
-        }
-
-        function isUnsafeExportStyle(property, value) {
-            const propertyName = String(property || '').toLocaleLowerCase();
-            if (propertyName === 'color' || propertyName.includes('color')) return true;
-            if (['background', 'border', 'outline', 'box-shadow', 'text-shadow', 'fill', 'stroke'].includes(propertyName)) {
-                return true;
-            }
-            return /(?:color\(|color-mix\(|lab\(|lch\(|oklab\(|oklch\()/i.test(String(value || ''));
-        }
-
-        function copyExportLayoutStyles(sourceGraph, graph) {
-            const sourceElements = [sourceGraph].concat(Array.from(sourceGraph.querySelectorAll('*')));
-            const targetElements = [graph].concat(Array.from(graph.querySelectorAll('*')));
-            sourceElements.forEach((sourceElement, index) => {
-                const targetElement = targetElements[index];
-                if (!targetElement) return;
-                const computed = window.getComputedStyle(sourceElement);
-                for (let styleIndex = 0; styleIndex < computed.length; styleIndex++) {
-                    const property = computed.item(styleIndex);
-                    const value = computed.getPropertyValue(property);
-                    if (!value || isUnsafeExportStyle(property, value)) continue;
-                    targetElement.style.setProperty(property, value);
-                }
-            });
-        }
-
-        function applyExportColorSnapshot(graph) {
-            setExportStyles(graph, {
-                color: EXPORT_COLORS.text,
-                backgroundColor: EXPORT_COLORS.background,
-                borderColor: 'transparent',
-                boxShadow: 'none'
-            });
-            graph.querySelectorAll('*').forEach(element => {
-                setExportStyles(element, {
-                    color: EXPORT_COLORS.text,
-                    backgroundColor: 'transparent',
-                    borderColor: EXPORT_COLORS.border,
-                    boxShadow: 'none',
-                    outlineColor: EXPORT_COLORS.border,
-                    textShadow: 'none'
-                });
-            });
-
-            graph.querySelectorAll('.recipe-flow-node').forEach(element => {
-                const target = element.closest('.recipe-flow-graph-node--item.is-target');
-                setExportStyles(element, {
-                    color: EXPORT_COLORS.text,
-                    backgroundColor: EXPORT_COLORS.surface,
-                    borderColor: target ? EXPORT_COLORS.accent : EXPORT_COLORS.border,
-                    boxShadow: target
-                        ? 'inset 0 0 0 1px ' + EXPORT_COLORS.accent + ', 0 2px 8px rgba(0, 0, 0, .14)'
-                        : 'none'
-                });
-            });
-            graph.querySelectorAll('.recipe-flow-node__icon').forEach(element => {
-                setExportStyles(element, {
-                    backgroundColor: EXPORT_COLORS.muted,
-                    borderColor: EXPORT_COLORS.border
-                });
-            });
-            graph.querySelectorAll('.recipe-flow-node small').forEach(element => {
-                element.style.setProperty('color', EXPORT_COLORS.description);
-            });
-            graph.querySelectorAll('.recipe-flow-node__icon-placeholder').forEach(element => {
-                element.style.setProperty('border-color', EXPORT_COLORS.description);
-            });
-            graph.querySelectorAll('.recipe-flow-machine').forEach(element => {
-                setExportStyles(element, {
-                    color: EXPORT_COLORS.surface,
-                    background: EXPORT_COLORS.machine,
-                    backgroundColor: EXPORT_COLORS.machine,
-                    border: '2px solid ' + EXPORT_COLORS.machineBorder,
-                    borderColor: EXPORT_COLORS.machineBorder,
-                    boxShadow: '0 2px 5px rgba(0, 0, 0, .12)'
-                });
-            });
-            graph.querySelectorAll('.recipe-flow-machine__copy small').forEach(element => {
-                element.style.setProperty('color', 'rgba(255, 255, 255, .7)');
-            });
-            graph.querySelectorAll('.recipe-flow-machine__icon-placeholder').forEach(element => {
-                element.style.setProperty('border-color', EXPORT_COLORS.surface);
-            });
-            graph.querySelectorAll('.recipe-flow-environment').forEach(element => {
-                const color = element.dataset.recipeFlowEnvironmentColor;
-                if (/^#[0-9a-f]{6}$/i.test(color)) element.style.setProperty('color', color);
-            });
-            graph.querySelectorAll('.ake-ui-badge').forEach(element => {
-                setExportStyles(element, {
-                    color: EXPORT_COLORS.description,
-                    backgroundColor: 'transparent',
-                    borderColor: EXPORT_COLORS.border
-                });
-            });
-            graph.querySelectorAll('.recipe-flow-toggle').forEach(element => {
-                setExportStyles(element, {
-                    color: EXPORT_COLORS.accentText,
-                    backgroundColor: EXPORT_COLORS.accentBackground,
-                    borderColor: EXPORT_COLORS.accent,
-                    boxShadow: 'none'
-                });
-            });
-            graph.querySelectorAll('.recipe-flow-line').forEach(element => {
-                element.style.setProperty('stroke', EXPORT_COLORS.line);
-            });
-            graph.querySelectorAll('.recipe-flow-line--translucent').forEach(element => {
-                element.style.setProperty('stroke', EXPORT_COLORS.description);
-            });
-            graph.querySelectorAll('.recipe-flow-line--dotted').forEach(element => {
-                element.style.setProperty('stroke', EXPORT_COLORS.description);
-            });
-            graph.querySelectorAll('.recipe-flow-lines marker path').forEach(element => {
-                element.style.setProperty('fill', EXPORT_COLORS.line);
-            });
-        }
-
         async function exportGraphPng() {
             if (!exportButton || exportButton.disabled || context.signal.aborted) return;
             const sourceCanvas = currentGraphCanvas();
@@ -1209,49 +730,17 @@ export default function createController(context) {
             exportButton.disabled = true;
             exportButton.setAttribute('aria-busy', 'true');
             setStatus(actionText('正在导出 PNG...', 'Exporting PNG...'), '');
-            const host = document.createElement('div');
-            host.dataset.miscModule = MODULE_ID;
-            host.style.position = 'absolute';
-            host.style.left = '-100000px';
-            host.style.top = '0';
-            host.style.width = width + 'px';
-            host.style.height = height + 'px';
-            host.style.overflow = 'visible';
-            host.style.background = EXPORT_COLORS.background;
-            const graph = sourceGraph.cloneNode(true);
-            graph.style.width = width + 'px';
-            graph.style.height = height + 'px';
-            graph.dataset.recipeFlowExport = 'true';
-            copyExportLayoutStyles(sourceGraph, graph);
-            graph.style.transform = 'none';
-            graph.style.transformOrigin = '0 0';
-            applyExportColorSnapshot(graph);
-            host.appendChild(graph);
-            document.body.appendChild(host);
             try {
-                const html2canvas = await window.akeLoadHtml2Canvas();
+                const { toBlob } = await import('html-to-image');
                 if (context.signal.aborted) return;
-                await waitForGraphImages(graph);
-                const area = width * height;
-                const rendered = await html2canvas(graph, {
-                    scale: area > 12000000 ? 1 : 2,
+                const blob = await toBlob(sourceGraph, {
                     width,
                     height,
-                    useCORS: true,
-                    allowTaint: false,
-                    logging: false,
-                    backgroundColor: EXPORT_COLORS.background,
-                    scrollX: 0,
-                    scrollY: 0,
-                    onclone: clonedDocument => {
-                        clonedDocument.querySelectorAll('link[rel="stylesheet"], style').forEach(styleNode => {
-                            styleNode.remove();
-                        });
-                    }
+                    pixelRatio: width * height > 12000000 ? 1 : 2,
+                    style: { transform: 'none', background: getComputedStyle(panel).background },
+                    backgroundColor: '#e7e6e4'
                 });
-                const blob = await new Promise((resolve, reject) => {
-                    rendered.toBlob(result => result ? resolve(result) : reject(new Error('PNG export failed')), 'image/png');
-                });
+                if (!blob) throw new Error('PNG export failed');
                 if (context.signal.aborted) return;
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
@@ -1269,7 +758,6 @@ export default function createController(context) {
                     setStatus(actionText('PNG 导出失败：' + error.message, 'PNG export failed: ' + error.message), 'error');
                 }
             } finally {
-                host.remove();
                 exportButton.disabled = false;
                 exportButton.removeAttribute('aria-busy');
             }
@@ -1277,8 +765,14 @@ export default function createController(context) {
 
         function setGraphZoom(canvas, nextZoom, clientX, clientY) {
             const currentZoom = number(canvas.dataset.recipeFlowZoom, graphZoom);
-            const zoom = Math.min(GRAPH_ZOOM.max, Math.max(GRAPH_ZOOM.min, nextZoom));
-            if (Math.abs(zoom - currentZoom) < .001) return;
+            const baseWidth = Number(canvas.dataset.recipeFlowBaseWidth);
+            const baseHeight = Number(canvas.dataset.recipeFlowBaseHeight);
+            const inspectorHeight = selectedRoot.hidden ? 0 : selectedRoot.offsetHeight;
+            const visibleHeight = Math.max(1, canvas.clientHeight - inspectorHeight);
+            const minimum = Math.min(GRAPH_ZOOM.min, Math.max(1, canvas.clientWidth - 2) / baseWidth,
+                Math.max(1, visibleHeight - 2) / baseHeight);
+            const zoom = Math.min(GRAPH_ZOOM.max, Math.max(minimum, nextZoom));
+            if (zoom === currentZoom) return;
             const track = canvas.querySelector('.recipe-flow-track');
             const graph = canvas.querySelector('.recipe-flow-graph');
             if (!track || !graph) return;
@@ -1291,9 +785,11 @@ export default function createController(context) {
             const focusY = Math.max(0, clientY - rect.top - canvas.clientTop - paddingTop);
             const contentX = (canvas.scrollLeft + focusX) / currentZoom;
             const contentY = (canvas.scrollTop + focusY) / currentZoom;
-            const baseWidth = number(canvas.dataset.recipeFlowBaseWidth, 0);
-            const baseHeight = number(canvas.dataset.recipeFlowBaseHeight, 0);
-            graphZoom = Number(zoom.toFixed(2));
+            graphZoom = zoom;
+            zoomInfo.hidden = false;
+            zoomInfo.textContent = Math.round(graphZoom / GRAPH_ZOOM.max * 100) + '%';
+            clearTimeout(zoomTimer);
+            zoomTimer = setTimeout(() => { zoomInfo.hidden = true; }, GRAPH_ZOOM.hideDelay * 1000);
             canvas.dataset.recipeFlowZoom = graphZoom;
             track.style.width = Math.ceil(baseWidth * graphZoom) + 'px';
             track.style.height = Math.ceil(baseHeight * graphZoom) + 'px';
@@ -1304,19 +800,36 @@ export default function createController(context) {
 
         function bindFlowStripDrag() {
             let drag = null;
+            const touches = new Map();
+            let pinch;
+            const touchPair = () => {
+                const [a, b] = touches.values();
+                return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+            };
 
             context.on(root, 'wheel', event => {
                 const canvas = event.target.closest('[data-recipe-flow-canvas]');
                 if (!canvas || !Number.isFinite(event.deltaY) || event.deltaY === 0) return;
                 event.preventDefault();
                 const currentZoom = number(canvas.dataset.recipeFlowZoom, graphZoom);
-                const direction = event.deltaY < 0 ? 1 : -1;
-                setGraphZoom(canvas, currentZoom + direction * GRAPH_ZOOM.step, event.clientX, event.clientY);
+                const nextZoom = Number((currentZoom - Math.sign(event.deltaY) * GRAPH_ZOOM.wheelStep).toFixed(8));
+                setGraphZoom(canvas, nextZoom, event.clientX, event.clientY);
             }, true);
 
             context.on(root, 'pointerdown', event => {
                 const canvas = event.target.closest('[data-recipe-flow-canvas]');
-                if (!canvas || event.button !== 0 || event.target.closest('button')) return;
+                if (!canvas || event.button !== 0) return;
+                delete canvas.dataset.recipeFlowDragged;
+                if (event.pointerType === 'touch') {
+                    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                    if (touches.size === 2) {
+                        pinch = { ...touchPair(), zoom: graphZoom };
+                        canvas.setPointerCapture(event.pointerId);
+                        drag = null;
+                        return;
+                    }
+                }
+                if (event.target.closest('button') && event.pointerType !== 'touch') return;
                 drag = {
                     canvas,
                     pointerId: event.pointerId,
@@ -1326,15 +839,28 @@ export default function createController(context) {
                     startScrollTop: canvas.scrollTop,
                     moved: false
                 };
-                canvas.setPointerCapture?.(event.pointerId);
+                if (!event.target.closest('button')) canvas.setPointerCapture?.(event.pointerId);
             }, true);
 
             context.on(root, 'pointermove', event => {
+                if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+                if (pinch && touches.size >= 2) {
+                    const canvas = currentGraphCanvas();
+                    const pair = touchPair();
+                    canvas.scrollLeft += pinch.x - pair.x;
+                    canvas.scrollTop += pinch.y - pair.y;
+                    setGraphZoom(canvas, pinch.zoom * pair.distance / Math.max(1, pinch.distance), pair.x, pair.y);
+                    pinch.x = pair.x;
+                    pinch.y = pair.y;
+                    canvas.dataset.recipeFlowDragged = 'true';
+                    return;
+                }
                 if (!drag || event.pointerId !== drag.pointerId) return;
                 const deltaX = event.clientX - drag.startX;
                 const deltaY = event.clientY - drag.startY;
                 if (!drag.moved && Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 4) return;
                 drag.moved = true;
+                drag.canvas.setPointerCapture?.(event.pointerId);
                 drag.canvas.classList.add('is-dragging');
                 event.preventDefault();
                 drag.canvas.scrollLeft = drag.startScrollLeft - deltaX;
@@ -1342,6 +868,14 @@ export default function createController(context) {
             }, true);
 
             const stopDrag = event => {
+                touches.delete(event.pointerId);
+                if (pinch && touches.size === 1) {
+                    const [[pointerId, point]] = touches;
+                    const canvas = currentGraphCanvas();
+                    drag = { canvas, pointerId, startX: point.x, startY: point.y, startScrollLeft: canvas.scrollLeft,
+                        startScrollTop: canvas.scrollTop, moved: true };
+                    pinch = null;
+                }
                 if (!drag || event.pointerId !== drag.pointerId) return;
                 if (drag.moved) drag.canvas.dataset.recipeFlowDragged = 'true';
                 drag.canvas.classList.remove('is-dragging');
@@ -1380,23 +914,36 @@ export default function createController(context) {
 
         function renderDetail() {
             const previousCanvas = currentGraphCanvas();
-            renderSelected();
-            updateUpstreamMarkup(renderUpstreamSection(), previousCanvas);
-            downstreamRoot.innerHTML = renderDownstreamSection();
+            closeInspector();
+            root.querySelector('#recipeFlowViewerMainItem').textContent = itemInfo(selectedId).name;
+            updateUpstreamMarkup(renderProductionGraph(), previousCanvas);
             updateFullscreenState();
-            setStatus(t('loaded', null, 'Loaded'), '');
+            setStatus('', '');
         }
 
-        function selectItem(id) {
+        function centerMainItem() {
+            const canvas = currentGraphCanvas();
+            const button = canvas?.querySelector('.is-target .recipe-flow-node');
+            if (!button) return;
+            const node = button.getBoundingClientRect();
+            const viewport = canvas.getBoundingClientRect();
+            canvas.scrollLeft += node.left - viewport.left + node.width / 2 - viewport.width * .87;
+            canvas.scrollTop += node.top - viewport.top + node.height / 2 - viewport.height * .23;
+        }
+
+        function selectItem(id, center = true) {
             const normalized = String(id || '').trim();
             if (!normalized) return;
             selectedId = normalized;
             expandedCraftKeys.clear();
             expandedRepeatedKeys.clear();
-            search.value = itemInfo(selectedId).name;
-            resultsRoot.hidden = true;
-            resultsRoot.replaceChildren();
+            if (search) {
+                search.value = itemInfo(selectedId).name;
+                resultsRoot.hidden = true;
+                resultsRoot.replaceChildren();
+            }
             renderDetail();
+            if (center) centerMainItem();
         }
 
         function resolveSearch() {
@@ -1415,31 +962,38 @@ export default function createController(context) {
 
         const [tableData, loadedEnvironmentTextTable] = await Promise.all([
             Promise.all(TABLE_NAMES.map(name => context.table(name))),
-            window.AKEV3?.preloadTextTable?.() || Promise.resolve({})
+            window.AKEV3?.preloadTextTable?.() || Promise.resolve({}),
+            loadPanelLayout()
         ]);
-        environmentTextTable = loadedEnvironmentTextTable || {};
-        normalizeRecipes(tableData);
+        if (context.signal.aborted) return;
+        indexRecipes(tableData, loadedEnvironmentTextTable);
         allItems = Object.entries(itemTable).filter(([id]) => byOutput.has(id) || byInput.has(id)).map(([id, row]) => ({
             id,
             name: tableText(row.name, showHidden() ? id : t('unknownItem', null, 'Unknown item'))
         })).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
             a.id.localeCompare(b.id, 'en'));
 
-        context.on(search, 'input', renderPickerResults);
-        context.on(search, 'keydown', event => {
-            if (event.key === 'Enter') resolveSearch();
+        context.on(window, 'globalConfigChanged', () => {
+            const button = panel.querySelector('[aria-pressed="true"]');
+            if (button && inspected) showInspector(button, inspected);
         });
+        if (search) {
+            context.on(search, 'input', renderPickerResults);
+            context.on(search, 'keydown', event => {
+                if (event.key === 'Enter') resolveSearch();
+            });
+        }
         context.on(fullscreenButton, 'click', async () => {
             const canvas = currentGraphCanvas();
             if (!canvas) return;
             try {
-                if (document.fullscreenElement === canvas) {
+                if (document.fullscreenElement === panel) {
                     await document.exitFullscreen();
                     return;
                 }
                 if (document.fullscreenElement) await document.exitFullscreen();
-                if (typeof canvas.requestFullscreen !== 'function') throw new Error('Fullscreen is unavailable');
-                await canvas.requestFullscreen();
+                if (typeof panel.requestFullscreen !== 'function') throw new Error('Fullscreen is unavailable');
+                await panel.requestFullscreen();
             } catch (error) {
                 setStatus(actionText('全屏显示失败：' + error.message, 'Full screen failed: ' + error.message), 'error');
             }
@@ -1447,6 +1001,36 @@ export default function createController(context) {
         context.on(exportButton, 'click', () => void exportGraphPng());
         context.on(document, 'fullscreenchange', updateFullscreenState);
         context.on(root, 'click', event => {
+            const switchChain = event.target.closest('[data-flow-switch]');
+            const encyclopedia = event.target.closest('.flow-wiki');
+            if (encyclopedia && inspected?.itemId && !context.onSwitchItem) {
+                event.preventDefault();
+                void window.__akeRouter.openItem(inspected.itemId, panel.getBoundingClientRect().top);
+                return;
+            }
+            if (inspected?.itemId && (switchChain || encyclopedia)) {
+                event.preventDefault();
+                if (context.onSwitchItem) context.onSwitchItem(inspected.itemId);
+                else selectItem(inspected.itemId);
+                return;
+            }
+            const choice = event.target.closest('[data-flow-default-key]');
+            if (choice) {
+                const selection = visibleRecipes.get(choice.dataset.flowDefaultKey);
+                if (!selection?.owner) return;
+                const { owner, recipe } = selection;
+                if (!producerList(owner).some(row => row.recipeId === recipe.recipeId)) return;
+                sessionPreferences.set(owner, recipe.recipeId);
+                try { localStorage.setItem(preferencePrefix + owner, recipe.recipeId); } catch {}
+                renderDetail();
+                return;
+            }
+            const machine = event.target.closest('[data-flow-recipe]');
+            if (machine) {
+                const entry = visibleRecipes.get(machine.dataset.flowRecipe);
+                if (entry) showInspector(machine, entry);
+                return;
+            }
             const craftToggle = event.target.closest('[data-recipe-flow-craft-toggle]');
             if (craftToggle) {
                 event.preventDefault();
@@ -1470,18 +1054,29 @@ export default function createController(context) {
             const item = event.target.closest('[data-recipe-flow-item]');
             if (item) {
                 event.preventDefault();
-                selectItem(item.dataset.recipeFlowItem);
+                if (resultsRoot?.contains(item)) selectItem(item.dataset.recipeFlowItem);
+                else showInspector(item, { itemId: item.dataset.recipeFlowItem });
+            } else if (event.target.closest('[data-recipe-flow-canvas]')) {
+                closeInspector();
             }
         });
+        context.on(root, 'keydown', event => {
+            if (event.key === 'Escape') {
+                closeInspector();
+                if (resultsRoot) resultsRoot.hidden = true;
+            }
+        });
+        context.signal.addEventListener('abort', () => clearTimeout(zoomTimer), { once: true });
         bindFlowStripDrag();
 
-        selectedId = (context.routeId && (byOutput.has(context.routeId) || byInput.has(context.routeId)))
+        selectedId = (context.routeId && itemTable[context.routeId])
             ? context.routeId : DEFAULT_ITEM_ID;
         if (!itemTable[selectedId]) selectedId = allItems[0]?.id || DEFAULT_ITEM_ID;
-        search.value = itemInfo(selectedId).name;
+        if (search) search.value = itemInfo(selectedId).name;
         renderDetail();
 
-        return {};
+        centerMainItem();
+        return { selectItem: id => selectItem(id, false) };
     }
 
 }

@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import RecipeFlowViewerPage from './RecipeFlowViewerPage.vue'
 import ItemDirectory from '../ItemDirectory.vue'
 import initOverview from '../runtime/module-overview.js'
 import { createItemDetailRenderer } from '../runtime/v2-item.js'
@@ -7,6 +8,8 @@ import { createItemDetailRenderer } from '../runtime/v2-item.js'
 const t = window.akeI18n.scope('modules.item')
 const common = window.akeI18n.scope('common')
 const detail = ref(null)
+const flowItemId = ref(null)
+const viewer = ref(null)
 const all = shallowRef([])
 const types = shallowRef({})
 const query = ref('')
@@ -19,6 +22,7 @@ const loaded = ref(false)
 const showHidden = ref(window.akeData.getConfig().showHidden)
 let generation = 0
 let loadGeneration = 0
+let requestedViewerTop = null
 let requested = window.__deepLinkId
 window.__deepLinkId = null
 
@@ -51,21 +55,50 @@ function toggle(set,id) {
   if (set.has(id)) set.delete(id)
   else set.add(id)
 }
-async function select(item) {
+async function select(item, keepFlow = false, viewerTop = null) {
   mobileOpen.value = false
+  if (!keepFlow) {
+    flowItemId.value = null
+    detail.value.style.minHeight = ''
+    window.AKEUI.setState(detail.value, {state:'loading', message:t('loading')})
+  }
   selected.value = item.itemId
   const revision = ++generation
-  if (detail.value.isConnected) window.__akeRouter.updateUrl('v3_item', selected.value)
-  window.AKEUI.setState(detail.value, {state:'loading', message:t('loading')})
+  if (detail.value.isConnected) window.__akeRouter.updateUrl('v3_item', selected.value, {restoreScroll: !keepFlow && viewerTop === null})
   try {
     const data = await window.AKEV3.detail('item', selected.value)
     if (revision !== generation || !detail.value) return
     const render = createItemDetailRenderer(types.value)
+    const panel = keepFlow && viewer.value?.$el
+    const previousTop = panel ? panel.getBoundingClientRect().top : viewerTop
+    detail.value.style.minHeight = ''
     detail.value.innerHTML = render(data, item)
+    flowItemId.value = keepFlow || data.industrial || data.craftrecipes?.length ? item.itemId : null
     window.AKEModuleOverview.renderVersionDiff(detail.value, data, data.__versionDiff?.baseline ? render(data.__versionDiff.baseline, item) : '')
+    if (previousTop !== null) {
+      await nextTick()
+      const currentPanel = viewer.value?.$el
+      if (revision !== generation || !currentPanel?.isConnected || document.fullscreenElement === currentPanel) return
+      const main = detail.value.closest('main')
+      const targetScroll = main.scrollTop + currentPanel.getBoundingClientRect().top - previousTop
+      if (targetScroll < 0) detail.value.style.minHeight = (detail.value.offsetHeight - targetScroll) + 'px'
+      main.scrollTop = Math.max(0, targetScroll)
+    }
   } catch(error) {
     if (revision === generation) window.AKEUI.setState(detail.value, {state:'error', message:t('loadFailed',{message:error.message})})
   }
+}
+
+function switchFlowItem(id) {
+  const item = all.value.find(row => row.itemId === id)
+  if (item) select(item, true)
+}
+
+function openItemFromViewer({ detail: { id, viewerTop } }) {
+  const item = all.value.find(row => row.itemId === id)
+  if (item) return select(item, false, viewerTop)
+  requested = id
+  requestedViewerTop = viewerTop
 }
 
 function followRecipe(event) {
@@ -74,8 +107,8 @@ function followRecipe(event) {
   if (!item) return
   event.preventDefault()
   select(item)
-  detail.value.scrollTo({top:0,behavior:'smooth'})
-  const list = detail.value.parentElement.querySelector('#v2itemList')
+  detail.value.closest('main')?.scrollTo({top:0,behavior:'smooth'})
+  const list = detail.value.closest('.ake-ui-directory')?.querySelector('#v2itemList')
   list?.querySelector('[data-item-id="' + CSS.escape(item.itemId) + '"]')?.scrollIntoView({block:'nearest',behavior:'smooth'})
 }
 
@@ -84,10 +117,13 @@ function updateDetail() {
   const id = requested || selected.value
   const item = id && filtered.value.find(row => row.itemId === id)
   if (requested && !item) window.__akeRouter.onDeepLinkNotFound?.(requested, all.value.some(row => row.itemId === requested))
+  const viewerTop = requestedViewerTop
+  requestedViewerTop = null
   requested = null
-  if (item) return select(item)
+  if (item) return select(item, false, viewerTop)
   ++generation
   selected.value = null
+  flowItemId.value = null
   if (!filtered.value.length) {
     window.AKEUI.setState(detail.value,{state:'empty',message:t('select')})
     return
@@ -95,7 +131,7 @@ function updateDetail() {
   window.AKEModuleOverview.render(detail.value,{
     title:t('overview.title'), description:t('overview.description'),
     group:item => ({id:item.categoryId,name:item.categoryName || t('otherItems'),order:item.categoryOrder}),
-    onReset:() => { ++generation; selected.value = null },
+    onReset:() => { ++generation; selected.value = null; flowItemId.value = null },
     onSelect:select,
     sidebarSelector:item => '.ake-ui-directory__item[data-item-id="'+CSS.escape(item.itemId)+'"]',
     items:filtered.value.map(item => ({...item,id:item.itemId,image:item.icon,fallback:t('overview.fallback')}))
@@ -136,7 +172,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-<div class="ake-ui-directory" data-ake-v3-module="item" data-ake-module="item">
+<div class="ake-ui-directory" @ake-select-item="openItemFromViewer" data-ake-v3-module="item" data-ake-module="item">
   <aside class="ake-ui-directory__sidebar">
     <label class="ake-ui-directory__search">
       <input id="v2itemSearchInput" v-model="query" class="ake-ui-input" data-i18n-placeholder="modules.item.search">
@@ -167,8 +203,9 @@ onUnmounted(() => {
       <div v-if="loaded && !filtered.length" class="ake-ui-state">{{ t("noMatches") }}</div>
     </div>
   </aside>
-  <main ref="detail" @click="followRecipe" id="v2itemDetail" class="ake-ui-directory__content">
-    <div class="ake-ui-state" data-state="loading" data-layout="page" data-i18n="modules.item.loading">modules.item.loading</div>
+  <main @click="followRecipe" id="v2itemDetail" class="ake-ui-directory__content">
+    <div ref="detail" data-ake-overview-host><div class="ake-ui-state" data-state="loading" data-layout="page" data-i18n="modules.item.loading">modules.item.loading</div></div>
+    <RecipeFlowViewerPage ref="viewer" v-if="flowItemId" :item-id="flowItemId" @switch-item="switchFlowItem" />
   </main>
   <button class="ake-ui-directory__mobile-button" @click="mobileOpen = true" id="v2itemMobileListBtn" type="button" data-i18n="common.list">common.list</button>
   <div id="v2itemMobileListOverlay" class="ake-ui-directory__mobile-overlay" :aria-hidden="!mobileOpen" :class="{'is-open': mobileOpen}" @click.self="mobileOpen = false">

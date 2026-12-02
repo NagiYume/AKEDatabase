@@ -24,7 +24,7 @@ equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。�
 
 筛选异常要用命中的具体部件核对词条，详情再汇总套装技能、精锻和获取来源。改制造材料沿 EquipFormulaTable.level → EquipFormulaChainTable.chainList 查所有材料组合。
 
-装备与物品页共用配方转换；同一配方的多个输入方案都应保留。模板箱点位涉及按需读取 LevelData，避免为目录提前加载。
+装备的制造消耗弹层和物品详情共用 equipmentRecipeVariants 与 recipe-row.js。每个输入方案单独一行，包含货币、材料和成品链接。模板箱点位涉及按需读取 LevelData，避免为目录提前加载。
 
 单件装备的试用关联按奖励键匹配 ActivityCharTrial：rewardId 描述试用活动实际奖励，equipRewardId 描述装备奖励预览，二者均按所属活动读取国服时段。保留同装备对应的多期试用。
 

@@ -1,3 +1,4 @@
+import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
 
 export function createItemDetailRenderer(itemTypeMap) {
@@ -167,24 +168,6 @@ export function createItemDetailRenderer(itemTypeMap) {
             return html + '</div></div>';
         }
 
-        function renderCraftItem(entry, itemTable, currentId) {
-            const item = itemTable[entry.id] || {};
-            const name = item.name?.text || commonT('unknown');
-            const iconId = item.iconId || entry.id;
-            return window.AKEUI.materialItem({
-                element: 'a',
-                className: `v2i-craft-item${entry.id === currentId ? ' is-current' : ''}`,
-                icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png`,
-                name,
-                count: entry.count ?? 1,
-                attributes: {
-                    href: `/?plugin=v3_item&id=${encodeURIComponent(entry.id)}`,
-                    'data-item-id': entry.id,
-                    title: getCurrentShowHidden() ? entry.id : null
-                }
-            })?.outerHTML || '';
-        }
-
         function renderCraftRecipes(data) {
             const recipes = data.craftrecipes || [];
             if (!recipes.length) return '';
@@ -203,13 +186,9 @@ export function createItemDetailRenderer(itemTypeMap) {
                 return [[days, 'days'], [hours, 'hours'], [minutes, 'minutes'], [seconds, 'seconds']]
                     .filter(([value]) => value).map(([value, unit]) => commonT(`time.${unit}`, { count: value })).join('') || commonT('time.lessThanSecond');
             };
-            const renderRecipe = recipe => `
-                <div class="ake-ui-card" data-card-kind="item-craft" data-density="regular">
-                    <div class="ake-ui-card__header"><span class="ake-ui-badge">${recipe.kind}</span>${recipe.name ? `<span class="ake-ui-card__title">${recipe.name}</span>` : ''}${recipe.meta ? `<small>${recipe.meta}</small>` : ''}${recipe.environment?.name ? `<span class="ake-ui-badge">${recipe.environment.name}</span>` : ''}<small>${t('craft.duration', { duration: recipe.durationMs ? formatDuration(recipe.durationMs) : t('craft.notConfigured') })}</small></div>
-                    <div class="ake-ui-card__body"><div class="v2i-craft-flow"><div class="v2i-craft-side">${recipe.inputs.length ? recipe.inputs.map(entry => renderCraftItem(entry, itemTable, data.itemId)).join('') : `<span class="v2i-craft-empty">${t('craft.noMaterials')}</span>`}</div><span class="v2i-craft-arrow">→</span><div class="v2i-craft-side">${recipe.outputs.map(entry => renderCraftItem(entry, itemTable, data.itemId)).join('')}</div></div></div>
-                </div>`;
-            const renderGroup = (title, rows) => rows.length ? `<div class="v2i-craft-group"><h4>${title}</h4>${rows.map(renderRecipe).join('')}</div>` : '';
-            return `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.craftingPaths')}</h3></div><div class="v2i-craft-groups">${renderGroup(t('craft.sources'), incoming)}${renderGroup(t('craft.uses'), outgoing)}</div></div>`;
+            const group = (label, rows) => rows.length ?
+                `<section class="industry-group"><h4>${label}</h4>${rows.map(recipe => renderRecipeRow(recipe, itemTable, data.craftRarityColors, formatDuration)).join('')}</section>` : '';
+            return `<section class="ake-ui-section industry-recipes">${group(t('sections.obtainWays'), incoming)}${group(t('craft.participates'), outgoing)}</section>`;
         }
 
         function renderExtraTables(data) {

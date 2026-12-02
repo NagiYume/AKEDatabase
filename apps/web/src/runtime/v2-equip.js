@@ -1,3 +1,4 @@
+import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -294,7 +295,7 @@ export default function initialize() {
         function renderFilteredEquipment(suits) {
             const itemRows = suits.flatMap(suit => (suit.equipmentIndex || []).map(item => ({ ...item, suitName: suit.name })));
             const cards = itemRows.filter(equipmentMatchesTerms);
-            const html = cards.map(item => renderEquipCard(item.itemId, { ...item, displayAttrModifiers: item.displayAttrModifiers || [] }, { name: { text: item.name }, rarity: item.rarity, iconId: item.itemId }, null, null, {}, null, Object.fromEntries(itemRows.map(row => [row.itemId, { name: { text: row.name }, rarity: row.rarity, iconId: row.itemId }])) , null, false, itemRows)).join('');
+            const html = cards.map(item => renderEquipCard(item.itemId, { ...item, displayAttrModifiers: item.displayAttrModifiers || [] }, { name: { text: item.name }, rarity: item.rarity, iconId: item.itemId }, '', {}, null, Object.fromEntries(itemRows.map(row => [row.itemId, { name: { text: row.name }, rarity: row.rarity, iconId: row.itemId }])) , null, false, itemRows)).join('');
             return `<article class="ake-ui-detail" data-detail-kind="equipment-filter"><section class="ake-ui-section"><div class="ake-ui-section__header"><h2 class="ake-ui-section__title">${t('attributeFilter')}</h2></div><div class="ake-ui-card-grid" data-size="wide">${html || `<p>${t('none')}</p>`}</div></section></article>`;
         }
 
@@ -353,37 +354,29 @@ export default function initialize() {
             };
         }
 
-        function renderFormulaBtn(formulaData, formulaChainData, itemTable) {
-            const chains = formulaChainData?.chainList || [];
-            if (!formulaData || chains.length === 0) return '';
-
-            const getChainItems = chain => {
-                const items = [];
-                const gold = equipMaterialItem(chain.costGoldId, chain.costGoldNum, itemTable);
-                if (gold) items.push(gold);
-                (chain.costItemId || []).forEach((costItemId, index) => {
-                    const item = equipMaterialItem(costItemId, (chain.costItemNum || [])[index], itemTable);
-                    if (item) items.push(item);
-                });
-                return items;
-            };
-            const rows = chains.map(chain => {
-                const chainId = getCurrentShowHidden() ? ` · #${escapeHtml(String(chain.chainId ?? ''))}` : '';
-                return {
-                    label: `${formulaData.level || t('craftingCost')}${chainId}`,
-                    className: chain.isDefault ? 'v2eq-material-row--default' : '',
-                    items: getChainItems(chain)
-                };
-            });
-
-            const defaultChain = chains.find(chain => chain.isDefault === true) || chains[0];
-            const icons = [...new Set(getChainItems(defaultChain).map(item => item.icon))].map(icon => ({ icon }));
-            return window.AKEUI.materialPopover({
+        function renderFormulaBtn(formulaId, formula, chains, itemTable, rarityColors) {
+            if (!formula) return '';
+            const variants = window.AKEV3.equipmentRecipeVariants(formulaId, formula, chains);
+            if (!variants.length) return '';
+            const chainList = chains[formula.level].chainList;
+            const defaultIndex = Math.max(0, chainList.findIndex(chain => chain.isDefault));
+            const icons = variants[defaultIndex].inputs.map(entry => equipMaterialItem(entry.id, entry.count, itemTable)).filter(Boolean);
+            const flowT = window.akeI18n.scope('modules.misc.recipeFlowViewer');
+            const recipes = variants.map(variant => renderRecipeRow({
+                ...variant,
+                kind: flowT('kinds.equipment'),
+                name: variants.length > 1 || getCurrentShowHidden() ? flowT('equipmentChain', { chain: variant.chainId }) : '',
+                meta: flowT('equipmentLevel', { level: formula.level })
+            }, itemTable, rarityColors));
+            return window.AKEUI.popover({
                 label: t('craftingCost'),
                 placement: 'bottom',
-                className: 'v2eq-material-popover',
-                rows,
-                icons
+                className: 'ake-ui-material v2eq-material-popover',
+                triggerClassName: 'ake-ui-material__trigger',
+                afterTrigger: window.AKEUI.materialItems(icons.map(({icon}) => ({icon})), 'ake-ui-material__icons'),
+                panelElement: 'div',
+                panelClassName: 'industry-recipe-popover',
+                content: window.AKEUI.fragment(recipes.join(''))
             })?.outerHTML || '';
         }
 
@@ -457,7 +450,7 @@ export default function initialize() {
             return `<div class="v2eq-deco-desc"><b>${escapeHtml(t('acquisition.title', null, 'Acquisition and Unlock'))}</b><div>${escapeHtml(templateText)}${sourceIdHtml}</div>${mapPointsHtml}${direct}</div>`;
         }
 
-        function renderEquipCard(itemId, equipData, itemData, formulaData, formulaChainData, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool) {
+        function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool) {
             const name = itemData?.name?.text || itemId;
             const iconId = itemData?.iconId || '';
             const iconSrc = getEquipIconSrc(itemId, iconId);
@@ -481,7 +474,6 @@ export default function initialize() {
                 decoHtml = `<div class="v2eq-deco-desc">${parseText(decoDesc)}</div>`;
             }
 
-            const formulaBtnHtml = renderFormulaBtn(formulaData, formulaChainData, itemTable);
             const guaranteeBtnHtml = renderGuaranteeBtn(equipData.displayAttrModifiers, guaranteeRules, enhanceConst);
             const pool = recommendationPool || [];
             const recommendationRows = (equipData.displayAttrModifiers || []).filter(mod => mod.attrIndex > 0).map(mod => {
@@ -651,8 +643,8 @@ export default function initialize() {
                 const iData = itemTable[itemId] || null;
                 const formulaId = reverseFormulaTable[itemId] || '';
                 const fData = formulaId ? formulaTable[formulaId] : null;
-                const chainData = fData?.level ? formulaChainTable[fData.level] : null;
-                cardsHtml += renderEquipCard(itemId, equipData, iData, fData, chainData, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], addedEquipIds.has(itemId), recommendationPool);
+                const formulaBtnHtml = renderFormulaBtn(formulaId, fData, formulaChainTable, itemTable, data.craftRarityColors);
+                cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], addedEquipIds.has(itemId), recommendationPool);
             });
 
             return `

@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("command", choices=["check", "run", "stage", "gui", "config", "prefabs", "narrative-index-plan", "narrative-index-apply"], nargs="?", default="gui")
     parser.add_argument("--prepared-vfs", action="store_true", help="从已有 Bundle VFS 离线提取 Prefab")
     parser.add_argument("--containers_filter", help="Prefab 容器正则")
-    parser.add_argument("--scope", choices=["businesscard", "rules", "all"], help="Prefab 解析与上传范围")
+    parser.add_argument("--scope", choices=["businesscard", "wiki-crafting-tree", "rules", "all"], help="Prefab 解析与上传范围")
     parser.add_argument("--include", action="append", default=[], help="包含的 Prefab 路径正则，可重复")
     parser.add_argument("--exclude", action="append", default=[], help="排除的 Prefab 路径正则，可重复")
     parser.add_argument("--plan", help="叙事索引元数据刷新计划文件；plan 生成，apply 读取已核对的计划")
@@ -87,7 +87,7 @@ def main() -> int:
         if args.command == "prefabs":
             from .image_assets import ImageAssetPipeline
             from .image_paths import build_containers_filter
-            from .config import CARD_REGEX
+            from .config import CARD_REGEX, WIKI_CRAFT_REGEX
             config = load_config()
             rules = [{'mode': kind, 'content': expr} for kind in ('include', 'exclude') for expr in getattr(args, kind)]
             if args.containers_filter and (rules or args.scope):
@@ -98,6 +98,8 @@ def main() -> int:
                 config.prefab_containers_filter = args.containers_filter
             elif rules:
                 config.prefab_containers_filter = build_containers_filter(rules)
+            elif args.scope == 'wiki-crafting-tree':
+                config.prefab_containers_filter = WIKI_CRAFT_REGEX
             elif args.scope in ('all', 'businesscard'):
                 config.prefab_containers_filter = '.*' if args.scope == 'all' else CARD_REGEX
             steps = ([s.strip() for s in args.steps.split(',')] if args.steps else

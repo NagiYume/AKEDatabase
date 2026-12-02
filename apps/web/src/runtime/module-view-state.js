@@ -358,14 +358,15 @@ export default function initialize() {
             activeModuleId = null;
         }
 
-        function route(moduleId, routeId) {
+        function route(moduleId, routeId, { restoreScroll = true } = {}) {
             const normalizedModuleId = normalizeModuleId(moduleId);
             if (!normalizedModuleId) return null;
             const nextRoute = normalizeRouteId(routeId);
             const previousRoute = currentRoutes.get(normalizedModuleId) ?? null;
             currentRoutes.set(normalizedModuleId, nextRoute);
             if (activeModuleId === normalizedModuleId && routeKey(previousRoute) !== routeKey(nextRoute)) {
-                scheduleRestore(normalizedModuleId, nextRoute, false);
+                if (restoreScroll) scheduleRestore(normalizedModuleId, nextRoute, false);
+                else cancelRestore();
             }
             return nextRoute;
         }

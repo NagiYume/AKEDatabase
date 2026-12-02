@@ -1223,7 +1223,7 @@ export default function initialize() {
     }
 
     window.__akeRouter = {
-        updateUrl(plugin, id) {
+        updateUrl(plugin, id, options) {
             const normalizedPlugin = normalizeModuleRouteId(plugin);
             // A document directory can already be showing its default or cached page.
             if (!id && mountedModuleId === normalizedPlugin) {
@@ -1231,7 +1231,7 @@ export default function initialize() {
             }
             currentTitleRoute = { plugin: normalizedPlugin, id: id ? String(id) : '' };
             scheduleDocumentTitleRefresh();
-            moduleViewState?.route(normalizedPlugin, id);
+            moduleViewState?.route(normalizedPlugin, id, options);
             if (!config.keepUrlSync) return;
             const params = new URLSearchParams();
             if (normalizedPlugin) params.set('plugin', normalizedPlugin);
@@ -1249,6 +1249,14 @@ export default function initialize() {
             history.replaceState(null, '', window.location.pathname);
         },
         normalizeModuleId: normalizeModuleRouteId,
+        async openItem(id, viewerTop) {
+            const module = allModules.find(row => row.id === 'v3_item');
+            if (!module || !await loadModuleContent(module)) return;
+            navigation.active = module.id;
+            contentArea.querySelector('[data-ake-v3-module="item"]')?.dispatchEvent(
+                new CustomEvent('ake-select-item', { detail: { id, viewerTop } })
+            );
+        },
         entryUrl,
         entryAttributes
     };
@@ -1285,7 +1293,7 @@ export default function initialize() {
     }
 
     document.addEventListener('click', event => {
-        if (!event.isTrusted || !config.openEntriesInNewTab) return;
+        if (!event.isTrusted || !config.openEntriesInNewTab || event.target.closest?.('[data-ake-entry-target="self"]')) return;
         const route = entryRouteFromTarget(event.target);
         if (!route?.plugin || !route.id) return;
         event.preventDefault();

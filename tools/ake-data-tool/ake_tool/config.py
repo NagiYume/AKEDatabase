@@ -34,6 +34,10 @@ CARD_REGEX = (r'^assets/beyond/dynamicassets/gameplay/ui/prefabs/'
               r'(?:friend/friendbusinesscard/[^/]+|common/widgets/businesscard/[^/]+|'
               r'friend/(?:friendbusinesscard(?:root|preview)panel|friendthemechangepanel))\.prefab$')
 
+WIKI_CRAFT_REGEX = (r'^assets/beyond/dynamicassets/gameplay/(?:ui/prefabs/wiki/'
+                    r'(?:wikicraftingtreepanel|widgets/wikicraftingtree(?:item|building)widget)|'
+                    r'prefabs/wiki/wiki(?:modelshow|cameragroup|lightgroup))\.prefab$')
+
 CONFIG_FILE = TOOL_ROOT / "config.local.json"
 EXAMPLE_CONFIG_FILE = TOOL_ROOT / "config.example.json"
 LEGACY_IMAGE_CONTAINERS_FILTER = (

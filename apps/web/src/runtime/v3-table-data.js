@@ -1,3 +1,4 @@
+import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
 import { cnRange, cnTimestamp } from './game-time.js';
 
@@ -883,12 +884,12 @@ export default function initialize() {
 
     async function equipDetail(id, version) {
         const [suits, equips, items, skills, formulas, reverse, formulaChains, packs, packFormulas, costs, guarantees, constants, tech,
-            rewards, shopGoods, shops, channels, adventureLevels, trialPeriods] = await Promise.all([
+            rewards, shopGoods, shops, channels, adventureLevels, trialPeriods, rarityColors] = await Promise.all([
             table('EquipSuitTable', version), table('EquipTable', version), table('ItemTable', version), table('SkillPatchTable', version), table('EquipFormulaTable', version),
             table('EquipFormulaReverseTable', version), table('EquipFormulaChainTable', version), table('EquipPackTable', version), table('EquipPackFormulaTable', version), table('EquipEnhanceCostTable', version),
             table('EquipEnhanceGuaranteeTimesRuleTable', version), table('EquipConst', version), table('EquipTechConst', version),
             table('RewardTable', version), table('ShopGoodsTable', version), table('ShopTable', version), table('ShopChannelDevelopmentTable', version), table('AdventureLevelTable', version),
-            characterTrialPeriods(version)
+            characterTrialPeriods(version), table('RarityColorTable', version, { optional: true })
         ]);
         let suit = suits[id];
         if (!suit && id === 'suit_none') {
@@ -964,7 +965,7 @@ export default function initialize() {
         return { suitId: id, equipsuittable: suit, equiptable: equipRows, itemtable: pick(items, (suit.equipList || []).concat(materialIds)),
             skillpatchtable: pick(skills, skillIds), equipformulatable: pick(formulas, formulaIds), equipformulareversetable: pick(reverse, suit.equipList || []),
             equipformulachaintable: formulaChainRows, equippacktable: pick(packs, packIds), equippackformulatable: pick(packFormulas, packIds), equipenhancecosttable: costs,
-            equipenhanceguaranteetimesruletable: guarantees, equipconst: constants, equiptechconst: tech, equipacquisitiontable: acquisitionRows };
+            equipenhanceguaranteetimesruletable: guarantees, equipconst: constants, equiptechconst: tech, craftRarityColors: rarityColors, equipacquisitiontable: acquisitionRows };
     }
 
     function itemPeriods(item, gift, times) {
@@ -1006,63 +1007,32 @@ export default function initialize() {
     }
 
     async function itemDetail(id, version) {
-        const [items, types, jumps, composites, showing, useItems, equipItems, machineCrafts, machineCraftGroups,
-            manualCrafts, hubCrafts, buildings, equipFormulas, growFormulas, seedFormulas, spaceshipFormulas,
-            factoryEnvironments, i18n, equipChains, cardTopics, gifts, times] = await Promise.all([
-            table('ItemTable', version), table('ItemTypeTable', version), table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
-            table('UseItemTable', version), table('EquipItemTable', version), table('FactoryMachineCraftTable', version), table('FactoryMachineCraftGroupTable', version),
-            table('FactoryManualCraftTable', version), table('FactoryHubCraftTable', version), table('FactoryBuildingTable', version), table('EquipFormulaTable', version),
-            table('SpaceshipGrowCabinFormulaTable', version), table('SpaceshipGrowCabinSeedFormulaTable', version), table('SpaceshipManufactureFormulaTable', version),
-            table('FactoryEnvDisplayTable', version), loadI18n(), table('EquipFormulaChainTable', version),
+        const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
+            factoryItems, buildingItems, buildingsByItem, rarityColors] = await Promise.all([
+            Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
+            table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
+            table('UseItemTable', version), table('EquipItemTable', version), loadI18n(),
             table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
-            table('TimeRangeTable', version, { optional: true })
+            table('TimeRangeTable', version, { optional: true }), table('FactoryItemTable', version, { optional: true }),
+            table('FactoryBuildingItemReverseTable', version, { optional: true }), table('FactoryBuildingItemTable', version, { optional: true }),
+            table('RarityColorTable', version, { optional: true })
         ]);
+        const items = recipeTables[0];
         const item = items[id] || {};
-        const flattenGroups = rows => (rows || []).flatMap(row => row.group || []);
-        const recipeRows = [];
-        const addRecipe = (recipeId, kind, name, inputs, outputs, meta, durationMs, environment) => {
-            const normalizedInputs = (inputs || []).filter(row => row?.id);
-            const normalizedOutputs = (outputs || []).filter(row => row?.id);
-            if (!normalizedInputs.some(row => row.id === id) && !normalizedOutputs.some(row => row.id === id)) return;
-            recipeRows.push({ recipeId, kind, name, inputs: normalizedInputs, outputs: normalizedOutputs,
-                meta: meta || '', durationMs: durationMs || 0, environment: environment || null });
-        };
-        Object.entries(machineCrafts).forEach(([recipeId, row]) => {
-            const building = buildings[row.machineId] || {};
-            const msPerRound = machineCraftGroups[row.formulaGroupId]?.msPerRound || 0;
-            addRecipe(recipeId, itemT('recipeKinds.integratedIndustry'), text(row.formulaDesc, recipeId), flattenGroups(row.ingredients), flattenGroups(row.outcomes),
-                text(building.name, row.machineId), row.progressRound * msPerRound, factoryEnvironment(row.gasEnv, factoryEnvironments, i18n));
+        const recipeRows = normalizeRecipes(recipeTables, i18n).filter(recipe =>
+            recipe.inputs.some(entry => entry.id === id) || recipe.outputs.some(entry => entry.id === id)
+        ).map(recipe => {
+            const facilityItem = buildingItems[recipe.facilityId]?.itemId;
+            return { ...recipe, facilityItem: items[facilityItem] ? facilityItem : null };
         });
-        Object.entries(manualCrafts).forEach(([recipeId, row]) => {
-            addRecipe(recipeId, itemT('recipeKinds.manualCrafting'), text(row.name, recipeId), row.ingredients, row.outcomes, '');
-        });
-        Object.entries(hubCrafts).forEach(([recipeId, row]) => {
-            addRecipe(recipeId, itemT('recipeKinds.hubManufacturing'), recipeId, row.ingredients, row.outcomes, row.usableLevel ? itemT('craft.usableLevel', { level: row.usableLevel }) : '');
-        });
-        Object.entries(equipFormulas).forEach(([recipeId, row]) => {
-            equipmentRecipeVariants(recipeId, row, equipChains).forEach(variant =>
-                addRecipe(variant.recipeId, itemT('recipeKinds.equipmentManufacturing'), variant.recipeId, variant.inputs, variant.outputs, ''));
-        });
-        Object.entries(growFormulas).forEach(([recipeId, row]) => {
-            addRecipe(recipeId, itemT('recipeKinds.growCabinPlanting'), recipeId, [{ id: row.seedItemId, count: row.seedItemCount }],
-                [{ id: row.outcomeItemId, count: row.outcomeItemCount }], row.level ? itemT('craft.facilityLevel', { level: row.level }) : '', row.totalProgress);
-        });
-        Object.entries(seedFormulas).forEach(([recipeId, row]) => {
-            addRecipe(recipeId, itemT('recipeKinds.growCabinSeedCollection'), recipeId, [{ id: row.materialItemId, count: row.materialItemCount }],
-                [{ id: row.outcomeseedItemId, count: row.outcomeseedItemCount }], row.level ? itemT('craft.facilityLevel', { level: row.level }) : '');
-        });
-        Object.entries(spaceshipFormulas).forEach(([recipeId, row]) => {
-            addRecipe(recipeId, itemT('recipeKinds.spaceshipManufacturing'), recipeId, [], [{ id: row.outcomeItemId, count: 1 }],
-                row.level ? itemT('craft.facilityLevel', { level: row.level }) : '', row.totalProgress);
-        });
-        recipeRows.sort((a, b) => a.kind.localeCompare(b.kind, languageInfo().htmlLang) || a.recipeId.localeCompare(b.recipeId, 'en'));
+        const industrial = !!(factoryItems[id] || buildingsByItem[id]);
         const recipeItemIds = new Set(recipeRows.flatMap(row => row.inputs.concat(row.outputs).map(entry => entry.id)));
         const businessCardTopicIds = Object.entries(cardTopics)
             .filter(([, topic]) => topic.itemId === id)
             .sort(([, a], [, b]) => (a.sort ?? Infinity) - (b.sort ?? Infinity))
             .map(([topicId]) => topicId);
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
-            businessCardTopicIds, periods: itemPeriods(item, gifts[id], times),
+            businessCardTopicIds, industrial, craftRarityColors: rarityColors, periods: itemPeriods(item, gifts[id], times),
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,
             craftitemtable: pick(items, Array.from(recipeItemIds)) };

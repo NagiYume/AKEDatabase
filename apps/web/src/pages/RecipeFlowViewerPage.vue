@@ -3,57 +3,60 @@ export { default as createController } from '../runtime/misc-recipe-flow-viewer.
 export default {name: 'RecipeFlowViewerPage'}
 </script>
 
+<script setup>
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import mountFlow from '../runtime/misc-recipe-flow-viewer.js'
+
+const props = defineProps({ itemId: String })
+const emit = defineEmits(['switch-item'])
+const panelRoot = ref(null)
+const lifetime = new AbortController()
+let controller
+watch(() => props.itemId, id => controller?.selectItem(id))
+onBeforeUnmount(() => lifetime.abort())
+onMounted(async () => {
+    if (!props.itemId) return
+    const root = panelRoot.value
+    const signal = lifetime.signal
+    try {
+        window.akeData?.translateDOM?.(root)
+        const initialId = props.itemId
+        controller = await mountFlow({
+            root, routeId: initialId, signal,
+            onSwitchItem: id => emit('switch-item', id),
+            table: name => window.AKEV3.table(name),
+            text: (value, fallback) => window.AKEV3.text(value, fallback),
+            escapeHtml: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;').replaceAll('"', '&quot;'),
+            on: (target, type, fn, options) => target.addEventListener(type, fn,
+                { ...(typeof options === 'boolean' ? { capture: options } : options), signal }),
+            setTimeout: window.setTimeout.bind(window)
+        })
+        if (initialId !== props.itemId) controller?.selectItem(props.itemId)
+    } catch (error) {
+        if (!signal.aborted) window.AKEUI.setState(root.querySelector('#recipeFlowViewerUpstream'),
+            { state: 'error', message: error.message })
+    }
+})
+</script>
+
 <template>
-<section class="ake-ui-page" data-ake-view="recipe-flow-viewer" data-misc-module="recipe_flow_viewer" aria-labelledby="recipeFlowViewerTitle">
-    <header class="ake-ui-page__header">
-        <div>
-            <div class="ake-ui-page__eyebrow" data-i18n="modules.misc.recipeFlowViewer.eyebrow">Recipe flow</div>
-            <h2 id="recipeFlowViewerTitle" data-i18n="modules.misc.recipeFlowViewer.title">Recipe Flow Viewer</h2>
-            <p class="ake-ui-page__summary" data-i18n="modules.misc.recipeFlowViewer.summary">Trace production inputs and immediate uses for an item.</p>
-        </div>
-        <div class="ake-ui-page__status" id="recipeFlowViewerStatus" role="status" aria-live="polite"></div>
-    </header>
-
-    <div class="ake-ui-toolbar">
-        <label for="recipeFlowViewerSearch">
-            <span data-i18n="modules.misc.recipeFlowViewer.itemLabel">Item</span>
-            <input id="recipeFlowViewerSearch" class="ake-ui-control" type="search" autocomplete="off"
+<section ref="panelRoot" class="recipe-flow-panel" data-ake-entry-target="self" data-ake-view="recipe-flow-viewer" data-misc-module="recipe_flow_viewer" aria-labelledby="recipeFlowViewerTitle">
+    <header class="recipe-flow-top">
+        <h2 id="recipeFlowViewerTitle" data-i18n="modules.misc.recipeFlowViewer.title">Recipe Flow Viewer</h2>
+        <strong id="recipeFlowViewerMainItem"></strong>
+        <div v-if="!itemId" class="recipe-flow-picker">
+            <input id="recipeFlowViewerSearch" type="search" autocomplete="off"
                 data-i18n-placeholder="modules.misc.recipeFlowViewer.searchPlaceholder"
-                data-i18n-aria-label="modules.misc.recipeFlowViewer.searchItem"
-                placeholder="Search by item name or ID">
-        </label>
-    </div>
-    <div id="recipeFlowViewerResults" class="ake-ui-tree" role="listbox" hidden></div>
-
-    <section class="ake-ui-section" aria-labelledby="recipeFlowViewerSelectedTitle">
-        <div class="ake-ui-section__header">
-            <h3 id="recipeFlowViewerSelectedTitle" class="ake-ui-section__title" data-i18n="modules.misc.recipeFlowViewer.selectedItem">Selected item</h3>
+                data-i18n-aria-label="modules.misc.recipeFlowViewer.searchItem" aria-label="Search items">
+            <div id="recipeFlowViewerResults" class="ake-ui-tree" role="listbox" hidden></div>
         </div>
-        <div id="recipeFlowViewerSelected"></div>
-    </section>
-
-    <section class="ake-ui-section" aria-labelledby="recipeFlowViewerUpstreamTitle">
-        <div class="ake-ui-section__header">
-            <h3 id="recipeFlowViewerUpstreamTitle" class="ake-ui-section__title" data-i18n="modules.misc.recipeFlowViewer.upstream">Upstream production</h3>
-            <span id="recipeFlowViewerUpstreamCount" class="ake-ui-section__meta"></span>
-            <div class="ake-ui-card__header-actions">
-                <button id="recipeFlowViewerFullscreen" class="ake-ui-icon-button" type="button" title="Fullscreen" aria-label="Fullscreen">
-                    <span aria-hidden="true">&#x26F6;</span>
-                </button>
-                <button id="recipeFlowViewerExport" class="ake-ui-icon-button" type="button" title="Export PNG" aria-label="Export PNG">
-                    <span aria-hidden="true">&#x2193;</span>
-                </button>
-            </div>
-        </div>
-        <div id="recipeFlowViewerUpstream"></div>
-    </section>
-
-    <section class="ake-ui-section" aria-labelledby="recipeFlowViewerDownstreamTitle">
-        <div class="ake-ui-section__header">
-            <h3 id="recipeFlowViewerDownstreamTitle" class="ake-ui-section__title" data-i18n="modules.misc.recipeFlowViewer.downstream">Immediate uses</h3>
-            <span id="recipeFlowViewerDownstreamCount" class="ake-ui-section__meta"></span>
-        </div>
-        <div id="recipeFlowViewerDownstream"></div>
-    </section>
+        <button id="recipeFlowViewerFullscreen" type="button" aria-label="Full screen">⛶</button>
+        <button id="recipeFlowViewerExport" type="button" aria-label="Export PNG">↓</button>
+    </header>
+    <div id="recipeFlowViewerUpstream"></div>
+    <output id="recipeFlowViewerZoom" hidden></output>
+    <section id="recipeFlowViewerSelected" class="recipe-flow-inspector" aria-live="polite" hidden></section>
+    <div id="recipeFlowViewerStatus" role="status" aria-live="polite"></div>
 </section>
 </template>

@@ -193,7 +193,8 @@ export default function initialize() {
             v3_activity: 'activityDetail', v3_item: 'v2itemDetail', v3_dungeon: 'v2dungeonDetail',
             v3_achievement: 'achievementDetail', monument: 'v2dungeonDetail'
         };
-        const entry = roots.get(document.getElementById(detailIds[module]));
+        const detail = document.getElementById(detailIds[module]);
+        const entry = roots.get(detail?.querySelector('[data-ake-overview-host]') || detail);
         if (entry?.container.isConnected) {
             entry.options.onReset?.();
             render(entry.container, entry.options);
