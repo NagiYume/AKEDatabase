@@ -12,6 +12,8 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 # AKEDatabase 项目记忆
 
+- **网站爬取规则（2026-12-02，main）**　`apps/web/public/robots.txt` 随 Vue 站点发布为 `/robots.txt`，允许所有爬虫访问，注释建议通过 [数据调用指南](../DATA_API.md) 获取结构化数据。仅更新版本时间。静态核对了 Vite 根目录和文件内容，待部署生效。
+
 - **工具目录忽略规则（2026-12-02，main）**　三个工具各自维护 `.gitignore`，`tools/.gitignore` 仅处理同层的 R2 本地配置。已用 Git 核对新增源码、示例配置、本地工作区和凭据的匹配结果。
 
 这里保存下一位维护者接手工作所需的版本沿革、决定、依据和未决事项。[总览](overview.md)用于找入口，[开发 skill](akedatabase-development/SKILL.md)维护工作规则。可按版本号、提交、模块名或字段名搜索本文。
