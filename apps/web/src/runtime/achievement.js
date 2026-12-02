@@ -1,3 +1,5 @@
+import { formatCnRange } from './game-time.js';
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.achievement');
         let allCategories = [];
@@ -262,6 +264,34 @@ export default function initialize() {
                 const body = document.createElement('div');
                 body.className = 'ake-ui-card__body achievement-levels';
                 body.innerHTML = renderAchievementLevels(achv);
+                const periods = document.createDocumentFragment();
+                if (achv.unownedVisible?.open || achv.unownedVisible?.close) {
+                    const line = document.createElement('div');
+                    line.textContent = t('detail.unownedVisible', { time: formatCnRange(achv.unownedVisible.open, achv.unownedVisible.close) });
+                    periods.append(line);
+                }
+                for (const event of achv.events || []) {
+                    const line = document.createElement('div');
+                    line.innerHTML = window.AKEUI.entryLinkHtml({
+                        plugin: 'v3_activity', id: event.id, label: event.name?.text || t('detail.relatedEvent')
+                    });
+                    if (event.open || event.close) line.append(' · ' + formatCnRange(event.open, event.close));
+                    periods.append(line);
+                }
+                for (const monument of achv.monuments || []) {
+                    const line = document.createElement('div');
+                    line.append(window.AKEUI.entryLink({ plugin: 'monument', id: monument.seriesId,
+                        label: monument.name || window.akeI18n.t('modules.monument.title') }));
+                    for (const boss of monument.groups) {
+                        const range = formatCnRange(boss.open, boss.close);
+                        if (!range) continue;
+                        const stage = document.createElement('div');
+                        stage.textContent = [boss.name, range].filter(Boolean).join(' · ');
+                        line.append(stage);
+                    }
+                    periods.append(line);
+                }
+                body.prepend(periods);
                 card.querySelector('.ake-ui-card__content').appendChild(body);
                 html += card.outerHTML;
             });

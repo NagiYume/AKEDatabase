@@ -1,9 +1,12 @@
+import { cnRange, formatCnRange } from './game-time.js';
+
 export default function createController(context) {
     'use strict';
     return mount(context);
 
     function mount(context) {
         const life = window.AKELifeCatalog;
+        const t = window.akeI18n.scope('modules.life');
         const sprites = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/';
         let entries = [], groups = [];
         const image = (src, c) => `<img class="ake-ui-material__item-icon gamble-image" src="${c.h(src)}" alt="" loading="lazy" decoding="async">`;
@@ -37,11 +40,19 @@ export default function createController(context) {
         const controller = life.mount('gamble', {
             root: context.root, deepId: context.routeId, navigate: context.navigate,
             showRaw: false,
+            optional: ['ActivityConditionalMultiStageTable', 'ActivityConditionalMultiStageMilestoneTable', 'TimeRangeTable'],
             build(c) {
                 entries = life.build('gamble', c);
                 groups = life.definitions.gamble.map(([kind]) => ({
                     id: `category:${kind}`, kind, name: window.akeI18n.t(`modules.life.${kind}`), sources: [], raw: {}
                 }));
+                const eventId = c.tables.GambleBattleConst.gambleBattleActivityId;
+                const event = c.tables.ActivityTable[eventId];
+                const stages = c.values(c.tables.ActivityConditionalMultiStageTable?.[eventId]?.stageList);
+                if (event || stages.length) groups.unshift({
+                    id: 'category:schedule', kind: 'schedule', name: t('eventSchedule'), sources: [], raw: {},
+                    event, stages: stages.sort((a, b) => a.sortId - b.sortId)
+                });
                 // Source routes and coverage stay intact; only the directory is grouped.
                 return [...groups, ...entries];
             },
@@ -62,6 +73,15 @@ export default function createController(context) {
                 };
             },
             render(entry, c) {
+                if (entry.kind === 'schedule') {
+                    const period = id => {
+                        const { open, close } = cnRange(c.tables.TimeRangeTable, id);
+                        return c.h(formatCnRange(open, close)) || '—';
+                    };
+                    const total = entry.event ? c.section(c.name(entry.event.name), period(entry.event.timeId), true) : '';
+                    return total + c.table([t('stage'), t('periodDates'), t('stageContent')], entry.stages.map(stage =>
+                        [c.h(c.text(stage.phaseName) || stage.sortId), period(stage.timeId), c.rich(stage.phaseDesc)]));
+                }
                 const members = entries.filter(e => e.kind === entry.kind);
                 return `<div class="ake-ui-list">${members.map(e => content(e, c)).join('') || c.state()}</div>`;
             },

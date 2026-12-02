@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+
 export default function createController(context) {
     'use strict';
 
@@ -69,7 +71,7 @@ export default function createController(context) {
                 }
 
                 try {
-                    const [constants, levels, daily, rankMap, groups, simulations, chips, affixes, combinations, domains, rewards, items] = await Promise.all([
+                    const [constants, levels, daily, rankMap, groups, simulations, chips, affixes, combinations, domains, rewards, items, activities, times] = await Promise.all([
                         loadTable('TyphoeaArcheryConst'),
                         loadTable('TyphoeaArcheryLevelTable'),
                         loadTable('TyphoeaArcheryDailyTrainTable'),
@@ -81,7 +83,9 @@ export default function createController(context) {
                         loadTable('TyphoeaShootingRangeAffixCombinationTable'),
                         loadTable('DomainDataTable'),
                         loadTable('RewardTable'),
-                        loadTable('ItemTable')
+                        loadTable('ItemTable'),
+                        loadTable('ActivityTable'),
+                        loadTable('TimeRangeTable')
                     ]);
                     if (inactive()) return;
 
@@ -100,7 +104,21 @@ export default function createController(context) {
                     const combinationRows = Object.values(combinations || {}).sort((a, b) => String(a.affixCombinationId).localeCompare(String(b.affixCombinationId)));
 
                     const domainLink = domainId ? window.AKEUI.entryLinkHtml({ plugin: 'region', id: domainId, label: domainName, contentHtml: escape(domainName) }) : escape(domainName);
-                    meta.innerHTML = `<dl class="misc-meta-list"><div><dt>${escape(t('region'))}</dt><dd>${domainLink}</dd></div>${showHidden ? `<div><dt>${escape(t('mapLevel'))}</dt><dd><code>${escape(constants?.shootingRangeLevelId || '-')}</code></dd></div>` : ''}<div><dt>${escape(t('levelCount'))}</dt><dd>${escape(t('levelsCount', { count: levelRows.length }))}</dd></div></dl>`;
+                    const limitedId = constants.shootingRangeLimitedActivityId;
+                    const limited = activities[limitedId];
+                    const schedule = Object.entries(activities)
+                        .filter(([id, activity]) => id === limitedId || (limited?.panelId && limited.detailJumpId
+                            && activity.panelId === limited.panelId && activity.detailJumpId === limited.detailJumpId))
+                        .map(([id, activity]) => ({ id, activity, ...cnRange(times, activity.timeId) }))
+                        .filter(row => row.open || row.close)
+                        .sort((a, b) => cnTimestamp(a.open || a.close) - cnTimestamp(b.open || b.close))
+                        .map(row => {
+                            const label = t(row.id === limitedId ? 'limitedTasks' : row.close ? 'eventWindow' : 'permanentRange');
+                            const date = formatCnRange(row.open, row.close);
+                            const link = window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: row.id, label: date, contentHtml: escape(date) });
+                            return `<div><dt>${escape(label)}</dt><dd>${link}</dd></div>`;
+                        }).join('');
+                    meta.innerHTML = `<dl class="misc-meta-list"><div><dt>${escape(t('region'))}</dt><dd>${domainLink}</dd></div>${schedule}${showHidden ? `<div><dt>${escape(t('mapLevel'))}</dt><dd><code>${escape(constants?.shootingRangeLevelId || '-')}</code></dd></div>` : ''}<div><dt>${escape(t('levelCount'))}</dt><dd>${escape(t('levelsCount', { count: levelRows.length }))}</dd></div></dl>`;
 
                     const warnings = [];
                     if (!domainId) warnings.push(showHidden ? t('missingConst') : t('missingConstPublic', null, '靶场所属地区配置不可用。'));

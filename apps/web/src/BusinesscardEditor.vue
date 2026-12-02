@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import BusinesscardPreview from './BusinesscardPreview.vue'
 import { tr, chapterFields, chapters as chapterRecords } from './runtime/businesscard-assets.js'
+import { cnRange, formatCnRange } from './runtime/game-time.js'
 
 const props = defineProps({ row: Object, profile: Object, context: Object })
 const c = props.context
@@ -17,6 +18,15 @@ const namedOptions = (table, field) => Object.entries(table)
 const chapters = chapterRecords.map(chapter => chapterFields(chapter, c))
 const avatars = itemOptions(t.UserAvatarTable)
 const frames = itemOptions(t.UserAvatarTableFrame)
+function unownedPeriod(itemId) {
+    const item = t.ItemTable[itemId]
+    if (item?.notObtainShow || !item?.notObtainShowTimeId) return ''
+    const { open, close } = cnRange(t.TimeRangeTable, item.notObtainShowTimeId)
+    return (open || close) ? formatCnRange(open, close) : ''
+}
+const themePeriod = computed(() => unownedPeriod(props.row.itemId))
+const avatarPeriod = computed(() => unownedPeriod(t.UserAvatarTable[p.avatar]?.itemId))
+const framePeriod = computed(() => unownedPeriod(t.UserAvatarTableFrame[p.frame]?.itemId))
 const characters = namedOptions(t.CharacterTable, 'name')
 const achievements = namedOptions(t.AchievementTable, 'name')
 const seasons = namedOptions(t.SeasonTowerTable, 'name')
@@ -56,6 +66,8 @@ function changeMedal(slot) {
         <div class="businesscard-editor__toolbar">
             <button class="ake-ui-button" type="button" :disabled="compare" @click="expanded = !expanded">{{ tr(expanded ? 'collapse' : 'expand') }}</button>
             <label><input type="checkbox" v-model="compare"> {{ tr('compare') }}</label>
+            <span v-if="themePeriod" class="ake-ui-card__meta">{{ tr('themeUnownedVisible') }} · {{ themePeriod }}</span>
+            <span v-for="season in row.passSeasons" :key="season.id" class="ake-ui-card__meta">{{ tr('passSeason') }} · {{ season.name }}<template v-if="season.time"> · {{ season.time }}</template></span>
         </div>
         <div class="businesscard-preview">
             <BusinesscardPreview v-for="open in (compare ? [true, false] : [expanded])" :key="compare ? String(open) : 'preview'"
@@ -65,8 +77,8 @@ function changeMedal(slot) {
         <details class="ake-ui-section" open>
             <summary class="ake-ui-section__title">{{ tr('profile') }}</summary>
             <div class="businesscard-editor__fields">
-                <label>{{ tr('avatar') }}<select v-model="p.avatar" class="ake-ui-input"><option v-for="o in avatars" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('frame') }}<select v-model="p.frame" class="ake-ui-input"><option value="">{{ tr('none') }}</option><option v-for="o in frames" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('avatar') }}<select v-model="p.avatar" class="ake-ui-input"><option v-for="o in avatars" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="avatarPeriod">{{ tr('unownedVisible') }} · {{ avatarPeriod }}</small></label>
+                <label>{{ tr('frame') }}<select v-model="p.frame" class="ake-ui-input"><option value="">{{ tr('none') }}</option><option v-for="o in frames" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="framePeriod">{{ tr('unownedVisible') }} · {{ framePeriod }}</small></label>
                 <label v-for="key in ['nickname','shortId','remark','psName','uid','birthday','joining','authority','exploration','chapter','progress','agents','weapons','docs','signature']" :key="key">
                     {{ tr(key) }}<input class="ake-ui-input" v-model="p[key]">
                 </label>

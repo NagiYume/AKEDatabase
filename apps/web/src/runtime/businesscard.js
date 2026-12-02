@@ -4,10 +4,12 @@ import initAkeCatalog from './ake-catalog.js'
 import { asset, sprites, tr, chapterFields, chapters, loadCardPrefab } from './businesscard-assets.js'
 import sample from './businesscard-profile.json'
 import { openCardDraft } from './businesscard-draft.js'
+import { cnRange, formatCnRange } from './game-time.js'
 
 const tables = ['BusinessCardTopicTable', 'UserAvatarTable', 'UserAvatarTableFrame', 'CharacterTable',
     'CharProfessionTable', 'CharTypeTable', 'RarityColorTable', 'CharLevelUpTable', 'GlobalConst',
-    'ActivityTable', 'ActivityContingencyContractTable', 'TextTable', 'DomainDataTable', 'AchievementTable', 'SeasonTowerTable', 'SeasonTowerRankTable']
+    'ActivityTable', 'ActivityContingencyContractTable', 'TextTable', 'DomainDataTable', 'AchievementTable', 'SeasonTowerTable', 'SeasonTowerRankTable',
+    'BattlePassSeasonTable', 'TimeRangeTable']
 
 function createProfile(c) {
     // UIText._textId on each prefab label. Editable overrides live only in this preview.
@@ -36,7 +38,7 @@ export default function createController(context) {
     let draft
     const catalog = window.AKECatalog.mount({
         id: 'businesscard', root: context.root, deepId: context.routeId, navigate: context.navigate,
-        tables, primary: ['BusinessCardTopicTable'], showRaw: false,
+        tables, primary: ['BusinessCardTopicTable'], optional: ['BattlePassSeasonTable', 'TimeRangeTable'], showRaw: false,
         build(c) {
             draft ??= openCardDraft(createProfile(c), c)
             return Object.entries(c.tables.BusinessCardTopicTable)
@@ -44,8 +46,15 @@ export default function createController(context) {
                 .map(([id, topic]) => {
                     const item = c.tables.ItemTable[topic.itemId]
                     if (!item) c.issue('missing-reference', 'BusinessCardTopicTable', id, topic.itemId)
+                    const passSeasons = Object.entries(c.tables.BattlePassSeasonTable || {})
+                        .filter(([, season]) => season.bussinessCardId === id)
+                        .map(([seasonId, season]) => {
+                            const { open, close } = cnRange(c.tables.TimeRangeTable, `time_${seasonId}`)
+                            return { id: seasonId, name: c.name(season.name, seasonId),
+                                time: open || close ? formatCnRange(open, close) : '' }
+                        })
                     return { id, name: c.name(item?.name, id), icon: asset(sprites + 'themeicon/themechangebg/' + id),
-                        panelPrefab: topic.panelPrefab, background: [], expanded: topic.expand,
+                        itemId: topic.itemId, passSeasons, panelPrefab: topic.panelPrefab, background: [], expanded: topic.expand,
                         accent: /^[0-9a-f]{6}$/i.test(topic.color) ? '#' + topic.color : '#fff',
                         sources: [{ table: 'BusinessCardTopicTable', key: id }] }
                 })

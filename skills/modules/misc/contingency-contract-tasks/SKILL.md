@@ -17,14 +17,14 @@ description: 维护 AKEDatabase 的合约任务模块（contingency_contract_tas
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 任务期 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `ACTIVITY_ID` |
+| 任务期 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `renderPeriod` |
 | 目标 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `conditionView` |
 | 解锁 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `releaseView` |
 
 ## 修改与排查
 
-任务组为空先核对 ACTIVITY_ID 与 FALLBACK_GAME_ID；缺少活动映射会给出回退提示。任务的 completeConditionId 和 rewardId 分别用于条件和奖励，不依赖怪物计算。
+期次枚举 ActivityContingencyContractTable 的 activityId，默认打开最近已开始的一期，也可通过活动或玩法 ID 进入指定期次。任务的 completeConditionId 和 rewardId 分别用于条件和奖励，不依赖怪物计算。
 
-勿将当前活动常量或第一期回退 ID 推广到多期合约页面。任务描述可在指标表缺失时正常显示。
+挑战截止取 gameplayEndStageId 对应阶段的开始时间，活动入口使用活动总窗。按 unlockTimeId 展示每项任务的国服窗口，空引用仅展示随活动释出。任务描述可在指标表缺失时正常显示。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

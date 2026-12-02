@@ -1,3 +1,6 @@
+import { cnTimestamp } from './game-time.js';
+import { cashShopExpired } from './shop-sale-periods.js';
+
 export default function initialize() {
     'use strict';
     const root = document.getElementById('searchModule');
@@ -14,11 +17,12 @@ export default function initialize() {
     const summary = root.querySelector('#searchSummary');
     const pagination = root.querySelector('#searchPagination');
     const pageSize = 30;
-    const storageKey = 'akedata-search-session-v1';
+    const storageKey = 'akedata-search-session-v3';
     let generation = 0, request = null, timer = null, destroyed = false, inputTimer = null, composing = false;
     const idleState = { query: '', results: [], diagnostics: null, phase: 'idle', page: 0, context: '', moduleFilter: '' };
     let state = { ...idleState };
     let grouped = null;
+    let saleTimer = null;
     const hidden = () => window.akeData.getConfig().showHidden === true;
     const modules = () => window.akeData.getModules().filter(module => !module.special && !module.disabled);
     const available = module => (!module.hidden || hidden()) && window.akeData.isTokenUnlocked(module.token);
@@ -71,9 +75,16 @@ export default function initialize() {
             for (const table of window.AKESearchIndex[module.id]?.tables || []) tables.add(table);
         }
         const unassigned = [];
-        let restricted = 0;
+        let restricted = 0, nextClose = Infinity;
+        const now = Date.now(), showHidden = hidden();
         for (const result of state.results) {
             if (restrictedTables.has(result.Table) && !visibleTables.has(result.Table)) { restricted++; continue; }
+            const goods = result.cashGoods;
+            if (goods && !showHidden) {
+                if (goods.hidden || cashShopExpired(goods.period, now)) { restricted++; continue; }
+                const close = cnTimestamp(goods.period?.close);
+                if (close > now) nextClose = Math.min(nextClose, close);
+            }
             const targets = result.targets.filter(target => entriesByModule.has(target.module));
             if (!targets.length) {
                 const candidates = ordered.filter(module => result.candidates.includes(module.id));
@@ -89,7 +100,7 @@ export default function initialize() {
             id: module.id, title: moduleName(module), entries: [...entriesByModule.get(module.id).values()]
         }));
         if (unassigned.length) groups.push({ id: null, title: t('uncategorized'), entries: unassigned });
-        return { groups, restricted };
+        return { groups, restricted, nextClose };
     }
 
     function renderEntry(entry) {
@@ -106,6 +117,7 @@ export default function initialize() {
 
     function render() {
         if (destroyed) return;
+        clearTimeout(saleTimer);
         root.setAttribute('aria-busy', String(state.phase === 'loading'));
         pagination.hidden = true;
         advanced.hidden = true;
@@ -118,6 +130,9 @@ export default function initialize() {
             return;
         }
         grouped = groupedResults();
+        if (Number.isFinite(grouped.nextClose)) {
+            saleTimer = setTimeout(render, Math.min(2147483647, Math.max(0, grouped.nextClose - Date.now())));
+        }
         const matchedModules = grouped.groups.filter(group => group.id !== null);
         if (!matchedModules.some(group => group.id === state.moduleFilter)) state.moduleFilter = '';
         if (matchedModules.length) {
@@ -234,7 +249,8 @@ export default function initialize() {
     listen(root, 'click', event => { if (event.target.closest('a[data-ake-entry-plugin]')) save(); });
     function configChanged() {
         if (state.query && state.context !== accessKey()) {
-            stop(); state = { ...idleState };
+            submit();
+            return;
         }
         render();
     }
@@ -244,7 +260,7 @@ export default function initialize() {
     });
     listen(window, 'ake:module-activate', event => { if (event.detail?.moduleId === 'search') configChanged(); });
     window.__akeSearchController = {
-        destroy() { destroyed = true; stop(); listeners.abort(); },
+        destroy() { destroyed = true; stop(); clearTimeout(saleTimer); listeners.abort(); },
         search(query) {
             if (destroyed || !root.isConnected) return;
             composing = false;

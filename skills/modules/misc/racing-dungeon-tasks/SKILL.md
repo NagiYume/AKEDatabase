@@ -17,13 +17,18 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 配置缺失时的回退 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `FALLBACK_GAME_ID` |
+| 期次与活动时间 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `racingById`、`renderPeriod`、`showTaskPeriods` |
+| 阶段与里程碑时间 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `stageByTime`、`milestoneView` |
 | 任务条件 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `conditionView` |
 | 奖励项 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `rewardItems` |
 
 ## 修改与排查
 
-某阶段错配先核对 ACTIVITY_ID、FALLBACK_GAME_ID、stageId 和 unlockStageId；阈值看 completeScore，任务条件另沿 completeConditionId 读取。
+枚举 `ActivityRacingDungeonTable` 的期次，使用 `activityId` 关联 `ActivityTable`、阶段表、任务配置和里程碑表。多期由 [showTaskPeriods](../../../../apps/web/src/runtime/misc-task-periods.js) 提供切换控件，子路由保存所选活动 ID。玩法 ID 取同一条竞速配置的 `gameId`。
+
+- 活动时段取 `ActivityTable[activityId].timeId`。各时段经 [game-time.js](../../../../apps/web/src/runtime/game-time.js) 读取 `TimeRangeTable[timeId].timeRangeList[0]` 的国服起止时间。
+- 任务按 `ActivityConditionalMultiStageTaskConfigTable[activityId].TaskConfigMap[*].unlockTimeId` 分组，用同一期 `ActivityConditionalMultiStageTable[activityId].stageList[*].timeId` 查阶段顺序。任务条件沿 `completeConditionId` 读取。
+- 根脉历程每档由 `ActivityRacingDungeonMilestoneTable[activityId].milestoneMap[*].unlockStageId` 指向同一期 `stageList[unlockStageId]`，展示该阶段序号与时段。积分门槛取 `completeScore`，重要节点取 `isBig`，奖励取节点的 `rewardId`。
 
 保留普通与重要里程碑标记。缺少时间或关卡表时，不能把其他阶段的时间或奖励安到当前条目。
 

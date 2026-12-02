@@ -1,3 +1,5 @@
+import { formatCnRange, formatCnTime } from './game-time.js';
+
 export default function initialize() {
     const t = window.akeI18n.scope('modules.cc');
     const commonT = window.akeI18n.scope('common');
@@ -235,11 +237,7 @@ export default function initialize() {
     }
 
     function formatAvailability(game) {
-        const open = String(game.openTime || '').slice(0, 10);
-        const close = String(game.closeTime || '').slice(0, 10);
-        return open && close
-            ? t('overview.dateRange', { start: open, end: close }, `${open}–${close}`)
-            : open ? t('overview.opensOn', { date: open }, open) : close ? t('overview.endsOn', { date: close }, close) : '';
+        return formatCnRange(game.openTime, game.closeTime);
     }
 
     function displayGameName(game) {
@@ -569,7 +567,27 @@ export default function initialize() {
         `;
     }
 
-    function renderContractGroups(cct, tagTable) {
+    function renderSchedule(data) {
+        const schedule = data.schedule;
+        if (!schedule) return '';
+        const lines = [];
+        if (schedule.challengeEnd) {
+            lines.push({ label: t('schedule.challengeEnd'), value: formatCnTime(schedule.challengeEnd) });
+        }
+        for (const [index, stage] of Object.values(schedule.stageTimes).entries()) {
+            const name = stage.name || t('schedule.stage', { number: index + 1 });
+            const range = stage.range;
+            if (range.open || range.close) lines.push({ label: name, value: formatCnRange(range.open, range.close) });
+            if (stage.calendar && (stage.calendar.open || stage.calendar.close)
+                && (stage.calendar.open !== range.open || stage.calendar.close !== range.close)) {
+                lines.push({ label: t('schedule.calendar', { name }), value: formatCnRange(stage.calendar.open, stage.calendar.close) });
+            }
+        }
+        if (!lines.length) return '';
+        return `<section class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('schedule.title')}</h3></div>${window.AKEUI.metaGrid(lines)?.outerHTML || ''}</section>`;
+    }
+
+    function renderContractGroups(cct, tagTable, schedule) {
         if (!cct || !cct.contractGroupMap) return '';
         const groupMap = cct.contractGroupMap;
         const column = id => Math.min(...Object.values(groupMap[id].contractMap || {}).map(tag => tag.column ?? Infinity));
@@ -610,6 +628,11 @@ export default function initialize() {
 
                                     let badges = '';
                                     const showHidden = getCurrentShowHidden();
+                                    if (tag.unlockActivityStage) {
+                                        const stage = schedule?.stageTimes[tag.unlockActivityStage];
+                                        const time = formatCnTime(stage?.range.open);
+                                        badges += `<span class="ake-ui-badge">${escapeHtml(time ? t('schedule.unlock', { time }) : t('schedule.unavailable'))}</span>`;
+                                    }
                                     const heldKeys = getAvailableKeys(selectedTagIds, allTags);
                                     if (tag.keyId) {
                                         const keyHeld = heldKeys.has(tag.keyId);
@@ -827,10 +850,17 @@ export default function initialize() {
                                             const desc = task.desc?.text ? parseText(task.desc.text) : '';
                                             const rewards = resolveRewardItems(task.rewardId, rewardTable, itemTable);
                                             const rewardList = rewardMaterialList(rewards, 'v2cc-task-rewards');
+                                            const schedule = data.schedule;
+                                            const period = schedule?.taskTimes[task.taskId];
+                                            const range = formatCnRange(period?.open, period?.close);
+                                            const unlock = formatCnTime(schedule?.activityTime.open);
+                                            const timeLabel = !task.unlockTimeId && unlock ? t('schedule.unlock', { time: unlock })
+                                                : range ? t('schedule.task', { range }) : t('schedule.unavailable');
                                             return `
                                                 <div class="ake-ui-card" data-card-kind="cc-task" data-density="compact">
                                                     ${getCurrentShowHidden() ? `<div class="ake-ui-card__header"><span class="ake-ui-card__id">${escapeHtml(task.taskId)}</span></div>` : ''}
                                                     <div class="ake-ui-card__body">${desc || t('tasks.unnamed')}</div>
+                                                    <div class="ake-ui-card__body">${escapeHtml(timeLabel)}</div>
                                                     ${rewards.length ? `
                                                         <div class="v2cc-task-item-rewards">
                                                             <span class="v2cc-task-reward-label">${t('tasks.rewards')}</span>
@@ -1447,7 +1477,7 @@ export default function initialize() {
             beforeTitle: game.activityId
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: game.activityId, label: t('detail.activityLink'), content: t('detail.activityLink') })
                 : null,
-            subtitle: formatAvailability(game),
+            subtitle: data.schedule ? formatCnRange(data.schedule.activityTime.open, data.schedule.activityTime.close) : formatAvailability(game),
             content: counts,
             visual: game.image ? { src: game.image, alt: '', frame: true } : null
         });
@@ -1456,7 +1486,8 @@ export default function initialize() {
             <div class="ake-ui-detail" data-detail-kind="cc">
                 ${detailHeader?.outerHTML || ''}
                 ${renderActivityInfo(acc)}
-                ${renderContractGroups(cct, tagTable)}
+                ${renderSchedule(data)}
+                ${renderContractGroups(cct, tagTable, data.schedule)}
                 <div class="ake-ui-section" id="v2ccSelectedSummary"></div>
                 ${currentDungeonData ? `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.dungeonEnemies')}</h3></div>${renderDungeonSection(currentDungeonData)}</div>` : ''}
                 ${currentDungeonError ? `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.dungeonEnemies')}</h3></div><div class="ake-ui-state" data-state="error">${t('dungeon.loadFailed', { message: escapeHtml(currentDungeonError.message) })}</div></div>` : ''}

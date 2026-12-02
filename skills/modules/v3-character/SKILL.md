@@ -27,4 +27,6 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 技能或语音重复时区分角色技能组、后勤 skillIndex 与特殊情境语音。模型按钮使用 ake-character-model-viewer.js 按需加载，修改详情时保留这个加载时机。
 
+干员试用时间通过 ActivityCharTrial.dungeonId → DungeonTable.relatedCharId 找到干员，再按试用活动的 ActivityTable.timeId 读取国服开放时间。另从 GachaCharPoolTable.upCharIds 关联正式干员与概率提升寻访，其 trialActivityJumpId → SystemJumpTable.phaseArgs.activityId 补足副本角色 ID 与正式 ID 不同的试用。每个干员按活动去重；试用时段只标作试用。干员赠送由 ActivityCharacterGiftConfigTable.characterId、activityId 指向正式干员与赠送活动。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

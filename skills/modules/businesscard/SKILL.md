@@ -29,6 +29,8 @@ AKEDataTool 的「Prefab解析」与图片解析共用四步界面，可单步�
 
 ## 编辑与展示
 
+当前主题、头像、头像框均以各自的 itemId 读取 ItemTable.notObtainShowTimeId，未获得状态的展示时段显示在编辑器相应控件旁。通行证来源以 BattlePassSeasonTable.bussinessCardId 关联主题记录键，按协议通行证模块的赛季编号约定读取国服赛期；首期主题键与物品键不同。
+
 [初始资料](../../../apps/web/src/runtime/businesscard-profile.json) 保存示例头像、框、四个干员和十个奖章、个人信息、收藏数及赛季等字段。地区名、章节与标题默认随游戏文本语言解析。[编辑器](../../../apps/web/src/BusinesscardEditor.vue) 与[画布](../../../apps/web/src/BusinesscardPreview.vue) 使用同一草稿；修改字段后即时更新，并将相对初始值的差异保存在本浏览器 `ake.businesscard.profile.v1`。地区按游戏 ID、干员和奖章按展示槽记录。重新解包仅更新游戏资源。
 
 游戏 1.7.2 的「蜜境蘑城」在 1536 × 864 的实机画面中，章节条左上角约为 (221, 432)，宽约 359 像素。网页据此用 2400 × 1350 作为参考画幅，居中放置 1920 × 1080 的[内容布局](../../../apps/web/src/runtime/businesscard-layout.json)，左栏再相对内容锚点左移 87 单位。各主题按自身 Prefab 的启用节点、锚点、矩形遮罩、Sprite 引用和图像类型绘制背景。网页主节点的进场与展开、收起效果读取导出 AnimationClip 的时间、权重和切线。中文字体经 sourceCNFontId → I18N_FontSearchData → DefaultFont_CN.ttf 确认，网页使用同字形的 [WOFF2](../../../apps/web/public/fonts/businesscard-cn.woff2)。

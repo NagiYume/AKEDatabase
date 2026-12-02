@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
+
 export default function createController(context) {
     'use strict';
 
@@ -19,9 +21,9 @@ export default function createController(context) {
         const tasksRoot = root.querySelector('#miscWeeklyTasks');
         const countRoot = root.querySelector('#miscWeeklyCount');
         let selectedWeek = 1;
-        let currentWeek = 1;
         let maximumWeek = 1;
-        let openedAt = null;
+        let openedAt = NaN;
+        let closedAt = NaN;
         let weeklyRows = [];
         let milestoneRow = {};
         let rewards = {};
@@ -34,22 +36,18 @@ export default function createController(context) {
             return window.akeData?.getConfig?.().showHidden === true;
         }
 
-        function parseGameTime(value) {
-            const match = String(value || '').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
-            if (!match) return null;
-            const [, year, month, day, hour, minute, second] = match.map(Number);
-            return new Date(Date.UTC(year, month - 1, day, hour - 8, minute, second));
+        function weekAt(now) {
+            return Math.floor((now - openedAt) / WEEK_MS) + 1;
         }
 
-        function formatDate(date) {
-            if (!date || Number.isNaN(date.getTime())) return t('unknownTime', null, '时间未知');
-            return new Intl.DateTimeFormat(window.akeI18n?.getLanguageInfo?.().htmlLang || 'zh-CN', {
-                timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-            }).format(date);
+        function weekRange(week) {
+            const open = openedAt + (week - 1) * WEEK_MS;
+            const close = Math.min(open + WEEK_MS, Number.isFinite(closedAt) ? closedAt : Infinity);
+            return close > open ? formatCnRange(open, close) : '';
         }
 
         function formatDuration(milliseconds) {
-            const minutes = Math.max(0, Math.floor(milliseconds / 60000));
+            const minutes = Math.max(1, Math.ceil(milliseconds / 60000));
             const days = Math.floor(minutes / 1440);
             const hours = Math.floor((minutes % 1440) / 60);
             const mins = minutes % 60;
@@ -90,16 +88,30 @@ export default function createController(context) {
         }
 
         function updateStatus() {
-            if (!openedAt) {
-                status.innerHTML = `<span class="misc-task-chip">${escape(t('scheduleUnavailable', null, '未找到周期时间'))}</span>`;
-                return;
-            }
             const now = Date.now();
-            const nextReset = new Date(openedAt.getTime() + Math.max(1, currentWeek) * WEEK_MS);
-            const beforeOpen = now < openedAt.getTime();
+            const currentWeek = weekAt(now);
+            const beforeOpen = now < openedAt;
+            const ended = now >= closedAt;
+            current.disabled = !Number.isFinite(currentWeek) || beforeOpen || ended || currentWeek > maximumWeek;
+            let state = '';
+            let reset = '';
+            if (ended) {
+                state = t('ended', null, '已结束');
+            } else if (beforeOpen) {
+                state = t('notStarted', null, '尚未开放');
+            } else if (!current.disabled) {
+                state = t('activeWeek', { week: currentWeek }, `当前第 ${currentWeek} 周`);
+                const nextReset = openedAt + currentWeek * WEEK_MS;
+                if (currentWeek < maximumWeek && (!Number.isFinite(closedAt) || nextReset < closedAt)) {
+                    const time = formatCnTime(nextReset);
+                    reset = t('nextReset', { time, remaining: formatDuration(nextReset - now) }, `${time} 切换`);
+                }
+            }
+            const activityRange = formatCnRange(openedAt, closedAt);
             status.innerHTML = `
-                <span class="misc-task-chip ${beforeOpen ? 'is-upcoming' : 'is-active'}">${escape(beforeOpen ? t('notStarted', null, '尚未开放') : t('activeWeek', { week: currentWeek }, `当前第 ${currentWeek} 周`))}</span>
-                <span class="misc-task-status__time">${escape(beforeOpen ? t('opensAt', { time: formatDate(openedAt) }, `${formatDate(openedAt)} 开放`) : t('nextReset', { time: formatDate(nextReset), remaining: formatDuration(nextReset.getTime() - now) }, `${formatDate(nextReset)} 切换`))}</span>`;
+                ${state ? `<span class="misc-task-chip ${ended ? 'is-closed' : beforeOpen ? 'is-upcoming' : 'is-active'}">${escape(state)}</span>` : ''}
+                ${activityRange ? `<span class="misc-task-status__time">${escape(t('activityPeriod', { time: activityRange }, `活动时段 ${activityRange}`))} · ${escape(window.akeI18n.t('gameTime.zone'))}</span>` : ''}
+                ${reset ? `<span class="misc-task-status__time">${escape(reset)}</span>` : ''}`;
         }
 
         function renderMilestones() {
@@ -116,6 +128,10 @@ export default function createController(context) {
                 .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
             const totalScore = rows.reduce((sum, task) => sum + Number(task.score || 0), 0);
             countRoot.textContent = t('taskCount', { count: rows.length, score: totalScore }, `${rows.length} 项 · 可得 ${totalScore} 分`);
+            const selectedRange = weekRange(selectedWeek);
+            if (selectedRange) {
+                countRoot.textContent += ` · ${selectedRange}`;
+            }
             if (!rows.length) {
                 tasksRoot.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escape(t('noTasks', null, '该周没有任务配置'))}</div>`;
                 return;
@@ -159,20 +175,19 @@ export default function createController(context) {
             items = itemTable || {};
             maximumWeek = Math.max(1, ...weeklyRows.map(row => Number((String(row.taskId).match(/^week(\d+)_/) || [])[1]) || 0));
             const activity = activities?.[ACTIVITY_ID] || {};
-            const range = timeRanges?.[activity.timeId]?.timeRangeList?.[0];
-            openedAt = parseGameTime(range?.openTime);
-            currentWeek = openedAt ? Math.max(1, Math.floor((Date.now() - openedAt.getTime()) / WEEK_MS) + 1) : 1;
-            currentWeek = Math.min(maximumWeek, currentWeek);
+            const range = cnRange(timeRanges, activity.timeId);
+            openedAt = cnTimestamp(range.open);
+            closedAt = cnTimestamp(range.close);
             select.innerHTML = Array.from({ length: maximumWeek }, (_, index) => `<option value="${index + 1}">${escape(t('weekOption', { week: index + 1 }, `第 ${index + 1} 周`))}</option>`).join('');
             const deepLinkWeek = Number((String(context.routeId || '').match(/^week(\d+)$/) || [])[1]);
-            setSelectedWeek(deepLinkWeek || currentWeek, false);
+            setSelectedWeek(deepLinkWeek || weekAt(Date.now()), false);
             renderMilestones();
             updateStatus();
             context.setInterval(updateStatus, 60000);
             context.on(select, 'change', () => setSelectedWeek(select.value, true));
             context.on(previous, 'click', () => setSelectedWeek(selectedWeek - 1, true));
             context.on(next, 'click', () => setSelectedWeek(selectedWeek + 1, true));
-            context.on(current, 'click', () => setSelectedWeek(currentWeek, true));
+            context.on(current, 'click', () => setSelectedWeek(weekAt(Date.now()), true));
         } catch (error) {
             if (!context.signal.aborted) tasksRoot.innerHTML = `<div class="misc-task-error">${escape(t('loadFailed', { message: error.message }, `读取失败：${error.message}`))}</div>`;
         }

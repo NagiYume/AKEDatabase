@@ -26,6 +26,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
 
+物品属性的未获得展示时段来自 ItemTable.notObtainShowTimeId，仅在 notObtainShow 未允许一直展示时适用。礼物流行时段来自同物品键的 GiftItemTable.finishPopularTimeId，并要求 isPopular。isShowPopularFinishTime 为 false 时隐藏截止时间。两者读取国服时段并参与物品版本差分。
+
 杂项配方流程查看器会对同批关系建立上下游。新增一种生产来源时，对照两处的方向、单位及替代配方。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

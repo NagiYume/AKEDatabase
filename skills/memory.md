@@ -12,6 +12,8 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 # AKEDatabase 项目记忆
 
+- **国服开放时段（2026-12-02，main 工作区）**　游戏日期统一读取 TimeRangeTable 国服项，以 UTC+8 解释和显示。武库完整表恢复原有 12 列，每行按周四至周三显示连续周次和起止日期。1.0 的 14 件旧式周商品按 sortId 恢复前七周；国服可售时刻随图标悬停显示。商店、推荐页和搜索只按商品在所选版本 TimeRangeTable 中的国服 closeTime 下架，已清除公告与渠道日期、票券推算和旧搜索会话的影响。开启隐藏内容可回看。协议回音收藏包的国服窗口为 2027-01-22 12:00 至 2027-02-18 06:00。影拓丰碑按实际解锁分期，活动奖励截止单列。活动、关卡、经营、任务与资料条目按各自配置展示开放、推荐、可见或奖励时间。数据快照 1.7.2 / 12286495-6。1.4.2 收录这一轮改动，发布前静态核对首七周武器、丰碑阶段和礼包时段。时段处理见 [game-time.js](../apps/web/src/runtime/game-time.js)，模块维护点见[模块索引](modules/index.md)。
+
 - **TableCfg 逐表索引（2026-12-02，main）**　桌面 `ake_tool/release.py` 与 Linux `ake_server/storage.py` 向 `asset-sync-index.json` 的 `tableCfgData.versions[版本ID]` 写入对应目录和逐表 size、MD5、version，根清单仍决定已发布版本与 latest。桌面删除同时清理对应索引；两端用 R2 ETag 条件提交以保留并发写入。桌面环境更新后需安装 `requirements.txt` 中的 boto3。本轮已部署 `ake-tablecfg.service`、恢复自动监听，并按计划回填 27 个版本共 19,716 条记录；HTTP 抽查最新和最早版本的 ItemTable 大小与 MD5，回读核对既有索引字段与 manifest。服务器备份位于 `/opt/ake-tablecfg/backup-tablecfg-index.VU8MsHPp`。桌面上传及删除、服务后续新版本自动发布未实跑；源码与 [DATA API](../DATA_API.md) 留在本地 main 工作区。维护流程见[数据契约](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。
 
 - **网站爬取规则（2026-12-02，main）**　`apps/web/public/robots.txt` 随 Vue 站点发布为 `/robots.txt`，允许所有爬虫访问，注释建议通过 [数据调用指南](../DATA_API.md) 获取结构化数据。仅更新版本时间。静态核对了 Vite 根目录和文件内容，待部署生效。
@@ -40,7 +42,7 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 - **1.7 角色网格粒子渲染（2026-11-25）**　`beta` 的 `7369c0ad` 合入本地 `main`。[渲染脚本](../plugin/js/ake-renderer.js)用于独立模型查看器和干员详情内嵌视图，合并时以 `main` 的 `1.3.9-2` 为基线，同步 [version.json](../version.json) 中站点、两个模块及渲染脚本的缓存版本至 `1.3.9-2-pre1`。未运行浏览器验证。
 
-- **影拓丰碑与牌局（2026-11-25）**　main 工作区：丰碑按 hdId 合并系列，兼容原系列深链；本期两个 Boss 用各自开放时段和共同活动结束时间。新增普通入口「牌局」，教学、结算、牌型、遗物、商店和多人房间数据及搜索接入见[模块说明](modules/cardgame/SKILL.md)。配置快照 12026241-3，静态审阅，未运行页面或测试。
+- **影拓丰碑与牌局（2026-11-25）**　丰碑按 hdId 合并系列，兼容原系列深链。牌局教学、结算、牌型、遗物、商店和多人房间数据及搜索接入见[模块说明](modules/cardgame/SKILL.md)。该轮配置快照 12026241-3，静态审阅。
 
 - **新会话按任务读取 skill（2026-11-25）**　`main` 工作区未提交。根 [AGENTS.md](../AGENTS.md) 与[开发 skill](akedatabase-development/SKILL.md)改为按用户问题定位模块、规则与历史段落，取数、前端、搜索和版本规则已拆入独立参考页。已静态复核入口，未做新会话实测。
 

@@ -1,3 +1,5 @@
+import { formatCnRange } from './game-time.js';
+
 export function createItemDetailRenderer(itemTypeMap) {
         const t = window.akeI18n.scope('modules.item');
         const commonT = window.akeI18n.scope('common');
@@ -43,7 +45,7 @@ export function createItemDetailRenderer(itemTypeMap) {
             `;
         }
 
-        function renderProperties(it, itt) {
+        function renderProperties(it, itt, periods) {
             const props = [];
             if (it.maxStackCount !== undefined && it.maxStackCount !== -1)
                 props.push({ l: t('properties.maxStack'), v: it.maxStackCount });
@@ -51,6 +53,9 @@ export function createItemDetailRenderer(itemTypeMap) {
                 props.push({ l: t('properties.backpackStackLimit'), v: it.maxBackpackStackCount });
             if (itt.storageSpace !== undefined)
                 props.push({ l: t('properties.storageSpace'), v: itt.storageSpace });
+            for (const [key, range] of Object.entries(periods || {})) {
+                if (range?.open || range?.close) props.push({ l: t(key), v: formatCnRange(range.open, range.close) });
+            }
             if (!props.length) return '';
 
             return `
@@ -287,7 +292,7 @@ export function createItemDetailRenderer(itemTypeMap) {
             if (desc) html += `<div class="v2i-desc">${parseText(desc)}</div>`;
             if (showDeco) html += `<div class="v2i-deco-desc">${parseText(decoDesc)}</div>`;
             html += renderUseEffects(data);
-            html += renderProperties(it, itt);
+            html += renderProperties(it, itt, data.periods);
             html += renderCraftRecipes(data);
             html += renderObtainWays(data);
             html += renderExtraTables(data);

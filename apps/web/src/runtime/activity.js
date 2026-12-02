@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnRange } from './game-time.js'
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.activity');
         const commonT = window.akeI18n.scope('common');
@@ -30,22 +32,26 @@ export default function initialize() {
             if (!detail || !window.AKEV3?.table) return;
             detail.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
-                const [chars, weapons, times] = await Promise.all([
-                    window.AKEV3.table('GachaCharPoolTable'), window.AKEV3.table('GachaWeaponPoolTable'), window.AKEV3.table('TimeRangeTable')
+                const [chars, weapons, times, jumps, activities] = await Promise.all([
+                    window.AKEV3.table('GachaCharPoolTable'), window.AKEV3.table('GachaWeaponPoolTable'), window.AKEV3.table('TimeRangeTable'),
+                    window.AKEV3.table('SystemJumpTable', undefined, { optional: true }), window.AKEV3.table('ActivityTable')
                 ]);
                 const records = [];
-                const add = (type, poolId, row) => {
-                    const rangeId = row.clientTopTimeId || `time_${poolId}`;
-                    const range = times[rangeId]?.timeRangeList?.[0]
-                        || times[`time_activity_gacha_${poolId}`]?.timeRangeList?.[0]
-                        || {};
-                    records.push({ type, poolId, name: row.name?.text || (getCurrentShowHidden() ? poolId : t('unnamedPool')), open: range.openTime || '', close: range.closeTime || '', duration: range.openTime && range.closeTime ? Math.max(0, Math.ceil((new Date(range.closeTime) - new Date(range.openTime)) / 86400000)) : null });
+                const add = (type, poolId, row, kind, timeId) => {
+                    records.push({ type, poolId, kind, name: row.name?.text || (getCurrentShowHidden() ? poolId : t('unnamedPool')), ...cnRange(times, timeId) });
                 };
-                Object.entries(chars || {}).forEach(([id, row]) => add(t('gacha.character', null, '角色寻访'), id, row));
-                Object.entries(weapons || {}).forEach(([id, row]) => add(t('gacha.weapon', null, '武库寻访'), id, row));
-                records.sort((a, b) => String(a.open).localeCompare(String(b.open)) || a.poolId.localeCompare(b.poolId));
+                Object.entries(chars || {}).forEach(([id, row]) => {
+                    const jump = jumps[row.trialActivityJumpId];
+                    let trialId;
+                    if (jump?.phaseId === 'ActivityCenter' && jump.phaseArgs) {
+                        try { trialId = JSON.parse(jump.phaseArgs).activityId; } catch { /* No usable activity link. */ }
+                    }
+                    add(t('gacha.character'), id, row, t('periods.trial'), activities[trialId]?.timeId);
+                });
+                Object.entries(weapons || {}).forEach(([id, row]) => add(t('gacha.weapon'), id, row, t('periods.featured'), row.clientTopTimeId));
+                records.sort((a, b) => (cnTimestamp(a.open) || Infinity) - (cnTimestamp(b.open) || Infinity) || a.poolId.localeCompare(b.poolId));
                 list.innerHTML = '';
-                detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="gacha"><section class="ake-ui-section"><div class="ake-ui-section__header"><h2 class="ake-ui-section__title">${t('gachaRecords', null, '寻访记录')}</h2></div><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${t('gacha.type', null, '类型')}</th><th>${t('gacha.pool', null, '卡池')}</th><th>${t('gacha.start', null, '开始')}</th><th>${t('gacha.end', null, '结束')}</th><th>${t('gacha.duration', null, '持续天数')}</th></tr></thead><tbody>${records.map(row => `<tr><td>${row.type}</td><td>${row.name}</td><td>${formatTime(row.open)}</td><td>${formatTime(row.close)}</td><td>${row.duration ?? t('dates.permanent')}</td></tr>`).join('')}</tbody></table></div></section></article>`;
+                detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="gacha"><section class="ake-ui-section"><div class="ake-ui-section__header"><h2 class="ake-ui-section__title">${t('gachaRecords')}</h2></div><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${t('gacha.type')}</th><th>${t('gacha.pool')}</th><th>${t('periods.schedule')}</th></tr></thead><tbody>${records.map(row => `<tr><td>${row.type}</td><td>${parseText(row.name)}</td><td>${row.open || row.close ? `${row.kind} · ${formatCnRange(row.open, row.close)}` : '—'}</td></tr>`).join('')}</tbody></table></div></section></article>`;
                 const timeline = renderGachaTimeline(records);
                 if (timeline) detail.querySelector('article')?.prepend(timeline);
             } catch (error) {
@@ -54,24 +60,20 @@ export default function initialize() {
         }
 
         function getActivityStatus(openTime, closeTime) {
-            const now = new Date();
-            const open = openTime ? new Date(openTime) : null;
-            const close = closeTime ? new Date(closeTime) : null;
-            if (!close) return { text: t('statuses.permanent'), class: 'status-permanent' };
-            if (close && now > close) return { text: t('statuses.closed'), class: 'status-closed' };
-            if (open && now < open) return { text: t('statuses.upcoming'), class: 'status-upcoming' };
+            const now = Date.now();
+            const open = cnTimestamp(openTime);
+            const close = cnTimestamp(closeTime);
+            if (now < open) return { text: t('statuses.upcoming'), class: 'status-upcoming' };
+            if (now >= close) return { text: t('statuses.closed'), class: 'status-closed' };
+            if (!Number.isFinite(close) && Number.isFinite(open)) return { text: t('statuses.permanent'), class: 'status-permanent' };
+            if (!Number.isFinite(open) && !Number.isFinite(close)) return { text: '—', class: 'status-unknown' };
             return { text: t('statuses.active'), class: 'status-active' };
-        }
-
-        function formatTime(timeStr) {
-            if (!timeStr) return t('dates.permanent');
-            return timeStr.replace(/\s/g, ' ');
         }
 
         function getCountdownText(targetTimeStr, isEnd = false) {
             if (!targetTimeStr) return '';
-            const target = new Date(targetTimeStr);
-            const now = new Date();
+            const target = cnTimestamp(targetTimeStr);
+            const now = Date.now();
             if (isNaN(target)) return '';
             const diff = target - now;
             if (diff <= 0) return isEnd ? t('countdown.ended') : t('countdown.started');
@@ -205,7 +207,7 @@ export default function initialize() {
 
         function showTimelineTooltip(item, x, y) {
             const tooltip = getTimelineTooltip();
-            tooltip.textContent = `${activityName(item)}\n${t('dates.range', { start: formatTime(item.openTime), end: formatTime(item.closeTime) })}`;
+            tooltip.textContent = `${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`;
             tooltip.hidden = false;
             positionTimelineTooltip(tooltip, x, y);
         }
@@ -217,21 +219,19 @@ export default function initialize() {
 
         function parseActivityTime(value) {
             if (!value) return null;
-            const date = new Date(value);
+            const date = new Date(cnTimestamp(value));
             return Number.isNaN(date.getTime()) ? null : date;
         }
 
         function startOfDay(value) {
-            const date = new Date(value);
-            date.setHours(0, 0, 0, 0);
-            return date;
+            const offset = 8 * 60 * 60 * 1000;
+            return new Date(Math.floor((Number(value) + offset) / TIMELINE_DAY_MS) * TIMELINE_DAY_MS - offset);
         }
 
         function startOfWeek(value) {
             const date = startOfDay(value);
-            const mondayOffset = (date.getDay() + 6) % 7;
-            date.setDate(date.getDate() - mondayOffset);
-            return date;
+            const weekday = new Date(date.getTime() + 8 * 60 * 60 * 1000).getUTCDay();
+            return new Date(date.getTime() - (weekday + 6) % 7 * TIMELINE_DAY_MS);
         }
 
         function timelineLocale() {
@@ -247,8 +247,7 @@ export default function initialize() {
             })).filter(entry => entry.open && entry.close && entry.close > entry.open);
             if (!timed.length) return null;
             const rangeStart = startOfWeek(Math.min(...timed.map(entry => entry.open.getTime())));
-            const rangeEnd = startOfWeek(Math.max(...timed.map(entry => entry.close.getTime())));
-            rangeEnd.setDate(rangeEnd.getDate() + 7);
+            const rangeEnd = new Date(startOfWeek(Math.max(...timed.map(entry => entry.close.getTime()))).getTime() + TIMELINE_WEEK_MS);
             const weekCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_WEEK_MS));
             const section = document.createElement('section');
             section.className = 'activity-timeline';
@@ -266,20 +265,19 @@ export default function initialize() {
             let previousMonth = -1;
             let previousYear = -1;
             for (let index = 0; index < weekCount; index += 1) {
-                const date = new Date(rangeStart);
-                date.setDate(date.getDate() + index * 7);
+                const date = new Date(rangeStart.getTime() + index * TIMELINE_WEEK_MS + 8 * 60 * 60 * 1000);
                 const tick = document.createElement('div');
                 tick.className = 'activity-timeline__tick';
-                const isNewMonth = index === 0 || date.getMonth() !== previousMonth;
-                const isNewYear = index === 0 || date.getFullYear() !== previousYear;
+                const isNewMonth = index === 0 || date.getUTCMonth() !== previousMonth;
+                const isNewYear = index === 0 || date.getUTCFullYear() !== previousYear;
                 if (isNewMonth) tick.classList.add('is-month-start');
                 tick.textContent = new Intl.DateTimeFormat(locale, {
-                    year: isNewYear ? '2-digit' : undefined,
+                    timeZone: 'UTC', year: isNewYear ? '2-digit' : undefined,
                     month: isNewMonth ? 'numeric' : undefined,
                     day: '2-digit'
                 }).format(date);
-                previousMonth = date.getMonth();
-                previousYear = date.getFullYear();
+                previousMonth = date.getUTCMonth();
+                previousYear = date.getUTCFullYear();
                 axis.appendChild(tick);
             }
             canvas.appendChild(axis);
@@ -295,9 +293,9 @@ export default function initialize() {
                 bar.style.width = `${durationWeeks * GACHA_TIMELINE_WEEK_WIDTH}px`;
                 const title = document.createElement('span');
                 title.className = 'activity-timeline__bar-title';
-                title.textContent = record.name;
+                title.textContent = `${record.name} · ${record.kind}`;
                 bar.appendChild(title);
-                const tooltipItem = { name: record.name, activityId: record.poolId, openTime: record.open, closeTime: record.close };
+                const tooltipItem = { name: record.name, activityId: record.poolId, openTime: record.open, closeTime: record.close, periodLabel: record.kind };
                 bar.addEventListener('pointerenter', event => showTimelineTooltip(tooltipItem, event.clientX, event.clientY));
                 bar.addEventListener('pointermove', event => positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY));
                 bar.addEventListener('pointerleave', hideTimelineTooltip);
@@ -312,14 +310,15 @@ export default function initialize() {
         function renderActivityTimeline(items, container) {
             const now = new Date();
             const windowStart = startOfDay(now.getTime() - TIMELINE_PAST_DAYS * TIMELINE_DAY_MS);
-            const windowEnd = startOfDay(now.getTime() + TIMELINE_FUTURE_DAYS * TIMELINE_DAY_MS);
-            windowEnd.setDate(windowEnd.getDate() + 1);
+            const windowEnd = startOfDay(now.getTime() + (TIMELINE_FUTURE_DAYS + 1) * TIMELINE_DAY_MS);
 
-            const timedItems = items.map(item => ({
-                item,
-                open: parseActivityTime(item.openTime),
-                close: parseActivityTime(item.closeTime)
-            })).filter(entry => entry.open && entry.close && entry.close > entry.open);
+            const timedItems = items.map(item => {
+                const start = parseActivityTime(item.openTime);
+                const end = parseActivityTime(item.closeTime);
+                const open = start || (end && end > windowStart ? windowStart : null);
+                const close = end || (start && start < windowEnd ? windowEnd : null);
+                return { item, open, close };
+            }).filter(entry => entry.open && entry.close && entry.close > entry.open);
             let visibleItems = timedItems.filter(entry => entry.close > windowStart && entry.open < windowEnd);
             if (!visibleItems.length) {
                 visibleItems = timedItems.sort((a, b) => b.close - a.close).slice(0, 12);
@@ -329,9 +328,9 @@ export default function initialize() {
             visibleItems.sort((a, b) => a.open - b.open || a.close - b.close || String(a.item.name).localeCompare(String(b.item.name), timelineLocale()));
             const earliestOpen = Math.min(...visibleItems.map(entry => entry.open.getTime()));
             const latestClose = Math.max(...visibleItems.map(entry => entry.close.getTime()));
-            const rangeStart = startOfDay(Math.max(earliestOpen, windowStart.getTime()));
-            const rangeEnd = startOfDay(Math.min(latestClose, windowEnd.getTime()));
-            rangeEnd.setDate(rangeEnd.getDate() + 1);
+            const intersects = earliestOpen < windowEnd && latestClose > windowStart;
+            const rangeStart = startOfDay(intersects ? Math.max(earliestOpen, windowStart.getTime()) : earliestOpen);
+            const rangeEnd = startOfDay((intersects ? Math.min(latestClose, windowEnd.getTime()) : latestClose) + TIMELINE_DAY_MS);
             const dayCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_DAY_MS));
 
             const section = document.createElement('section');
@@ -349,13 +348,12 @@ export default function initialize() {
             axis.className = 'activity-timeline__axis';
             const locale = timelineLocale();
             for (let index = 0; index < dayCount; index += 1) {
-                const date = new Date(rangeStart);
-                date.setDate(date.getDate() + index);
+                const date = new Date(rangeStart.getTime() + index * TIMELINE_DAY_MS + 8 * 60 * 60 * 1000);
                 const tick = document.createElement('div');
                 tick.className = 'activity-timeline__tick';
-                if (date.getDate() === 1 || index === 0) tick.classList.add('is-month-start');
+                if (date.getUTCDate() === 1 || index === 0) tick.classList.add('is-month-start');
                 tick.textContent = new Intl.DateTimeFormat(locale, {
-                    month: date.getDate() === 1 || index === 0 ? 'numeric' : undefined,
+                    timeZone: 'UTC', month: date.getUTCDate() === 1 || index === 0 ? 'numeric' : undefined,
                     day: '2-digit'
                 }).format(date);
                 axis.appendChild(tick);
@@ -389,7 +387,7 @@ export default function initialize() {
                     image.loading = 'lazy';
                     bar.appendChild(image);
                 }
-                bar.setAttribute('aria-label', `${activityName(item)}，${t('dates.range', { start: formatTime(item.openTime), end: formatTime(item.closeTime) })}`);
+                bar.setAttribute('aria-label', `${activityName(item)} · ${formatCnRange(item.openTime, item.closeTime)}`);
                 bar.addEventListener('pointerenter', event => showTimelineTooltip(item, event.clientX, event.clientY));
                 bar.addEventListener('pointermove', event => positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY));
                 bar.addEventListener('pointerleave', hideTimelineTooltip);
@@ -425,9 +423,9 @@ export default function initialize() {
         }
 
         function renderActivityOverview(items, container) {
-            const statusOrder = { 'status-active': 0, 'status-upcoming': 1, 'status-closed': 2, 'status-permanent': 3 };
+            const statusOrder = { 'status-active': 0, 'status-upcoming': 1, 'status-closed': 2, 'status-permanent': 3, 'status-unknown': 4 };
             window.AKEModuleOverview.render(container, {
-                title: t('overview.title'), description: t('overview.description'),
+                title: t('overview.title'), description: `${t('overview.description')} · ${window.akeI18n.t('gameTime.zone')}`,
                 variant: 'landscape',
                 group: item => { const status = getActivityStatus(item.openTime, item.closeTime); return { id: status.class, name: status.text, order: statusOrder[status.class] }; },
                 onReset: () => { activeActivityId = null; },
@@ -438,7 +436,7 @@ export default function initialize() {
                     const status = getActivityStatus(item.openTime, item.closeTime);
                     const outlines = { 'status-active': 'status-active', 'status-upcoming': 'status-upcoming', 'status-closed': 'status-closed' };
                     return { ...item, id: item.activityId, name: activityName(item), image: item.tabImg, fallback: t('overview.fallback'), outline: outlines[status.class],
-                        tags: [...(item.tags || []).map(tag => tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'))), item.openTime ? t('dates.opensOn', { date: item.openTime.split(' ')[0] }) : t('dates.permanentContent')] };
+                        tags: [...(item.tags || []).map(tag => tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'))), formatCnRange(item.openTime, item.closeTime)].filter(Boolean) };
                 })
             });
         }
@@ -596,50 +594,64 @@ export default function initialize() {
             return (titles[group.kind] || titles.task)();
         }
 
-        function renderRewardGroups(groups) {
+        function windowText(range, period) {
+            if (!range?.open && !range?.close) return '';
+            const open = !range.open || cnTimestamp(period?.open) > cnTimestamp(range.open) ? period?.open : range.open;
+            const close = !range.close || cnTimestamp(period?.close) < cnTimestamp(range.close) ? period?.close : range.close;
+            return formatCnRange(open, close);
+        }
+
+        function renderRewardGroups(groups, period) {
             if (!groups || groups.length === 0) return '';
             let html = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.rewardDetails')}</h3></header><div class="ake-ui-card-grid" data-size="regular">`;
             groups.forEach((group, index) => {
                 html += detailCard({ kind: 'activity-reward', title: rewardGroupTitle(group, index), description: group.desc,
-                    rewards: group.rewarddetail, badge: group.keyReward ? t('rewards.keyReward') : '',
+                    meta: windowText(group.range, period), rewards: group.rewarddetail, badge: group.keyReward ? t('rewards.keyReward') : '',
                     route: group.relatedCharId ? { plugin: 'v3_character', id: group.relatedCharId } : null });
             });
             html += '</div></section>';
             return html;
         }
 
-        function renderStages(stageList) {
+        function renderStages(stageList, period) {
             if (!stageList || Object.keys(stageList).length === 0) return '';
-            let html = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.stages')}</h3></header><div class="ake-ui-card-grid" data-size="regular">`;
+            let html = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.stages')}</h3></header>`;
             const stages = Object.entries(stageList);
             stages.sort(([, a], [, b]) => (a.sortId || 0) - (b.sortId || 0));
-            stages.forEach(function ([stageId, stage], index) {
-                let stageTime = '';
-                if (stage.opentime && stage.opentime.trim() !== '') {
-                    const startTimeStr = formatTime(stage.opentime);
-                    const countdown = getCountdownText(stage.opentime, false);
-                    stageTime = countdown
-                        ? t('dates.stageOpenTimeWithCountdown', { time: startTimeStr, countdown })
-                        : t('dates.stageOpenTime', { time: startTimeStr });
-                }
-                html += detailCard({ kind: 'activity-stage', title: stage.name || (getCurrentShowHidden() ? stageId : t('stageNumber', { index: index + 1 })),
-                    description: stage.desc, meta: stageTime, rewards: stage.rewarddetail,
-                    route: stage.dungeonSeriesId ? { plugin: 'v3_dungeon', id: stage.dungeonSeriesId } : null });
+            const batches = new Map();
+            stages.forEach(([stageId, stage], index) => {
+                const stamp = cnTimestamp(stage.range?.open);
+                if (!batches.has(stamp)) batches.set(stamp, []);
+                batches.get(stamp).push({ stageId, stage, index });
             });
-            html += '</div></section>';
-            return html;
+            const split = batches.size > 1 && !batches.has(NaN) && [...batches.values()].some(rows => rows.length > 1);
+            const groups = split ? [...batches].sort(([a], [b]) => a - b).map(([, rows]) => rows)
+                : [stages.map(([stageId, stage], index) => ({ stageId, stage, index }))];
+            groups.forEach((rows, groupIndex) => {
+                if (split) html += `<h4 class="ake-ui-section__title">${t('rewards.phase', { index: groupIndex + 1 })}</h4>`;
+                html += '<div class="ake-ui-card-grid" data-size="regular">';
+                rows.forEach(({ stageId, stage, index }) => {
+                    const info = [windowText(stage.range, period)];
+                    const calendar = windowText(stage.calendar);
+                    if (calendar) info.push(`${t('periods.calendar')} · ${calendar}`);
+                    html += detailCard({ kind: 'activity-stage', title: stage.name || (getCurrentShowHidden() ? stageId : t('stageNumber', { index: index + 1 })),
+                        description: stage.desc, meta: info.filter(Boolean).join(' ｜ '), rewards: stage.rewarddetail,
+                        route: stage.dungeonSeriesId ? { plugin: 'v3_dungeon', id: stage.dungeonSeriesId } : null });
+                });
+                html += '</div>';
+            });
+            return html + '</section>';
         }
 
         function renderDetail(data, activity) {
-            const status = getActivityStatus(activity.openTime, activity.closeTime);
-            const openTimeStr = formatTime(activity.openTime);
-            const closeTimeStr = formatTime(activity.closeTime);
+            const period = data.period || { open: activity.openTime, close: activity.closeTime };
+            const status = getActivityStatus(period.open, period.close);
 
             let countdownHtml = '';
-            if (status.class === 'status-upcoming' && activity.openTime) {
-                countdownHtml = `<span>${getCountdownText(activity.openTime, false)}</span>`;
-            } else if (status.class === 'status-active' && activity.closeTime) {
-                countdownHtml = `<span>${getCountdownText(activity.closeTime, true)}</span>`;
+            if (status.class === 'status-upcoming' && period.open) {
+                countdownHtml = `<span>${getCountdownText(period.open, false)}</span>`;
+            } else if (status.class === 'status-active' && period.close) {
+                countdownHtml = `<span>${getCountdownText(period.close, true)}</span>`;
             }
 
             let conditionsHtml = '';
@@ -658,8 +670,12 @@ export default function initialize() {
                 rewardsHtml = `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('rewards.activity')}</h3></div>${renderRewards(data.rewarddetail)}</div>`;
             }
 
-            let stagesHtml = renderStages(data.stageList);
-            const rewardGroupsHtml = renderRewardGroups(data.rewardGroups);
+            const stagesHtml = renderStages(data.stageList, period);
+            const rewardGroupsHtml = renderRewardGroups(data.rewardGroups, period);
+            const schedulesHtml = data.schedules?.length
+                ? `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('periods.schedule')}</h3></header><ul class="ake-ui-list">${data.schedules.map(entry =>
+                    `<li>${t('periods.' + entry.kind)} · ${formatCnRange(entry.open, entry.close)}${entry.title ? ` · ${parseText(entry.title)}` : ''}</li>`
+                ).join('')}</ul></section>` : '';
             const tagsHtml = (data.tags || []).length
                 ? data.tags.map(tag => tag.name ? `<span class="ake-ui-badge">${tag.name}</span>` : '').join('')
                 : '';
@@ -674,7 +690,7 @@ export default function initialize() {
                 }],
                 content: window.AKEUI.fragment(`
                     <div class="ake-ui-detail-meta">
-                        <span>${t('dates.range', { start: openTimeStr, end: closeTimeStr })}</span>
+                        <span>${t('periods.open')} · ${formatCnRange(period.open, period.close) || '—'} · ${window.akeI18n.t('gameTime.zone')}</span>
                         ${countdownHtml}
                     </div>
                     ${tagsHtml ? `<div class="ake-ui-detail-badges">${tagsHtml}</div>` : ''}
@@ -685,6 +701,7 @@ export default function initialize() {
             return `
                 <div class="ake-ui-detail" data-detail-kind="activity">
                     ${detailHeader?.outerHTML || ''}
+                    ${schedulesHtml}
                     ${instructionHtml}
                     ${conditionsHtml}
                     ${rewardsHtml}

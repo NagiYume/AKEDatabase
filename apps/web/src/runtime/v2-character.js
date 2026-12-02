@@ -1,3 +1,5 @@
+import { formatCnRange } from './game-time.js';
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.character');
         const commonT = window.akeI18n.scope('common');
@@ -781,6 +783,9 @@ export default function initialize() {
                 giftStages: [],
                 weaponRecommendations: { skillAdaptation: [], attributeAdaptation: [] },
                 trainingmaterials: rawData.trainingmaterials || [],
+                trialPeriods: rawData.trialPeriods || [],
+                featuredPools: rawData.featuredPools || [],
+                giftPeriods: rawData.giftPeriods || [],
                 profileRecord: [],
                 profileVoice: [],
                 specialVoices: [],
@@ -1531,6 +1536,9 @@ export default function initialize() {
                 </div>
                 <dl class="character-detail-facts">
                     <div><dt>${commonT('rarity')}</dt><dd>${t('rarityStars', { name: data.rarity })}</dd></div>
+                    ${(data.trialPeriods || []).map(period => `<div><dt>${t('trialPeriod')}</dt><dd>${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
+                    ${data.featuredPools?.length ? `<div><dt>${t('featuredPools')}</dt><dd>${data.featuredPools.map(pool => escapeAttribute(pool.name || commonT('unknown'))).join(' · ')}</dd></div>` : ''}
+                    ${(data.giftPeriods || []).map(period => `<div><dt>${t('giftEvent')}</dt><dd>${window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: period.activityId, label: period.name || t('giftEvent'), contentHtml: escapeAttribute(period.name || t('giftEvent')) })} ${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
                     ${!data.isForesight ? `<div><dt>${t('meta.voiceActor')}</dt><dd>${(data.cvName || []).join(' / ') || '-'}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.mainAttribute')}</dt><dd>${data.mainAttrType || '-'}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.subAttribute')}</dt><dd>${data.subAttrType || '-'}</dd></div>` : ''}

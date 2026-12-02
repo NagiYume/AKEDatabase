@@ -23,6 +23,8 @@ life-catalog.js 的 definitions.gamble 按 hand、card、pool、effect、milesto
 
 ## 修改与排查
 
+默认目录“活动总览”使用 GambleBattleConst.gambleBattleActivityId 读取活动和条件阶段的国服排期、开放内容。里程碑按 milestoneId 匹配 ActivityConditionalMultiStageMilestoneTable 的时段，旧版本可沿同一节点的 unlockStageId 读取阶段时段。
+
 牌型图示 showIcon 与 showNumber 按位置对应；卡片关联敌人、牌型 Buff 或池子时沿各自关联字段展开。改收录先看 definitions，再改分类内的卡片。
 
 从独立入口迁入杂项后，旧条目与搜索命中仍需定位到相应分类中的条目。保留 kind:source-key，不按类别标题作身份。

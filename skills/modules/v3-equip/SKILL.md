@@ -26,6 +26,8 @@ equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。�
 
 装备与物品页共用配方转换；同一配方的多个输入方案都应保留。模板箱点位涉及按需读取 LevelData，避免为目录提前加载。
 
+单件装备的试用关联按奖励键匹配 ActivityCharTrial：rewardId 描述试用活动实际奖励，equipRewardId 描述装备奖励预览，二者均按所属活动读取国服时段。保留同装备对应的多期试用。
+
 专项依据见[装备配方契约](../../akedatabase-development/references/data-contracts.md)。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)
