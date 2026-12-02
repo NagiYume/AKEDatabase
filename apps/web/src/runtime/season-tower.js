@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
+
 export default function initialize() {
     const t = window.akeI18n.scope('modules.seasonTower');
     const ccT = window.akeI18n.scope('modules.cc');
@@ -51,27 +53,14 @@ export default function initialize() {
         return String(value || '').replace(/\s+/g, ' ').trim();
     }
 
-    function parseDate(value) {
-        if (!value) return null;
-        const parts = String(value).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/);
-        if (!parts) return null;
-        const normalized = `${parts[1]}-${parts[2].padStart(2, '0')}-${parts[3].padStart(2, '0')}T${parts[4].padStart(2, '0')}:${parts[5].padStart(2, '0')}:${parts[6].padStart(2, '0')}+08:00`;
-        const date = new Date(normalized);
-        return Number.isNaN(date.getTime()) ? null : date;
-    }
-
     function formatDate(value) {
-        const date = parseDate(value);
-        if (!date) return t('timeMissing');
-        return new Intl.DateTimeFormat(window.akeI18n?.getLanguageInfo?.().htmlLang || 'zh-CN', {
-            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
-        }).format(date);
+        return formatCnTime(value) || t('timeMissing');
     }
 
     function seasonStatus(season) {
         const now = Date.now();
-        const open = parseDate(season.openTime)?.getTime();
-        const close = parseDate(season.closeTime)?.getTime();
+        const open = cnTimestamp(season.openTime);
+        const close = cnTimestamp(season.closeTime);
         if (!Number.isFinite(open) || !Number.isFinite(close)) return { key: 'unknown', label: t('timeMissing') };
         if (open && now < open) return { key: 'upcoming', label: t('upcoming') };
         if (close && now >= close) return { key: 'closed', label: t('closed') };
@@ -488,7 +477,7 @@ export default function initialize() {
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: data.activity.activityId, label: text(data.activity.name, t('title')), content: text(data.activity.name, t('title')) })
                 : null,
             subtitle: text(data.activity.desc),
-            content: window.AKEUI.fragment(`<div class="ake-ui-detail-meta"><span class="ake-ui-badge" data-accent="status" data-accent-value="${status.key}">${status.label}</span><span>${formatDate(season.openTime)}</span><span>${formatDate(season.closeTime)}</span></div>`)
+            content: window.AKEUI.fragment(`<div class="ake-ui-detail-meta"><span class="ake-ui-badge" data-accent="status" data-accent-value="${status.key}">${status.label}</span><span>${formatDate(season.openTime)} – ${formatDate(season.closeTime)}</span><span>${escapeHtml(window.akeI18n.t('gameTime.zone'))}</span></div>`)
         });
         detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="tower">${detailHeader?.outerHTML || ''}
         ${renderIntro(data)}
@@ -633,8 +622,8 @@ export default function initialize() {
             if (destroyed) return;
             seasons = Object.entries(seasonTable).map(([id, row]) => {
                 const weeks = Object.entries(row.weeks || {}).map(([weekId, week]) => {
-                    const range = times[`time_activity_seasontower_season_${id}_week_${weekId}`]?.timeRangeList?.[0] || {};
-                    return { id: weekId, name: text(week.weekShowName, t('rotation', { id: weekId })), groupIds: week.includeGameIdList || [], openTime: range.openTime || '', closeTime: range.closeTime || '' };
+                    const range = cnRange(times, `time_activity_seasontower_season_${id}_week_${weekId}`);
+                    return { id: weekId, name: text(week.weekShowName, t('rotation', { id: weekId })), groupIds: week.includeGameIdList || [], openTime: range.open, closeTime: range.close };
                 });
                 return { id, name: text(row.name, t('season', { id })), weeks, openTime: weeks[0]?.openTime || '', closeTime: weeks[weeks.length - 1]?.closeTime || '', data: null };
             }).sort((a, b) => Number(a.id) - Number(b.id));

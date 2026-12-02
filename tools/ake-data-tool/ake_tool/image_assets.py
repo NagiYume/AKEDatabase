@@ -615,6 +615,7 @@ class ImageAssetPipeline:
             first_stage = stages[0]
             self._emit(first_stage, f"日志文件：{self._log_path}")
         allowed = {
+            "prefab_analyze", "prefab_prepare", "prefab_extract", "prefab_publish",
             "image_analyze",
             "image_prepare",
             "image_extract",
@@ -636,7 +637,9 @@ class ImageAssetPipeline:
                 self.token.raise_if_cancelled()
                 if stage.startswith('globalbuff_'):
                     self._emit(stage, f'开始 {stage}')
-                if stage == "image_analyze":
+                if stage.startswith("prefab_"):
+                    result.update(self._prefab_stage(stage))
+                elif stage == "image_analyze":
                     result.update(self.analyze())
                 elif stage == "image_prepare":
                     result.update(self.prepare_vfs())
@@ -920,6 +923,21 @@ class ImageAssetPipeline:
         return {'globalbuff_file_count': len(plan['entries']), 'globalbuff_remote_files': counts['remote'],
                 'globalbuff_remote_bytes': sum(e.size for e in plan['remote_entries']),
                 **self._globalbuff_versions(latest), **self._latest_runtime_values('globalbuff', latest)}
+
+    def _prefab_stage(self, stage):
+        from .prefabs import extract, publish, prefab_filter
+        prefab_filter(self.config)
+        if stage == 'prefab_extract':
+            return extract(self.config, self.token, self.progress)
+        if stage == 'prefab_publish':
+            return publish(self.config, self.token, self.progress)
+        plan = self._get_resource_plan(IMAGE_BLOCKS, stage, 'Prefab')
+        result = {k.replace('image_', 'prefab_', 1): v for k, v in self._version_values(plan['latest']).items()}
+        result.update(prefab_remote_files=len(plan['remote_entries']),
+                      prefab_remote_bytes=sum(e.size for e in plan['remote_entries']))
+        if stage == 'prefab_prepare':
+            self._prepare_work_vfs(plan, IMAGE_BLOCKS, stage)
+        return result
 
     def prepare_globalbuff_vfs(self) -> dict[str, Any]:
         self._emit('globalbuff_prepare', '正在准备并校验 Bundle VFS')

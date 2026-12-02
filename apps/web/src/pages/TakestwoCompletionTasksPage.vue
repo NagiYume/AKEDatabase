@@ -6,8 +6,7 @@ export default {name: 'TakestwoCompletionTasksPage'}
 <template>
 <section class="ake-ui-page" data-ake-view="activity-page" data-misc-module="takestwo_completion_tasks" aria-labelledby="takestwoCompletionTasksTitle">
     <header class="ake-ui-page__header">
-        <p class="ake-ui-page__eyebrow">炽燃！竞技大会！</p>
-        <h2 id="takestwoCompletionTasksTitle">完成度任务</h2>
+        <h2 id="takestwoCompletionTasksTitle" data-i18n="modules.misc.takestwoCompletionTasks.title">竞技大会完成度任务</h2>
         <div class="misc-activity-meta" data-role="activity-meta" aria-live="polite"></div>
     </header>
     <main class="ake-ui-page__content" data-role="content">

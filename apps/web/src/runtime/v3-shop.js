@@ -1,3 +1,7 @@
+import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
+import { weeklyShopTimeId } from './shop-rotation.js';
+import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
+
 export default function initialize() {
     const MODULE_ID = 'v3_shop';
     const root = document.getElementById('akeShopModule');
@@ -16,7 +20,6 @@ export default function initialize() {
     const ROTATION_START = Date.parse('2026-01-22T00:00:00+08:00');
     const DAY_MS = 24 * 60 * 60 * 1000;
     const DAILY_REFRESH_OFFSET = 4 * 60 * 60 * 1000;
-    const WEEKLY_REFRESH_OFFSET = 12 * 60 * 60 * 1000;
 
     // Legacy observed schedule, not derivable from ShopGoodsTable order. See data-contracts.md.
     const DAILY_ROTATION = [
@@ -39,6 +42,7 @@ export default function initialize() {
         comparisonVersion: '',
         changes: { normal: {}, cash: {}, groups: {} },
         groups: [],
+        weeklyCalendar: [],
         weeklyRotations: [],
         activeGroupId: '',
         activeShopId: '',
@@ -95,14 +99,10 @@ export default function initialize() {
         return html;
     }
 
-    function formatDate(value, options) {
-        if (!value) return '';
-        if (typeof value === 'number') return new Intl.DateTimeFormat(currentLocale(), options || { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
-        const match = String(value).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/);
-        if (!match) return value;
-        const date = new Date(`${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5].padStart(2, '0')}:${match[6].padStart(2, '0')}+08:00`);
-        if (Number.isNaN(date.getTime())) return value;
-        return new Intl.DateTimeFormat(currentLocale(), { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    function configuredRange(timeId) {
+        if (!timeId) return '';
+        const { open, close } = cnRange(state.tables.times, timeId);
+        return formatCnRange(open, close);
     }
 
     function formatNumber(value) {
@@ -140,7 +140,9 @@ export default function initialize() {
         return signature([
             goods,
             tables.rewards?.[goods.rewardId],
-            tables.weaponPools?.[goods.weaponGachaPoolId]
+            tables.weaponPools?.[goods.weaponGachaPoolId],
+            cnRange(tables.times, weeklyShopTimeId(goods)),
+            cnRange(tables.times, tables.weaponPools?.[goods.weaponGachaPoolId]?.clientTopTimeId)
         ]);
     }
 
@@ -152,6 +154,7 @@ export default function initialize() {
             tables.rewards?.[goods.rewardId],
             tables.cashGoodsMeta?.[goodsId],
             tables.cashHidden?.[goodsId],
+            tables.salePeriods.get(goodsId),
             tables.cashRecharge?.[goodsId],
             tables.monthlyRewards?.[goodsId]
         ]);
@@ -170,6 +173,19 @@ export default function initialize() {
             (tables.cashShops?.[shopId]?.cashGoodsIds || []).map(id => ({ kind: 'cash', id })));
         return (group.shopIds || []).flatMap(shopId =>
             (tables.shops?.[shopId]?.shopGoodsIds || []).map(id => ({ kind: 'normal', id })));
+    }
+
+    function groupSignature(group, tables) {
+        if (!group) return '';
+        const id = group.shopGroupId;
+        const activity = groupActivity(group, tables)?.activity;
+        const levels = Object.entries(tables.channels).filter(([, channel]) => channel.shopGroupId === id)
+            .flatMap(([channelId, channel]) => Object.entries(channel.channelLevelMap || {})
+                .filter(([, row]) => row.timeId)
+                .map(([level, row]) => [channelId, level, cnRange(tables.times, row.timeId)]))
+            .sort(([idA, a], [idB, b]) => idA.localeCompare(idB) || Number(a) - Number(b));
+        return signature([group, tables.cashGroups?.[id], id === 'shop_pay_recommend' ? tables.recommendations : null,
+            cnRange(tables.times, activity?.timeId), levels]);
     }
 
     function prepareVersionChanges() {
@@ -193,15 +209,7 @@ export default function initialize() {
             const baselineGroup = state.baseline.shopGroups?.[group.shopGroupId];
             const products = rawGroupProducts(group, state.tables);
             const childChanges = products.map(product => state.changes[product.kind]?.[product.id]).filter(Boolean);
-            const groupChanged = signature([
-                group,
-                state.tables.cashGroups?.[group.shopGroupId],
-                group.shopGroupId === 'shop_pay_recommend' ? state.tables.recommendations : null
-            ]) !== signature([
-                baselineGroup,
-                state.baseline.cashGroups?.[group.shopGroupId],
-                group.shopGroupId === 'shop_pay_recommend' ? state.baseline.recommendations : null
-            ]);
+            const groupChanged = groupSignature(group, state.tables) !== groupSignature(baselineGroup, state.baseline);
             if ((!baselineGroup || childChanges.includes('added')) && includeAdded) state.changes.groups[group.shopGroupId] = 'added';
             else if (baselineGroup && includeModified && (groupChanged || childChanges.includes('modified'))) state.changes.groups[group.shopGroupId] = 'modified';
         });
@@ -295,6 +303,7 @@ export default function initialize() {
         })) : [];
         const hint = gameText(state.tables.cashHints[goodsId]?.hintText);
         const hidden = meta.hideInGame === true || hideRow.hideInGame === true;
+        const salePeriod = state.tables.salePeriods.get(goodsId);
         return {
             id: goods.cashGoodsId,
             kind: 'cash',
@@ -306,6 +315,7 @@ export default function initialize() {
             monthlyRewards,
             hint,
             hidden,
+            salePeriod,
             recommendation,
             changeType: state.changes.cash[goodsId] || '',
             changeBaseVersion: state.comparisonVersion,
@@ -314,7 +324,7 @@ export default function initialize() {
     }
 
     function shouldShowProduct(product) {
-        return product && (window.akeData?.getConfig?.().showHidden === true || !product.hidden);
+        return product && (showIds() || (!product.hidden && !cashShopExpired(product.salePeriod)));
     }
 
     function shopDisplayName(shop, idField) {
@@ -375,44 +385,47 @@ export default function initialize() {
 
     function prepareWeeklyRotations() {
         const goodsIds = state.tables.shops.shop_pay_weapon_weekly?.shopGoodsIds || [];
-        const rotations = [];
-        let sixStarId = '';
-        goodsIds.forEach(goodsId => {
-            const goods = state.tables.goods[goodsId];
-            const reward = goods ? state.tables.rewards[goods.rewardId] : null;
-            const weaponBundle = (reward?.itemBundles || []).find(bundle => state.tables.weapons[bundle.id]);
-            const weaponId = weaponBundle?.id || '';
-            const rarity = Number(state.tables.weapons[weaponId]?.rarity || 0);
-            if (rarity === 6) {
-                sixStarId = weaponId;
-            } else if (rarity === 5 && sixStarId) {
-                rotations.push([sixStarId, weaponId]);
-                sixStarId = '';
-            }
-        });
-        state.weeklyRotations = rotations;
+        const goodsByPeriod = new Map();
+        for (const timeId of Object.keys(state.tables.times)) {
+            if (/^time_weapon_shop_week_\d+_\d+_\d+$/.test(timeId)) goodsByPeriod.set(timeId, []);
+        }
+        for (const goodsId of goodsIds) {
+            const timeId = weeklyShopTimeId(state.tables.goods[goodsId]);
+            if (!timeId) continue;
+            if (!goodsByPeriod.has(timeId)) goodsByPeriod.set(timeId, []);
+            goodsByPeriod.get(timeId).push(goodsId);
+        }
+        state.weeklyCalendar = Array.from(goodsByPeriod, ([timeId, goodsIds]) => {
+            const { open, close } = cnRange(state.tables.times, timeId);
+            const weaponIds = goodsIds.flatMap(id => state.tables.rewards[state.tables.goods[id].rewardId]?.itemBundles || [])
+                .map(bundle => bundle.id).filter(id => state.tables.weapons[id]);
+            return { timeId, goodsIds, weaponIds, open, close,
+                start: cnTimestamp(open), end: cnTimestamp(close) };
+        }).sort((a, b) => a.timeId.localeCompare(b.timeId, 'en', { numeric: true }));
+        state.weeklyRotations = state.weeklyCalendar.filter(period => Number.isFinite(period.start)).sort((a, b) => a.start - b.start);
     }
 
-    function weeklyRotation(index) {
-        if (index < 0 || index >= state.weeklyRotations.length) return null;
-        return state.weeklyRotations[index];
-    }
-
-    function rotationState() {
-        const now = Date.now();
-        const dailyAdjusted = now - DAILY_REFRESH_OFFSET;
-        const weeklyAdjusted = now - WEEKLY_REFRESH_OFFSET;
-        const dayIndex = Math.floor((dailyAdjusted - ROTATION_START) / DAY_MS);
-        const weekIndex = Math.floor((weeklyAdjusted - ROTATION_START) / (7 * DAY_MS));
+    function rotationState(now = Date.now()) {
+        const dayIndex = Math.floor((now - DAILY_REFRESH_OFFSET - ROTATION_START) / DAY_MS);
         const dailyIndex = dayIndex >= 0 ? dayIndex % DAILY_ROTATION.length : -1;
-        const weeklyIds = weeklyRotation(weekIndex) || [];
+        const current = state.weeklyRotations.findLast(period => period.start <= now
+            && (!period.close || now < period.end));
+        const next = state.weeklyRotations.find(period => period.start > now);
         const dailyIds = dailyIndex >= 0 ? DAILY_ROTATION[dailyIndex] : [];
-        return { dayIndex, weekIndex, dailyIndex, weeklyIds, dailyIds };
+        return { dayIndex, dailyIndex, current, next, dailyIds };
+    }
+
+    function weeklyProducts(period) {
+        return (period?.goodsIds || []).map(id => {
+            const product = normalProduct(id);
+            if (product) product.rarity = state.tables.weapons[product.rewards[0]?.id]?.rarity;
+            return product;
+        }).filter(Boolean).sort((a, b) => (b.rarity || 0) - (a.rarity || 0));
     }
 
     function rotationShop() {
         const rotation = rotationState();
-        const weekly = rotation.weeklyIds.map(id => rotationProduct('shop_pay_weapon_weekly', id)).filter(Boolean);
+        const weekly = weeklyProducts(rotation.current);
         const daily = rotation.dailyIds.map(id => rotationProduct('shop_pay_weapon_daily', id)).filter(Boolean);
         return {
             id: 'shop_pay_weapon_rotation',
@@ -451,16 +464,21 @@ export default function initialize() {
         return t(`groupTypes.type${group.shopGroupType}`, null, t('groupTypes.other'));
     }
 
+    function groupActivity(group, tables) {
+        const additional = Object.values(tables.activityShop).find(row => row.shopGroupId === group.shopGroupId);
+        return additional && { activityId: additional.activityId, activity: tables.activities[additional.activityId] || {} };
+    }
+
     function groupContext(group) {
         const rows = [];
-        const additional = Object.values(state.tables.activityShop).find(row => row.shopGroupId === group.shopGroupId);
-        if (additional) {
-            const activity = state.tables.activities[additional.activityId] || {};
-            const range = state.tables.times[activity.timeId]?.timeRangeList?.[0] || {};
-            rows.push({ label: t('context.activity'), value: gameText(activity.name, showIds() ? additional.activityId : t('unknown')), route: { plugin: 'v3_activity', id: additional.activityId } });
-            if (range.openTime || range.closeTime) rows.push({
+        const associated = groupActivity(group, state.tables);
+        if (associated) {
+            const { activity, activityId } = associated;
+            const range = configuredRange(activity.timeId);
+            rows.push({ label: t('context.activity'), value: gameText(activity.name, showIds() ? activityId : t('unknown')), route: { plugin: 'v3_activity', id: activityId } });
+            if (range) rows.push({
                 label: t('context.openTime'),
-                value: `${formatDate(range.openTime) || t('unknown')} - ${formatDate(range.closeTime) || t('permanent')}`
+                value: range
             });
         }
         const domain = state.tables.groupDomains[group.shopGroupId];
@@ -504,7 +522,8 @@ export default function initialize() {
         if (!entries.length) return '';
         return `<span class="akeshop-channel-unlocks">${entries.map(entry => {
             const name = gameText(entry.channel.channelName, showIds() ? entry.channel.levelId || entry.channelId : t('unknown'));
-            return `<span>${escapeHtml(t('channel.goodsUnlock', { name, level: entry.level }, `${name} Level ${entry.level} unlock`))}</span>`;
+            const when = configuredRange(entry.channel.channelLevelMap?.[entry.level]?.timeId);
+            return `<span>${escapeHtml(t('channel.goodsUnlock', { name, level: entry.level }))}${when ? ' · ' + escapeHtml(when) : ''}</span>`;
         }).join('')}</span>`;
     }
 
@@ -512,6 +531,7 @@ export default function initialize() {
         const channels = Object.entries(state.tables.channels)
             .filter(([, row]) => row.shopGroupId === group.shopGroupId);
         if (!channels.length) return '';
+        const hasTime = channels.some(([, channel]) => Object.values(channel.channelLevelMap || {}).some(row => configuredRange(row.timeId)));
         const rows = channels.flatMap(([channelId, channel]) =>
             Object.entries(channel.channelLevelMap || {})
                 .sort(([left], [right]) => Number(left) - Number(right))
@@ -522,11 +542,11 @@ export default function initialize() {
                     });
                     const channelName = gameText(channel.channelName, showIds() ? channel.levelId || channelId : t('unknown'));
                     return `<tr><td><b>${escapeHtml(channelName)}</b>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(channelId)}</small>` : ''}</td>
-                        <td>${escapeHtml(level)}</td><td><div class="ake-ui-material__items">${costs.length ? costs.join('') : escapeHtml(t('channel.none', null, 'None'))}</div></td></tr>`;
+                        <td>${escapeHtml(level)}</td>${hasTime ? `<td>${escapeHtml(configuredRange(levelRow.timeId))}</td>` : ''}<td><div class="ake-ui-material__items">${costs.length ? costs.join('') : escapeHtml(t('channel.none', null, 'None'))}</div></td></tr>`;
                 }));
         return `<details class="ake-ui-section akeshop-channel-details">
             <summary><strong>${escapeHtml(t('channel.title', null, 'Regional Dispatch Levels'))}</strong><span>${escapeHtml(t('channel.count', { count: channels.length }, `${channels.length} dispatch points`))}</span><span class="akeshop-details-chevron" aria-hidden="true"></span></summary>
-            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${escapeHtml(t('channel.point', null, 'Dispatch Point'))}</th><th>${escapeHtml(t('channel.level', null, 'Level'))}</th><th>${escapeHtml(t('channel.upgradeCost', null, 'Upgrade Cost'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
+            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${escapeHtml(t('channel.point', null, 'Dispatch Point'))}</th><th>${escapeHtml(t('channel.level', null, 'Level'))}</th>${hasTime ? `<th>${escapeHtml(t('context.openTime'))}</th>` : ''}<th>${escapeHtml(t('channel.upgradeCost', null, 'Upgrade Cost'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
     }
 
     function matches(product) {
@@ -623,7 +643,6 @@ export default function initialize() {
     }
 
     function refreshLabel(type) {
-        // ByTimeId has no exposed TimeId on ShopGoodsTable in the current data, so keep the enum meaning without inventing a date range.
         const known = { 0: 'none', 1: 'daily', 2: 'weekly', 3: 'monthly', 4: 'pool', 5: 'subVersion', 6: 'byTime' };
         const enumNames = { 0: 'Forever', 1: 'Daily', 2: 'Weekly', 3: 'Monthly', 4: 'WeaponGacha', 5: 'SubVersion', 6: 'ByTimeId' };
         const fallback = t('refresh.unknown', { type: enumNames[type] || type }, String(type));
@@ -703,6 +722,11 @@ export default function initialize() {
         if (product.recommendation?.name) badges.push(product.recommendation.name);
         if (product.hidden) badges.push(t('hidden'));
         if (product.pool) badges.push(t('weaponClaim'));
+        const exchangeRange = configuredRange(weeklyShopTimeId(product.goods));
+        const topRange = configuredRange(product.pool?.clientTopTimeId);
+        const saleRange = product.salePeriod && formatCnRange(product.salePeriod.open, product.salePeriod.close);
+        const now = Date.now();
+        const quotaPeriod = product.meta?.availRefresh === 5 && state.tables.versionPeriods.find(period => period.start <= now && now < period.end);
         const changeHtml = changeTag(product.changeType);
         const targetId = product.weapon ? (product.pool?.upWeaponIds?.[0] || '') : (product.rewards.length === 1 ? product.rewards[0].id : '');
         const targetPlugin = targetId && state.tables.weapons[targetId] ? 'v3_weapon' : 'v3_item';
@@ -728,20 +752,25 @@ export default function initialize() {
             ${product.monthlyRewards.length ? `<div class="akeshop-subtitle">${escapeHtml(t('monthlyReward'))}</div>${rewardRows(product.monthlyRewards, 'is-monthly')}` : ''}
             ${product.pool ? renderPoolContent(product.pool, product.poolContent) : ''}
             ${product.hint ? `<div class="akeshop-note">${parseGameText(product.hint)}</div>` : ''}
+            ${saleRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.sale', { range: saleRange }))}</div>` : ''}
+            ${quotaPeriod ? `<div class="akeshop-note">${escapeHtml(t('schedule.versionQuota', { range: formatCnRange(quotaPeriod.open, quotaPeriod.close) }))}</div>` : ''}
+            ${exchangeRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.exchange', { range: exchangeRange }))}</div>` : ''}
+            ${topRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.featured', { range: topRange }))}</div>` : ''}
             ${renderUnlockRequirements(product.goods, 'goods')}
             <footer class="ake-ui-card__footer"><span>${escapeHtml(limitLabel(product))}</span>${renderChannelUnlocks(product)}</footer>`);
         return card.outerHTML;
     }
 
-    function renderRotationSection(products, sectionKey, nextProducts) {
+    function renderRotationSection(products, sectionKey, nextProducts, deadline, label, periodSummary = '') {
         const sectionTitle = t(`rotation.${sectionKey}`);
         const cdClass = sectionKey === 'weekly' ? 'akeshop-cd-weekly' : 'akeshop-cd-daily';
         const hasNext = nextProducts && nextProducts.length;
         return `<div class="akeshop-rotation-section">
             <div class="akeshop-rotation-head">
                 <h3 class="akeshop-rotation-title">${escapeHtml(sectionTitle)}</h3>
-                <span class="akeshop-countdown-inline"><span class="akeshop-cd-label">${escapeHtml(t('rotation.refreshIn'))}</span> <strong class="${cdClass}">--:--:--</strong></span>
+                ${Number.isFinite(deadline) ? `<span class="akeshop-countdown-inline"><span class="akeshop-cd-label">${escapeHtml(t(label))}</span> <strong class="${cdClass}" data-deadline="${deadline}"></strong></span>` : ''}
             </div>
+            ${periodSummary ? `<div class="akeshop-note">${escapeHtml(periodSummary)}</div>` : ''}
             <div class="ake-ui-card-grid" data-size="wide">${products.map(renderProduct).join('')}</div>
             ${hasNext ? `<details class="akeshop-next-details"><summary>${escapeHtml(t('rotation.nextBatch'))}<span class="akeshop-details-chevron" aria-hidden="true"></span></summary><div class="ake-ui-card-grid" data-size="wide">${nextProducts.map(renderProduct).join('')}</div></details>` : ''}
         </div>`;
@@ -749,19 +778,8 @@ export default function initialize() {
 
     let countdownTimer = null;
 
-    function nextDailyRefresh() {
-        const now = new Date();
-        const refresh = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1, 20, 0, 0));
-        if (now >= refresh) refresh.setUTCDate(refresh.getUTCDate() + 1);
-        return refresh;
-    }
-
-    function nextWeeklyRefresh() {
-        const now = new Date();
-        let refresh = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 4, 0, 0));
-        while (refresh.getUTCDay() !== 4) refresh.setUTCDate(refresh.getUTCDate() + 1);
-        if (now >= refresh) refresh.setUTCDate(refresh.getUTCDate() + 7);
-        return refresh;
+    function nextDailyRefresh(dayIndex) {
+        return ROTATION_START + DAILY_REFRESH_OFFSET + (dayIndex + 1) * DAY_MS;
     }
 
     function formatCountdown(seconds) {
@@ -778,102 +796,137 @@ export default function initialize() {
         function tick() {
             const el = document.getElementById('akeShopCountdown');
             if (!el) { stopCountdown(); return; }
-            const daily = Math.floor((nextDailyRefresh() - Date.now()) / 1000);
-            const weekly = Math.floor((nextWeeklyRefresh() - Date.now()) / 1000);
-            const dailyEl = el.querySelector('.akeshop-cd-daily');
-            const weeklyEl = el.querySelector('.akeshop-cd-weekly');
-            if (dailyEl) dailyEl.textContent = formatCountdown(daily);
-            if (weeklyEl) weeklyEl.textContent = formatCountdown(weekly);
+            const now = Date.now();
+            if (Number(el.dataset.updateAt) <= now) {
+                renderDetail();
+                return;
+            }
+            for (const clock of el.querySelectorAll('[data-deadline]')) {
+                clock.textContent = formatCountdown(Math.ceil((Number(clock.dataset.deadline) - now) / 1000));
+            }
         }
-        tick();
         countdownTimer = setInterval(tick, 1000);
+        tick();
     }
 
     function stopCountdown() {
         if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
     }
 
+    let saleRefreshTimer;
+    let moduleActive = true;
+    function scheduleSaleRefresh() {
+        clearTimeout(saleRefreshTimer);
+        if (!moduleActive || !state.tables || !root.isConnected) return;
+        const now = Date.now();
+        let next = Infinity;
+        for (const period of state.tables.salePeriods.values()) {
+            const end = cnTimestamp(period.close);
+            if (end > now && end < next) next = end;
+        }
+        for (const { start, end } of state.tables.versionPeriods) {
+            if (start > now) next = Math.min(next, start);
+            if (end > now) next = Math.min(next, end);
+        }
+        if (Number.isFinite(next)) {
+            saleRefreshTimer = setTimeout(() => {
+                if (Date.now() >= next) {
+                    renderGroupLists();
+                    renderDetail();
+                }
+                scheduleSaleRefresh();
+            }, Math.min(next - now, 2147483647));
+        }
+    }
+
     function onModuleActivate(event) {
         if (event.detail?.moduleId !== MODULE_ID || !root.isConnected) return;
-        if (root.querySelector('#akeShopCountdown')) startCountdown();
+        moduleActive = true;
+        if (state.groups.length) {
+            renderGroupLists();
+            renderDetail();
+            scheduleSaleRefresh();
+        }
     }
 
     function onModuleDeactivate(event) {
-        if (event.detail?.moduleId === MODULE_ID) stopCountdown();
+        if (event.detail?.moduleId !== MODULE_ID) return;
+        moduleActive = false;
+        clearTimeout(saleRefreshTimer);
+        stopCountdown();
     }
 
-    function nextBatchWeekly() {
-        const rot = rotationState();
-        const nextIdx = rot.weekIndex + 1;
-        const ids = weeklyRotation(nextIdx) || [];
-        return ids.filter(Boolean).map(id => rotationProduct('shop_pay_weapon_weekly', id)).filter(Boolean);
-    }
-
-    function nextBatchDaily() {
-        const rot = rotationState();
-        const nextIdx = ((rot.dailyIndex + 1) % DAILY_ROTATION.length + DAILY_ROTATION.length) % DAILY_ROTATION.length;
+    function nextBatchDaily(rot) {
+        const nextIdx = (rot.dailyIndex + 1) % DAILY_ROTATION.length;
         return DAILY_ROTATION[nextIdx].filter(Boolean).map(id => rotationProduct('shop_pay_weapon_daily', id)).filter(Boolean);
     }
 
     const DAY_LABELS = ['rotation.thu', 'rotation.fri', 'rotation.sat', 'rotation.sun', 'rotation.mon', 'rotation.tue', 'rotation.wed'];
 
-    function weaponName(weaponId) {
+    function weaponIconCell(weaponId, range = '') {
         const item = state.tables.items[weaponId];
-        return item ? gameText(item.name, weaponId) : weaponId;
-    }
-
-    function weaponIconCell(weaponId) {
-        const name = weaponName(weaponId);
-        const item = state.tables.items[weaponId];
+        const name = gameText(item?.name, showIds() ? weaponId : t('unknown'));
         const iconId = item?.iconId || weaponId;
-        return window.AKEUI.entryLinkHtml({ plugin: 'v3_weapon', id: weaponId, label: name, className: 'akeshop-rot-weapon', title: name, contentHtml: `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(iconId)}.png" alt="${escapeHtml(name)}">` });
+        const title = range ? [name, t('schedule.weaponSale', { range }), window.akeI18n.t('gameTime.zone')].join('\n') : name;
+        return window.AKEUI.entryLinkHtml({
+            plugin: 'v3_weapon', id: weaponId, label: name, className: 'akeshop-rot-weapon', title,
+            attributes: { 'aria-label': title },
+            contentHtml: `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(iconId)}.png" alt="${escapeHtml(name)}">`
+        });
     }
 
-    function renderRotationCombinedTable() {
-        const rot = rotationState();
-        const rotations = state.weeklyRotations;
-        const header1Html = `<th colspan="5">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th>`;
-        const header2Html = `<th>${escapeHtml(t('rotation.weekNumber'))}</th>` +
-            `<th>${escapeHtml(t('rotation.startDate'))}</th>` +
-            `<th>${escapeHtml(t('rotation.endDate'))}</th>` +
-            `<th>${escapeHtml(t('rotation.weekly6'))}</th>` +
-            `<th>${escapeHtml(t('rotation.weekly5'))}</th>` +
-            DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('');
-
-        let rows = '';
-        const currentDow = rot.dayIndex >= 0 ? rot.dayIndex % 7 : -1;
-        for (let w = 0; w < rotations.length; w++) {
-            const isActiveWeek = w === rot.weekIndex;
-            const weekStart = new Date(ROTATION_START + w * 7 * DAY_MS);
-            const weekEnd = new Date(ROTATION_START + (w + 1) * 7 * DAY_MS - 1);
-            let dayCells = '';
-            for (let dow = 0; dow < 7; dow++) {
-                const absoluteDay = w * 7 + dow;
-                const di = ((absoluteDay % DAILY_ROTATION.length) + DAILY_ROTATION.length) % DAILY_ROTATION.length;
-                const isActiveDay = isActiveWeek && dow === currentDow;
-                dayCells += `<td class="${isActiveDay ? 'is-active' : ''} akeshop-rot-day">${weaponIconCell(DAILY_ROTATION[di][0])}${weaponIconCell(DAILY_ROTATION[di][1])}</td>`;
-            }
-            rows += `<tr class="${isActiveWeek ? 'is-active' : ''}">
-                <td>${w + 1}</td>
-                <td>${formatDate(weekStart.getTime())}</td>
-                <td>${formatDate(weekEnd.getTime())}</td>
-                <td>${weaponIconCell(rotations[w][0])}</td>
-                <td>${weaponIconCell(rotations[w][1])}</td>
-                ${dayCells}
-            </tr>`;
+    function renderRotationTable(rot) {
+        const periods = state.weeklyCalendar;
+        const rarities = new Set([6, 5]);
+        for (const period of periods) {
+            for (const id of period.weaponIds) rarities.add(state.tables.weapons[id].rarity);
+        }
+        const columns = [...rarities].sort((a, b) => b - a);
+        const rarityTitle = rarity => rarity === 6 || rarity === 5 ? t('rotation.weekly' + rarity)
+            : window.akeI18n.t('common.rarityStars', { rarity });
+        const dateLabel = day => formatCnTime(ROTATION_START + day * DAY_MS).slice(0, 10).replaceAll('-', '/');
+        const weekCount = Math.max(periods.length, Math.ceil((Math.max(0, rot.dayIndex) + DAILY_ROTATION.length) / 7));
+        const rows = [];
+        for (let week = 0; week < weekCount; week++) {
+            const firstDay = week * 7;
+            const period = periods[week];
+            const range = period ? formatCnRange(period.open, period.close) : '';
+            const weeklyCells = columns.map(rarity => {
+                const weapons = (period?.weaponIds || []).filter(id => state.tables.weapons[id].rarity === rarity);
+                return `<td>${weapons.map(id => weaponIconCell(id, range)).join('') || '—'}</td>`;
+            });
+            const dailyCells = DAY_LABELS.map((_, weekday) => {
+                const day = firstDay + weekday;
+                const range = formatCnRange(nextDailyRefresh(day - 1), nextDailyRefresh(day));
+                const weapons = DAILY_ROTATION[day % DAILY_ROTATION.length];
+                return `<td class="akeshop-rot-day${day === rot.dayIndex ? ' is-active' : ''}">${weapons.map(id => weaponIconCell(id, range)).join('')}</td>`;
+            });
+            const active = firstDay <= rot.dayIndex && rot.dayIndex < firstDay + 7;
+            rows.push(`<tr class="${active ? 'is-active' : ''}"><td>${week + 1}</td><td>${dateLabel(firstDay)}</td><td>${dateLabel(firstDay + 6)}</td>${weeklyCells.join('')}${dailyCells.join('')}</tr>`);
         }
 
-        return `<div class="akeshop-rotation-full">
-            <details class="akeshop-rotation-details">
-                <summary>${escapeHtml(t('rotation.fullTable'))}</summary>
-                <div class="ake-ui-table-shell">
-                    <table class="ake-ui-table">
-                        <thead><tr>${header1Html}</tr><tr>${header2Html}</tr></thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
-            </details>
-        </div>`;
+        return `<div class="akeshop-rotation-full"><details class="akeshop-rotation-details"><summary>${escapeHtml(t('rotation.fullTable'))}</summary>
+            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
+            <tr><th colspan="${3 + columns.length}">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th></tr>
+            <tr><th>${escapeHtml(t('rotation.weekNumber'))}</th><th>${escapeHtml(t('rotation.startDate'))}</th><th>${escapeHtml(t('rotation.endDate'))}</th>
+                ${columns.map(rarity => `<th>${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('')}</tr>
+            </thead><tbody>${rows.join('')}</tbody></table></div></details></div>`;
+    }
+
+    function renderRotation(shop) {
+        const rot = shop.rotation;
+        const dayEnd = nextDailyRefresh(rot.dayIndex);
+        const weekEnd = rot.current?.end;
+        const nextStart = rot.next?.start;
+        const weekDeadline = Math.min(...[weekEnd, nextStart].filter(Number.isFinite));
+        const boundaries = [dayEnd, weekEnd, nextStart].filter(Number.isFinite);
+        const weekSummary = !rot.current ? t('schedule.noCurrent')
+            : !shop.weekly.length ? formatCnRange(rot.current.open, rot.current.close) : '';
+        return `<div id="akeShopCountdown" data-update-at="${Math.min(...boundaries)}">
+            ${renderRotationSection(shop.weekly, 'weekly', weeklyProducts(rot.next), weekDeadline,
+                rot.current ? 'rotation.refreshIn' : 'schedule.nextStarts', weekSummary)}
+            ${renderRotationSection(shop.daily, 'daily', nextBatchDaily(rot), dayEnd, 'rotation.refreshIn')}
+            ${renderRotationTable(rot)}</div>`;
     }
 
     function renderDetail() {
@@ -919,7 +972,7 @@ export default function initialize() {
             if (shop?.changeType) button.insertAdjacentHTML('beforeend', changeTabBadge(shop.changeType));
         });
         const rotationProductsHtml = activeShop?.kind === 'rotation'
-            ? `<div id="akeShopCountdown">${renderRotationSection(activeShop.weekly, 'weekly', nextBatchWeekly())}${renderRotationSection(activeShop.daily, 'daily', nextBatchDaily())}${renderRotationCombinedTable()}</div>`
+            ? renderRotation(activeShop)
             : '';
         content.innerHTML = `${groupHeader.outerHTML}
         ${contextRows.length ? `<dl class="akeshop-context">${contextRows.map(row => `<div><dt>${escapeHtml(row.label)}</dt><dd>${row.route ? window.AKEUI.entryLinkHtml({ ...row.route, label: row.value, contentHtml: escapeHtml(row.value) }) : escapeHtml(row.value)}</dd></div>`).join('')}</dl>` : ''}
@@ -954,7 +1007,7 @@ export default function initialize() {
     }
 
     function remapShopTables(raw) {
-        return {
+        const tables = {
             shopGroups: raw.ShopGroupTable,
             shops: raw.ShopTable,
             goods: raw.ShopGoodsTable,
@@ -981,6 +1034,16 @@ export default function initialize() {
             weaponPoolContents: raw.GachaWeaponPoolContentTable,
             weapons: raw.WeaponBasicTable
         };
+        tables.salePeriods = new Map();
+        tables.versionPeriods = Object.keys(tables.times).filter(key => /^time_version_v\d+d\d+$/.test(key)).map(key => {
+            const period = cnRange(tables.times, key);
+            return { ...period, start: cnTimestamp(period.open), end: cnTimestamp(period.close) };
+        });
+        for (const goods of Object.values(tables.cashGoods)) {
+            const period = cashShopSalePeriod(goods, tables);
+            if (period) tables.salePeriods.set(goods.cashGoodsId, period);
+        }
+        return tables;
     }
 
     async function load() {
@@ -994,7 +1057,8 @@ export default function initialize() {
                 'CashShopHideInGameTable', 'CashShopRechargeTable', 'CashShopHintTextTable', 'CashShopRecommendTable',
                 'ShopMonthlyPassRewardTable', 'GachaWeaponPoolTable', 'GachaWeaponPoolContentTable', 'WeaponBasicTable'
             ];
-            const loaded = await Promise.all(names.map(name => window.AKEV3.table(name)));
+            const loadTables = version => Promise.all(names.map(name => window.AKEV3.table(name, version)));
+            const loaded = await loadTables();
             const raw = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
             state.tables = remapShopTables(raw);
             prepareWeeklyRotations();
@@ -1004,7 +1068,7 @@ export default function initialize() {
             if (comparison?.baseline) {
                 state.comparisonVersion = comparison.baseline.id;
                 try {
-                    const baselineLoaded = await Promise.all(names.map(name => window.AKEV3.table(name, comparison.baseline)));
+                    const baselineLoaded = await loadTables(comparison.baseline);
                     const baselineRaw = Object.fromEntries(names.map((name, index) => [name, baselineLoaded[index]]));
                     state.baseline = remapShopTables(baselineRaw);
                 } catch (baselineError) {
@@ -1016,6 +1080,7 @@ export default function initialize() {
             window.__deepLinkId = null;
             if (deepId && !selectGroup(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
+            scheduleSaleRefresh();
         } catch (error) {
             console.error('Failed to load shop data', error);
             content.innerHTML = `<div class="ake-ui-state" data-state="error"><div><b>${escapeHtml(t('loadFailed'))}</b><span>${escapeHtml(error.message)}</span></div></div>`;
@@ -1060,11 +1125,17 @@ export default function initialize() {
                 const rewardId = state.tables.goods[id]?.rewardId;
                 return (state.tables.rewards[rewardId]?.itemBundles || []).filter(row => state.tables.weapons[row.id]).map(row => row.id);
             }));
-            return { source: 'legacy-observed-schedule', start: new Date(ROTATION_START).toISOString(),
+            const weeklyGoodsIds = state.tables.shops.shop_pay_weapon_weekly?.shopGoodsIds || [];
+            const scheduled = new Set(state.weeklyRotations.flatMap(period => period.goodsIds));
+            return { weeklyUnscheduledGoods: weeklyGoodsIds.filter(id => !scheduled.has(id)),
+                weeklyPeriodsWithoutGoods: state.weeklyRotations.filter(period => !period.goodsIds.length).map(period => period.timeId),
+                source: 'legacy-observed-schedule', start: new Date(ROTATION_START).toISOString(),
                 unscheduledWeapons: [...offered].filter(id => !known.has(id)),
                 unavailableWeapons: [...known].filter(id => !offered.has(id)) };
         },
         destroy() {
+            moduleActive = false;
+            clearTimeout(saleRefreshTimer);
             window.removeEventListener('globalConfigChanged', onConfigChanged);
             window.removeEventListener('ake:module-activate', onModuleActivate);
             window.removeEventListener('ake:module-deactivate', onModuleDeactivate);

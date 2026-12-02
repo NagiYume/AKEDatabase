@@ -434,7 +434,8 @@ class Worker:
             metrics = self.storage.publish(plan, table, self.token)
             if identity(self.client.get_latest()) != identity(latest):
                 raise ValueError("Official version changed; manifest commit deferred")
-            manifest = self.storage.commit(plan, self.token)
+        manifest = self.storage.commit(plan, self.token)
+        if missing or not entry:
             self.emit("published", "TableCfg published and manifest verified",
                       remote_latest=manifest.get("latest"), remote_missing_files=0, **metrics)
         self.token.raise_if_cancelled()

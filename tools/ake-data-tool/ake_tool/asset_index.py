@@ -19,6 +19,7 @@ INDEX_SCHEMA_VERSION = 2
 JSON_MANIFEST_NAME = "manifest.json"
 MD5_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 ASSET_VERSION_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+$")
+TABLE_CFG_VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+@[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def validate_relative_path(value: Any, label: str = "路径") -> str:
@@ -35,6 +36,24 @@ def validate_relative_path(value: Any, label: str = "路径") -> str:
     ):
         raise ValidationError(f"{label}不安全：{value}")
     return path
+
+
+def validate_table_cfg_data(table_cfg: Any) -> dict[str, Any]:
+    if not isinstance(table_cfg, dict) or not isinstance(table_cfg.get("versions"), dict):
+        raise ValidationError("TableCfg 资产索引结构无效")
+    for version, dataset in table_cfg["versions"].items():
+        root = f"public/{version.replace('@', '/')}/TableCfg"
+        if (not TABLE_CFG_VERSION_PATTERN.fullmatch(version) or not isinstance(dataset, dict)
+                or dataset.get("root") != root or not isinstance(dataset.get("files"), dict)
+                or not dataset["files"]):
+            raise ValidationError(f"TableCfg 索引版本无效：{version}")
+        for raw_path, record in dataset["files"].items():
+            path = validate_relative_path(raw_path, "TableCfg 索引路径")
+            if (path != raw_path or not path.endswith(".json") or not isinstance(record, dict)
+                    or type(record.get("size")) is not int or record["size"] < 0
+                    or not MD5_PATTERN.fullmatch(str(record.get("md5", ""))) or record.get("version") != version):
+                raise ValidationError(f"TableCfg 索引记录无效：{version}/{path}")
+    return table_cfg
 
 
 def _file_record(path: Path, root: Path, meta: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -390,14 +409,20 @@ def validate_asset_index(value: Any, allow_v1: bool = True) -> dict[str, Any]:
         clean_dataset["files"] = clean
         result["datasets"][kind] = clean_dataset
     cc_data = result.get("ccData")
-    dump_data = result.get('dumpData')
-    if dump_data is not None:
-        if not isinstance(dump_data, dict) or dump_data.get('root') != 'public/Dump' or not isinstance(dump_data.get('files'), dict):
-            raise ValidationError('Dump 资产索引结构无效')
-        for raw_path, record in dump_data['files'].items():
-            path = validate_relative_path(raw_path, 'Dump 索引路径')
-            if not isinstance(record, dict) or not isinstance(record.get('size'), int) or isinstance(record.get('size'), bool) or record['size'] < 0 or not MD5_PATTERN.fullmatch(str(record.get('md5', ''))) or not ASSET_VERSION_PATTERN.fullmatch(str(record.get('version', ''))):
-                raise ValidationError(f'Dump 索引记录无效：{path}')
+    if "tableCfgData" in result:
+        validate_table_cfg_data(result["tableCfgData"])
+    for key, root in (('dumpData', 'public/Dump'), ('prefabData', 'public/Prefab')):
+        dataset = result.get(key)
+        if dataset is None:
+            continue
+        if not isinstance(dataset, dict) or dataset.get('root') != root or not isinstance(dataset.get('files'), dict):
+            raise ValidationError(f'{key} 资产索引结构无效')
+        for raw_path, record in dataset['files'].items():
+            path = validate_relative_path(raw_path, f'{key} 索引路径')
+            if (not isinstance(record, dict) or type(record.get('size')) is not int or record['size'] < 0
+                    or not MD5_PATTERN.fullmatch(str(record.get('md5', '')))
+                    or not ASSET_VERSION_PATTERN.fullmatch(str(record.get('version', '')))):
+                raise ValidationError(f'{key} 索引记录无效：{path}')
     if cc_data is not None:
         if not isinstance(cc_data, dict) or cc_data.get("root") != "public" or not isinstance(cc_data.get("files"), dict):
             raise ValidationError("合约数值索引结构无效")

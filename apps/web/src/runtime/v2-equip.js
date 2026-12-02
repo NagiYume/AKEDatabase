@@ -1,3 +1,5 @@
+import { formatCnRange } from './game-time.js';
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.equip');
         const commonT = window.akeI18n.scope('common');
@@ -438,6 +440,13 @@ export default function initialize() {
                 ? `<div><button type="button" class="v2eq-oem-link" data-oem-reward-ids="${escapeHtml(source.rewardIds.join(','))}">${escapeHtml(t('acquisition.oemMapLink', null, 'View on OEM'))}</button></div>`
                 : '';
             const direct = (acquisition.directSources || []).map(entry => {
+                if (entry.trials?.length) {
+                    return entry.trials.map(trial => {
+                        const label = trial.preview ? t('trialEquipmentPreview') : t('trialEquipmentReward');
+                        const title = [label, trial.name].filter(Boolean).join(' · ');
+                        return `<div>${escapeHtml(title)}${entry.count > 1 ? ` ×${entry.count}` : ''} · ${escapeHtml(formatCnRange(trial.open, trial.close))}${getCurrentShowHidden() ? ` <small>${escapeHtml(entry.rewardId)}</small>` : ''}</div>`;
+                    }).join('');
+                }
                 const names = (entry.names || []).filter(Boolean).join(t('acquisition.sourceSeparator', null, ', '));
                 const label = entry.preset
                     ? t('acquisition.direct.preset', null, 'Trial preset item (not a permanent source)')

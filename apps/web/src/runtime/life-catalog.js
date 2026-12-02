@@ -1,3 +1,5 @@
+import { cnRange, formatCnRange } from './game-time.js'
+
 export default function initialize() {
     'use strict';
     if (window.AKELifeCatalog) return;
@@ -25,10 +27,12 @@ export default function initialize() {
     };
     const dependencies = {
         inn: ['InnDescribeTable', 'InnGoodsRandomTable', 'InnManagementConst',
-            'CharacterTable', 'CropObtainWayTable', 'InnRanchAnimalTable', 'ShopGoodsTable'],
+            'CharacterTable', 'CropObtainWayTable', 'InnRanchAnimalTable', 'ShopGoodsTable',
+            'ActivityTable', 'ActivityConditionalMultiStageTable', 'TimeRangeTable'],
         farming: ['InnRanchStableId2GroupId', 'RanchConst', 'FactorySoilConst', 'InnDishTable', 'InnLevelTable'],
         gamble: ['GambleBattleConst', 'ActivityCommonCoinRewardTable', 'EnemyTable',
-            'EnemyTemplateDisplayInfoTable', 'ActivityTable', 'DungeonTable', 'TimeRangeTable']
+            'EnemyTemplateDisplayInfoTable', 'ActivityTable', 'DungeonTable', 'TimeRangeTable',
+            'ActivityConditionalMultiStageTable', 'ActivityConditionalMultiStageMilestoneTable']
     };
     const textFields = ['name', 'desc', 'descText', 'handTypeName', 'clientShowName', 'itemDesc',
         'requirementText', 'menuDesc', 'desc1', 'desc2', 'extraDesc', 'objectiveDesc', 'objectiveTip1',
@@ -258,14 +262,21 @@ export default function initialize() {
             html += c.state(t('poolNotice'));
             html += c.table([t('card'), t('quantity'), t('weight')], (r.list || []).map(v => [ref(c, 'gamble', 'card', 'GambleBattleCardTable', v.enemyGroupId), c.number(v.cardNum), c.number(v.cardWeight)]));
         } else if (e.kind === 'milestone') {
-            html += c.table([t('milestone'), t('score'), t('rewards')], c.values(r.milestoneMap).sort((a, b) => a.nodeId - b.nodeId).map(m => [c.number(m.nodeId), c.number(m.completeScore), c.reward(m.rewardId)]));
+            const milestones = T.ActivityConditionalMultiStageMilestoneTable?.[r.activityId]?.mileStones || {};
+            const stages = T.ActivityConditionalMultiStageTable?.[r.activityId]?.stageList || {};
+            html += c.table([t('milestone'), t('score'), t('rewards'), t('periodDates')],
+                c.values(r.milestoneMap).sort((a, b) => a.nodeId - b.nodeId).map(m => {
+                    const timeId = milestones[m.milestoneId]?.timeId || stages[m.unlockStageId]?.timeId;
+                    const range = cnRange(T.TimeRangeTable, timeId);
+                    return [c.number(m.nodeId), c.number(m.completeScore), c.reward(m.rewardId), c.h(formatCnRange(range.open, range.close)) || '—'];
+                }));
             const coin = T.ActivityCommonCoinRewardTable[r.activityId];
             if (coin) html += c.section(t('rewards'), c.item(coin.headItemId) + ' ' + c.dungeon(coin.gameId));
             if (T.GambleBattleConst.gambleBattleActivityId === r.activityId) html += c.section(t('configuration'), fields(c, T.GambleBattleConst, ['drawLimit', 'convertLimitNum', 'dungeonContinuousChallengeTimes', 'pointAwardList']));
         } else if (e.kind === 'period') {
             html += ref(c, 'gamble', 'hand', 'GambleBattleHandTypeTable', r.handTypeID);
-            const time = get(c, 'TimeRangeTable', r.timeId);
-            html += c.table([t('openTime'), t('closeTime')], (time?.timeRangeList || []).map(v => [c.h(v.openTime), c.h(v.closeTime)]));
+            const period = cnRange(T.TimeRangeTable, r.timeId);
+            html += c.section(t('period'), c.h(formatCnRange(period.open, period.close)));
         }
         return html;
     }

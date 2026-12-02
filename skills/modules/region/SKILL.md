@@ -27,6 +27,8 @@ buildDomain 以地区为单位聚合建设等级、据点、设施、矿点和�
 
 renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负责不同数据。日期或矿点版本问题先核对所选数据基线，再改显示。
 
+建设等级按 DomainDataTable.domainDevelopmentLevel[].timeId，对应据点等级与交易条目分别使用 settlementLevelMap[].timeId 与 settlementTradeItemMap[].timeId，物资调度按 channelLevelMap[].timeId。交易条目和等级共用同一时段时在等级行展示一次。靶场通过 TyphoeaArcheryConst.shootingRangeLimitedActivityId 找限时活动，设施等级与常驻挑战独立展示。
+
 ## 基建区域
 
 - 从 `DomainDataTable.levelGroup` 枚举场景，用 `FactoryMainRegionTable[场景].list[].{id,index}` 关联 `FactoryPanelStoreTable.{regionId,regionIndex}`，按 `sortId` 展示。商品的 `currencyType` 和 `cost` 决定花费。场景名称用 `LevelDescTable.showName`，已有的据点名称按 `SettlementBasicDataTable.{domainId,domainLevelId,facRegionIndex}` 挂到对应卡片。

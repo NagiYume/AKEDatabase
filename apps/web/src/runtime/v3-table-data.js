@@ -1,3 +1,6 @@
+import { weeklyShopTimeId } from './shop-rotation.js';
+import { cnRange, cnTimestamp } from './game-time.js';
+
 export default function initialize() {
     if (window.AKEV3) return;
 
@@ -529,10 +532,11 @@ export default function initialize() {
     }
 
     async function characterManifest(version) {
-        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations] = await Promise.all([
+        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations, schedules] = await Promise.all([
             table('CharacterTable', version), table('CharGrowthTable', version), loadMaps(), table('RewardTable', version),
             table('CharWpnRecommendTable', version), table('SpaceshipCharSkillTable', version), table('SpaceshipSkillTable', version),
-            optionalForesightTable('ForesightCharGrowthTable', version), optionalForesightTable('ForesightCharWpnRecommendTable', version)
+            optionalForesightTable('ForesightCharGrowthTable', version), optionalForesightTable('ForesightCharWpnRecommendTable', version),
+            characterSchedules(version)
         ]);
         const rows = Object.entries(chars).map(([charId, row], index) => {
             const grow = growth[charId] || {};
@@ -564,7 +568,7 @@ export default function initialize() {
                 charBattleTag: grow.charBattleTag || [], logisticsSkills,
                 icon: icon('character', charId),
                 sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, grow, shipChars[charId], logisticsSkills, characterSupplementSignature(
+                __diffSignature: diffSignature([row, grow, shipChars[charId], logisticsSkills, schedules.get(charId), characterSupplementSignature(
                     charId, rewards, weaponRecommendations
                 )])
             };
@@ -590,10 +594,66 @@ export default function initialize() {
         return assignPriority([...rows, ...foresightRows].sort((a, b) => Number(Boolean(b.isForesight)) - Number(Boolean(a.isForesight)) || byRarityThenId(a, b)));
     }
 
+    async function characterTrialPeriods(version) {
+        const [trials, activities, dungeons, times] = await Promise.all([
+            table('ActivityCharTrial', version, { optional: true }), table('ActivityTable', version, { optional: true }),
+            table('DungeonTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
+        ]);
+        return Object.values(trials).map(trial => {
+            const activity = activities[trial.activityId];
+            const dungeon = dungeons[trial.dungeonId];
+            return {
+                activityId: trial.activityId, characterId: dungeon?.relatedCharId, rewardId: trial.rewardId, equipRewardId: trial.equipRewardId,
+                name: text(dungeon?.dungeonName) || text(activity?.name),
+                ...cnRange(times, activity?.timeId)
+            };
+        }).filter(period => period.open || period.close);
+    }
+
+    async function characterSchedules(version) {
+        const [trials, pools, jumps, gifts, activities, times] = await Promise.all([
+            characterTrialPeriods(version), table('GachaCharPoolTable', version, { optional: true }),
+            table('SystemJumpTable', version, { optional: true }), table('ActivityCharacterGiftConfigTable', version, { optional: true }),
+            table('ActivityTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
+        ]);
+        const schedules = new Map();
+        const scheduleFor = charId => {
+            if (!schedules.has(charId)) schedules.set(charId, { pools: [], trials: [], gifts: [] });
+            return schedules.get(charId);
+        };
+        for (const trial of trials) {
+            if (trial.characterId) scheduleFor(trial.characterId).trials.push(trial);
+        }
+        for (const pool of Object.values(pools)) {
+            const jump = jumps[pool.trialActivityJumpId];
+            let activity;
+            if (jump?.phaseId === 'ActivityCenter' && jump.phaseArgs) {
+                try {
+                    const args = typeof jump.phaseArgs === 'string' ? JSON.parse(jump.phaseArgs) : jump.phaseArgs;
+                    activity = activities[args.activityId];
+                } catch { /* Keep the banner when its trial link cannot be resolved. */ }
+            }
+            for (const charId of pool.upCharIds || []) {
+                const schedule = scheduleFor(charId);
+                schedule.pools.push({ id: pool.id, name: text(pool.name) });
+                if (!activity || schedule.trials.some(trial => trial.activityId === activity.id)) continue;
+                const range = cnRange(times, activity.timeId);
+                if (range.open || range.close) schedule.trials.push({ activityId: activity.id, ...range });
+            }
+        }
+        for (const gift of Object.values(gifts)) {
+            const activity = activities[gift.activityId];
+            if (gift.characterId && activity) {
+                scheduleFor(gift.characterId).gifts.push({ activityId: activity.id, name: text(activity.name), ...cnRange(times, activity.timeId) });
+            }
+        }
+        return schedules;
+    }
+
     async function characterDetail(id, version) {
         const [chars, growth, potentials, talentEffects, skills, shipChars, shipSkills, items, professions, rewards,
             weaponRecommendations, responsiveDialogs, audioDialogs, dialogTexts, aiBarkTexts, foresightGrowth,
-            foresightRecommendations, foresightStages, foresightWeapons, levelCosts, expItems] = await Promise.all([
+            foresightRecommendations, foresightStages, foresightWeapons, levelCosts, expItems, schedules] = await Promise.all([
             table('CharacterTable', version), table('CharGrowthTable', version), table('CharacterPotentialTable', version),
             table('PotentialTalentEffectTable', version), table('SkillPatchTable', version), table('SpaceshipCharSkillTable', version),
             table('SpaceshipSkillTable', version), table('ItemTable', version), table('CharProfessionTable', version),
@@ -602,7 +662,7 @@ export default function initialize() {
             optionalForesightTable('ForesightCharGrowthTable', version), optionalForesightTable('ForesightCharWpnRecommendTable', version),
             optionalForesightTable('ForesightGrowthStageTable', version),
             optionalForesightTable('ForesightWeaponTable', version),
-            table('CharLevelUpTable', version), table('ExpItemDataMap', version)
+            table('CharLevelUpTable', version), table('ExpItemDataMap', version), characterSchedules(version)
         ]);
         const char = chars[id] || {};
         const grow = growth[id] || {};
@@ -671,6 +731,7 @@ export default function initialize() {
         specialVoices.sort((a, b) => a.category.localeCompare(b.category) || a.trigger.localeCompare(b.trigger) || a.voId.localeCompare(b.voId));
         return {
             charId: id, charactertable: char, chargrowthtable: grow, characterpotentialtable: potential,
+            trialPeriods: schedules.get(id)?.trials || [], featuredPools: schedules.get(id)?.pools || [], giftPeriods: schedules.get(id)?.gifts || [],
             potentialtalenteffecttable: pick(talentEffects, talentIds.concat(potentialIds)),
             skillpatchtable: pick(skills, Array.from(skillIds)), spaceshipcharskilltable: shipRow,
             spaceshipskilltable: pick(shipSkills, shipIds), itemtable: items[id] || {}, costitemtable: pick(items, Array.from(itemIds)),
@@ -719,12 +780,13 @@ export default function initialize() {
 
     async function weaponDetail(id, version) {
         const [weapons, items, skills, breakthrough, upgrade, upgradeSum, talents, foresightWeapons,
-            foresightWishlists, foresightStages, gems, weaponExpItems] = await Promise.all([
+            foresightWishlists, foresightStages, gems, weaponExpItems, goods, rewards, weaponPools, times] = await Promise.all([
             table('WeaponBasicTable', version), table('ItemTable', version), table('SkillPatchTable', version), table('WeaponBreakThroughTemplateTable', version),
             table('WeaponUpgradeTemplateTable', version), table('WeaponUpgradeTemplateSumTable', version), table('WeaponTalentTemplateTable', version),
             optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version),
             optionalForesightTable('ForesightGrowthStageTable', version), optionalForesightTable('GemTable', version),
-            table('WeaponExpItemTable', version)
+            table('WeaponExpItemTable', version), table('ShopGoodsTable', version), table('RewardTable', version),
+            table('GachaWeaponPoolTable', version), table('TimeRangeTable', version)
         ]);
         const weapon = weapons[id] || {};
         const foresightWeapon = !weapons[id] ? foresightWeapons[id] || null : null;
@@ -736,7 +798,14 @@ export default function initialize() {
         trainingMaterials.forEach(stage => stage.items.forEach(item => materialIds.push(item.id)));
         const wishlist = foresightWishlists[id] || {};
         const gemIds = new Set([...(foresightWeapon?.gemTagIds || []), ...(wishlist.gemTagIds || [])]);
-        return { weaponId: id, weaponbasictable: weapon, itemtable: pick(items, [id].concat(materialIds)), trainingmaterials: trainingMaterials,
+        const exchangePeriods = Object.values(goods).filter(row =>
+            (rewards[row.rewardId]?.itemBundles || []).some(bundle => bundle.id === id && bundle.count > 0)
+        ).map(row => ({ kind: 'exchange', ...cnRange(times, weeklyShopTimeId(row)) }));
+        const featuredPeriods = Object.values(weaponPools).filter(pool => pool.upWeaponIds?.includes(id) && pool.clientTopTimeId)
+            .map(pool => ({ kind: 'featured', name: text(pool.name), ...cnRange(times, pool.clientTopTimeId) }));
+        const weaponPeriods = exchangePeriods.concat(featuredPeriods).filter(period => period.open || period.close)
+            .sort((a, b) => cnTimestamp(a.open || a.close) - cnTimestamp(b.open || b.close));
+        return { weaponId: id, weaponbasictable: weapon, itemtable: pick(items, [id].concat(materialIds)), trainingmaterials: trainingMaterials, weaponPeriods,
             skillpatchtable: pick(skills, weapon.weaponSkillList || []), weaponbreakthroughtemplatetable: pick(breakthrough, [weapon.breakthroughTemplateId]),
             weaponupgradetemplatetable: pick(upgrade, [weapon.levelTemplateId]), weaponupgradetemplatesumtable: pick(upgradeSum, [weapon.levelTemplateId]),
             weapontalenttemplatetable: pick(talents, [weapon.talentTemplateId]),
@@ -814,11 +883,12 @@ export default function initialize() {
 
     async function equipDetail(id, version) {
         const [suits, equips, items, skills, formulas, reverse, formulaChains, packs, packFormulas, costs, guarantees, constants, tech,
-            rewards, shopGoods, shops, channels, adventureLevels] = await Promise.all([
+            rewards, shopGoods, shops, channels, adventureLevels, trialPeriods] = await Promise.all([
             table('EquipSuitTable', version), table('EquipTable', version), table('ItemTable', version), table('SkillPatchTable', version), table('EquipFormulaTable', version),
             table('EquipFormulaReverseTable', version), table('EquipFormulaChainTable', version), table('EquipPackTable', version), table('EquipPackFormulaTable', version), table('EquipEnhanceCostTable', version),
             table('EquipEnhanceGuaranteeTimesRuleTable', version), table('EquipConst', version), table('EquipTechConst', version),
-            table('RewardTable', version), table('ShopGoodsTable', version), table('ShopTable', version), table('ShopChannelDevelopmentTable', version), table('AdventureLevelTable', version)
+            table('RewardTable', version), table('ShopGoodsTable', version), table('ShopTable', version), table('ShopChannelDevelopmentTable', version), table('AdventureLevelTable', version),
+            characterTrialPeriods(version)
         ]);
         let suit = suits[id];
         if (!suit && id === 'suit_none') {
@@ -885,7 +955,9 @@ export default function initialize() {
             const directSources = rewardIdsByItem(equipId).map(rewardId => {
                 const reward = rewards[rewardId];
                 const bundle = rewardBundles(reward).find(row => row.id === equipId && Number(row.count || 0) > 0);
-                return { rewardId, count: Number(bundle?.count || 0), preset: equipId.includes('_preset_') || rewardId.includes('chartrial'), ...rewardSource(rewardId) };
+                const trials = trialPeriods.filter(trial => trial.equipRewardId === rewardId || trial.rewardId === rewardId)
+                    .map(trial => ({ name: trial.name, open: trial.open, close: trial.close, preview: trial.equipRewardId === rewardId }));
+                return { rewardId, count: Number(bundle?.count || 0), preset: equipId.includes('_preset_') || rewardId.includes('chartrial'), trials, ...rewardSource(rewardId) };
             });
             acquisitionRows[equipId] = { formulaId, unlockType, unlockKey, unlockValue: formula.unlockValue, templateSource, directSources };
         });
@@ -895,10 +967,20 @@ export default function initialize() {
             equipenhanceguaranteetimesruletable: guarantees, equipconst: constants, equiptechconst: tech, equipacquisitiontable: acquisitionRows };
     }
 
+    function itemPeriods(item, gift, times) {
+        const popular = gift?.isPopular && gift.finishPopularTimeId ? cnRange(times, gift.finishPopularTimeId) : null;
+        if (popular && gift.isShowPopularFinishTime === false) popular.close = '';
+        return {
+            unownedVisible: !item.notObtainShow && item.notObtainShowTimeId ? cnRange(times, item.notObtainShowTimeId) : null,
+            giftPopular: popular
+        };
+    }
+
     async function itemManifest(version) {
-        const [items, itemTypes, showingTypes, itemsByType, itemsByShowingType] = await Promise.all([
+        const [items, itemTypes, showingTypes, itemsByType, itemsByShowingType, gifts, times] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('ItemShowingTypeTable', version),
-            table('ItemListByTypeTable', version), table('ItemListByShowingTypeTable', version)
+            table('ItemListByTypeTable', version), table('ItemListByShowingTypeTable', version),
+            table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
         ]);
         const showingTypeByItem = {};
         Object.entries(itemsByShowingType).forEach(([showingType, row]) => {
@@ -918,7 +1000,7 @@ export default function initialize() {
                 categoryName: text(showing?.name, text(itemType?.name, itemT('typeFallback', { type }))),
                 categoryOrder: showing ? showing.sortId : 1000 + Number(type),
                 icon: icon('item', itemId, row.iconId), sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, itemType, showing, type, showingType]) };
+                __diffSignature: diffSignature([row, itemType, showing, type, showingType, itemPeriods(row, gifts[itemId], times)]) };
         });
         return assignPriority(rows.sort(byRarityThenId));
     }
@@ -926,12 +1008,14 @@ export default function initialize() {
     async function itemDetail(id, version) {
         const [items, types, jumps, composites, showing, useItems, equipItems, machineCrafts, machineCraftGroups,
             manualCrafts, hubCrafts, buildings, equipFormulas, growFormulas, seedFormulas, spaceshipFormulas,
-            factoryEnvironments, i18n, equipChains] = await Promise.all([
+            factoryEnvironments, i18n, equipChains, cardTopics, gifts, times] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), table('FactoryMachineCraftTable', version), table('FactoryMachineCraftGroupTable', version),
             table('FactoryManualCraftTable', version), table('FactoryHubCraftTable', version), table('FactoryBuildingTable', version), table('EquipFormulaTable', version),
             table('SpaceshipGrowCabinFormulaTable', version), table('SpaceshipGrowCabinSeedFormulaTable', version), table('SpaceshipManufactureFormulaTable', version),
-            table('FactoryEnvDisplayTable', version), loadI18n(), table('EquipFormulaChainTable', version)
+            table('FactoryEnvDisplayTable', version), loadI18n(), table('EquipFormulaChainTable', version),
+            table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
+            table('TimeRangeTable', version, { optional: true })
         ]);
         const item = items[id] || {};
         const flattenGroups = rows => (rows || []).flatMap(row => row.group || []);
@@ -973,14 +1057,69 @@ export default function initialize() {
         });
         recipeRows.sort((a, b) => a.kind.localeCompare(b.kind, languageInfo().htmlLang) || a.recipeId.localeCompare(b.recipeId, 'en'));
         const recipeItemIds = new Set(recipeRows.flatMap(row => row.inputs.concat(row.outputs).map(entry => entry.id)));
+        const businessCardTopicIds = Object.entries(cardTopics)
+            .filter(([, topic]) => topic.itemId === id)
+            .sort(([, a], [, b]) => (a.sort ?? Infinity) - (b.sort ?? Infinity))
+            .map(([topicId]) => topicId);
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
+            businessCardTopicIds, periods: itemPeriods(item, gifts[id], times),
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,
             craftitemtable: pick(items, Array.from(recipeItemIds)) };
     }
 
+    async function dungeonSchedules(version) {
+        const [activities, multiStages, times, entrances, states, puzzles, bosses, bossGames] = await Promise.all([
+            table('ActivityTable', version), table('ActivityConditionalMultiStageTable', version), table('TimeRangeTable', version),
+            ...['ActivityDungeonTable', 'ActivityDungeonState', 'ActivityGameEntranceGameTable', 'HighDifficultyBossGroupTable', 'HighDifficultyBossGameTable']
+                .map(name => table(name, version, { optional: true }))
+        ]);
+        const schedules = {};
+        const add = (id, schedule) => {
+            if (!id || (!schedule.open && !schedule.close && schedule.hours === undefined)) return;
+            (schedules[id] ||= []).push(schedule);
+        };
+        const explicitStages = new Map();
+        for (const [activityId, entrance] of Object.entries(entrances)) {
+            const stages = multiStages[activityId]?.stageList || {};
+            const activity = activities[activityId] || {};
+            for (const game of Object.values(entrance.gameMap || {})) {
+                const open = cnRange(times, stages[game.gameUnlockStage]?.timeId).open;
+                const stageClose = cnRange(times, stages[game.gameCloseStage]?.timeId).open;
+                const activityClose = game.gameCloseOnActivityEnd ? cnRange(times, activity.timeId).close : '';
+                const close = [stageClose, activityClose].filter(value => Number.isFinite(cnTimestamp(value)))
+                    .sort((a, b) => cnTimestamp(a) - cnTimestamp(b))[0] || '';
+                add(game.gameId, { open, close, name: text(activity.name) });
+                if (!explicitStages.has(game.gameId)) explicitStages.set(game.gameId, new Set());
+                explicitStages.get(game.gameId).add(game.gameUnlockStage);
+            }
+        }
+        const stagesById = new Map();
+        for (const [activityId, multi] of Object.entries(multiStages)) {
+            for (const stage of Object.values(multi.stageList || {})) stagesById.set(stage.stageId, { stage, activityId });
+        }
+        for (const [id, state] of Object.entries(states)) {
+            if (explicitStages.get(id)?.has(state.activityStage)) continue;
+            const ref = stagesById.get(state.activityStage);
+            if (ref) add(id, { open: cnRange(times, ref.stage.timeId).open, name: text(activities[ref.activityId]?.name) });
+        }
+        for (const puzzle of Object.values(puzzles)) {
+            for (const game of puzzle.gameList || []) {
+                if (Number.isFinite(game.timeOffset)) add(game.gameId, { hours: game.timeOffset });
+            }
+        }
+        for (const [groupId, boss] of Object.entries(bosses)) {
+            const range = cnRange(times, boss.openTimeId);
+            for (const game of bossGames[groupId]?.gameList || []) add(game.gameId, { ...range, name: text(boss.bossName) });
+        }
+        return schedules;
+    }
+
     async function dungeonManifest(version, includeSeries = () => true, module = 'dungeon') {
-        const [series, dungeons] = await Promise.all([table('DungeonSeriesTable', version), table('DungeonTable', version)]);
+        const [series, dungeons, schedules, periods] = await Promise.all([
+            table('DungeonSeriesTable', version), table('DungeonTable', version), module === 'dungeon' ? dungeonSchedules(version) : {},
+            module === 'dungeon' ? monumentPeriodData(version) : null
+        ]);
         const categoryNames = {
             dungeon_highdifficulty: 'highDifficulty', dungeon_bossrush: 'bossRush', dungeon_ss: 'protocolSpace',
             dungeon_actmonster: 'eventCombat', dungeon_challenge: 'challenge', dungeon_resource: 'resource',
@@ -993,61 +1132,73 @@ export default function initialize() {
             templateId,
             name: text(row.name, (row.includeDungeonIds || []).length === 1
                 ? text(dungeons[row.includeDungeonIds[0]]?.dungeonName, templateId) : templateId),
+            rewardPeriod: periods?.seriesTimes.get(templateId),
             rarity: dungeonRarity(row),
             gameCategory: row.gameCategory, gameCategoryName: dungeonT(`categories.${categoryNames[row.gameCategory] || 'other'}`),
             categoryOrder: dungeonRarity(row) * -1, dungeonCount: (row.includeDungeonIds || []).length,
             image: row.dungeonPicPath ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/dungeon/${row.dungeonPicPath}_bg.png` : '', sourceOrder: index, hidden: false,
-            __diffSignature: diffSignature([row, pick(dungeons, row.includeDungeonIds || [])])
+            __diffSignature: diffSignature([row, pick(dungeons, row.includeDungeonIds || []),
+                pick(schedules, row.includeDungeonIds || []), periods?.seriesTimes.get(templateId)])
         }));
         return assignPriority(rows.sort(byRarityThenId));
     }
 
     async function monumentPeriodData(version) {
-        const [activities, multiStages, stageConditions, gameSeries, times, dungeons] = await Promise.all([
+        const [activities, multiStages, stageConditions, gameSeries, times, dungeons, highDifficulty] = await Promise.all([
             table('ActivityTable', version), table('ActivityConditionalMultiStageTable', version),
-            table('ActivityConditionalMultiStageCompleteConditionTable', version),
-            table('HighDifficultyGameIdToSeriesIdTable', version), table('TimeRangeTable', version), table('DungeonTable', version)
+            table('ActivityConditionalMultiStageCompleteConditionTable', version, { optional: true }),
+            table('HighDifficultyGameIdToSeriesIdTable', version, { optional: true }), table('TimeRangeTable', version), table('DungeonTable', version),
+            table('HighDifficultySeriesTable', version, { optional: true })
         ]);
         const seriesTimes = new Map();
+        const taskPhasesBySeries = new Map();
         const unmappedStages = [];
-        const parseTime = value => {
-            const match = String(value || '').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/);
-            if (!match) return null;
-            const date = new Date(`${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5]}:${match[6]}+08:00`);
-            return Number.isNaN(date.getTime()) ? null : date.getTime();
-        };
+        const taskTargets = [];
         Object.entries(activities).filter(([, activity]) => activity.panelId === 'ActivityHighDifficulty').forEach(([activityId, activity]) => {
             const stageList = multiStages[activityId]?.stageList || {};
+            const activitySeries = new Set();
+            const phases = new Map();
             Object.values(stageList).forEach(stage => {
+                const stageRange = cnRange(times, stage.timeId);
+                if (stageRange.open) phases.set(stageRange.open, (phases.get(stageRange.open) || 0) + 1);
                 const conditionRows = stageConditions[stage.stageId]?.conditionList || [];
-                const seriesIds = new Set(conditionRows.flatMap(condition => condition.parameters || [])
-                    .flatMap(parameter => parameter.valueStringList || [])
-                    .map(gameId => gameSeries[gameId]?.seriesId || dungeons[gameId]?.dungeonSeriesId).filter(Boolean));
+                const targets = conditionRows.flatMap(condition => condition.parameters || [])
+                    .flatMap(parameter => parameter.valueStringList || []);
+                const seriesIds = new Set(targets.map(key => gameSeries[key]?.seriesId || dungeons[key]?.dungeonSeriesId
+                    || (highDifficulty[key] ? key : '')).filter(Boolean));
                 if (!seriesIds.size) {
                     unmappedStages.push(stage.stageId);
                     return;
                 }
-                const stageRange = times[stage.timeId]?.timeRangeList?.[0] || {};
-                const activityRange = times[activity.timeId]?.timeRangeList?.[0] || {};
-                // High difficulty stage ranges commonly define the opening only;
-                // the activity range supplies the period end.
-                const openTime = parseTime(stageRange.openTime) !== null ? stageRange.openTime : activityRange.openTime;
-                const closeTime = parseTime(stageRange.closeTime) !== null ? stageRange.closeTime : activityRange.closeTime;
-                const openValue = parseTime(openTime);
-                const closeValue = parseTime(closeTime);
+                const activityRange = cnRange(times, activity.timeId);
+                const openTime = stageRange.open || activityRange.open;
+                const closeTime = activityRange.close;
+                const openValue = cnTimestamp(openTime);
+                const closeValue = cnTimestamp(closeTime);
+                taskTargets.push({ timeId: stage.timeId, targets });
                 seriesIds.forEach(seriesId => {
+                    activitySeries.add(seriesId);
                     if (!seriesTimes.has(seriesId)) seriesTimes.set(seriesId, { openValue: null, closeValue: null, openTime: '', closeTime: '' });
                     const period = seriesTimes.get(seriesId);
-                    if (openValue !== null && (period.openValue === null || openValue < period.openValue)) {
+                    if (Number.isFinite(openValue) && (period.openValue === null || openValue < period.openValue)) {
                         period.openValue = openValue; period.openTime = openTime;
                     }
-                    if (closeValue !== null && (period.closeValue === null || closeValue > period.closeValue)) {
+                    if (Number.isFinite(closeValue) && (period.closeValue === null || closeValue > period.closeValue)) {
                         period.closeValue = closeValue; period.closeTime = closeTime;
                     }
                 });
             });
+            if (phases.size > 1) {
+                const batches = [...phases].sort(([a], [b]) => cnTimestamp(a) - cnTimestamp(b))
+                    .map(([open, taskCount]) => ({ open, taskCount }));
+                for (const id of activitySeries) {
+                    const entries = taskPhasesBySeries.get(id) || [];
+                    entries.push({ activityId, batches });
+                    taskPhasesBySeries.set(id, entries);
+                }
+            }
         });
-        return { seriesTimes, unmappedStages };
+        return { seriesTimes, unmappedStages, taskTargets, taskPhasesBySeries };
     }
 
     function monumentGroups(series, highDifficulty) {
@@ -1076,23 +1227,28 @@ export default function initialize() {
             const end = ranges.filter(r => r.closeValue !== null).sort((a, b) => b.closeValue - a.closeValue)[0];
             const bossGroups = Object.entries(bosses).filter(([, boss]) => boss.hdId === hdId)
                 .sort(([, a], [, b]) => a.sortId - b.sortId).map(([id, boss]) => {
-                    const range = times[boss.openTimeId]?.timeRangeList?.[0];
-                    return { name: text(boss.bossName), openTime: range?.openTime || '', closeTime: range?.closeTime || end?.closeTime || '',
-                        dungeonIds: [...(games[id]?.gameList || [])].sort((a, b) => a.sortId - b.sortId).map(game => game.gameId) };
+                    const range = cnRange(times, boss.openTimeId);
+                    const dungeonIds = [...(games[id]?.gameList || [])].sort((a, b) => a.sortId - b.sortId).map(game => game.gameId);
+                    const targets = new Set([...dungeonIds, ...seriesIds.filter(key => series[key].includeDungeonIds?.some(gameId => dungeonIds.includes(gameId)))]);
+                    return { name: text(boss.bossName), openTime: range.open, closeTime: range.close,
+                        taskCount: periods.taskTargets.filter(stage => stage.timeId === boss.openTimeId && stage.targets.some(key => targets.has(key))).length,
+                        dungeonIds };
                 });
             const poster = highDifficulty[row.templateId]?.bgImg;
-            return { ...row, seriesIds, bossGroups,
+            const rewardPhases = bossGroups.length ? [] : [...new Map(seriesIds.flatMap(id =>
+                (periods.taskPhasesBySeries.get(id) || []).map(event => [event.activityId, event.batches]))).values()].flat();
+            return { ...row, seriesIds, bossGroups, rewardPhases,
                 dungeonCount: new Set(seriesIds.flatMap(id => series[id].includeDungeonIds || [])).size,
                 image: poster ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${poster}.png` : row.image,
                 openTime: start?.openTime || '', closeTime: end?.closeTime || '',
-                __diffSignature: diffSignature([seriesIds.map(id => byId.get(id).__diffSignature), poster, start?.openTime, end?.closeTime, bossGroups]) };
+                __diffSignature: diffSignature([seriesIds.map(id => byId.get(id).__diffSignature), poster, start?.openTime, end?.closeTime, bossGroups, rewardPhases]) };
         });
     }
 
     async function monumentDetail(id, version) {
         const [series, highDifficulty] = await Promise.all([table('DungeonSeriesTable', version), table('HighDifficultySeriesTable', version)]);
         const ids = monumentGroups(series, highDifficulty).get(highDifficulty[id]?.hdId || id) || [id];
-        return dungeonDetail(ids[0], version, ids);
+        return dungeonDetail(ids[0], version, ids, false);
     }
 
     function highDifficultyBattle(row, runtime) {
@@ -1124,10 +1280,11 @@ export default function initialize() {
         return ids.every(id => Object.hasOwn(runtime.spawners, id)) ? ids : [];
     }
 
-    async function dungeonDetail(id, version, seriesIds = [id]) {
-        const [series, dungeons, rewards, items, enemies, display, attrs] = await Promise.all([
+    async function dungeonDetail(id, version, seriesIds = [id], includeSchedules = true) {
+        const [series, dungeons, rewards, items, enemies, display, attrs, schedules] = await Promise.all([
             table('DungeonSeriesTable', version), table('DungeonTable', version), table('RewardTable', version), table('ItemTable', version),
-            table('EnemyTable', version), table('EnemyTemplateDisplayInfoTable', version), table('EnemyAttributeTemplateTable', version)
+            table('EnemyTable', version), table('EnemyTemplateDisplayInfoTable', version), table('EnemyAttributeTemplateTable', version),
+            includeSchedules ? dungeonSchedules(version) : {}
         ]);
         const seriesRow = seriesIds.length > 1 ? { ...series[id], includeDungeonIds: [...new Set(seriesIds.flatMap(key => series[key]?.includeDungeonIds || []))] } : series[id] || {};
         const dungeonRows = pick(dungeons, seriesRow.includeDungeonIds || []);
@@ -1204,11 +1361,44 @@ export default function initialize() {
             row.ScriptBuffsBySpawner = scriptBuffsByDungeon[dungeonId] || {};
             row.LevelScriptEnemies = scriptEnemiesByDungeon[dungeonId] || [];
         });
-        return { dungeonSeriesId: id, dungeonseriestable: seriesRow, dungeontable: dungeonRows };
+        return { dungeonSeriesId: id, dungeonseriestable: seriesRow, dungeontable: dungeonRows, schedules: pick(schedules, Object.keys(dungeonRows)) };
+    }
+
+    async function achievementPeriods(version) {
+        const [times, links, activities, series, bosses] = await Promise.all([
+            table('TimeRangeTable', version, { optional: true }), table('ActivityAchievementDataTable', version, { optional: true }),
+            table('ActivityTable', version, { optional: true }), table('HighDifficultySeriesTable', version, { optional: true }),
+            table('HighDifficultyBossGroupTable', version, { optional: true })
+        ]);
+        const eventsByAchievement = new Map();
+        for (const [id, link] of Object.entries(links)) {
+            const event = activities[id];
+            if (!link.achievementId || !event) continue;
+            const events = eventsByAchievement.get(link.achievementId) || [];
+            events.push({ id, name: event.name, ...cnRange(times, event.timeId) });
+            eventsByAchievement.set(link.achievementId, events);
+        }
+        const monumentsByAchievement = new Map();
+        for (const [seriesId, entry] of Object.entries(series)) {
+            if (!entry.achieveId) continue;
+            const monuments = monumentsByAchievement.get(entry.achieveId) || new Map();
+            if (!monuments.has(entry.hdId || seriesId)) {
+                const groups = Object.values(bosses).filter(boss => entry.hdId && boss.hdId === entry.hdId)
+                    .sort((a, b) => a.sortId - b.sortId)
+                    .map(boss => ({ name: text(boss.bossName), ...cnRange(times, boss.openTimeId) }));
+                monuments.set(entry.hdId || seriesId, { seriesId, name: text(entry.name), groups });
+            }
+            monumentsByAchievement.set(entry.achieveId, monuments);
+        }
+        return (id, achievement) => ({
+            unownedVisible: achievement.displayTimeId ? cnRange(times, achievement.displayTimeId) : null,
+            events: eventsByAchievement.get(id) || [],
+            monuments: Array.from(monumentsByAchievement.get(id)?.values() || [])
+        });
     }
 
     async function achievementManifest(version) {
-        const [types, achievements] = await Promise.all([table('AchievementTypeTable', version), table('AchievementTable', version)]);
+        const [types, achievements, periodsFor] = await Promise.all([table('AchievementTypeTable', version), table('AchievementTable', version), achievementPeriods(version)]);
         const rows = Object.entries(types).map(([categoryId, row]) => {
             const groupIds = new Set((row.achievementGroupData || []).map(group => group.groupId));
             const entries = Object.entries(achievements).filter(([, achievement]) => groupIds.has(achievement.groupId));
@@ -1220,6 +1410,7 @@ export default function initialize() {
                 canBeUpgraded: achievement.canBeUpgraded,
                 canBePlated: achievement.canBePlated,
                 applyRareEffect: achievement.applyRareEffect,
+                periods: periodsFor(achievementId, achievement),
                 plateConditions: (achievement.plateConditions || []).map(condition => pick(condition, ['desc', 'progressToCompare'])),
                 levels: Object.values(achievement.levelInfos || {}).map(level => ({
                     achieveLevel: level.achieveLevel,
@@ -1243,7 +1434,7 @@ export default function initialize() {
     }
 
     async function achievementDetail(id, version) {
-        const [types, achievements] = await Promise.all([table('AchievementTypeTable', version), table('AchievementTable', version)]);
+        const [types, achievements, periodsFor] = await Promise.all([table('AchievementTypeTable', version), table('AchievementTable', version), achievementPeriods(version)]);
         const category = types[id] || {};
         const groupNames = Object.fromEntries((category.achievementGroupData || []).map(group => [group.groupId, text(group.groupName, 'default')]));
         const group = {};
@@ -1255,6 +1446,7 @@ export default function initialize() {
             const platingLevel = levels[levels.length - 1]?.achieveLevel;
             group[groupName][achieveId] = { name: text(row.name, achieveId), order: row.order, canBeUpgraded: row.canBeUpgraded,
                 canBePlated: row.canBePlated, applyRareEffect: row.applyRareEffect, noObtainCanView: category.noObtainCanView,
+                ...periodsFor(achieveId, row),
                 level: levels.map(level => ({ level: level.achieveLevel,
                     icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/medaliconbig/${achieveId}_lv${String(level.achieveLevel).padStart(2, '0')}.png`,
                     desc: text(level.completeDesc), conditions: (level.conditions || []).map(cond => text(cond.desc)),
@@ -1288,6 +1480,8 @@ export default function initialize() {
         checkins: 'CheckInRewardTable',
         levelRewards: 'ActivityLevelRewardsTable',
         taskRewards: 'ActivityConditionalMultiStageTaskConfigTable',
+        stageMilestones: 'ActivityConditionalMultiStageMilestoneTable',
+        popups: 'ActivityPushPopupTable',
         racingMilestones: 'ActivityRacingDungeonMilestoneTable',
         weeklyMilestones: 'ActivityWeeklyTaskMileStoneTable',
         reflowRewards: 'ActivityReflowTable',
@@ -1302,17 +1496,17 @@ export default function initialize() {
         ]);
         const now = Date.now();
         const rows = Object.entries(activities).map(([activityId, row], index) => {
-            const range = times[row.timeId]?.timeRangeList?.[0] || {};
-            const open = range.openTime ? new Date(range.openTime).getTime() : 0;
-            const close = range.closeTime ? new Date(range.closeTime).getTime() : 0;
-            const statusOrder = !close ? 3 : (open > now ? 1 : (close < now ? 2 : 0));
+            const range = cnRange(times, row.timeId);
+            const open = cnTimestamp(range.open);
+            const close = cnTimestamp(range.close);
+            const statusOrder = open > now ? 1 : close <= now ? 2 : Number.isFinite(close) ? 0 : 3;
             return { activityId, name: text(row.name), rawType: row.type,
                 tags: (row.tagIds || []).map(tagId => ({ tagId, name: text(tags[tagId]?.name) })),
-                openTime: range.openTime || '', closeTime: range.closeTime || '',
+                openTime: range.open, closeTime: range.close,
                 tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : '',
                 statusOrder, sourceOrder: row.sortId ?? index, hidden: false,
                 __diffSignature: diffSignature([
-                    row, times[row.timeId], pick(tags, row.tagIds || [])
+                    row, times[row.timeId], times[row.recommendTime], pick(tags, row.tagIds || [])
                 ]) };
         });
         rows.sort((a, b) => a.statusOrder - b.statusOrder || a.sourceOrder - b.sourceOrder || compareId(a, b));
@@ -1338,22 +1532,45 @@ export default function initialize() {
             loadDetailTable('dungeons', 'DungeonTable');
         }
         if (panelId === 'ActivityArknightsBirth') loadDetailTable('birthStages', 'ActivityArknightsBirthMultiStageTable');
+        if (panelId === 'ActivityWonderBuild') loadDetailTable('wonder', 'WonderBuildConst', true);
         await Promise.all(detailLoads);
+
+        const period = cnRange(times, row.timeId);
+        const schedules = [];
+        function addSchedule(kind, timeId, title = '') {
+            const range = cnRange(times, timeId);
+            if (range.open || range.close) schedules.push({ kind, title, ...range });
+        }
+        addSchedule('recommended', row.recommendTime);
+        const boostId = detailTables.wonder?.accelerateTimeId;
+        if (boostId) {
+            const boost = cnRange(times, boostId);
+            if ((!period.open || !boost.close || cnTimestamp(boost.close) > cnTimestamp(period.open)) &&
+                (!period.close || !boost.open || cnTimestamp(boost.open) < cnTimestamp(period.close))) {
+                addSchedule('boost', boostId);
+            }
+        }
+        Object.values(detailTables.popups || {}).filter(popup => popup.activityId === id && popup.isEnable)
+            .sort((a, b) => cnTimestamp(cnRange(times, a.timeId).open) - cnTimestamp(cnRange(times, b.timeId).open))
+            .forEach(popup => {
+                addSchedule(popup.isPreview ? 'preview' : 'notice', popup.timeId, text(popup.title));
+                addSchedule('announced', popup.previewCountdownTimeId, text(popup.title));
+            });
 
         const rewardIds = new Set();
         const addRewardId = rewardId => { if (rewardId) rewardIds.add(rewardId); };
         addRewardId(row.rewardId);
 
-        const stageRows = [];
+        const stageRows = new Map();
         Object.entries(detailTables.conditionalStages?.[id]?.stageList || {}).forEach(([stageId, stage]) => {
             addRewardId(stage.rewardId);
-            stageRows.push({ stageId, stage, source: 'conditional' });
+            stageRows.set(stageId, { stage });
         });
         if (id === 'dungeon_fighting') {
             Object.entries(detailTables.fightingStages || {}).forEach(([stageId, stage]) => {
                 const dungeon = detailTables.dungeons?.[stage.levelId] || {};
                 addRewardId(dungeon.rewardId);
-                stageRows.push({ stageId, stage, dungeon, source: 'dungeon' });
+                stageRows.set(stageId, { ...stageRows.get(stageId), dungeon });
             });
         }
 
@@ -1374,7 +1591,12 @@ export default function initialize() {
         }));
         Object.values(detailTables.taskRewards?.[id]?.TaskConfigMap || {}).forEach((task, index) => addRewardGroup({
             id: task.taskId || `task-${index + 1}`, kind: 'task', index: task.sortId ?? index + 1, title: text(task.desc),
-            sortId: 2000 + (task.sortId ?? index + 1), rewardId: task.rewardId
+            sortId: 2000 + (task.sortId ?? index + 1), rewardId: task.rewardId,
+            range: cnRange(times, task.unlockTimeId)
+        }));
+        Object.values(detailTables.stageMilestones?.[id]?.mileStones || {}).sort((a, b) => a.score - b.score).forEach((milestone, index) => addRewardGroup({
+            id: milestone.milestoneId, kind: 'milestone', score: milestone.score,
+            sortId: 3000 + index, rewardId: milestone.rewardId, range: cnRange(times, milestone.timeId)
         }));
         Object.values(detailTables.racingMilestones?.[id]?.milestoneMap || {}).forEach((milestone, index) => addRewardGroup({
             id: `racing-${milestone.nodeId ?? index + 1}`, kind: 'milestone', score: milestone.completeScore,
@@ -1422,21 +1644,21 @@ export default function initialize() {
 
         const instruction = detailTables.instructions?.[row.instructionId] || null;
         const stageList = {};
-        stageRows.forEach(({ stageId, stage, dungeon, source }) => {
-            if (source === 'dungeon') {
-                stageList[stageId] = { name: text(dungeon.dungeonName), desc: text(dungeon.dungeonDesc), sortId: dungeon.sortId,
-                    dungeonSeriesId: dungeon.dungeonSeriesId,
-                    opentime: times[row.timeId]?.timeRangeList?.[0]?.openTime || '', rewarddetail: rewardsToView(dungeon.rewardId, rewards, items) };
-                return;
-            }
-            const range = times[stage.timeId]?.timeRangeList?.[0] || {};
-            stageList[stageId] = { name: text(stage.name), desc: text(stage.desc), sortId: stage.sortId,
-                opentime: range.openTime || '', rewarddetail: rewardsToView(stage.rewardId, rewards, items) };
+        stageRows.forEach(({ stage, dungeon }, stageId) => {
+            const range = cnRange(times, stage?.timeId);
+            stageList[stageId] = {
+                name: text(dungeon?.dungeonName) || text(stage?.name) || text(stage?.phaseName),
+                desc: text(dungeon?.dungeonDesc) || text(stage?.desc) || text(stage?.phaseDesc),
+                sortId: stage?.sortId ?? dungeon?.sortId, dungeonSeriesId: dungeon?.dungeonSeriesId,
+                range, calendar: cnRange(times, stage?.showTimeId),
+                rewarddetail: rewardsToView(dungeon?.rewardId || stage?.rewardId, rewards, items)
+            };
         });
         const rewardGroups = rewardGroupRows.map(group => {
             const { rewardId, directItemIds, ...view } = group;
             return { ...view, rewarddetail: directItemIds ? itemsToView(directItemIds, items) : rewardsToView(rewardId, rewards, items) };
-        }).filter(group => group.rewarddetail.length > 0).sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
+        }).filter(group => group.rewarddetail.length > 0 || group.range?.open || group.range?.close)
+            .sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
 
         return { id, name: text(row.name), desc: text(row.desc), conditions: (row.conditions || []).map(condition => text(condition.desc)),
             rewarddetail: rewardsToView(row.rewardId, rewards, items), sortId: row.sortId, tabImg: row.tabImg, tabImgColor: row.tabImgColor,
@@ -1446,45 +1668,65 @@ export default function initialize() {
                 title: text(instruction.title),
                 content: text(instruction.content)
             } : null,
-            stageList, rewardGroups };
+            period, schedules, stageList, rewardGroups };
+    }
+
+    function ccSchedule(row, activity, stageConfigs, taskConfigs, times) {
+        const stages = Object.values(stageConfigs[row.activityId]?.stageList || {}).sort((a, b) => a.sortId - b.sortId);
+        const stageTimes = Object.fromEntries(stages.map(stage => [stage.stageId, {
+            name: text(stage.phaseName) || text(stage.name) || text(stage.phaseDesc),
+            range: cnRange(times, stage.timeId),
+            calendar: stage.showTimeId ? cnRange(times, stage.showTimeId) : null
+        }]));
+        const tasks = Object.values(taskConfigs[row.activityId]?.TaskConfigMap || {});
+        const taskTimes = Object.fromEntries(tasks.filter(task => task.unlockTimeId)
+            .map(task => [task.taskId, cnRange(times, task.unlockTimeId)]));
+        return {
+            activityTime: cnRange(times, activity.timeId), stageTimes, taskTimes,
+            challengeEnd: stageTimes[row.gameplayEndStageId]?.range?.open || ''
+        };
     }
 
     async function ccManifest(version) {
-        const [activityCc, activities, dungeons, contracts, times] = await Promise.all([
+        const [activityCc, activities, dungeons, contracts, times, stages, tasks] = await Promise.all([
             table('ActivityContingencyContractTable', version), table('ActivityTable', version), table('DungeonTable', version),
-            table('ContingencyContractTable', version), table('TimeRangeTable', version)
+            table('ContingencyContractTable', version), table('TimeRangeTable', version),
+            table('ActivityConditionalMultiStageTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version)
         ]);
         const now = Date.now();
         const rows = Object.values(activityCc).map((row, index) => {
             const activity = activities[row.activityId] || {};
             const dungeon = dungeons[row.gameId] || {};
-            const range = times[activity.timeId]?.timeRangeList?.[0] || {};
-            const open = range.openTime ? new Date(range.openTime).getTime() : 0;
-            const close = range.closeTime ? new Date(range.closeTime).getTime() : 0;
-            const statusOrder = !close ? 3 : (open > now ? 1 : (close < now ? 2 : 0));
+            const schedule = ccSchedule(row, activity, stages, tasks, times);
+            const range = schedule.activityTime;
+            const open = cnTimestamp(range.open);
+            const close = cnTimestamp(range.close);
+            const statusOrder = open > now ? 1 : close <= now ? 2 : Number.isFinite(open) || Number.isFinite(close) ? 0 : 3;
             const groups = Object.values(contracts[row.gameId]?.contractGroupMap || {});
             const contractCount = groups.reduce((sum, group) => sum + Object.keys(group.contractMap || {}).length, 0);
             return { gameId: row.gameId, activityId: row.activityId, name: text(activity.name, row.gameId),
                 image: activity.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${activity.tabImg}.png` : '',
-                openTime: range.openTime || '', closeTime: range.closeTime || '', statusOrder,
+                openTime: range.open, closeTime: range.close, statusOrder,
                 dungeonName: text(dungeon.dungeonName), contractGroupCount: groups.length, contractCount,
                 dungeonSeriesId: dungeon.dungeonSeriesId || '',
                 sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, activity, dungeon, contracts[row.gameId], times[activity.timeId]]) };
+                __diffSignature: diffSignature([row, activity, dungeon, contracts[row.gameId], schedule]) };
         });
         rows.sort((a, b) => a.sourceOrder - b.sourceOrder || compareId(a, b));
         return assignPriority(rows);
     }
 
     async function ccDetail(id, version) {
-        const [activityCc, contracts, tags, tips, locks, levels, rewards, items, taskGroups, tasks, shopGroups, shops, goods] = await Promise.all([
+        const [activityCc, contracts, tags, tips, locks, levels, rewards, items, taskGroups, tasks, shopGroups, shops, goods, activities, stages, times] = await Promise.all([
             table('ActivityContingencyContractTable', version), table('ContingencyContractTable', version), table('CcTagTable', version), table('CcTagTipTable', version),
             table('ContingencyContractKeyLockTable', version), table('ContingencyContractLevelTable', version), table('RewardTable', version), table('ItemTable', version),
             table('ActivityContingencyContractTaskGroupTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version),
-            table('ShopGroupTable', version), table('ShopTable', version), table('ShopGoodsTable', version)
+            table('ShopGroupTable', version), table('ShopTable', version), table('ShopGoodsTable', version),
+            table('ActivityTable', version), table('ActivityConditionalMultiStageTable', version), table('TimeRangeTable', version)
         ]);
         const activity = Object.values(activityCc).find(row => row.gameId === id) || {};
-        return { gameId: id, activitycontingencycontracttable: activity, contingencycontracttable: contracts[id] || {}, cctagtable: tags,
+        return { gameId: id, schedule: ccSchedule(activity, activities[activity.activityId] || {}, stages, tasks, times),
+            activitycontingencycontracttable: activity, contingencycontracttable: contracts[id] || {}, cctagtable: tags,
             cctagtiptable: tips, contingencycontractkeylocktable: locks, contingencycontractleveltable: levels[id] || {},
             rewardtable: rewards, itemtable: items, activitycontingencycontracttaskgrouptable: taskGroups,
             activityconditionalmultistagetaskconfigtable: tasks, shopgrouptable: shopGroups[activity.shopGroupId] || {}, shoptable: shops, shopgoodstable: goods };

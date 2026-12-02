@@ -2,13 +2,15 @@
 
 AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。可以按名称查找干员、武器、物品和敌人，也可以查看副本的刷怪配置、追踪材料配方，或阅读机制研究。游戏数据由独立数据域提供，随游戏更新。
 
-**1.4.0 在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
+**在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.4.0 更新
+## 1.4.2 更新
 
-本次发布将启用的 35 个站内主页面和 14 个杂项子页面迁移到 Vue 3。页面组件按需加载，沿用原有导航、桌面与移动端布局，以及亮色、暗色和护眼主题。原有链接中的 `plugin` 和 `id` 参数可以继续使用。[物品目录](https://www.akedata.wiki/?plugin=v3_item) · [配方流程查看器](https://www.akedata.wiki/?plugin=misc&id=recipe_flow_viewer)
+- 武库交易所的完整轮换表按周四至周三排列，同表展示周武器和每 21 天循环的日武器。悬停图标可查看武器名称和该次国服可售时段。
+- 影拓丰碑按期列出首领、关卡和任务。「暴君武装」上半期的三位一体和下半期的聂菲斯分别显示解锁时间，限时奖励单列截止时间。
+- 活动、商店、玩法和资料详情补充国服排期（UTC+8）。限时礼包按所选游戏数据版本显示限购时段，到期后可在全局设置中开启「显示隐藏模块」回看。
 
-浏览器按域名保存设置。首次从其他域名访问 Vue 站点时，可以在全局设置中重新选择主题和显示选项。[完整更新日志](./apps/web/public/public/CH/tip.md)
+[完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 
 ## 本地运行与部署
 

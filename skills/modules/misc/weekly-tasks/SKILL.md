@@ -27,4 +27,6 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 
 里程碑奖励与单条任务得分是两套记录。跨周切换和定时刷新使用父模块 context，以免离开页面后继续更新旧视图。
 
+`ActivityTable.timeId` 关联国服活动时段，`weekRange` 从活动开始逐周计算所选任务周的起止时间。有活动结束时间时，以该时间为最后边界。当前周状态每分钟重新计算。
+
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

@@ -1,11 +1,10 @@
+import { cnRange, formatCnRange } from './game-time.js';
+import { rangeState, showTaskPeriods } from './misc-task-periods.js';
+
 export default function createController(context) {
     'use strict';
 
     const MODULE_ID = 'takestwo_completion_tasks';
-    const ACTIVITY_ID = 'activity_takestwo_1';
-    const KNOWN_NORMAL_DUNGEONS = Array.from({ length: 8 }, (_, index) => `dung01_takestwo${String(index + 1).padStart(3, '0')}`);
-
-
     return mount(context);
 
     async function mount(initialContext) {
@@ -22,27 +21,6 @@ export default function createController(context) {
             if (!candidate) return null;
             if (candidate.matches?.(`[data-misc-module="${MODULE_ID}"]`)) return candidate;
             return candidate.querySelector?.(`[data-misc-module="${MODULE_ID}"]`) || candidate;
-        }
-
-        function parseGameTime(value) {
-            const match = String(value || '').match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
-            if (!match) return null;
-            const date = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4] - 8, +match[5], +match[6]));
-            return Number.isNaN(date.getTime()) ? null : date;
-        }
-
-        function formatTime(date) {
-            return new Intl.DateTimeFormat('zh-CN', {
-                timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-            }).format(date);
-        }
-
-        function rangeState(open, close) {
-            const now = Date.now();
-            if (!open || !close) return '时间未知';
-            if (now < open.getTime()) return '尚未开放';
-            if (now >= close.getTime()) return '已结束';
-            return '进行中';
         }
 
         return {
@@ -65,7 +43,7 @@ export default function createController(context) {
                 }
 
                 try {
-                    const [activities, stages, stageConditions, taskConfigs, taskConditions, dungeons, rewards, items, times] = await Promise.all([
+                    const [activities, stages, stageConditions, taskConfigs, taskConditions, dungeons, rewards, items, times, activityDungeons, raidMap] = await Promise.all([
                         table('ActivityTable'),
                         table('ActivityConditionalMultiStageTable'),
                         table('ActivityConditionalMultiStageCompleteConditionTable'),
@@ -74,36 +52,15 @@ export default function createController(context) {
                         table('DungeonTable'),
                         table('RewardTable'),
                         table('ItemTable'),
-                        table('TimeRangeTable')
+                        table('TimeRangeTable'),
+                        table('ActivityDungeonTable'),
+                        table('DungeonNormal2RaidTable')
                     ]);
                     if (inactive()) return;
 
-                    const activity = activities?.[ACTIVITY_ID];
-                    const taskMap = taskConfigs?.[ACTIVITY_ID]?.TaskConfigMap;
-                    if (!taskMap || !Object.keys(taskMap).length) {
-                        const missing = !Object.keys(taskConfigs || {}).length;
-                        content.innerHTML = `<section class="ake-ui-state" role="${missing ? 'alert' : 'status'}"><h3>${missing ? '任务配置表不可用' : '本期没有完成度任务'}</h3><p>${missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'}</p></section>`;
-                        meta.textContent = activity ? text(activity.name, '炽燃！竞技大会！') : '炽燃！竞技大会！';
-                        return;
-                    }
-
-                    const activityRange = times?.[activity?.timeId]?.timeRangeList?.[0] || {};
-                    const activityOpen = parseGameTime(activityRange.openTime);
-                    const activityClose = parseGameTime(activityRange.closeTime);
-                    const interval = (open, close) => open && close
-                        ? `<time datetime="${escape(open.toISOString())}">${escape(formatTime(open))}</time> 至 <time datetime="${escape(close.toISOString())}">${escape(formatTime(close))}</time>`
-                        : '未配置';
-                    meta.innerHTML = `<dl class="misc-meta-list"><div><dt>活动</dt><dd>${escape(text(activity?.name, '炽燃！竞技大会！'))}</dd></div><div><dt>状态</dt><dd>${escape(rangeState(activityOpen, activityClose))}</dd></div><div><dt>活动时间</dt><dd>${interval(activityOpen, activityClose)}</dd></div><div><dt>任务数量</dt><dd>${escape(Object.keys(taskMap).length)} 项</dd></div></dl>`;
-
-                    const warnings = [];
-                    if (!activity) warnings.push('ActivityTable 中缺少活动主记录。');
-                    if (!stages?.[ACTIVITY_ID]?.stageList) warnings.push('本活动的阶段记录不可用，无法显示关卡开放阶段。');
-                    if (!Object.keys(stageConditions || {}).length) warnings.push('阶段完成条件表不可用，将从任务条件使用已知的 8 个普通关卡。');
-                    if (!Object.keys(taskConditions || {}).length) warnings.push('任务条件表不可用，无法验证 4/8 完成度阈值。');
-                    if (!Object.keys(dungeons || {}).length) warnings.push('副本表不可用，赛事仅显示关卡 ID。');
-                    if (!Object.keys(rewards || {}).length) warnings.push('奖励表不可用，奖励详情无法解析。');
-                    if (!Object.keys(items || {}).length) warnings.push('物品表不可用，奖励物品无法解析名称。');
-                    if (!Object.keys(times || {}).length) warnings.push('时间表不可用，无法判断活动与阶段状态。');
+                    const label = (key, fallback, params) => window.akeI18n.t(`modules.misc.takestwoCompletionTasks.${key}`, params, fallback);
+                    const interval = range => escape(formatCnRange(range.open, range.close));
+                    const periodIds = Object.values(activities || {}).filter(activity => activity.type === 41).map(activity => activity.id);
 
                     function rewardView(rewardId) {
                         if (!rewardId) return '<p class="misc-reward-empty">无直接奖励</p>';
@@ -121,58 +78,79 @@ export default function createController(context) {
                         }).join('')}</ul>` : '<p class="misc-reward-empty">奖励包为空</p>';
                     }
 
-                    const taskRows = Object.values(taskMap).sort((a, b) => (a.sortId ?? 0) - (b.sortId ?? 0));
-                    const completionTasks = taskRows.map(task => {
-                        const rows = (task.completeConditionId || []).map(id => taskConditions?.[id]).filter(Boolean);
-                        const condition = rows[0];
-                        const ids = (condition?.parameters || []).flatMap(parameter => parameter?.valueStringList || []).filter(id => !id.endsWith('_hard'));
-                        return {
-                            ...task,
-                            condition,
-                            target: Number(condition?.progressToCompare || 0),
-                            dungeonIds: ids
-                        };
-                    });
-                    const configuredDungeonIds = completionTasks.flatMap(task => task.dungeonIds);
-                    const normalDungeonIds = Array.from(new Set(configuredDungeonIds.length ? configuredDungeonIds : KNOWN_NORMAL_DUNGEONS));
+                    function renderPeriod(periodId) {
+                        const activity = activities[periodId];
+                        const activityRange = cnRange(times, activity.timeId);
+                        const taskRows = Object.values(taskConfigs?.[periodId]?.TaskConfigMap || {}).sort((a, b) => a.sortId - b.sortId);
+                        const taskConditionsFor = task => (task.completeConditionId || []).map(id => taskConditions?.[id]).filter(Boolean);
+                        const referencedDungeons = conditions => conditions.flatMap(row => (row.parameters || []).flatMap(parameter => parameter.valueStringList || [])).filter(id => dungeons?.[id]);
+                        const completionTasks = taskRows.map(task => {
+                            const rows = taskConditionsFor(task);
+                            return { ...task, condition: rows[0], target: rows[0]?.progressToCompare, dungeonIds: referencedDungeons(rows), time: interval(cnRange(times, task.unlockTimeId)) };
+                        });
+                        const stageList = stages?.[periodId]?.stageList || {};
+                        const stageDetails = Object.values(stageList).sort((a, b) => a.sortId - b.sortId);
+                        const stageByDungeon = new Map();
+                        for (const stage of stageDetails) {
+                            const ids = referencedDungeons(stageConditions?.[stage.stageId]?.conditionList || []);
+                            for (const id of ids) stageByDungeon.set(id, stage);
+                        }
+                        const gameMap = activityDungeons?.[periodId]?.gameMap || {};
+                        const games = Object.values(gameMap).sort((a, b) => a.lv - b.lv);
+                        const activeDungeons = new Set([...games.map(game => game.gameId), ...completionTasks.flatMap(task => task.dungeonIds), ...stageByDungeon.keys()]);
+                        const hardIds = new Set(Object.values(raidMap || {}));
+                        const normalDungeonIds = [...activeDungeons].filter(id => !hardIds.has(id));
 
-                    const stageList = stages?.[ACTIVITY_ID]?.stageList || {};
-                    const stageDetails = Object.entries(stageList).map(([stageId, stage]) => {
-                        const completionRows = stageConditions?.[stageId]?.conditionList || [];
-                        const allIds = completionRows.flatMap(condition => (condition.parameters || []).flatMap(parameter => parameter?.valueStringList || []));
-                        const range = times?.[stage.timeId]?.timeRangeList?.[0] || {};
-                        return {
-                            stageId,
-                            sortId: stage.sortId ?? 0,
-                            normalIds: allIds.filter(id => !id.endsWith('_hard')),
-                            hardIds: allIds.filter(id => id.endsWith('_hard')),
-                            open: parseGameTime(range.openTime),
-                            close: parseGameTime(range.closeTime)
-                        };
-                    }).sort((a, b) => a.sortId - b.sortId);
-                    const stageByDungeon = new Map();
-                    stageDetails.forEach(stage => stage.normalIds.forEach(id => stageByDungeon.set(id, stage)));
+                        const stageName = stage => text(stage?.phaseName) || text(stage?.name) || label('stageNumber', '阶段 {number}', { number: stage.sortId });
+                        const field = (title, html) => html ? `<div><dt>${escape(title)}</dt><dd>${html}</dd></div>` : '';
+                        meta.innerHTML = `<dl class="misc-meta-list">${field(label('activity', '活动'), escape(text(activity.name)))}${field(label('state', '状态'), escape(rangeState(activityRange.open, activityRange.close)))}${field(label('activityTime', '活动时间（国服）'), interval(activityRange))}${field(label('tasks', '任务数量'), String(taskRows.length))}</dl>`;
 
-                    function dungeonName(id, index) {
-                        const dungeon = dungeons?.[id] || {};
-                        return text(dungeon.dungeonName || dungeon.name, showHidden ? id : `赛事项目 ${index + 1}`);
+                        function dungeonAvailability(id) {
+                            const game = gameMap[id];
+                            const stage = stageList[game?.gameUnlockStage] || stageByDungeon.get(id);
+                            const opening = cnRange(times, stage?.timeId);
+                            const closing = cnRange(times, stageList[game?.gameCloseStage]?.timeId);
+                            const open = opening.open || (!game?.gameUnlockStage && game ? activityRange.open : '');
+                            const close = closing.open || (game?.gameCloseOnActivityEnd ? activityRange.close : !game ? opening.close : '');
+                            return { stage, open, close };
+                        }
+
+                        function dungeonName(id, index) {
+                            const dungeon = dungeons?.[id] || {};
+                            return text(dungeon.dungeonName || dungeon.name, showHidden ? id : `赛事项目 ${index + 1}`);
+                        }
+
+                        const eventGrid = normalDungeonIds.map((id, index) => {
+                            const normal = dungeonAvailability(id);
+                            const hardId = raidMap?.[id];
+                            const hard = activeDungeons.has(hardId) ? dungeonAvailability(hardId) : null;
+                            const normalTime = interval(normal);
+                            const hardTime = hard ? interval(hard) : '';
+                            const hardText = hard ? escape(label('available', '有')) : escape(label('none', '无'));
+                            return `<li><article class="ake-ui-card" data-card-kind="misc-event"><header class="ake-ui-card__header"><span class="misc-task-order">${index + 1}</span><div><h4 class="ake-ui-card__title">${escape(dungeonName(id, index))}</h4>${showHidden ? `<code>${escape(id)}</code>` : ''}</div></header><dl>
+                                ${field(label('openingStage', '开放阶段'), normal.stage ? escape(stageName(normal.stage)) : '')}
+                                ${field(label('state', '状态'), normalTime && escape(rangeState(normal.open, normal.close)))}
+                                ${field(label('eventTime', '赛事时间（国服）'), normalTime)}
+                                ${field(label('hard', '全功率模式'), hardText)}
+                                ${field(label('hardTime', '全功率时间（国服）'), hardTime !== normalTime && hardTime)}
+                            </dl></article></li>`;
+                        }).join('');
+
+                        const thresholdHtml = completionTasks.length ? `<section class="ake-ui-section" data-section-kind="misc-completion" aria-labelledby="takestwo-thresholds"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="takestwo-thresholds">完成度奖励节点</h3></header><ol class="misc-completion-track">${completionTasks.map(task => `<li><article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<div><h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4>${showHidden ? `<p>${task.target ? `完成 ${escape(task.target)} / ${escape(normalDungeonIds.length)} 个普通关卡` : '完成目标未能解析'}</p>` : ''}</div></header>${showHidden ? (task.condition ? `<ul class="misc-condition-list"><li><span>不同普通关卡完成数</span><strong>目标 ${escape(task.target)}</strong><small>条件类型 ${escape(task.condition.conditionType)}</small></li></ul>` : `<p class="misc-condition-missing">条件配置不可用：${(task.completeConditionId || []).map(id => `<code>${escape(id)}</code>`).join('、')}</p>`) : ''}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${task.time ? `<p>${escape(label('taskTime', '任务时间（国服）'))} ${task.time}</p>` : ''}${rewardView(task.rewardId)}</footer></article></li>`).join('')}</ol></section>` : '<section class="ake-ui-state" role="status"><h3>没有完成度奖励节点</h3><p>活动任务配置为空。</p></section>';
+
+                        const stagesHtml = stageDetails.length ? `<section class="misc-event-section"><h3>${escape(label('stages', '开放阶段'))}</h3><ol>${stageDetails.map(stage => {
+                            const range = cnRange(times, stage.timeId);
+                            const description = text(stage.phaseDesc) || text(stage.desc);
+                            return `<li><strong>${escape(stageName(stage))}</strong> ${interval(range)}${description ? `<p>${rich(description)}</p>` : ''}${showHidden ? ` <code>${escape(stage.stageId)}</code>` : ''}</li>`;
+                        }).join('')}</ol></section>` : '';
+                        content.innerHTML = `${stagesHtml}<section class="misc-event-section" aria-labelledby="takestwo-events"><h3 id="takestwo-events">${escape(label('events', '赛事项目'))} <small>${normalDungeonIds.length}</small></h3><ol class="misc-event-grid">${eventGrid}</ol></section>${thresholdHtml}`;
                     }
 
-                    const eventGrid = normalDungeonIds.map((id, index) => {
-                        const stage = stageByDungeon.get(id);
-                        const hardId = `${id}_hard`;
-                        const hasHard = stage?.hardIds.includes(hardId) || Boolean(dungeons?.[hardId]);
-                        return `<li><article class="ake-ui-card" data-card-kind="misc-event"><header class="ake-ui-card__header"><span class="misc-task-order">${escape(index + 1)}</span><div><h4 class="ake-ui-card__title">${escape(dungeonName(id, index))}</h4>${showHidden ? `<code>${escape(id)}</code>` : ''}</div></header><dl><div><dt>开放阶段</dt><dd>${stage ? `阶段 ${escape(stage.sortId)}` : '未知'}</dd></div><div><dt>阶段状态</dt><dd>${stage ? escape(rangeState(stage.open, stage.close)) : '时间未知'}</dd></div><div><dt>全功率模式</dt><dd>${hasHard ? '有' : '未找到配置'}</dd></div></dl>${stage?.open ? `<p><time datetime="${escape(stage.open.toISOString())}">${escape(formatTime(stage.open))}</time> 开放</p>` : ''}</article></li>`;
-                    }).join('');
-
-                    const thresholdHtml = completionTasks.length ? `<section class="ake-ui-section" data-section-kind="misc-completion" aria-labelledby="takestwo-thresholds"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="takestwo-thresholds">完成度奖励节点</h3></header><ol class="misc-completion-track">${completionTasks.map(task => `<li><article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<div><h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4>${showHidden ? `<p>${task.target ? `完成 ${escape(task.target)} / ${escape(normalDungeonIds.length)} 个普通关卡` : '完成目标未能解析'}</p>` : ''}</div></header>${showHidden ? (task.condition ? `<ul class="misc-condition-list"><li><span>不同普通关卡完成数</span><strong>目标 ${escape(task.target)}</strong><small>条件类型 ${escape(task.condition.conditionType)}</small></li></ul>` : `<p class="misc-condition-missing">条件配置不可用：${(task.completeConditionId || []).map(id => `<code>${escape(id)}</code>`).join('、')}</p>`) : ''}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${rewardView(task.rewardId)}</footer></article></li>`).join('')}</ol></section>` : '<section class="ake-ui-state" role="status"><h3>没有完成度奖励节点</h3><p>活动任务配置为空。</p></section>';
-
-                    const stagesHtml = showHidden && stageDetails.length ? `<details class="misc-stage-details"><summary>查看 ${escape(stageDetails.length)} 个开放阶段</summary><ol>${stageDetails.map(stage => `<li><strong>阶段 ${escape(stage.sortId)}</strong> <code>${escape(stage.stageId)}</code><span>${escape(stage.normalIds.length)} 个普通关卡${stage.hardIds.length ? `，${escape(stage.hardIds.length)} 个全功率关卡` : ''}</span><small>${interval(stage.open, stage.close)}</small></li>`).join('')}</ol></details>` : '';
-                    content.innerHTML = `${warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : ''}<section class="misc-event-section" aria-labelledby="takestwo-events"><h3 id="takestwo-events">赛事项目 <small>${escape(normalDungeonIds.length)} 项</small></h3><ol class="misc-event-grid">${eventGrid}</ol>${stagesHtml}</section>${thresholdHtml}`;
+                    if (!showTaskPeriods(context, meta, periodIds, activities, times, renderPeriod)) content.replaceChildren();
                 } catch (error) {
                     if (inactive()) return;
                     console.error('竞技大会完成度任务加载失败', error);
-                    meta.textContent = '炽燃！竞技大会！';
+                    meta.textContent = '';
                     content.innerHTML = `<section class="ake-ui-state" role="alert"><h3>竞技大会完成度加载失败</h3><p>${escape(error?.message || error)}</p></section>`;
                 }
             },

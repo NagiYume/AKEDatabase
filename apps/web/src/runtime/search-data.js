@@ -1,3 +1,5 @@
+import { cashShopSalePeriod } from './shop-sale-periods.js';
+
 export default function initialize() {
     'use strict';
     if (window.AKESearchData) return;
@@ -113,7 +115,10 @@ export default function initialize() {
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
             if (!visible.has(module) || id === undefined || id === null || id === '') return;
-            if (module === 'gamble') { module = 'misc'; id = `gamble/${encodeURIComponent(id)}`; }
+            if (module === 'gamble' || module === 'businesscard') {
+                id = module + '/' + encodeURIComponent(id);
+                module = 'misc';
+            }
             // Keep in sync with the explicit page scope in spaceship.js.
             if (module === 'spaceship' && !['room:0', 'room:1', 'room:2', 'room:5', 'credit', 'logistics'].includes(String(id))) return;
             const target = { module, id: String(id), title: plain(label) };
@@ -126,6 +131,50 @@ export default function initialize() {
             if (target) add(module, prefix + id, title(target));
         };
         for (const [module, prefix] of direct[source] || []) add(module, prefix + key, title(row));
+
+        if (source === 'ActivityPushPopupTable' && field === 'title' && row.isEnable && row.timeId) {
+            await from('ActivityTable', row.activityId, 'v3_activity');
+            if (has('cardgame') && row.activityId?.startsWith('activity_cardgame_') && row.previewCountdownTimeId
+                && !(await table('ActivityTable'))[row.activityId]?.name) {
+                add('cardgame', 'schedule', plain(row.title));
+            }
+        }
+        if (source === 'ActivityConditionalMultiStageTaskConfigTable' && field === 'TaskConfigMap' && parts[3] === 'desc') {
+            const task = row.TaskConfigMap?.[parts[2]];
+            if (task?.unlockTimeId || task?.rewardId) await from('ActivityTable', key, 'v3_activity');
+        }
+        if (source === 'ActivityConditionalMultiStageTable' && field === 'stageList' && has('v3_activity')) {
+            const stage = row.stageList?.[parts[2]];
+            const displayField = parts[3];
+            if (stage && (['name', 'desc'].includes(displayField)
+                || (displayField === 'phaseName' && !plain(stage.name))
+                || (displayField === 'phaseDesc' && !plain(stage.desc)))) {
+                const fighting = key === 'dungeon_fighting' && (await table('ActivityDungeonFightingStageTable', true))[parts[2]];
+                const dungeon = fighting && (await table('DungeonTable'))[fighting.levelId];
+                const override = ['name', 'phaseName'].includes(displayField) ? dungeon?.dungeonName : dungeon?.dungeonDesc;
+                if (!plain(override)) await from('ActivityTable', key, 'v3_activity');
+            }
+        }
+        if (source === 'BattlePassSeasonTable' && field === 'name' && has('businesscard')) {
+            const topic = (await table('BusinessCardTopicTable', true))[row.bussinessCardId];
+            if (topic) add('businesscard', row.bussinessCardId, title((await table('ItemTable'))[topic.itemId]));
+        }
+        if (has('gamble') && ((source === 'ActivityTable' && field === 'name')
+            || (source === 'ActivityConditionalMultiStageTable' && field === 'stageList' && ['phaseName', 'phaseDesc'].includes(parts[3])))) {
+            const config = await table('GambleBattleConst', true);
+            if (config.gambleBattleActivityId === key) add('gamble', 'category:schedule', window.akeI18n.t('modules.life.eventSchedule'));
+        }
+        if (has('inn') && ((source === 'ActivityTable' && field === 'name')
+            || (source === 'ActivityConditionalMultiStageTable' && field === 'stageList' && ['phaseName', 'phaseDesc'].includes(parts[3])))) {
+            const inn = await table('InnManagementConst', true);
+            const activity = source === 'ActivityTable' ? row : (await table('ActivityTable', true))[key];
+            if (inn.teachingQuestId && activity?.introMissionQuestId === inn.teachingQuestId) {
+                add('inn', 'group:schedule', window.akeI18n.t('modules.inn.schedule'));
+            }
+        }
+        if (has('v3_character') && source === 'GachaCharPoolTable' && field === 'name') {
+            for (const id of row.upCharIds || []) await from('CharacterTable', id, 'v3_character');
+        }
 
         // The catalogue owns stable routes and explicitly displayed text fields.
         // Gamble keeps kind:source-key targets: its grouped view opens the category
@@ -478,9 +527,11 @@ export default function initialize() {
                 const version = window.__akeBootstrapVersion?.appversion || '';
                 const response = await (window.akeFetch || fetch)(`/plugin/misc/manifest.json?v=${encodeURIComponent(version)}`, { signal });
                 if (!response.ok) throw new Error(`Misc manifest: HTTP ${response.status}`);
-                const child = (await response.json()).find(module => module.id === 'gamble');
-                if (child && !child.disabled && (!child.hidden || window.akeData.getConfig().showHidden === true)
-                    && window.akeData.isTokenUnlocked(child.token)) visible.add('gamble');
+                for (const child of await response.json()) {
+                    if (!['gamble', 'businesscard'].includes(child.id)) continue;
+                    if (!child.disabled && (!child.hidden || window.akeData.getConfig().showHidden === true)
+                        && window.akeData.isTokenUnlocked(child.token)) visible.add(child.id);
+                }
             } catch (error) {
                 abortCheck(signal);
                 diagnostics.issues.push({ kind: 'misc-manifest-unavailable', message: error.message });
@@ -493,6 +544,17 @@ export default function initialize() {
             if (!loads.has(key)) loads.set(key, window.AKEV3.table(name, undefined, { optional }));
             return wait(loads.get(key), signal);
         };
+        let cashTables;
+        async function cashVisibility(id) {
+            cashTables ||= Promise.all([table('CashShopGoodsTable'), table('GiftpackCashShopGoodsDataTable', true),
+                table('CashShopHideInGameTable', true), table('TimeRangeTable', true)]);
+            const [goods, cashGoodsMeta, hidden, times] = await cashTables;
+            if (!goods[id]) return null;
+            return {
+                hidden: hidden[id]?.hideInGame === true || cashGoodsMeta[id]?.hideInGame === true,
+                period: cashShopSalePeriod(goods[id], { times, cashGoodsMeta })
+            };
+        }
         let textMaps;
         const fallbackText = async id => {
             textMaps ||= window.AKEV3.preloadTextTable();
@@ -540,6 +602,9 @@ export default function initialize() {
                         if (value === undefined || (referenceId !== undefined && String(referenceId) !== hit.Id)) result.status = 'versionMismatch';
                         else {
                             result.text = plain(value);
+                            if (hit.Table === 'CashShopGoodsTable' || hit.Table === 'CashShopHintTextTable') {
+                                result.cashGoods = await cashVisibility(parts[0]);
+                            }
                             result.targets = await targetsFor(hit, row, parts, table, visible, signal);
                             if (result.targets.length) result.status = 'resolved';
                         }

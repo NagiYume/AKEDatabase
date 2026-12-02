@@ -1,3 +1,5 @@
+import { formatCnRange } from './game-time.js';
+
 export default function initialize() {
     const t = window.akeI18n.scope('modules.weapon');
     const commonT = window.akeI18n.scope('common');
@@ -573,11 +575,17 @@ export default function initialize() {
                 <div class="weapon-desc">${parseText(weaponDesc)}</div>
             </section>
         ` : '';
-        const headerContent = (desc || decoDesc) ? window.AKEUI.fragment(`
+        const periods = (data.weaponPeriods || []).map(period => {
+            const label = period.kind === 'exchange' ? t('exchangePeriod') : t('featuredPeriod');
+            const name = period.name ? ` · ${escapeHtml(period.name)}` : '';
+            return `<div><dt>${escapeHtml(label)}${name}</dt><dd>${escapeHtml(formatCnRange(period.open, period.close))}</dd></div>`;
+        }).join('');
+        const headerContent = (desc || decoDesc || periods) ? window.AKEUI.fragment(`
             <div class="ake-ui-detail-summary">
                 ${desc ? `<div>${escapeHtml(desc)}</div>` : ''}
                 ${decoDesc ? `<div>${escapeHtml(decoDesc)}</div>` : ''}
             </div>
+            ${periods ? `<dl class="character-detail-facts">${periods}</dl>` : ''}
         `) : null;
         const detailHeader = window.AKEUI.detailHeader({
             layout: 'showcase',

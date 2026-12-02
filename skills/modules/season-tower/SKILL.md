@@ -28,6 +28,8 @@ SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gam
 
 选择赛季后才加载其数据。多个难度共用的特性可在上层合并显示，但仍保留各难度自己的敌人和修正。时间 ID 缺失的处理见数据契约。
 
+周轮换沿用赛季号和周号生成时间键。时段、状态及显示统一使用 `game-time.js` 的国服时钟；赛季首末时间分别取第一周开始与最后一周结束。
+
 专项依据见[轮换时间契约](../../akedatabase-development/references/data-contracts.md)。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

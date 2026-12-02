@@ -198,6 +198,7 @@ export default function initialize() {
         if (url.pathname === '/asset-sync-index.json') return { type: 'shared', url };
         if (url.pathname === '/endfield-bundles/manifest.json' || url.pathname.startsWith('/endfield-bundles/')) return { type: 'model-bundle', url };
         if (url.pathname.startsWith('/public/TableCfg/')) return { type: 'table', url };
+        if (url.pathname.startsWith('/public/Prefab/')) return { type: 'shared', url };
         if (url.pathname.startsWith('/public/Json/')) return { type: 'shared', url };
         if (url.pathname.startsWith('/public/images/')) return { type: 'shared', url };
         if (url.pathname.startsWith('/public/')) return { type: 'site-public', url };

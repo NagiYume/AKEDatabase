@@ -45,13 +45,15 @@
 - **图片范围**　独立运行的增量文件移动至持久素材目录，同卷重命名，跨卷才复制后删除源。发布依据 `deltaExportPaths`，不重新扫描整个历史素材库；`output/<profile>/assets` 是累积库，`image-runs/<profile>` 才是历史运行记录。历史运行目录保留不代表保留每次完整素材快照。Map 摘要、配置与状态身份、上传前 `(size, md5)` 比较仍有意义，图片远端历史文件不因本地历史清理而删除。
 - **共享缓存边界**　`file_facts.py` 供下载、文件复制、Map 摘要、资产索引和 TableCfg 验证复用；按路径、设备/文件身份、大小、纳秒时间、模式和链接数判定文件状态，最多 65,536 项，仅进程内有效，重启不继承信任。下载将已计算的 MD5 交给正式文件，复制可复用或边写边计算摘要，不能把这种复用写成“完全取消校验”。`asset_index.py::_json_meta()` 的 Mission 元数据还依赖同名 `_meta.json`，缓存身份必须包含该 sidecar 的存在与状态。新增依赖时同步扩展失效条件；不假定刻意保持全部文件元信息的外部改写可被发现。
 - **续传标记兼容**　`release.py::upload_table_cfg()` 的 pending 包含 `version`、`remote` 和 `transferComplete`；新流程传输前写 false，完成后写 true，再提交 manifest。旧 marker 当初只在成功传输后生成，故缺字段按 true 兼容；不能将这一解释用于其他任意旧状态。传输中断、数据已传完但清单未提交是两个不同恢复阶段。
+- **TableCfg 文件索引**　`asset-sync-index.json → tableCfgData.versions[版本ID]` 以对应清单的 `tableCfgPath` 为 root，以相对文件路径为键保存 size、md5、version。根清单继续决定已发布版本和 latest。桌面 `release.py` 与 Linux `storage.py` 均在表文件核对后以 ETag 条件写入共享索引，再发布根清单。桌面删除先移除根清单记录，再移除逐表索引和远端数据；索引阶段失败时按原 pending 重试。桌面 `r2_metadata.py` 用现有 rclone 远端配置和 boto3 提交共享索引；更新已有工具环境时运行 `setup-venv.bat` 安装依赖。Linux 可用 `index-tablecfg` 回填已发布版本，具体命令见[服务运维](../../../tools/ake-server-tool/OPERATIONS.md)。
 - **清理触发与统计**　`export_history.py::prune_exports()` 按目录修改时间保留历史；有保护引用时优先保留，保护数量超过上限时不会强删。TableCfg 在下载或解析阶段处理 `jobs`，单位是版本任务，`keep_job_files=false` 仍可在发布后移除当前任务；图片/Json 由 `run_steps()` 的 finally 调用 `_prune_export_history()`，仅选择对应解析步骤才触发，失败尝试也参与保留。Json 有当前输出时保留 2 个历史、无当前输出时保留 3 个；旧验证目录须含 `data` 或 `output/data` 才纳入，另纳入旧诊断 `output`。启动 GUI 本身不触发；图片/Json 清理异常会记录日志待下次解析重试。需要证明磁盘已清理时，应读取日志及实际目录，不能只凭代码已合入或解析成功推断。
 
 ## 明确保留的例外
 
 - 环境文本 ID 和颜色：来自现有四环境显示映射，`FactoryEnvDisplayTable` 本身没有名称/颜色字段。本轮只合并实现，不将特效资源名视为颜色证据。适用于已映射的 GenEnv 1-4；未知值显示 `gasEnv ID`，标记 `unmapped`，不排除配方。
 - Baker `sns_emoji_NNN`：旧八包顺序容量来自已有实现，当前 SNS 表未提供该序号到分包资源的明确关系。优先匹配资产索引中同名资源；旧范围保持原映射，新序号不按新增图片的排序猜测。未解析 ID 留在页面并可查看诊断。
-- 商店每日轮换：现有 21 日排期、2026-01-22 起点及刷新偏移是沿用的历史排期，不声称由 TableCfg 推导或已获当前版本验证。商品列表仍由商店/奖励表枚举；排期未覆盖商品进入诊断，不能按表中顺序编造日期。周轮换的相邻稀有度配对仍是已有约定，需有明确排期源后再替换。
+- 商店每日轮换：现有 21 日排期、2026-01-22 起点及刷新偏移是沿用的历史排期，不声称由 TableCfg 推导或已获当前版本验证。商品列表仍由商店/奖励表枚举；排期未覆盖商品进入诊断，不能按表中顺序编造日期。周轮换使用独立的国服配置窗口；按显式时段或带版本及周号的商品编号绑定。1.0 使用武器编号的老商品按 sortId 两件一周关联 time_weapon_shop_week_1_0_N。完整表从 2026-01-22 起按每七个日历日排一行，周武器的悬停时间从对应配置读取。未定位到期次的商品保留在周商店。
+- 现金礼包的售卖起止仅取所选版本 TimeRangeTable 的国服项。商品显式 timeId 优先。协议回音收藏包对应 time_concert_01，EPIC 礼包对应 time_epic_giftpack_01，免费和付费信息更新支援包按商品期号对应 time_resetid_card_N。自动下架要求商品自己的窗口含 closeTime。按版本刷新的限购次数单独显示当前版本周期。
 - 战争回响周时间 ID 仍遵循现有 `time_activity_seasontower_season_<season>_week_<week>` 约定，赛季周表没有显式 timeId；缺失时间不显示为进行中。有多个 ActivitySeasonTower 活动但无赛季关联时，使用模块名称而不任取一个活动。
 
 ## 手动诊断

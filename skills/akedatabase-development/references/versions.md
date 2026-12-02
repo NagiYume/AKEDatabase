@@ -6,4 +6,4 @@
 - TableCfg 版本、资产索引 revision 和数据根清单 sharedRevision 继续按各自的数据规则维护。
 - 未获当前任务授权，不修改 README、公告和更新日志。用户要求发版时同步更新 README、站内公告和更新日志；Vue 版的公告维护入口为 `apps/web/public/public/CH/tip.md` 和 `apps/web/public/public/EN/tip.md`。构建为各语言公告计算正文哈希，正文修改后随构建发布。仅调整版本号不视为发版授权。
 
-正式站和测试站的首页源文件为 `apps/web/index.html`。保留稳定首页源文件，发布时部署整个 `apps/web/dist`。EdgeOne 对 `/`、`/index`、`/index.html` 使用 30 天节点缓存，排除首页查询参数。只要构建后的首页引用变更，即使首页源码没有编辑，也需部署成功后手动清除这三个入口缓存。若本轮直接编辑了首页源文件，在交付说明中注明。代为清除首页缓存需有当前任务授权。
+正式站和测试站的首页源文件为 `apps/web/index.html`。保留稳定首页源文件，发布时部署整个 `apps/web/dist`。EdgeOne 对 `/`、`/index`、`/index.html` 禁用节点缓存，浏览器以 `max-age=0` 重新验证首页。部署成功后核对首页引用的入口哈希和按需分包，正常发布无需清理首页缓存。已打开的页面需要刷新才会加载新入口。若本轮直接编辑了首页源文件，在交付说明中注明。

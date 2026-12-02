@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+
 export default function initialize() {
     'use strict';
     const tr = window.akeI18n.scope('modules.cardgame');
@@ -22,7 +24,11 @@ export default function initialize() {
         "MultiplayerGameCenterTable",
         "CharacterTable",
         "UserAvatarTable",
-        "AchievementTable"
+        "AchievementTable",
+        "TimeRangeTable",
+        "ActivityPushPopupTable",
+        "ActivityTable",
+        "ActivityConditionalMultiStageTable"
     ];
     const suits = { Diamonds: '♦', Clubs: '♣', Hearts: '♥', Spades: '♠' };
     function example(cards, c) {
@@ -39,6 +45,7 @@ export default function initialize() {
     }
     window.AKECatalog.mount({
         id: 'cardgame', tables,
+        optional: ['TimeRangeTable', 'ActivityTable', 'ActivityPushPopupTable', 'ActivityConditionalMultiStageTable'],
         build(c) {
             const T = c.tables, pages = [];
             const add = (id, group, name, raw, body, search = '') => {
@@ -49,6 +56,63 @@ export default function initialize() {
             const searchable = refs => refs.map(c.text).filter(Boolean).join(' ');
             const label = ref => c.h(c.name(ref));
             const byOrder = ([a], [b]) => a.localeCompare(b, 'en', { numeric: true });
+            const timeText = id => {
+                const { open, close } = cnRange(T.TimeRangeTable, id);
+                if (id && !open && !close) c.issue('missing-reference', 'TimeRangeTable', id);
+                return open || close ? formatCnRange(open, close) : '';
+            };
+            const modes = { blackjack: 'blackjack', landlord: 'doudizhu', doudizhu: 'doudizhu' };
+            const events = new Map();
+            const eventFor = id => {
+                if (!events.has(id)) events.set(id, { stages: new Map(), popups: [] });
+                return events.get(id);
+            };
+            for (const timeId of Object.keys(T.TimeRangeTable)) {
+                const stage = /^time_(activity_cardgame_.+?)_stage_(.+)$/.exec(timeId);
+                if (stage) eventFor(stage[1]).stages.set(timeId, stage[2]);
+            }
+            for (const popup of Object.values(T.ActivityPushPopupTable)) {
+                if (popup.activityId?.startsWith('activity_cardgame_')) eventFor(popup.activityId).popups.push(popup);
+            }
+            for (const [id, activity] of Object.entries(T.ActivityTable)) {
+                if (id.startsWith('activity_cardgame_')) eventFor(id).activity = activity;
+            }
+            const modePeriods = new Map();
+            const schedules = [];
+            for (const [id, event] of events) {
+                const stages = T.ActivityConditionalMultiStageTable[id]?.stageList || {};
+                for (const stage of Object.values(stages)) {
+                    if (stage.timeId && !event.stages.has(stage.timeId)) event.stages.set(stage.timeId, '');
+                }
+                const popup = event.popups.find(row => row.previewCountdownTimeId);
+                const totalId = event.activity?.timeId || popup?.previewCountdownTimeId;
+                const name = c.text(event.activity?.name) || c.text(popup?.title) || tr('availability');
+                const rows = [];
+                if (totalId) rows.push([c.h(tr('eventTime')), c.h(timeText(totalId) || c.t('unavailable'))]);
+                const byStart = (a, b) => (cnTimestamp(cnRange(T.TimeRangeTable, a).open) || 0) - (cnTimestamp(cnRange(T.TimeRangeTable, b).open) || 0);
+                for (const [timeId, type] of [...event.stages].sort(([a], [b]) => byStart(a, b))) {
+                    const mode = modes[type];
+                    const stage = Object.values(stages).find(row => row.timeId === timeId);
+                    const period = timeText(timeId);
+                    const name = mode ? tr(mode) : c.text(stage?.phaseName) || c.text(stage?.name);
+                    rows.push([c.h(name || tr('stage')), c.h(period || c.t('unavailable'))]);
+                    if (!mode) c.issue('unknown-stage', 'TimeRangeTable', timeId);
+                    if (mode && period) {
+                        if (!modePeriods.has(mode)) modePeriods.set(mode, []);
+                        modePeriods.get(mode).push(period);
+                    }
+                }
+                const popups = event.popups.filter(row => row.isEnable !== false && row.timeId)
+                    .sort((a, b) => byStart(a.timeId, b.timeId));
+                const notices = popups.map(row => [
+                    c.h(tr('notice.' + row.style, {}, tr('notice.other'))), c.h(timeText(row.timeId) || c.t('unavailable'))
+                ]);
+                const body = grid(['stage', 'period'], rows) + (notices.length ? c.section(tr('notices'), grid(['stage', 'period'], notices)) : '');
+                schedules.push({ name: name.replace(/<[^>]+>/g, ''), body, open: cnTimestamp(cnRange(T.TimeRangeTable, totalId).open) });
+            }
+            schedules.sort((a, b) => (b.open || 0) - (a.open || 0));
+            if (schedules.length) add('schedule', 'shared', tr('availability'), schedules.map(row => row.name),
+                schedules.map(row => c.section(row.name, row.body, true)).join(''), schedules.map(row => row.name).join(' '));
             const guideTexts = Object.entries(T.TextTable).filter(([key]) => key.startsWith('guide_text_')).sort(byOrder);
             for (const [id, guide] of Object.entries(T.GameplayGuideTable).sort(byOrder)) {
                 if (!id.startsWith('cardgame-')) continue;
@@ -63,7 +127,9 @@ export default function initialize() {
                         ? lines.map(([, ref]) => `<p>${c.rich(ref)}</p>`).join('') : c.state(c.t('unavailable')), index === 0);
                 });
                 const group = ['blackjack', 'doudizhu'].includes(mode) ? mode : 'shared';
-                add('guide:' + id, group, tr('guide') + ' · ' + tr(group), guide, sections.join(''), search);
+                const dates = modePeriods.get(group) || [];
+                const periodInfo = dates.length ? c.section(tr('availability'), dates.map(date => c.h(date)).join('<br>'), true) : '';
+                add('guide:' + id, group, tr('guide') + ' · ' + tr(group), guide, periodInfo + sections.join(''), search);
             }
 
             const rounds = T.CardGameBlackjackRoundSettleTable;
@@ -121,10 +187,10 @@ export default function initialize() {
                 if (!row) c.issue('missing-reference', 'AchievementTable', id);
                 const descriptions = Object.values(row?.levelInfos || {}).map(level => level.completeDesc);
                 achievementText.push(row?.name, ...descriptions);
-                return [label(row?.name), descriptions.map(c.rich).join('<br>')];
+                return [label(row?.name), descriptions.map(c.rich).join('<br>'), c.h(timeText(row?.displayTimeId) || '—')];
             });
             add('room', 'multiplayer', tr('room'), { room, center: T.MultiplayerGameCenterTable },
-                grid(['achievement', 'requirement'], achievements) + c.section(tr('sessionDuration'), c.number(room.ps5JoinSessionValidDuration), true)
+                grid(['achievement', 'requirement', 'displayPeriod'], achievements) + c.section(tr('sessionDuration'), c.number(room.ps5JoinSessionValidDuration), true)
                 + c.section(tr('center'), grid(['name', 'description'], Object.entries(T.MultiplayerGameCenterTable).map(([id, row]) => {
                     if (!c.text(row.name) && !c.text(row.desc)) c.issue('unknown-center-entry', 'MultiplayerGameCenterTable', id);
                     return [label(row.name), c.rich(row.desc) || '—'];

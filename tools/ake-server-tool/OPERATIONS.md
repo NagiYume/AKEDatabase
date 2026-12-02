@@ -8,9 +8,9 @@
 - TableCfg 输出虽然使用 JSON 格式，但不涉及游戏 Json 区块或 `public/Json`。
 - 默认每次检查完成后等待 5 秒；登录后可设置 1–86400 秒的整数间隔。失败时退避到最多 300 秒，成功后恢复所设置的间隔。
 - 自动监听只轮询官方版本，不再每五分钟重复核验 TableCfg。已完成且 SDK 未变化的版本复用持久完成记录；启动或恢复监听时仅核对远端版本清单，不重新解析、扫描或核验表文件。新版本、未完成任务或 SDK 变化仍执行完整校验；显式 validate/once 命令保留主动核验能力。
-- 自动写入仅限 `akedatabase/public/<game>/<hotfix>/TableCfg/**` 及根 `manifest.json` 的版本记录、latest、updatedAt。其他根字段，包括 sharedRevision，原样保留。
+- 自动写入限于 `akedatabase/public/<game>/<hotfix>/TableCfg/**`、根 `asset-sync-index.json` 的 `tableCfgData.versions` 与索引修订，以及根 `manifest.json` 的版本记录、latest、updatedAt。TableCfg 文件上传并核验后，先提交逐表索引，再提交版本清单。根清单的 sharedRevision 和共享索引的其他数据集原样保留。
 - 现存文件不同则拒绝覆盖。缺失文件使用 `If-None-Match: *` 上传；清单使用 ETag / `If-Match` 条件提交，防止丢失并发修改。历史版本已有清单记录时不抢占 latest。
-- 不删除 R2 对象，不调用图片、Json、Map 或 asset-sync-index 发布接口。
+- 图片、Json 和 Map 的对象及索引由各自发布流程管理。TableCfg 服务没有远端删除流程。
 - 当前官方版本发生变化时，在写入/提交前重新核对；变化则停止旧清单提交并进入下一轮。任务中途崩溃可以复用下载文件、校验过的解析产物和远端已上传文件。
 - 所有表逐个验证 JSON。关键表为 ItemTable、CharacterTable、EnemyTable；不是表文件收录白名单。不会把 724 当作固定总数。
 
@@ -39,10 +39,11 @@ python -m ake_server serve --config /etc/ake-tablecfg/config.json
 - `probe-r2`：先要求有 validate 报告；读取真实 TableCfg 对象并比对 SHA-256；上传最多 8 MiB 分片后中止，不调用 CompleteMultipartUpload、不提交对象、不更新 manifest。持久化分片 ID 供异常清理。
 - `once`：执行一轮；仅配置开启 `upload_enabled` 时允许发布。
 - `serve`：启动监听和 HTTPS 状态服务。
+- `index-tablecfg`：按根清单列举已发布的 TableCfg 目录，生成逐表索引计划及 SHA-256。使用 `--apply-index-plan <SHA256>` 在上传已启用时提交该计划。此命令只写共享索引，单段 ETag 直接用作 MD5，多段对象按实际内容计算 MD5。
 
 所有命令使用同一工作目录排他锁。手工验证前停止本服务，完成后恢复；不要同时运行两个实例。不要停止同机 nginx 或 gi-literal-upload。Windows TableCfg 自动发布应在交接后保持关闭；服务器 CAS 不能让不使用条件写入的旧客户端自动获得并发保护。
 
-每次解析成功先写 `jobs/<identity>/plan.json`，包含版本、SDK 摘要、目标桶/前缀和逐文件摘要，删除列表为空。正式上传前写 pending。清单回读成功后更新 completed，并清除 pending。状态损坏报错，不默认为完成。最多保留配置数量的普通旧任务（至少两份）；带 pending 的旧任务不自动清理，磁盘不足时拒绝新下载。
+每次解析成功先写 `jobs/<identity>/plan.json`，包含版本、SDK 摘要、目标桶/前缀和逐文件摘要，删除列表为空。正式上传前写 pending。共享索引和版本清单均核验后更新 completed，并清除 pending。状态损坏报错，不默认为完成。最多保留配置数量的普通旧任务（至少两份）；带 pending 的旧任务不自动清理，磁盘不足时拒绝新下载。
 
 ## systemd
 

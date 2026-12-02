@@ -1,3 +1,22 @@
+export function safeSegmentPath(value) {
+    const parts = String(value ?? '').replace(/\\/g, '/').split('/');
+    if (!parts.length || parts.some(part => !part || part === '.' || part === '..' || /[\r\n]/.test(part))) {
+        throw new Error(`资产索引路径无效：${value}`);
+    }
+    return parts;
+}
+
+// File groups can appear in datasets or alongside other index metadata.
+export function* assetFileGroups(section) {
+    if (!section || typeof section !== 'object') return;
+    const isGroup = Object.hasOwn(section, 'root') && Object.hasOwn(section, 'files');
+    if (isGroup) yield section;
+    for (const [key, child] of Object.entries(section)) {
+        if (isGroup && key === 'files') continue;
+        if (child && typeof child === 'object') yield* assetFileGroups(child);
+    }
+}
+
 export default function initialize() {
     if (window.akeAssetIndex) return;
 
@@ -11,37 +30,25 @@ export default function initialize() {
         return url.href.replace(/\/+$/, '');
     }
 
-    function safeSegmentPath(value) {
-        const parts = String(value || '').replace(/\\/g, '/').split('/');
-        if (!parts.length || parts.some(part => !part || part === '.' || part === '..' || /[\r\n]/.test(part))) {
-            throw new Error(`资产索引路径无效：${value}`);
-        }
-        return parts;
-    }
-
     function validateIndex(index) {
         if (!index || index.schemaVersion !== 2 || !String(index.revision || '') || !index.datasets || typeof index.datasets !== 'object') {
             throw new Error('远端资产索引格式无效');
         }
-        for (const [kind, dataset] of Object.entries(index.datasets)) {
-            if (!['images', 'json'].includes(kind) || !dataset || typeof dataset.files !== 'object') throw new Error(`资产索引数据集无效：${kind}`);
-            for (const [path, record] of Object.entries(dataset.files)) {
-                safeSegmentPath(path);
-                if (!record || !Number.isInteger(record.size) || record.size < 0 || !/^[0-9a-f]{32}$/.test(String(record.md5 || ''))) throw new Error(`资产索引记录无效：${path}`);
+        for (const [name, group] of Object.entries(index.datasets)) {
+            if (!group || typeof group !== 'object' || !Object.hasOwn(group, 'root') || !Object.hasOwn(group, 'files')) {
+                throw new Error(`资产索引数据集无效：${name}`);
             }
         }
-        if (index.ccData !== undefined) {
-            const ccData = index.ccData;
-            if (!ccData || ccData.root !== 'public' || !ccData.files || typeof ccData.files !== 'object' || Array.isArray(ccData.files)) {
-                throw new Error('合约数值索引无效');
+        for (const group of assetFileGroups(index)) {
+            if (typeof group.root !== 'string' || !group.files || typeof group.files !== 'object' || Array.isArray(group.files)) {
+                throw new Error('资产索引文件组格式无效');
             }
-            for (const [path, record] of Object.entries(ccData.files)) {
-                const parts = safeSegmentPath(path);
-                if (parts.length !== 1 || !path.endsWith('.json') || !record ||
-                    !Number.isInteger(record.size) || record.size < 0 ||
-                    !/^[0-9a-f]{32}$/.test(String(record.md5 || '')) ||
-                    !/^[^@\s]+@[^@\s]+$/.test(String(record.version || ''))) {
-                    throw new Error(`合约数值索引记录无效：${path}`);
+            if (group.root) safeSegmentPath(group.root);
+            for (const [relative, record] of Object.entries(group.files)) {
+                safeSegmentPath(relative);
+                if (!Number.isInteger(record?.size) || record.size < 0 || !/^[0-9a-f]{32}$/.test(record.md5 || '') ||
+                    (record.version !== undefined && !/^[^@\s]+@[^@\s]+$/.test(record.version))) {
+                    throw new Error(`资产索引记录无效：${group.root}/${relative}`);
                 }
             }
         }

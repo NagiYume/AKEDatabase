@@ -8,6 +8,7 @@ import re
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 import boto3
@@ -61,6 +62,89 @@ class Storage:
             raise ValueError("Invalid remote manifest")
         return data, response["ETag"]
 
+    def asset_index(self):
+        response = self.client.get_object(Bucket=self.bucket, Key="asset-sync-index.json")
+        with response["Body"] as body:
+            data = json.load(body)
+        if (not isinstance(data, dict) or data.get("schemaVersion") != 2
+                or not data.get("revision") or not isinstance(data.get("datasets"), dict)):
+            raise ValueError("Invalid remote asset index")
+        if "tableCfgData" in data and (not isinstance(data["tableCfgData"], dict)
+                or not isinstance(data["tableCfgData"].get("versions"), dict)):
+            raise ValueError("Invalid TableCfg asset index")
+        return data, response["ETag"]
+
+    @staticmethod
+    def table_record(plan):
+        version = plan["version"]
+        return {"root": plan["prefix"].rstrip("/"), "files": {
+            item["name"]: {"size": item["size"], "md5": item["md5"], "version": version}
+            for item in sorted(plan["files"], key=lambda item: item["name"])
+        }}
+
+    def commit_table_index(self, records, token, manifest_etag=None):
+        for _ in range(4):
+            token.raise_if_cancelled()
+            index, etag = self.asset_index()
+            versions = index.setdefault("tableCfgData", {"versions": {}})["versions"]
+            changes = {version: record for version, record in records.items()
+                       if versions.get(version) != record}
+            if not changes:
+                return index["revision"]
+            versions.update(changes)
+            index["revision"] = index["updatedAt"] = datetime.now(timezone.utc).isoformat()
+            if manifest_etag and self.manifest()[1] != manifest_etag:
+                raise ValueError("Manifest changed during TableCfg indexing")
+            token.raise_if_cancelled()
+            try:
+                self.client.put_object(
+                    Bucket=self.bucket, Key="asset-sync-index.json",
+                    Body=json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode(),
+                    ContentType="application/json", CacheControl="no-cache, max-age=0", IfMatch=etag)
+            except ClientError as exc:
+                if exc.response["ResponseMetadata"]["HTTPStatusCode"] in (409, 412):
+                    continue
+                raise
+            verified, _ = self.asset_index()
+            actual = verified.get("tableCfgData", {}).get("versions", {})
+            if any(actual.get(version) != record for version, record in records.items()):
+                raise ValueError("TableCfg asset index readback failed")
+            return verified["revision"]
+        raise ValueError("Asset index changed repeatedly; publication deferred")
+
+    def published_table_records(self, manifest, token):
+        records = {}
+        for version in manifest["versions"]:
+            token.raise_if_cancelled()
+            version_id = version["id"]
+            root = version["tableCfgPath"]
+            if (not re.fullmatch(r"\d+\.\d+\.\d+@[A-Za-z0-9][A-Za-z0-9._-]*", version_id)
+                    or version_id in records or root != f"public/{version_id.replace('@', '/')}/TableCfg"):
+                raise ValueError(f"Invalid TableCfg manifest entry: {version_id}")
+            prefix = root + "/"
+            files = []
+            for name, item in self.objects(prefix).items():
+                token.raise_if_cancelled()
+                if not name.endswith(".json"):
+                    continue
+                if not self.is_table_path(name):
+                    raise ValueError(f"Unsafe published TableCfg path: {name}")
+                md5 = item["ETag"].strip('"')
+                if not re.fullmatch(r"[0-9a-f]{32}", md5):
+                    response = self.client.get_object(Bucket=self.bucket, Key=prefix + name,
+                                                      IfMatch=item["ETag"])
+                    checksum = hashlib.md5()
+                    with response["Body"] as body:
+                        for chunk in iter(lambda: body.read(1024 * 1024), b""):
+                            token.raise_if_cancelled()
+                            checksum.update(chunk)
+                    md5 = checksum.hexdigest()
+                files.append({"name": name, "size": item["Size"], "md5": md5})
+            if not files:
+                raise ValueError(f"No published TableCfg files: {version_id}")
+            records[version_id] = self.table_record({"version": version_id, "prefix": prefix, "files": files})
+        return records
+
     def objects(self, prefix):
         self.check_prefix(prefix)
         output = {}
@@ -75,12 +159,16 @@ class Storage:
         if not re.fullmatch(r"public/\d+\.\d+\.\d+/[0-9A-Za-z._-]+/TableCfg/", prefix):
             raise ValueError("Write outside TableCfg scope refused")
 
+    @staticmethod
+    def is_table_path(name):
+        relative = PurePosixPath(name)
+        return (not relative.is_absolute() and ".." not in relative.parts and "\\" not in name
+                and relative.as_posix() == name and relative.suffix == ".json")
+
     def compare(self, plan):
         for item in plan["files"]:
             name = item["name"]
-            relative = PurePosixPath(name)
-            if (relative.is_absolute() or ".." in relative.parts or "\\" in name
-                    or relative.as_posix() != name or relative.suffix != ".json"):
+            if not self.is_table_path(name):
                 raise ValueError("Unsafe TableCfg object path")
         objects = self.objects(plan["prefix"])
         expected = {item["name"]: item for item in plan["files"]}
@@ -198,6 +286,8 @@ class Storage:
 
     def commit(self, plan, token, replay=False):
         self.emit("commit", "正在提交版本清单 / Committing version manifest")
+        index_record = {plan["version"]: self.table_record(plan)}
+        index_committed = False
         # Compare-and-swap protects sharedRevision and concurrent manifest writers.
         for _ in range(4):
             token.raise_if_cancelled()
@@ -206,10 +296,13 @@ class Storage:
             if existing:
                 if existing.get("tableCfgPath") != plan["prefix"].rstrip("/"):
                     raise ValueError("Manifest path conflict")
-                if not replay:
-                    return previous  # Preserve the actual latest for historical versions.
             if replay and (not existing or previous.get("latest") != plan["version"]):
                 raise ValueError("Replay requires the existing latest version")
+            if not index_committed:
+                self.commit_table_index(index_record, token, manifest_etag=etag)
+                index_committed = True
+            if existing and not replay:
+                return previous  # Preserve the actual latest for historical versions.
             updated = copy.deepcopy(previous)
             game, hotfix = plan["version"].split("@", 1)
             record = {**(existing or {}), "id": plan["version"], "gameVersion": game,

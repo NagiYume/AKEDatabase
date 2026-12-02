@@ -1,12 +1,27 @@
 # Special announcement
 
-AKEData 1.4.0 is here! The new Vue 3 site is faster and easier to use.
+AKEData 1.4.2 shows game schedules in China server time (UTC+8). Open Arsenal Exchange in the shop to see the weekly and daily rotations. Open Despot Weaponized in Umbral Monument to see when each half unlocks and when the limited-time rewards end.
 
 Visit the previous version at [v1d3.akedata.wiki](https://v1d3.akedata.wiki/)
 
 Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.aspx#).
 
 # AKEData Version Changelog
+
+### v1.4.2
+
+- The full Arsenal Exchange calendar is back in its 12-column layout. Weeks run Thursday to Wednesday, starting January 22, 2026. Each row shows the six-star and five-star weekly weapons alongside seven days of the repeating 21-day rotation. Hover over a weapon icon to see its name and exact sale period.
+- Limited-time packs such as the Echoes of Protocol Collection Pack now show their purchase periods. The shop, recommendations, and site search hide a pack at the closing time in its own China server schedule, when one is available. Enable **Show hidden modules** in Global Settings to look up expired packs.
+- Despot Weaponized in Umbral Monument groups stages and tasks by half. Triaggelos unlocks on December 2 at 12:00, and Nefarith unlocks on December 9 at 04:00. The limited-time rewards for Monumental Revelation: Tyranny end on December 23 at 04:00.
+- Event details now show stage unlocks, milestones, calendar listings, and featured periods. Contingency Contract lists the challenge deadline and event end separately, and Echoes of War shows the weekly rotations. Dungeons, regions, missions, card games, and the inn also show their availability.
+- Operator, weapon, equipment, item, medal, and business card pages now show the relevant trial, exchange, or display periods. Site search links stage names, tasks, and event notices to their pages.
+- Developers can look up the TableCfg file list, file sizes, and MD5 checksums for each published game data version in the asset index. The site's crawler instructions link to the data guide, and the About page has an updated sponsor list. [Data access guide](https://github.com/NagiYume/AKEDatabase/blob/main/DATA_API.md)
+
+### v1.4.1
+
+- Model Preview is now the first entry in Misc, followed by Business Card Preview. Select **View Preview** at the bottom of a business card theme's item page to open that theme.
+- Business card previews use the game's Prefab data and support expanded, compact, side-by-side, and enlarged views. Avatars, frames, operators, medals, and text are editable, and drafts are saved in your browser. This update fixes the decorative line in compact view and background placement for themes with a banded layout.
+- The asset browser builds its directory tree and search results from the index and displays file versions. AKE Data Tool can extract Prefabs using editable container patterns, publish them to the local public directory, and sync the files and their index through Asset Upload.
 
 ### v1.4.0
 

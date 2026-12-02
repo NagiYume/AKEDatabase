@@ -1,3 +1,5 @@
+import { cnTimestamp, formatCnRange, formatCnTime } from './game-time.js'
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.dungeon');
         const ccT = window.akeI18n.scope('modules.cc');
@@ -341,30 +343,32 @@ export default function initialize() {
             );
         }
 
-        function parsePeriodDate(value) {
-            const match = String(value || '').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})$/);
-            if (!match) return null;
-            const date = new Date(`${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}T${match[4].padStart(2, '0')}:${match[5]}:${match[6]}+08:00`);
-            return Number.isNaN(date.getTime()) ? null : date;
-        }
-
         function getMonumentStatus(series) {
-            const open = parsePeriodDate(series.openTime)?.getTime();
-            const close = parsePeriodDate(series.closeTime)?.getTime();
+            const open = cnTimestamp(series.openTime);
+            const close = cnTimestamp(series.closeTime);
             if (!Number.isFinite(open) || !Number.isFinite(close)) return { key: 'unknown', label: monumentT('status.unknown') };
             if (Date.now() < open) return { key: 'upcoming', label: monumentT('status.upcoming') };
             if (Date.now() >= close) return { key: 'closed', label: monumentT('status.closed') };
             return { key: 'active', label: monumentT('status.active') };
         }
 
-        function formatMonumentDate(value, dateOnly = false) {
-            const date = parsePeriodDate(value);
-            if (!date) return monumentT('status.unknown');
-            const info = window.akeI18n?.getLanguageInfo?.();
-            return new Intl.DateTimeFormat(info?.htmlLang || 'zh-CN', {
-                year: 'numeric', month: '2-digit', day: '2-digit',
-                ...(dateOnly ? {} : { hour: '2-digit', minute: '2-digit', hour12: false })
-            }).format(date);
+        function monumentBosses(series) {
+            const bosses = series.bossGroups || [];
+            const starts = [...new Set(bosses.map(boss => cnTimestamp(boss.openTime)).filter(Number.isFinite))].sort((a, b) => a - b);
+            return bosses.map(boss => {
+                const start = cnTimestamp(boss.openTime);
+                const index = starts.indexOf(start);
+                let phase = '';
+                if (starts.length > 1 && index >= 0) {
+                    phase = starts.length === 2 ? monumentT(index === 0 ? 'firstHalf' : 'secondHalf')
+                        : monumentT('phase', { number: index + 1 });
+                }
+                const range = formatCnRange(boss.openTime, boss.closeTime);
+                const end = cnTimestamp(boss.closeTime);
+                const state = Number.isFinite(end) && Date.now() >= end ? monumentT('ended')
+                    : Number.isFinite(start) ? monumentT(Date.now() < start ? 'locked' : 'unlocked') : '';
+                return { ...boss, label: [phase, boss.name].filter(Boolean).join(' · '), range, state };
+            });
         }
 
         const mobileBtn = document.getElementById('v2dungeonMobileListBtn');
@@ -375,9 +379,7 @@ export default function initialize() {
             const isMonument = moduleId === 'monument';
             const status = isMonument ? getMonumentStatus(series) : null;
             const subtitle = isMonument
-                ? (series.openTime || series.closeTime
-                    ? `${formatMonumentDate(series.openTime, true)} - ${formatMonumentDate(series.closeTime, true)}`
-                    : monumentT('status.unknown'))
+                ? (formatCnRange(series.openTime, series.closeTime) || monumentT('status.unknown'))
                 : undefined;
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
@@ -385,7 +387,9 @@ export default function initialize() {
                 subtitle,
                 id: getCurrentShowHidden() ? series.templateId : '',
                 icon: { src: series.image || '', alt: '' },
-                meta: isMonument ? [{ label: status.label, kind: `status-${status.key}` }]
+                meta: isMonument ? [{ label: status.label, kind: `status-${status.key}` },
+                    ...monumentBosses(series).map(boss => ({ label: [boss.label, formatCnTime(boss.openTime)].filter(Boolean).join(' · ') })),
+                    ...(series.rewardPhases || []).map(batch => ({ label: monumentT('tasks', { count: batch.taskCount }) + ' · ' + formatCnTime(batch.open) }))]
                     : [{ label: displaySeriesCategory(series), kind: 'dungeon-category' }],
                 accent: isMonument ? { type: 'status', value: status.key } : null,
                 active: options.active,
@@ -470,7 +474,9 @@ export default function initialize() {
                 },
                 items: items.map(item => ({ ...item, name: displaySeriesName(item), id: item.templateId, image: item.image, fallback: t('overview.fallback'),
                     rarity: 0,
-                    tags: [t('overview.stageCount', { count: item.dungeonCount || 0 })] }))
+                    tags: [t('overview.stageCount', { count: item.dungeonCount || 0 }),
+                        ...monumentBosses(item).map(boss => [boss.label, formatCnTime(boss.openTime)].filter(Boolean).join(' · ')),
+                        ...(item.rewardPhases || []).map(batch => [monumentT('tasks', { count: batch.taskCount }), formatCnTime(batch.open)].join(' · '))] }))
             });
         }
 
@@ -735,7 +741,7 @@ export default function initialize() {
             });
         }
 
-        function renderDungeonCard(dungeonId, dungeon) {
+        function renderDungeonCard(dungeonId, dungeon, schedules = []) {
             const name = dungeon.dungeonName?.text || (getCurrentShowHidden() ? dungeonId : commonT('unknown'));
             const level = dungeon.dungeonLevelDesc?.text || '';
             const desc = dungeon.dungeonDesc?.text ? parseText(dungeon.dungeonDesc.text) : '';
@@ -890,7 +896,12 @@ export default function initialize() {
 
             const meta = window.AKEUI.metaGrid([
                 { label: t('meta.recommendedLevel'), value: String(recommendLv) },
-                ...(costStamina > 0 ? [{ label: t('meta.staminaCost'), value: String(costStamina) }] : [])
+                ...(costStamina > 0 ? [{ label: t('meta.staminaCost'), value: String(costStamina) }] : []),
+                ...schedules.map(schedule => ({
+                    label: schedule.name || t('unlockSchedule'),
+                    value: schedule.hours === undefined ? formatCnRange(schedule.open, schedule.close)
+                        : schedule.hours === 0 ? t('seriesStart') : t('seriesOffset', { hours: schedule.hours })
+                }))
             ], { layout: 'auto' });
             const stageArt = cardBgSrc ? `<img class="v2d-stage-art" src="${cardBgSrc}" alt="">` : '';
             return `<section class="ake-ui-section v2d-stage" data-card-kind="dungeon">
@@ -935,23 +946,27 @@ export default function initialize() {
 
             let dungeonsHtml = '';
             const remaining = new Set(orderedIds);
-            for (const boss of seriesItem.bossGroups || []) {
+            const bosses = monumentBosses(seriesItem);
+            for (const boss of bosses) {
                 const ids = boss.dungeonIds.filter(id => remaining.has(id));
                 if (!ids.length) continue;
-                const dates = [boss.openTime, boss.closeTime].filter(Boolean).map(value => formatMonumentDate(value)).join(' – ');
-                dungeonsHtml += `<div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escH(boss.name)}</h3><span class="ake-ui-section__meta">${escH(dates)}</span></div>`;
+                dungeonsHtml += `<div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escH(boss.label)}</h3><span class="ake-ui-section__meta">${escH(boss.range)}</span></div>`;
                 for (const id of ids) {
                     remaining.delete(id);
                     dungeonsHtml += renderDungeonCard(id, dungeons[id]);
                 }
             }
-            for (const id of remaining) dungeonsHtml += renderDungeonCard(id, dungeons[id]);
+            for (const id of remaining) dungeonsHtml += renderDungeonCard(id, dungeons[id], data.schedules?.[id]);
 
             if (moduleId === 'monument') {
                 const status = getMonumentStatus(seriesItem);
-                const availability = seriesItem.openTime || seriesItem.closeTime
-                    ? `${formatMonumentDate(seriesItem.openTime)} - ${formatMonumentDate(seriesItem.closeTime)}`
-                    : '';
+                const activityRange = formatCnRange(seriesItem.openTime, seriesItem.closeTime);
+                const availability = activityRange ? `${monumentT('rewardPeriod', { time: activityRange })} · ${window.akeI18n.t('gameTime.zone')}` : '';
+                const phaseSummary = bosses.length ? window.AKEUI.metaGrid(bosses.map(boss => ({
+                    label: boss.label,
+                    value: [boss.range, boss.state, t('overview.stageCount', { count: boss.dungeonIds.length }),
+                        boss.taskCount && monumentT('tasks', { count: boss.taskCount })].filter(Boolean).join(' · ')
+                })), { layout: 'auto' }) : null;
                 const header = window.AKEUI.detailHeader({
                     title: seriesName,
                     id: getCurrentShowHidden() ? (data.dungeonSeriesId || seriesItem.templateId) : '',
@@ -965,6 +980,11 @@ export default function initialize() {
                 });
                 return `<article class="ake-ui-detail" data-detail-kind="monument">
                     ${header?.outerHTML || ''}
+                    ${phaseSummary?.outerHTML || ''}
+                    ${seriesItem.rewardPhases?.length ? window.AKEUI.metaGrid(seriesItem.rewardPhases.map((batch, i) => ({
+                        label: monumentT('phase', { number: i + 1 }) + ' · ' + monumentT('tasks', { count: batch.taskCount }),
+                        value: formatCnTime(batch.open)
+                    })), { layout: 'auto' }).outerHTML : ''}
                     ${seriesDesc ? `<div class="ake-ui-section__body v2d-monument-intro">${parseText(seriesDesc)}</div>` : ''}
                     <div class="v2d-dungeons">${dungeonsHtml}</div>
                 </article>`;
@@ -972,8 +992,10 @@ export default function initialize() {
 
             const gameCategory = data.dungeonseriestable?.gameCategory || '';
             const categoryLabel = getCategoryLabel(gameCategory);
+            const rewardPeriod = formatCnRange(seriesItem.rewardPeriod?.openTime, seriesItem.rewardPeriod?.closeTime);
             const header = window.AKEUI.detailHeader({
                 title: seriesName,
+                subtitle: rewardPeriod ? monumentT('rewardPeriod', { time: rewardPeriod }) : '',
                 id: getCurrentShowHidden() ? (data.dungeonSeriesId || seriesItem.templateId) : '',
                 icon: roleSrc ? { src: roleSrc, alt: '' } : null,
                 badges: [

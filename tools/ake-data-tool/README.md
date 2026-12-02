@@ -6,6 +6,7 @@ Windows 桌面数据工具用于准备《终末地》Hotfix 资源、解析并�
 | --- | --- | --- |
 | TableCfg | Python 解包器从 main、initial 索引准备 TableCfg 区块，解析 Spark 表并校验 JSON 输出 | `public/TableCfg` |
 | 图片 | Python 工作进程使用仓库中的 UnityPy 子模块解析 Bundle。标准、完整两种 profile 分别维护规则与 Map | 本次授权导出的路径增量写入 `public/images` |
+| Prefab | 按可编辑的容器正则从游戏 Bundle 解析，默认匹配名片组件与主题面板 | 按游戏原目录发布未压缩的 JSON 到 `public/Prefab` |
 | Json | Windows x64 的隔离 Python 宿主使用匹配 Seed 的本地 IL2CPP 运行时导出；按报告核对结果 | `public/Json` 下保留导出的目录和根文件相对路径 |
 | GlobalBuff | 从已准备的 Bundle 与匹配运行时单独提取，保留文件级摘要和解析报告 | `public/Dump/GlobalBuffData` |
 
@@ -40,7 +41,7 @@ TableCfg 使用随工具提供的 Python 解析器。Json、GlobalBuff 与图片
 
 - TableCfg 上传到 R2
 - 自动监听后上传到 R2
-- 图片或 Json 资产差异比较及同步
+- 图片、Prefab 或 Json 资产差异比较及同步
 - 读取或删除 R2 TableCfg 版本
 
 只发布到本地 `public` 时可以不安装 rclone，并保持“上传到 R2”未勾选。工具不随源码
@@ -219,7 +220,7 @@ TableCfg 使用 TableCfg 区块；Json 准备 TableCfg、Json、InitialExtendDat
 
 ### 资产差异与容量
 
-“资产上传”按所选图片、Json 或 GlobalBuff 类型生成计划。核对新增、覆盖、删除和仅更新索引元数据的范围，再执行对应计划。图片计划保留远端既有图片；“根据差分 Map 结果上传”只比较本次实际导出的图片，Json 仍按其完整数据范围比对。GlobalBuff 会校验同版本本地发布记录和远端 Dump 文件清单。
+“资产上传”按所选图片、Prefab、Json 或 GlobalBuff 类型生成计划。Prefab 使用本地发布记录，索引逐文件记录游戏版本。核对新增、覆盖、删除和仅更新索引元数据的范围，再执行对应计划。图片计划保留远端既有图片；“根据差分 Map 结果上传”只比较本次实际导出的图片，Json 仍按其完整数据范围比对。GlobalBuff 会校验同版本本地发布记录和远端 Dump 文件清单。
 
 计划使用远端统一资产索引的 revision 与摘要作为基线。容量显示根据索引所记录的资产估算，超过 10 GB 时提示；该提醒不阻止上传，也不代表已枚举整个 Bucket。
 
@@ -231,7 +232,7 @@ TableCfg 使用 TableCfg 区块；Json 准备 TableCfg、Json、InitialExtendDat
 
 1. 在“工具配置”设置 public、独立工作目录以及需要使用的游戏资源路径。按需配置 R2；本地解析和发布可单独进行。
 2. TableCfg 在“手动更新”依次检查版本、准备 VFS、解包、校验、发布本地。需要监听时在“自动监听”单独配置间隔和是否上传。
-3. 对图片、Json 或 GlobalBuff，选择其独立分页，核对同一版本的输入与输出报告，再发布到对应 public 目录。Json 包含导出根文件及非空子目录；图片只合并本次导出范围。
+3. 对图片、Prefab、Json 或 GlobalBuff，选择其独立分页，核对同一版本的输入与输出报告，再发布到对应 public 目录。Json 包含导出根文件及非空子目录；图片只合并本次导出范围。
 4. 若需要上传，核对 TableCfg 的游戏版本与 Hotfix，或共享资产的 profile、Map、目标数据集与差异计划。中断后先查 pending 和回读状态，再决定续传哪一步。
 
 ## 六、命令行用法
@@ -245,6 +246,7 @@ python -m ake_tool.cli run --steps download,unpack,validate
 python -m ake_tool.cli stage publish
 python -m ake_tool.cli stage upload
 python -m ake_tool.cli config
+python -m ake_tool.cli prefabs
 ```
 
 完整 run 在启用 R2 时会包含 upload。仅处理指定阶段可用 --steps。CLI 另提供 narrative-index-plan / narrative-index-apply，前者将叙事索引元数据差异写入 --plan 指定的文件，后者执行该计划。

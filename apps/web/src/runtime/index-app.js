@@ -1256,6 +1256,8 @@ export default function initialize() {
     const MODULE_ROUTE_ALIASES = Object.freeze({
         farming: 'inn',
         gamble: 'misc',
+        'model-viewer': 'misc',
+        businesscard: 'misc',
         weapon: 'v3_weapon',
         v2_weapon: 'v3_weapon',
         character: 'v3_character',
@@ -1784,8 +1786,8 @@ export default function initialize() {
         const requestedPlugin = urlParams.get('plugin');
         const deepPlugin = normalizeModuleRouteId(requestedPlugin);
         let deepId = urlParams.get('id');
-        if (requestedPlugin === 'gamble') {
-            deepId = deepId ? `gamble/${encodeURIComponent(deepId)}` : 'gamble';
+        if (['gamble', 'model-viewer', 'businesscard'].includes(requestedPlugin)) {
+            deepId = deepId ? `${requestedPlugin}/${encodeURIComponent(deepId)}` : requestedPlugin;
             urlParams.set('id', deepId);
         }
         if (requestedPlugin && deepPlugin !== requestedPlugin) {

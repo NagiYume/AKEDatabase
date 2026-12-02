@@ -26,6 +26,8 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 若全目录为空先检查索引中的任务基础字段，再查单文件。调整叙事收录同时对照档案库和搜索，记录任务独有与共用的内容来源。
 
+推荐与重要度覆盖分别解析 MissionRuntimeAsset.recommendedCondition、importanceOverrideCondition。步骤目标从 objectiveList[].condition 下递归读取 subConditions，动态绑定的 _timeId 不使用常量猜测。ActivityTable 的引导和结束任务引用的是 questDic 的 Quest ID，条件阶段与摄影挑战则按 missionId 反查。活动和阶段的时间保留在关联活动区块中，单独标明关系。
+
 专项依据见[叙事收录与差分](../../tablecfg-analysis/references/narrative-analysis.md)。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -1,3 +1,5 @@
+import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+
 export default function createController(context) {
     'use strict';
 
@@ -41,39 +43,32 @@ export default function createController(context) {
             return window.akeData?.getConfig?.().showHidden === true;
         }
 
-        function parseGameTime(value) {
-            const match = String(value || '').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})$/);
-            if (!match) return null;
-            const [, year, month, day, hour, minute, second] = match.map(Number);
-            return new Date(Date.UTC(year, month - 1, day, hour - 8, minute, second));
-        }
-
         function rangeFor(timeId) {
-            const row = tables.timeRanges?.[timeId]?.timeRangeList?.[0] || {};
-            return { open: parseGameTime(row.openTime), close: parseGameTime(row.closeTime) };
+            return cnRange(tables.timeRanges, timeId);
         }
 
         function labelTime(labelId, seasonRange) {
             const timeId = LABEL_TIME_IDS[labelId] || `time_${String(labelId).replace('_task_', '_')}`;
-            const range = rangeFor(timeId);
-            return { open: range.open || seasonRange.open, close: range.close || seasonRange.close };
-        }
-
-        function formatDate(date) {
-            if (!date) return t('unknownTime', null, '时间未知');
-            return new Intl.DateTimeFormat(window.akeI18n?.getLanguageInfo?.().htmlLang || 'zh-CN', {
-                timeZone: 'Asia/Shanghai', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-            }).format(date);
+            const label = rangeFor(timeId);
+            const starts = [label.open, seasonRange.open].map(cnTimestamp).filter(Number.isFinite);
+            const ends = [label.close, seasonRange.close].map(cnTimestamp).filter(Number.isFinite);
+            return {
+                open: starts.length ? Math.max(...starts) : null,
+                close: ends.length ? Math.min(...ends) : null,
+                hasLabelRange: Boolean(label.open || label.close)
+            };
         }
 
         function stateFor(range) {
             const now = Date.now();
-            if (range.open && now < range.open.getTime()) return 'upcoming';
-            if (range.close && now >= range.close.getTime()) return 'closed';
+            if (!range.open && !range.close) return 'unknown';
+            if (now < cnTimestamp(range.open)) return 'upcoming';
+            if (now >= cnTimestamp(range.close)) return 'closed';
             return 'active';
         }
 
         function stateLabel(state) {
+            if (state === 'unknown') return t('unknownTime', null, '时间未知');
             return state === 'upcoming' ? t('upcoming', null, '尚未开放') : state === 'closed' ? t('closed', null, '已结束') : t('active', null, '开放中');
         }
 
@@ -152,7 +147,7 @@ export default function createController(context) {
             const state = stateFor(range);
             statusRoot.innerHTML = `
                 <span class="misc-task-chip is-${state}">${escape(stateLabel(state))}</span>
-                <span class="misc-task-status__time">${escape(range.open && range.close ? t('dateRange', { open: formatDate(range.open), close: formatDate(range.close) }, `${formatDate(range.open)} - ${formatDate(range.close)}`) : t('unknownTime', null, '时间未知'))}</span>
+                <span class="misc-task-status__time">${escape(formatCnRange(range.open, range.close) || t('unknownTime', null, '时间未知'))} · ${escape(window.akeI18n.t('gameTime.zone'))}</span>
                 <span class="misc-task-chip">${escape(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`))}</span>`;
         }
 
@@ -177,16 +172,22 @@ export default function createController(context) {
                 .map(group => tables.labels?.[group.labelId] || { labelId: group.labelId, name: group.name })
                 .filter((label, index, rows) => rows.findIndex(other => other.labelId === label.labelId) === index)
                 .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
-            if (labels.length <= 1) {
+            if (!labels.length) {
                 selectedWeek = '';
                 timelineRoot.innerHTML = '';
                 return;
             }
             if (selectedWeek && !labels.some(label => label.labelId === selectedWeek)) selectedWeek = '';
-            timelineRoot.innerHTML = `<button type="button" class="misc-release-step ${selectedWeek ? '' : 'is-selected'}" data-week-index="-1"><span></span><b>${escape(t('allWeeks', null, '全部周次'))}</b><small>${escape(t('showAllWeeks', null, '显示全部'))}</small></button>` + labels.map((label, index) => {
+            const allWeeks = labels.length > 1 ? `<button type="button" class="misc-release-step ${selectedWeek ? '' : 'is-selected'}" data-week-index="-1"><span></span><b>${escape(t('allWeeks', null, '全部周次'))}</b><small>${escape(t('showAllWeeks', null, '显示全部'))}</small></button>` : '';
+            timelineRoot.innerHTML = allWeeks + labels.map((label, index) => {
                 const range = labelTime(label.labelId, seasonRange);
                 const state = stateFor(range);
-                return `<button type="button" class="misc-release-step is-${state} ${label.labelId === selectedWeek ? 'is-selected' : ''}" data-week-index="${index}"><span></span><b>${escape(text(label.name, t('week', { week: index + 1 }, `第 ${index + 1} 周`)))}</b><small>${escape(range.open ? formatDate(range.open) : t('seasonOpen', null, '赛季开放'))}</small></button>`;
+                const date = formatCnRange(range.open, range.close);
+                const period = range.hasLabelRange ? date : t('seasonPeriod', { time: date }, `赛季时段 ${date}`);
+                if (labels.length === 1) {
+                    return `<div class="misc-release-step is-${state}"><span></span><b>${escape(text(label.name, t('taskCategory', null, '任务类别')))}</b><small>${escape(date ? period : '')}</small></div>`;
+                }
+                return `<button type="button" class="misc-release-step is-${state} ${label.labelId === selectedWeek ? 'is-selected' : ''}" data-week-index="${index}"><span></span><b>${escape(text(label.name, t('week', { week: index + 1 }, `第 ${index + 1} 周`)))}</b><small>${escape(date ? period : '')}</small></button>`;
             }).join('');
             timelineRoot.querySelectorAll('button[data-week-index]').forEach(button => context.on(button, 'click', () => {
                 selectedWeek = labels[Number(button.dataset.weekIndex)]?.labelId || '';
@@ -288,11 +289,7 @@ export default function createController(context) {
             };
             const seasons = Object.values(tables.seasons).sort((a, b) => String(a.id).localeCompare(String(b.id)));
             if (!seasons.length) throw new Error(t('missingSeasonTable', null, '通行证赛季表为空'));
-            const now = Date.now();
-            const active = seasons.find(season => {
-                const range = rangeFor(`time_${season.id}`);
-                return (!range.open || now >= range.open.getTime()) && (!range.close || now < range.close.getTime());
-            });
+            const active = seasons.find(season => stateFor(rangeFor(`time_${season.id}`)) === 'active');
             const deepLinkSeason = seasons.find(season => season.id === context.routeId);
             selectedSeason = (deepLinkSeason || active || seasons[seasons.length - 1]).id;
             seasonSelect.innerHTML = seasons.map((season, index) => `<option value="${index}">${escape(text(season.name, showHidden() ? season.id : t('seasonNumber', { number: index + 1 }, `赛季 ${index + 1}`)))}</option>`).join('');

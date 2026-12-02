@@ -62,7 +62,12 @@ def command_gui() -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="AKE TableCfg 下载与解包工具")
-    parser.add_argument("command", choices=["check", "run", "stage", "gui", "config", "narrative-index-plan", "narrative-index-apply"], nargs="?", default="gui")
+    parser.add_argument("command", choices=["check", "run", "stage", "gui", "config", "prefabs", "narrative-index-plan", "narrative-index-apply"], nargs="?", default="gui")
+    parser.add_argument("--prepared-vfs", action="store_true", help="从已有 Bundle VFS 离线提取 Prefab")
+    parser.add_argument("--containers_filter", help="Prefab 容器正则")
+    parser.add_argument("--scope", choices=["businesscard", "rules", "all"], help="Prefab 解析与上传范围")
+    parser.add_argument("--include", action="append", default=[], help="包含的 Prefab 路径正则，可重复")
+    parser.add_argument("--exclude", action="append", default=[], help="排除的 Prefab 路径正则，可重复")
     parser.add_argument("--plan", help="叙事索引元数据刷新计划文件；plan 生成，apply 读取已核对的计划")
     parser.add_argument("stage_name", choices=list(PIPELINE_STAGES), nargs="?")
     parser.add_argument(
@@ -79,6 +84,27 @@ def main() -> int:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args()
     try:
+        if args.command == "prefabs":
+            from .image_assets import ImageAssetPipeline
+            from .image_paths import build_containers_filter
+            from .config import CARD_REGEX
+            config = load_config()
+            rules = [{'mode': kind, 'content': expr} for kind in ('include', 'exclude') for expr in getattr(args, kind)]
+            if args.containers_filter and (rules or args.scope):
+                raise ValueError('请指定一种 Prefab 过滤方式')
+            if rules and args.scope not in (None, 'rules'):
+                raise ValueError('--include / --exclude 需要使用 rules 范围')
+            if args.containers_filter:
+                config.prefab_containers_filter = args.containers_filter
+            elif rules:
+                config.prefab_containers_filter = build_containers_filter(rules)
+            elif args.scope in ('all', 'businesscard'):
+                config.prefab_containers_filter = '.*' if args.scope == 'all' else CARD_REGEX
+            steps = ([s.strip() for s in args.steps.split(',')] if args.steps else
+                     ['extract', 'publish'] if args.prepared_vfs else ['analyze', 'prepare', 'extract', 'publish'])
+            result = ImageAssetPipeline(config, print_event).run_steps(['prefab_' + step for step in steps])
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         if args.command in ("narrative-index-plan", "narrative-index-apply"):
             if not args.plan:
                 raise ValueError("请通过 --plan 指定刷新计划文件")

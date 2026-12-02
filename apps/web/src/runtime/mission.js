@@ -1,9 +1,12 @@
+import { cnRange, formatCnRange } from './game-time.js';
+
 export default function initialize() {
     'use strict';
 
     const root = document.getElementById('missionModule');
     if (!root || root.dataset.initialized === 'true') return;
     root.dataset.initialized = 'true';
+    const timeText = window.akeI18n.scope('modules.missionTimes');
 
     const TYPE_DEFS = {
         0: { name: '主线', enumName: 'Main', view: 'main' },
@@ -25,7 +28,8 @@ export default function initialize() {
     const IMPORTANCE_LEVEL = { 1: '1', 2: '2', 3: '3', High: '1', Mid: '2', Low: '3' };
     const QUEST_TYPES = { 0: '普通', 1: '阻断', 2: '可选' };
     const TABLE_NAMES = {
-        auxiliary: ['RewardTable', 'ItemTable', 'LevelDescTable', 'CharacterTable', 'MissionExtraInfoTable', 'EnemyTemplateDisplayInfoTable'],
+        auxiliary: ['RewardTable', 'ItemTable', 'LevelDescTable', 'CharacterTable', 'MissionExtraInfoTable', 'EnemyTemplateDisplayInfoTable',
+            'TimeRangeTable', 'ActivityTable', 'ActivityConditionalMultiStageTable', 'ActivitySnapshotChallengeTable'],
         dialogue: ['DialogTextTable', 'DialogOptionTable', 'DialogSummaryTable', 'SNSDialogTable', 'SNSDialogOptionTable', 'SNSChatTable', 'NpcTable', 'CharacterTable', 'RadioTable']
     };
     const PLAY_DIALOG_ACTIONS = new Set([
@@ -869,6 +873,10 @@ export default function initialize() {
             ['领取方式', acceptMode[row.meta?.acceptMode?.mode] || row.meta?.acceptMode?.mode || '未配置'],
             ['额外说明', extraInfo?.extraInfoDesc?.text || '无']
         ];
+        const recommended = conditionPeriods(mission.recommendedCondition, auxiliary);
+        const importance = conditionPeriods(mission.importanceOverrideCondition, auxiliary);
+        if (recommended) cells.push([timeText('recommended'), recommended]);
+        if (importance) cells.push([timeText('importance'), importance]);
         if (state.showHidden) cells.unshift(['任务 ID', row.id]);
         return `<dl class="ake-ui-meta-grid">${cells.map(([label, value]) => {
             const content = label === '关联角色' && mission.charId
@@ -876,6 +884,46 @@ export default function initialize() {
                 : escapeHtml(value);
             return `<div class="ake-ui-meta-grid__item"><dt>${label}</dt><dd>${content}</dd></div>`;
         }).join('')}</dl>`;
+    }
+
+    function missionPeriod(id, tables) {
+        const range = id && cnRange(tables.TimeRangeTable, id);
+        return range && (range.open || range.close) ? formatCnRange(range.open, range.close) : '';
+    }
+
+    function conditionPeriods(condition, tables) {
+        if (!condition) return '';
+        const type = shortType(condition.$type);
+        if (type === 'SimpleConditionCheckTimeTableInRange') return missionPeriod(condition.timeId, tables);
+        if (type === 'CheckInTimeTableTimeRange' && !condition._timeId?.m_variableBind) return missionPeriod(condition._timeId?.constValue, tables);
+        return [...new Set((condition.subConditions || []).map(child => conditionPeriods(child, tables)).filter(Boolean))].join(' / ');
+    }
+
+    function renderRelatedEvents(row, tables) {
+        const entries = [];
+        const append = (activityId, label, id) => {
+            const period = missionPeriod(id, tables);
+            if (!period) return;
+            const activity = tables.ActivityTable?.[activityId];
+            const name = window.AKEV3.text(activity?.name, timeText('event'));
+            const link = window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: activityId, label: name, contentHtml: escapeHtml(name) });
+            entries.push(`<tr><td>${link}</td><td>${escapeHtml(label)}</td><td>${escapeHtml(period)}</td></tr>`);
+        };
+        for (const [activityId, activity] of Object.entries(tables.ActivityTable || {})) {
+            if (row.mission.questDic?.[activity.introMissionQuestId]) append(activityId, timeText('intro'), activity.timeId);
+            if (row.mission.questDic?.[activity.endMissionQuestId]) append(activityId, timeText('ending'), activity.timeId);
+            const stages = Object.values(tables.ActivityConditionalMultiStageTable?.[activityId]?.stageList || {}).sort((a, b) => a.sortId - b.sortId);
+            for (const stage of stages) {
+                const snapshotMission = tables.ActivitySnapshotChallengeTable?.[stage.stageId]?.missionId;
+                if (stage.missionId !== row.id && snapshotMission !== row.id) continue;
+                const name = window.AKEV3.text(stage.phaseName) || window.AKEV3.text(stage.name);
+                const label = timeText('stage', { value: stage.sortId });
+                append(activityId, name ? `${label} · ${name}` : label, stage.timeId);
+            }
+        }
+        if (!entries.length) return '';
+        const headings = ['event', 'relation', 'eventPeriod'].map(key => `<th>${escapeHtml(timeText(key))}</th>`).join('');
+        return `<section class="ake-ui-section"><h3 class="ake-ui-section__title">${escapeHtml(timeText('related'))}</h3><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr>${headings}</tr></thead><tbody>${entries.join('')}</tbody></table></div></section>`;
     }
 
     function conditionSummary(objective) {
@@ -913,14 +961,16 @@ export default function initialize() {
             const name = auxiliary.ItemTable?.[itemId]?.name?.text || (state.showHidden ? itemId : '未命名物品');
             return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, contentHtml: escapeHtml(name) });
         }).join('、');
-        panel.innerHTML = `${renderInfoGrid(row, auxiliary)}<div class="mission-quest-list">${steps.map((step, index) => {
+        panel.innerHTML = `${renderInfoGrid(row, auxiliary)}${renderRelatedEvents(row, auxiliary)}<div class="mission-quest-list">${steps.map((step, index) => {
             const itemIds = [...new Set(step.quests.flatMap(quest => quest.needItemIds || []))];
             const sceneIds = [...new Set(step.objectives.flatMap(objective => (objective.trackingInfoList || []).map(track => track.sceneId).filter(Boolean)))];
             const sceneNames = sceneIds.map(id => auxiliary.LevelDescTable?.[id]?.showName?.text || (state.showHidden ? id : '未命名区域'));
             const details = state.showHidden ? `<div class="mission-objective__meta">${step.quests.map(quest => escapeHtml(quest.id)).join(' · ')}</div>` : '';
+            const periods = [...new Set(step.objectives.map(objective => conditionPeriods(objective.condition, auxiliary)).filter(Boolean))];
             return `<details class="mission-quest" data-mission-step="${index}" ${renderedSteps.length ? (openSteps.has(String(index)) ? 'open' : '') : (index === 0 ? 'open' : '')}><summary><span class="mission-objective__index">${escapeHtml(step.branch ? step.marker : step.number)}</span><span class="mission-quest__desc">${step.branch ? `${escapeHtml(step.label)} · ` : ''}${richText(objectiveDescription(step.objectives[0]))}</span></summary><div class="mission-quest__body">
                 ${sceneNames.length ? `<div class="mission-objective__meta">区域：${sceneNames.map(escapeHtml).join('、')}</div>` : ''}
                 ${itemIds.length ? `<div class="mission-objective__meta">需要：${renderItems(itemIds)}</div>` : ''}
+                ${periods.map(value => `<div class="mission-objective__meta">${escapeHtml(timeText('stepPeriod', { value }))}</div>`).join('')}
                 ${state.showHidden ? `${details}${step.objectives.map(objective => `<div class="mission-objective__meta">${escapeHtml(conditionSummary(objective))}</div>`).join('')}` : ''}
                 ${step.quests.filter(quest => quest.rewardId).map(quest => rewardHtml(quest.rewardId, auxiliary)).join('')}
             </div></details>`;

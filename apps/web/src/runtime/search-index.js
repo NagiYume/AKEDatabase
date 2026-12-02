@@ -4,12 +4,12 @@ export default function initialize() {
 // Maintain alongside module adapters; see the repository development skill.
 window.AKESearchIndex = {
   "businesscard": {
-    "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable"],
-    "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/runtime/ake-catalog.js"],
-    "coverage": "Theme names displayed from ItemTable via BusinessCardTopicTable.itemId. CharacterTable supplies the fixed preview operators and does not define theme search results."
+    "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable", "UserAvatarTable", "UserAvatarTableFrame", "CharProfessionTable", "CharTypeTable", "RarityColorTable", "CharLevelUpTable", "GlobalConst", "ActivityTable", "ActivityContingencyContractTable", "TextTable", "DomainDataTable", "AchievementTable", "SeasonTowerTable", "SeasonTowerRankTable", "TimeRangeTable", "BattlePassSeasonTable"],
+    "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/BusinesscardEditor.vue", "apps/web/src/BusinesscardPreview.vue", "apps/web/src/runtime/ake-catalog.js"],
+    "coverage": "Theme names displayed from ItemTable via BusinessCardTopicTable.itemId. Exact results open misc with businesscard/<topic ID>. Profile editor dependencies do not define theme search results."
   },
   "inn": {
-    "tables": ["ItemTable", "RewardTable", "InnDishTable", "InnDrinkTable", "InnTopicTable", "InnCharSkillTable", "InnSkillTable", "InnLevelTable", "InnExpansionTable", "InnMilestoneTable", "InnMilestoneLevelTable", "InnRequirementTable", "InnAffixTable", "InnDishCategoryTable", "InnRandomRuleTable", "InnDescribeTable", "InnGoodsRandomTable", "InnManagementConst", "CharacterTable", "CropObtainWayTable", "InnRanchAnimalTable", "ShopGoodsTable", "InnRanchFeedTable", "InnRanchStableGroupTable", "SoilMgrTable", "SoilMgrFeatureTable", "InnRanchStateTable", "InnRanchStableId2GroupId", "RanchConst", "FactorySoilConst"],
+    "tables": ["ItemTable", "RewardTable", "InnDishTable", "InnDrinkTable", "InnTopicTable", "InnCharSkillTable", "InnSkillTable", "InnLevelTable", "InnExpansionTable", "InnMilestoneTable", "InnMilestoneLevelTable", "InnRequirementTable", "InnAffixTable", "InnDishCategoryTable", "InnRandomRuleTable", "InnDescribeTable", "InnGoodsRandomTable", "InnManagementConst", "CharacterTable", "CropObtainWayTable", "InnRanchAnimalTable", "ShopGoodsTable", "InnRanchFeedTable", "InnRanchStableGroupTable", "SoilMgrTable", "SoilMgrFeatureTable", "InnRanchStateTable", "InnRanchStableId2GroupId", "RanchConst", "FactorySoilConst", "ActivityTable", "ActivityConditionalMultiStageTable", "TimeRangeTable"],
     "sources": ["apps/web/src/pages/InnPage.vue", "apps/web/src/runtime/inn.js", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"],
     "coverage": "Grouped inn and farming categories with recipe cards, topic summaries and combined operator bonus rules. Chef routes remain compatible but individual character bonuses are not displayed or indexed."
   },
@@ -365,7 +365,10 @@ window.AKESearchIndex = {
       "GambleBattleConst",
       "GambleBattleEnemyBuffTable",
       "GambleBattleHandTypePoolTable",
-      "GambleBattleHandTypeTable"
+      "GambleBattleHandTypeTable",
+      "ActivityConditionalMultiStageMilestoneTable",
+      "ActivityDungeonTable",
+      "DungeonNormal2RaidTable"
     ],
     "sources": [
       "apps/web/src/pages/GamblePage.vue",
@@ -449,6 +452,7 @@ window.AKESearchIndex = {
   "v3_cc": {
     "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
     "tables": [
+      "ActivityConditionalMultiStageTable",
       "ActivityConditionalMultiStageTaskConfigTable",
       "ActivityContingencyContractTable",
       "ActivityContingencyContractTaskGroupTable",
@@ -505,7 +509,7 @@ window.AKESearchIndex = {
     ]
   },
   "cardgame": {
-    "tables": ["GameplayGuideTable", "TextTable", "CardGameConst", "CardMaterialTable", "CardGameBlackjackConst", "CardGameBlackjackRoundSettleTable", "CardGameBlackjackEffectTable", "CardGameCardChangTable", "CardGameCardEnhanceTable", "CardGameRelicInfoTable", "CardGameShopGoodsTable", "CardGameDoudizhuCardTypeTable", "LandLoardConst", "MultiplayerGameConst", "MultiplayerEmojiInfoTable", "MultiplayerEmojiTabTable", "MultiplayerNpcPoolInfoTable", "MultiplayerGameCenterTable", "CharacterTable", "UserAvatarTable", "AchievementTable", "ItemTable", "RewardTable"],
+    "tables": ["GameplayGuideTable", "TextTable", "CardGameConst", "CardMaterialTable", "CardGameBlackjackConst", "CardGameBlackjackRoundSettleTable", "CardGameBlackjackEffectTable", "CardGameCardChangTable", "CardGameCardEnhanceTable", "CardGameRelicInfoTable", "CardGameShopGoodsTable", "CardGameDoudizhuCardTypeTable", "LandLoardConst", "MultiplayerGameConst", "MultiplayerEmojiInfoTable", "MultiplayerEmojiTabTable", "MultiplayerNpcPoolInfoTable", "MultiplayerGameCenterTable", "CharacterTable", "UserAvatarTable", "AchievementTable", "ItemTable", "RewardTable", "TimeRangeTable", "ActivityTable", "ActivityPushPopupTable", "ActivityConditionalMultiStageTable"],
     "sources": ["apps/web/src/pages/CardgamePage.vue", "apps/web/src/runtime/cardgame.js", "apps/web/src/runtime/ake-catalog.js"]
   },
   "monument": {
@@ -539,7 +543,12 @@ window.AKESearchIndex = {
   "v3_achievement": {
     "tables": [
       "AchievementTable",
-      "AchievementTypeTable"
+      "AchievementTypeTable",
+      "HighDifficultySeriesTable",
+      "HighDifficultyBossGroupTable",
+      "ActivityAchievementDataTable",
+      "ActivityTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/achievement.js",
@@ -556,7 +565,18 @@ window.AKESearchIndex = {
       "EnemyTable",
       "EnemyTemplateDisplayInfoTable",
       "ItemTable",
-      "RewardTable"
+      "RewardTable",
+      "ActivityConditionalMultiStageCompleteConditionTable",
+      "ActivityConditionalMultiStageTable",
+      "ActivityDungeonState",
+      "ActivityDungeonTable",
+      "ActivityGameEntranceGameTable",
+      "ActivityTable",
+      "HighDifficultyBossGameTable",
+      "HighDifficultyBossGroupTable",
+      "HighDifficultyGameIdToSeriesIdTable",
+      "HighDifficultySeriesTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/ake-combat-data.js",
@@ -570,6 +590,7 @@ window.AKESearchIndex = {
   },
   "v3_item": {
     "tables": [
+      "BusinessCardTopicTable",
       "EquipFormulaChainTable",
       "EquipFormulaTable",
       "EquipItemTable",
@@ -589,7 +610,9 @@ window.AKESearchIndex = {
       "SpaceshipGrowCabinSeedFormulaTable",
       "SpaceshipManufactureFormulaTable",
       "SystemJumpTable",
-      "UseItemTable"
+      "UseItemTable",
+      "GiftItemTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
@@ -629,6 +652,8 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/v3-shop.js",
+      "apps/web/src/runtime/shop-rotation.js",
+      "apps/web/src/runtime/shop-sale-periods.js",
       "apps/web/src/pages/V3ShopPage.vue"
     ]
   },
@@ -658,7 +683,9 @@ window.AKESearchIndex = {
       "ShopGoodsTable",
       "SimulationTrainingLevelTable",
       "TyphoeaArcheryConst",
-      "TyphoeaArcheryLevelTable"
+      "TyphoeaArcheryLevelTable",
+      "ActivityTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/ake-asset-index.js",
@@ -683,7 +710,11 @@ window.AKESearchIndex = {
       "SNSChatTable",
       "SNSDialogOptionTable",
       "SNSDialogTable",
-      "TextTable"
+      "TextTable",
+      "ActivityConditionalMultiStageTable",
+      "ActivitySnapshotChallengeTable",
+      "ActivityTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/mission.js",
@@ -713,7 +744,11 @@ window.AKESearchIndex = {
       "InstructionBook",
       "ItemTable",
       "RewardTable",
-      "TimeRangeTable"
+      "TimeRangeTable",
+      "ActivityConditionalMultiStageMilestoneTable",
+      "ActivityPushPopupTable",
+      "SystemJumpTable",
+      "WonderBuildConst"
     ],
     "sources": [
       "apps/web/src/runtime/activity.js",
@@ -743,7 +778,11 @@ window.AKESearchIndex = {
       "ShopChannelDevelopmentTable",
       "ShopGoodsTable",
       "ShopTable",
-      "SkillPatchTable"
+      "SkillPatchTable",
+      "ActivityCharTrial",
+      "ActivityTable",
+      "DungeonTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
@@ -784,7 +823,11 @@ window.AKESearchIndex = {
       "WeaponBreakThroughTemplateTable",
       "WeaponTalentTemplateTable",
       "WeaponUpgradeTemplateSumTable",
-      "WeaponUpgradeTemplateTable"
+      "WeaponUpgradeTemplateTable",
+      "GachaWeaponPoolTable",
+      "RewardTable",
+      "ShopGoodsTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
@@ -813,7 +856,14 @@ window.AKESearchIndex = {
       "RewardTable",
       "SkillPatchTable",
       "SpaceshipCharSkillTable",
-      "SpaceshipSkillTable"
+      "SpaceshipSkillTable",
+      "ActivityCharacterGiftConfigTable",
+      "ActivityCharTrial",
+      "ActivityTable",
+      "DungeonTable",
+      "GachaCharPoolTable",
+      "SystemJumpTable",
+      "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/ake-voice-player.js",

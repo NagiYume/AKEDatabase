@@ -4,11 +4,21 @@ Vue 3 的 1.4.0 前端在 main 和 beta 部署，tools/ 来自切换前的 main�
 
 Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回环地址并打开浏览器。已在原仓库 vue 分支使用现有依赖启动，首页返回 HTTP 200。
 
+- **EdgeOne 首页每次回源（2026-12-01）**　`1.4.0-3` 发布后，正式站 30 天首页缓存仍引用 `1.4.0-2` 的入口和已下线的 AKEGF 分包。已将正式站与 beta 共享规则下的三个首页 URL 改为不缓存，关闭首页预刷新和离线缓存。线上已核对两个站点的入口与各自源站一致，正式站新版 AKEGF 分包仍命中长缓存。部署说明变更在 beta 工作区，网站代码、版本号和两站部署均未调整。
+
 当前网站基于 main 的 6ad5ed60，Vue 页面与清单路径见[项目总览](overview.md)。下方早期条目记录旧分支路径。迁移提交为 `f59397d4`。1.4.0 正式版的公告位于 `apps/web/public/public/<语言>/tip.md`，关于页更新日志指向 main 分支。启用入口共 35 个站内页面、14 个杂项子页面和 1 个外链。已核对六份样式表与基线相同，构建与本地浏览器页面对照已执行。网络数据和图形导出仍受实际服务与浏览器影响。
 
 - **1.4.0-2 版本简化和入口缓存（2026-12-01）**　main 工作区将 `appversion` 设为唯一手工维护的网站版本号。入口、数据缓存和固定 URL 的资源使用构建时版本，`/version.json` 异步更新同版本的展示信息。Vue 分包和各语言公告使用内容哈希，规范见[版本规则](akedatabase-development/references/versions.md)。EdgeOne 已将正式站和 beta 的带哈希 `/assets/` 加入现有长缓存，API 回读确认原有规则一致；两个站点的入口脚本均实测命中，带 `t` 请求仍绕过缓存。新前端尚未构建、提交或部署。
 
 # AKEDatabase 项目记忆
+
+- **国服开放时段（2026-12-02，main 工作区）**　游戏日期统一读取 TimeRangeTable 国服项，以 UTC+8 解释和显示。武库完整表恢复原有 12 列，每行按周四至周三显示连续周次和起止日期。1.0 的 14 件旧式周商品按 sortId 恢复前七周；国服可售时刻随图标悬停显示。商店、推荐页和搜索只按商品在所选版本 TimeRangeTable 中的国服 closeTime 下架，已清除公告与渠道日期、票券推算和旧搜索会话的影响。开启隐藏内容可回看。协议回音收藏包的国服窗口为 2027-01-22 12:00 至 2027-02-18 06:00。影拓丰碑按实际解锁分期，活动奖励截止单列。活动、关卡、经营、任务与资料条目按各自配置展示开放、推荐、可见或奖励时间。数据快照 1.7.2 / 12286495-6。1.4.2 收录这一轮改动，发布前静态核对首七周武器、丰碑阶段和礼包时段。时段处理见 [game-time.js](../apps/web/src/runtime/game-time.js)，模块维护点见[模块索引](modules/index.md)。
+
+- **TableCfg 逐表索引（2026-12-02，main）**　桌面 `ake_tool/release.py` 与 Linux `ake_server/storage.py` 向 `asset-sync-index.json` 的 `tableCfgData.versions[版本ID]` 写入对应目录和逐表 size、MD5、version，根清单仍决定已发布版本与 latest。桌面删除同时清理对应索引；两端用 R2 ETag 条件提交以保留并发写入。桌面环境更新后需安装 `requirements.txt` 中的 boto3。本轮已部署 `ake-tablecfg.service`、恢复自动监听，并按计划回填 27 个版本共 19,716 条记录；HTTP 抽查最新和最早版本的 ItemTable 大小与 MD5，回读核对既有索引字段与 manifest。服务器备份位于 `/opt/ake-tablecfg/backup-tablecfg-index.VU8MsHPp`。桌面上传及删除、服务后续新版本自动发布未实跑；源码与 [DATA API](../DATA_API.md) 留在本地 main 工作区。维护流程见[数据契约](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。
+
+- **网站爬取规则（2026-12-02，main）**　`apps/web/public/robots.txt` 随 Vue 站点发布为 `/robots.txt`，允许所有爬虫访问，注释建议通过 [数据调用指南](../DATA_API.md) 获取结构化数据。仅更新版本时间。静态核对了 Vite 根目录和文件内容，待部署生效。
+
+- **工具目录忽略规则（2026-12-02，main）**　三个工具各自维护 `.gitignore`，`tools/.gitignore` 仅处理同层的 R2 本地配置。已用 Git 核对新增源码、示例配置、本地工作区和凭据的匹配结果。
 
 这里保存下一位维护者接手工作所需的版本沿革、决定、依据和未决事项。[总览](overview.md)用于找入口，[开发 skill](akedatabase-development/SKILL.md)维护工作规则。可按版本号、提交、模块名或字段名搜索本文。
 
@@ -22,7 +32,7 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 - **地区建设基建区域（2026-11-27）**　`beta` 的 `66b16bcc` 新增集成核心面积、升级价格与前置条件、仓库存取线效果。据点管理表补据点等级容量。已从本地 TableCfg 和 LevelData 核对武陵五处与四号谷地四处面积及武陵 21 档仓库存取线。工作区 `1.3.10-pre4` 已撤下基建卡片误用的地区协议容量表，以及只有用户截图证据的旧水坝设备数量上限。截图对应错误码 2737，尚无可读取的本地上限来源。字段与边界见[地区建设](modules/region/SKILL.md)。仅静态审阅，未运行浏览器、测试或构建。
 
-- **隐藏名片预览（2026-11-27）**　`main` 工作区 `1.3.9-5-pre1`。[名片预览](modules/businesscard/SKILL.md) 从主题表和物品表生成选单，给每个主题绘制固定尺寸的展开、收起两版。已核对 32 套主题的本地素材和 Prefab 状态，五个通行证主图按实际 `imgRefPath` 映射。继续使用既有 `public` 文件。静态审阅，未浏览器验收。
+- **名片预览与 1.4.1（2026-12-02）**　AKEDataTool「Prefab解析」与图片共用四步界面，默认按名片容器正则选择 67 个 Prefab。解析后按游戏原目录发布未压缩的 .prefab.json；「资产上传」独立选择 Prefab，资产索引 prefabData.files 逐文件保留版本。网页按主题加载对应面板。main 工作区 1.4.0-3-pre5 的[资产页](modules/asset/SKILL.md)按索引各组 root 与文件路径建树、搜索和显示版本。2026-12-02 回读线上索引，共 5 组、92,309 个不同文件，其中 Prefab 67 个；前端未构建或部署。示例资料可编辑并保存到浏览器。工作区 pre6 在 Endfield.exe 与 Edge 中对照「蜜境蘑城」后修正了画幅比例、左右栏和底部操作栏。后续修正简略态装饰线的透明区域和普通主题分段背景的高度分配。1.4.1 将模型预览与名片预览移到杂项首两项，物品详情和全站搜索按 BusinessCardTopicTable.itemId 连接主题，保留旧链接兼容。稀有奖章材质、部分装饰轨道与 TMP 排版仍需适配。本轮发版准备核对源码与 Git 差异。[模块说明](modules/businesscard/SKILL.md)
 
 - **全站搜索分组与高级筛选（2026-11-26）**　`main` 提交 `1.3.9-5`。[全站搜索](modules/search/SKILL.md)按导航优先级展示已确认归属的模块，按模块与条目 ID 合并命中，归属未确认的结果置尾。高级搜索在当前结果内按已确认的模块筛选，沿用会话恢复与可见性规则。已静态核对分组、分页、筛选和资源版本，未运行测试或浏览器。
 
@@ -32,7 +42,7 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 - **1.7 角色网格粒子渲染（2026-11-25）**　`beta` 的 `7369c0ad` 合入本地 `main`。[渲染脚本](../plugin/js/ake-renderer.js)用于独立模型查看器和干员详情内嵌视图，合并时以 `main` 的 `1.3.9-2` 为基线，同步 [version.json](../version.json) 中站点、两个模块及渲染脚本的缓存版本至 `1.3.9-2-pre1`。未运行浏览器验证。
 
-- **影拓丰碑与牌局（2026-11-25）**　main 工作区：丰碑按 hdId 合并系列，兼容原系列深链；本期两个 Boss 用各自开放时段和共同活动结束时间。新增普通入口「牌局」，教学、结算、牌型、遗物、商店和多人房间数据及搜索接入见[模块说明](modules/cardgame/SKILL.md)。配置快照 12026241-3，静态审阅，未运行页面或测试。
+- **影拓丰碑与牌局（2026-11-25）**　丰碑按 hdId 合并系列，兼容原系列深链。牌局教学、结算、牌型、遗物、商店和多人房间数据及搜索接入见[模块说明](modules/cardgame/SKILL.md)。该轮配置快照 12026241-3，静态审阅。
 
 - **新会话按任务读取 skill（2026-11-25）**　`main` 工作区未提交。根 [AGENTS.md](../AGENTS.md) 与[开发 skill](akedatabase-development/SKILL.md)改为按用户问题定位模块、规则与历史段落，取数、前端、搜索和版本规则已拆入独立参考页。已静态复核入口，未做新会话实测。
 
@@ -49,7 +59,9 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 ## AKEGF 工具认证与接入说明
 
-2026-11-30，PR #17 首次登记 `endfield-gacha-analyzer` 的 RSA-3072 PS256 公钥，kid 为 `jQeibHkESaIoUJPAdPaeaG1Ts7NJ5GAkgqJUvtBSRR4`。PR 附件使用 Vue 站点静态目录。已核对项目归属、PEM 与目录 JSON，样例通过 v1.2 Schema 和验签，修改流水后验签失败。上海生产目录已发布，公开单键接口、目录 JSON、首页与线上公钥验签均已核对。第三方生产站点的签名导入导出往返尚未复验。
+2026-11-30，PR #17 首次登记 `endfield-gacha-analyzer` 的 RSA-3072 PS256 公钥，kid 为 `jQeibHkESaIoUJPAdPaeaG1Ts7NJ5GAkgqJUvtBSRR4`。PR 附件使用 Vue 站点静态目录。已核对项目归属、PEM 与目录 JSON，样例通过 v1.2 Schema 和验签，修改流水后验签失败。上海生产目录已发布，公开单键接口、目录 JSON、首页与线上公钥验签均已核对。[项目方补充了正式站私人档案往返验收](https://github.com/NagiYume/AKEDatabase/pull/17#issuecomment-7281345389)。
+
+2026-12-01，PR #18 随 `main` 的网站版本 `1.4.0-3` 收录终末地抽卡分析器，简体中文合作页记录 v1.1 临时预览及导出、v1.2 验签入档和签名导出。项目方已验证能核对官方来源的站内流水签名导出、官方目录验签和本站回导。合并前核对了申请材料、项目方上线提交和生产公钥状态。[项目方上线提交](https://github.com/MoguJunn/endfield-gacha/commit/b212984ba421f84935aa9fdc881f7038a22f1592)
 
 2026-11-27，网站 1.3.10 的发布主题为 AKEGFv1.0，档案格式为 v1.1 和 v1.2。同步版本清单、README、中英文公告与更新日志。该版本随完整 beta 合并包含此前的隐藏名片和搜索入口更新。仅核对发布差异，未运行测试、构建或浏览器。
 

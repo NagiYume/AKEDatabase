@@ -23,6 +23,8 @@ TyphoeaArcheryLevelTable、每日训练、模拟训练组与关卡等表组织�
 
 ## 修改与排查
 
+页首通过 shootingRangeLimitedActivityId 读取限时试炼任务，同一 panelId 和 detailJumpId 的后续活动提供常驻靶场时段。时间使用 TimeRangeTable 的国服记录，链接跳转至对应活动。
+
 等级解锁看 unlockLevel、upgradeQuestId；模拟训练按 simLevelGroupId 和 simLevelId 查组与关卡。原始字段 Lockedchips 有大小写要求。
 
 改芯片或奖励名称要沿芯片或物品关联；普通模式沿用无 ID 的缺失文案。修改通用关卡含义时与 region.js 的 buildArcheryData 对照。

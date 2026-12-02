@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的模型查看器模块（model-viewer）。独
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=model-viewer`，隐藏。页面在[ModelViewerPage.vue](../../../apps/web/src/pages/ModelViewerPage.vue)。
+- 注册入口 `/?plugin=misc&id=model-viewer`，杂项首项。旧顶级链接会转换为杂项路由。页面在[ModelViewerPage.vue](../../../apps/web/src/pages/ModelViewerPage.vue)。
 - 相关脚本包括 [ake-renderer.js](../../../apps/web/public/plugin/js/ake-renderer.js)、[ake-model-viewer.js](../../../apps/web/src/runtime/ake-model-viewer.js)。
 
 ## 源码定位

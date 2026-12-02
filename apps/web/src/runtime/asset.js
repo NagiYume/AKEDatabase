@@ -1,9 +1,11 @@
+import { assetFileGroups, safeSegmentPath } from './ake-asset-index.js';
+
 export default function initialize() {
     'use strict';
 
     const MODULE_ID = 'asset';
     const ASSET_DATA_ORIGIN = 'https://data.akedata.wiki';
-    const SPRITES_ROOT = ['images', 'assets', 'beyond', 'dynamicassets', 'gameplay', 'ui', 'sprites'];
+    const SPRITES_ROOT = ['public', 'images', 'assets', 'beyond', 'dynamicassets', 'gameplay', 'ui', 'sprites'];
     const SPRITE_FOLDER_MAPPINGS = [
         ['activity', 'folderAliases.activity', '活动'],
         ['bufficon', 'folderAliases.bufficon', 'Buff图标'],
@@ -52,7 +54,7 @@ export default function initialize() {
             key: 'gameIcons',
             label: 'quickJumps.gameIcons',
             fallback: '游戏图标',
-            location: ['images', 'assets', 'beyond', 'dynamicassets', 'gameplay', 'ui', 'sprites']
+            location: SPRITES_ROOT
         },
         {
             key: 'gameMap',
@@ -95,7 +97,8 @@ export default function initialize() {
         searchEntries: [],
         searchResults: [],
         searchLimited: false,
-        expanded: new Set(['images', 'json']),
+        expanded: new Set(),
+        quickJumps: [],
         location: [],
         query: '',
         newOnly: false,
@@ -159,10 +162,9 @@ export default function initialize() {
         return gameComparison || compareVersionParts({ parts: left.hotfixParts }, { parts: right.hotfixParts });
     }
 
-    function currentAssetVersion(index) {
+    function currentAssetVersion(groups) {
         let highest = null;
-        for (const dataset of ['images', 'json']) {
-            const records = index.datasets?.[dataset]?.files || {};
+        for (const { files: records } of groups) {
             for (const relative in records) {
                 if (!Object.prototype.hasOwnProperty.call(records, relative)) continue;
                 const version = parseAssetVersion(records[relative]?.version);
@@ -172,24 +174,8 @@ export default function initialize() {
         return highest;
     }
 
-    function safeParts(path) {
-        const parts = String(path || '').replace(/\\/g, '/').split('/');
-        if (!parts.length || parts.some(part => !part || part === '.' || part === '..' || /[\r\n]/.test(part))) {
-            throw new Error('索引路径不安全');
-        }
-        return parts;
-    }
-
-    function encodePath(parts) {
-        return parts.map(encodeURIComponent).join('/');
-    }
-
-    function datasetPath(dataset) {
-        return dataset === 'images' ? 'public/images' : 'public/Json';
-    }
-
-    function fileUrl(dataset, relative) {
-        return `${ASSET_DATA_ORIGIN}/${datasetPath(dataset)}/${encodePath(safeParts(relative))}`;
+    function fileUrl(file) {
+        return ASSET_DATA_ORIGIN + '/' + file.path.split('/').map(encodeURIComponent).join('/');
     }
 
     function isImage(relative) {
@@ -200,25 +186,15 @@ export default function initialize() {
         return location.join('/');
     }
 
-    function fileKey(file) {
-        return `${file.dataset}/${file.relative}`;
-    }
-
-    function entryPath(entry) {
-        if (entry.type === 'directory') return entry.path;
-        return `${datasetPath(entry.dataset)}/${entry.relative}`;
-    }
-
     function yieldToMain() {
         return new Promise(resolve => window.setTimeout(resolve, 0));
     }
 
-    function makeDirectory(dataset, name, parts) {
-        const location = [dataset, ...parts];
-        const path = [datasetPath(dataset), ...parts].join('/');
+    function makeDirectory(location, parent) {
+        const name = location.at(-1) ?? t('root', null, '根目录');
+        const path = locationKey(location);
         return {
-            type: 'directory', dataset, name, parts, location,
-            key: locationKey(location), path,
+            type: 'directory', name, location, parent, path, key: path,
             searchKey: normalizeSearch(`${name} ${path}`),
             children: new Map(), files: [],
             totalFiles: 0, totalImages: 0, totalBytes: 0,
@@ -229,55 +205,52 @@ export default function initialize() {
         };
     }
 
-    function makeFile(dataset, relative, record, parent, isNew) {
-        const parts = safeParts(relative);
-        const name = parts.at(-1);
-        const path = `${datasetPath(dataset)}/${relative}`;
-        return {
-            type: 'file', dataset, relative, parent, name,
-            searchKey: normalizeSearch(`${name} ${path}`), record,
-            image: dataset === 'images' && isImage(relative), isNew
-        };
-    }
-
     async function makeTree(index) {
-        const roots = new Map();
+        const tree = makeDirectory([], null);
         const searchEntries = [];
+        const indexedPaths = new Map();
+        function ensureDirectory(parent, parts) {
+            for (const part of parts) {
+                let child = parent.children.get(part);
+                if (!child) {
+                    child = makeDirectory([...parent.location, part], parent);
+                    parent.children.set(part, child);
+                    searchEntries.push(child);
+                }
+                parent = child;
+            }
+            return parent;
+        }
+
         const dataSource = window.akeDataSource?.getState?.();
         const newTagScope = window.akeDataSource?.getNewTagScope?.() || 'major';
+        const groups = Array.from(assetFileGroups(index));
         const latestAssetVersion = dataSource?.comparison?.baseline && newTagScope !== 'none'
-            ? currentAssetVersion(index) : null;
+            ? currentAssetVersion(groups) : null;
         let processed = 0;
-        for (const dataset of ['images', 'json']) {
-            const datasetName = dataset === 'images' ? 'public / images' : 'public / Json';
-            const datasetRoot = makeDirectory(dataset, datasetName, []);
-            roots.set(dataset, datasetRoot);
-            searchEntries.push(datasetRoot);
-
-            const records = index.datasets?.[dataset]?.files || {};
-            for (const relative in records) {
-                if (!Object.prototype.hasOwnProperty.call(records, relative)) continue;
-                const record = records[relative];
-                const parts = safeParts(relative);
-                if (dataset === 'json' && parts.at(-1).toLowerCase() === 'manifest.json') continue;
-
-                let current = datasetRoot;
-                const ancestors = [datasetRoot];
-                parts.slice(0, -1).forEach((part, partIndex) => {
-                    if (!current.children.has(part)) {
-                        const directory = makeDirectory(dataset, part, parts.slice(0, partIndex + 1));
-                        current.children.set(part, directory);
-                        searchEntries.push(directory);
+        for (const { root, files } of groups) {
+            const groupDirectory = ensureDirectory(tree, root ? safeSegmentPath(root) : []);
+            for (const [relative, record] of Object.entries(files)) {
+                const parts = safeSegmentPath(relative);
+                const name = parts.pop();
+                const current = ensureDirectory(groupDirectory, parts);
+                const path = current.path ? current.path + '/' + name : name;
+                const existing = indexedPaths.get(path);
+                if (existing) {
+                    if (existing.md5 !== record.md5 || existing.size !== record.size || existing.version !== record.version) {
+                        throw new Error('资产索引中同一路径的记录不一致：' + path);
                     }
-                    current = current.children.get(part);
-                    ancestors.push(current);
-                });
-
+                    continue;
+                }
+                indexedPaths.set(path, record);
                 const version = parseAssetVersion(record?.version);
                 const isNew = Boolean(version && latestAssetVersion && (newTagScope === 'major'
                     ? window.akeDataSource.compareMajorVersions(version.value, latestAssetVersion.value) === 0
                     : compareAssetVersions(version, latestAssetVersion) === 0));
-                const file = makeFile(dataset, relative, record, current, isNew);
+                const file = {
+                    type: 'file', name, path, record, parent: current, image: isImage(name), isNew,
+                    searchKey: normalizeSearch(name + ' ' + path)
+                };
                 current.files.push(file);
                 current.directBytes += Number(record?.size || 0);
                 if (file.image) current.directImages += 1;
@@ -288,7 +261,7 @@ export default function initialize() {
                 }
                 searchEntries.push(file);
                 const size = Number(record?.size || 0);
-                ancestors.forEach(directory => {
+                for (let directory = current; directory; directory = directory.parent) {
                     directory.totalFiles += 1;
                     directory.totalBytes += size;
                     if (file.image) directory.totalImages += 1;
@@ -297,34 +270,21 @@ export default function initialize() {
                         directory.totalNewBytes += size;
                         if (file.image) directory.totalNewImages += 1;
                     }
-                });
+                }
                 processed += 1;
                 if (processed % 2500 === 0) {
                     await yieldToMain();
-                    if (state.disposed) return { roots, searchEntries };
+                    if (state.disposed) return { tree, searchEntries };
                 }
             }
         }
-        return { roots, searchEntries };
+        return { tree, searchEntries };
     }
 
-    function currentNode() {
-        if (!state.location.length) {
-            const roots = Array.from(state.tree.values());
-            return {
-                type: 'directory', name: t('root', null, '根目录'), parts: [], location: [],
-                children: state.tree, files: [],
-                totalFiles: roots.reduce((sum, node) => sum + node.totalFiles, 0),
-                totalImages: roots.reduce((sum, node) => sum + node.totalImages, 0),
-                totalBytes: roots.reduce((sum, node) => sum + node.totalBytes, 0),
-                totalNewFiles: roots.reduce((sum, node) => sum + node.totalNewFiles, 0),
-                totalNewImages: roots.reduce((sum, node) => sum + node.totalNewImages, 0),
-                totalNewBytes: roots.reduce((sum, node) => sum + node.totalNewBytes, 0)
-            };
-        }
-        let node = state.tree.get(state.location[0]);
-        for (const part of state.location.slice(1)) node = node?.children.get(part);
-        return node || null;
+    function directoryAt(location) {
+        let node = state.tree;
+        for (const part of location) node = node?.children.get(part);
+        return node;
     }
 
     function assetItemPriority(item) {
@@ -346,7 +306,7 @@ export default function initialize() {
         }
         const items = node.sortedItems.filter(item => !state.newOnly || (item.type === 'file' ? item.isNew : item.totalNewFiles > 0));
         if (state.selectedFileKey) {
-            const selectedIndex = items.findIndex(item => item.type === 'file' && fileKey(item) === state.selectedFileKey);
+            const selectedIndex = items.findIndex(item => item.type === 'file' && item.path === state.selectedFileKey);
             if (selectedIndex > 0) {
                 const selected = items.splice(selectedIndex, 1)[0];
                 const selectedPriority = assetItemPriority(selected);
@@ -359,7 +319,7 @@ export default function initialize() {
 
     function directoryLabel(node) {
         const folders = node ? visibleDirectories(node).length : 0;
-        const isVirtualRoot = node && !node.dataset;
+        const isVirtualRoot = node === state.tree && node != null;
         const files = isVirtualRoot
             ? (state.newOnly ? node.totalNewFiles : node.totalFiles)
             : (state.newOnly ? (node?.directNewFiles || 0) : (node?.files.length || 0));
@@ -370,15 +330,6 @@ export default function initialize() {
             ? (state.newOnly ? node.totalNewBytes : node.totalBytes)
             : (state.newOnly ? (node?.directNewBytes || 0) : (node?.directBytes || 0));
         return `${t('counts.folders', { count: folders }, `${folders} 个文件夹`)} · ${t('counts.files', { count: files }, `${files} 个文件`)} · ${t('counts.images', { count: images }, `${images} 张图片`)} · ${formatBytes(bytes)}`;
-    }
-
-    function nodePath(node) {
-        if (!node?.dataset) return t('root', null, '根目录');
-        return [datasetPath(node.dataset), ...node.parts].join('/');
-    }
-
-    function quickJumpPath(jump) {
-        return [datasetPath('images'), ...jump.location.slice(1)].join('/');
     }
 
     function quickJumpLabel(jump) {
@@ -401,7 +352,7 @@ export default function initialize() {
     }
 
     function renderQuickJumps(target) {
-        QUICK_JUMPS.forEach(jump => {
+        state.quickJumps.forEach(jump => {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'ake-ui-tree__item';
@@ -414,7 +365,7 @@ export default function initialize() {
             title.textContent = quickJumpLabel(jump);
             const path = document.createElement('span');
             path.className = 'ake-ui-tree__item-subtitle';
-            path.textContent = quickJumpPath(jump);
+            path.textContent = locationKey(jump.location);
             button.append(title, path);
             button.addEventListener('click', () => navigate(jump.location));
             target.appendChild(button);
@@ -592,13 +543,13 @@ export default function initialize() {
             title.textContent = entry.name;
             const path = document.createElement('span');
             path.className = 'ake-ui-tree__item-subtitle';
-            path.textContent = entryPath(entry);
+            path.textContent = entry.path;
             copy.append(title, path);
             if (entry.type === 'file' && entry.isNew) copy.appendChild(makeNewBadge(true));
             button.append(kind, copy);
             button.addEventListener('click', () => {
                 if (entry.type === 'directory') navigate(entry.location);
-                else navigate(entry.parent.location, { selectedFileKey: fileKey(entry) });
+                else navigate(entry.parent.location, { selectedFileKey: entry.path });
             });
             target.appendChild(button);
         });
@@ -610,12 +561,12 @@ export default function initialize() {
             renderSearchResults(target);
             return;
         }
-        const roots = Array.from(state.tree.values()).filter(node => !state.newOnly || node.totalNewFiles > 0);
-        renderSidebarSection(
+        const roots = state.tree ? visibleDirectories(state.tree) : [];
+        if (state.quickJumps.length) renderSidebarSection(
             target,
             'quickJumps',
             t('quickJumps.title', null, '快速跳转'),
-            QUICK_JUMPS.length,
+            state.quickJumps.length,
             renderQuickJumps
         );
         renderSidebarSection(
@@ -643,10 +594,7 @@ export default function initialize() {
         wrapper.setAttribute('aria-label', t('path', null, '当前路径'));
         wrapper.className = 'asset-browser__breadcrumb';
         const paths = [{ label: t('root', null, '根目录'), value: [] }];
-        if (node?.dataset) {
-            paths.push({ label: node.dataset === 'images' ? 'public / images' : 'public / Json', value: [node.dataset] });
-            node.parts.forEach((part, index) => paths.push({ label: part, value: [node.dataset, ...node.parts.slice(0, index + 1)] }));
-        }
+        node?.location.forEach((part, index) => paths.push({ label: part, value: node.location.slice(0, index + 1) }));
         paths.forEach((item, index) => {
             const button = document.createElement('button');
             button.type = 'button';
@@ -669,7 +617,7 @@ export default function initialize() {
             button.disabled = true;
             button.textContent = t('downloading', null, '下载中');
             try {
-                const response = await (file.dataset === 'json' ? (window.akeFetch || fetch) : fetch)(fileUrl(file.dataset, file.relative));
+                const response = await (file.name.toLowerCase().endsWith('.json') ? (window.akeFetch || fetch) : fetch)(fileUrl(file));
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const blob = await response.blob();
                 const href = URL.createObjectURL(blob);
@@ -694,8 +642,8 @@ export default function initialize() {
         const card = document.createElement('article');
         card.className = 'ake-ui-card asset-file-card';
         card.dataset.cardKind = 'asset';
-        card.dataset.assetKey = fileKey(file);
-        if (fileKey(file) === state.selectedFileKey) {
+        card.dataset.assetKey = file.path;
+        if (file.path === state.selectedFileKey) {
             card.classList.add('is-selected');
             card.dataset.selectedLabel = t('selected', null, '已从搜索结果定位');
         }
@@ -706,7 +654,7 @@ export default function initialize() {
             preview = document.createElement('div');
             preview.className = 'asset-file-card__preview';
             const image = document.createElement('img');
-            image.src = fileUrl(file.dataset, file.relative);
+            image.src = fileUrl(file);
             image.alt = file.name;
             image.loading = 'lazy';
             image.decoding = 'async';
@@ -732,16 +680,17 @@ export default function initialize() {
         const meta = document.createElement('p');
         meta.className = 'ake-ui-card__meta';
         meta.textContent = `${formatBytes(file.record?.size)} · MD5 ${file.record?.md5 || '—'}`;
+        if (file.record?.version) meta.textContent += ' · ' + t('fileVersion', { version: file.record.version }, '版本 ' + file.record.version);
         const path = document.createElement('p');
         path.className = 'asset-file-card__path';
-        path.textContent = entryPath(file);
-        path.title = entryPath(file);
+        path.textContent = file.path;
+        path.title = file.path;
         const actions = document.createElement('div');
         actions.className = 'ake-ui-card__actions';
         actions.appendChild(makeDownload(file));
         const open = document.createElement('a');
         open.className = 'ake-ui-button asset-file-action asset-file-action--open';
-        open.href = fileUrl(file.dataset, file.relative);
+        open.href = fileUrl(file);
         open.target = '_blank';
         open.rel = 'noopener';
         open.textContent = t('openOriginal', null, '打开原文件');
@@ -785,13 +734,13 @@ export default function initialize() {
     function renderContent() {
         stopProgressiveRender();
         const token = ++state.renderToken;
-        const node = currentNode();
+        const node = directoryAt(state.location);
         elements.content.replaceChildren();
         elements.content.scrollTop = 0;
         if (!node) {
             const section = document.createElement('section');
             section.className = 'ake-ui-state';
-            section.innerHTML = `<div><h2>${escapeHtml(t('title', null, '资产'))}</h2><p>${escapeHtml(t('overview', null, '选择 public / images 或 public / Json 开始浏览'))}</p></div>`;
+            section.innerHTML = `<div><h2>${escapeHtml(t('title', null, '资产'))}</h2><p>${escapeHtml(t('overview', null, '选择目录以浏览资产'))}</p></div>`;
             elements.content.appendChild(section);
             return;
         }
@@ -803,14 +752,14 @@ export default function initialize() {
         heading.className = 'asset-browser__heading';
         const title = document.createElement('h2');
         title.textContent = node.name;
-        title.title = nodePath(node);
+        title.title = node.path || node.name;
         const meta = document.createElement('p');
         meta.textContent = directoryLabel(node);
         heading.append(title, meta);
         header.appendChild(heading);
         elements.content.appendChild(header);
 
-        if (!state.location.length) {
+        if (!state.location.length && state.quickJumps.length) {
             const quickSection = document.createElement('section');
             quickSection.className = 'ake-ui-section';
             const quickHeader = document.createElement('header');
@@ -822,12 +771,12 @@ export default function initialize() {
             const quickGrid = document.createElement('div');
             quickGrid.className = 'ake-ui-card-grid';
             quickGrid.dataset.cardKind = 'asset-quick-jumps';
-            QUICK_JUMPS.forEach(jump => {
+            state.quickJumps.forEach(jump => {
                 const card = document.createElement('button');
                 card.type = 'button';
                 card.className = 'ake-ui-card is-interactive asset-folder-card';
                 card.dataset.cardKind = 'asset-quick-jump';
-                card.innerHTML = `<span class="asset-folder-card__icon" aria-hidden="true"></span><span class="asset-folder-card__copy"><strong>${escapeHtml(quickJumpLabel(jump))}</strong><small>${escapeHtml(quickJumpPath(jump))}</small></span>`;
+                card.innerHTML = `<span class="asset-folder-card__icon" aria-hidden="true"></span><span class="asset-folder-card__copy"><strong>${escapeHtml(quickJumpLabel(jump))}</strong><small>${escapeHtml(locationKey(jump.location))}</small></span>`;
                 card.addEventListener('click', () => navigate(jump.location));
                 quickGrid.appendChild(card);
             });
@@ -1000,7 +949,9 @@ export default function initialize() {
             const built = await makeTree(index);
             if (state.disposed) return;
             state.index = index;
-            state.tree = built.roots;
+            state.tree = built.tree;
+            state.expanded = new Set(state.tree.children.keys());
+            state.quickJumps = QUICK_JUMPS.filter(jump => directoryAt(jump.location));
             state.searchEntries = built.searchEntries;
             updateNewOnlyControls();
             renderDirectoryLists();

@@ -17,14 +17,13 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 缺省关卡 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `KNOWN_NORMAL_DUNGEONS` |
-| 阶段关联 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `configuredDungeonIds` |
-| 完成度目标 | [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js) · `completionTasks` |
+| 活动期数 | `ActivityTable.type = 41`，由 `showTaskPeriods` 选择活动并写入杂项子路由 |
+| 关卡与模式 | `ActivityDungeonTable[activityId].gameMap` 定义本期项目，`DungeonNormal2RaidTable` 配对普通与全功率模式 |
+| 开放阶段 | `gameUnlockStage` 与 `gameCloseStage` 关联本期 `stageList` 的 `timeId`；`gameCloseOnActivityEnd` 指向活动结束时间 |
+| 完成度目标 | `TaskConfigMap` 的 `completeConditionId` 对应任务条件，`unlockTimeId` 对应任务可用时段 |
 
 ## 修改与排查
 
-先查 stageList 和配置中的 dungeonIds。KNOWN_NORMAL_DUNGEONS 是缺配置时的八关回退，真实配置优先；修改关卡映射时同时核对普通与困难分组。
-
-任务的达成条件、目标和奖励与关卡入口的开放状态分别展示。后续活动不能仅沿用当前 ACTIVITY_ID 和回退编号推断。
+每期分别读取活动、各阶段和每项任务的国服时段。阶段名称优先使用 `phaseName`，关卡卡片显示各自可用时间，全功率模式时间不同时单独展示。缺少关卡入口配置时，可从完成度任务或阶段条件的副本引用补全当期项目。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

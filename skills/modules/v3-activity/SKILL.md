@@ -24,6 +24,10 @@ activityManifest 组织目录与时间轴；activityDetail 选中活动后再取
 
 新增通用阶段或奖励从 ACTIVITY_DETAIL_TABLES 与 activityDetail 的 activity ID 关联入手。生日等专用阶段缺通用外键，需按各自结构分派。
 
+时间统一走 `game-time.js`：主活动按 `timeId`，推荐按 `recommendTime`，阶段和里程碑按各自 `timeId`，任务按 `unlockTimeId`，活动内可用窗口受主活动边界约束。阶段 `showTimeId` 单列日历期，按开放时刻组织同批解锁的阶段。同一阶段同时出现在副本表时保留其独立时段。推送按 `ActivityPushPopupTable.activityId` 归属，分别呈现发布窗口和预告目标；阵列建设加速通过对应面板的 `WonderBuildConst.accelerateTimeId` 取数。
+
+寻访记录按 `GachaCharPoolTable.trialActivityJumpId → SystemJumpTable.phaseArgs.activityId → ActivityTable.timeId` 展示试用期，武库 `clientTopTimeId` 展示置顶期；缺少时段时保留卡池条目。客户端的真实开池边界来自玩家卡池信息。
+
 活动总奖励、关卡奖励和子任务奖励的粒度不同。若卡片有活动而详情缺奖励，先对照条件与归属，再检查 renderRewardGroups；避免把详情表前移到起始页加载。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -5,7 +5,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | [manifest.json](https://data.akedata.wiki/manifest.json) | TableCfg 版本清单：查询已发布的游戏版本、热更新版本及对应配置表目录 |
-| [asset-sync-index.json](https://data.akedata.wiki/asset-sync-index.json) | Json 与图片的统一资产索引：查询文件路径、大小、MD5、资源版本和部分业务元数据 |
+| [asset-sync-index.json](https://data.akedata.wiki/asset-sync-index.json) | TableCfg、Json 与图片的统一资产索引：查询文件路径、大小、MD5、资源版本和部分业务元数据 |
 
 ## 通过 manifest.json 选择配置表版本
 
@@ -24,16 +24,18 @@ TableCfg 保存物品、角色、商店、任务、文本等结构化配置表�
 
 读取最新配置表的步骤是：找到 `id === manifest.latest` 的版本记录，再请求 `https://data.akedata.wiki/{tableCfgPath}/{表名}.json`。需要固定版本或进行版本对比时，从 `versions` 中选取对应记录，分别使用各自的 `tableCfgPath`。
 
-根清单列出的是版本和目录，并不枚举每张配置表；资产索引也不承担 TableCfg 表目录的职责。表名和关联字段可参考本项目各模块的实际用表，例如 `ItemTable.json`、`CharacterTable.json`、`I18nTextTable_CN.json`。
+查询已发布版本的完整表文件列表时，使用资产索引的 `tableCfgData.versions[版本ID]`，并核对其 `root` 与根清单的 `tableCfgPath` 一致。资产索引与根清单分别更新。选版本以根清单为准，缺少对应索引记录时仍可通过 `tableCfgPath` 读取已知表名；需要文件清单时可以重新验证两个入口。
 
-## 通过 asset-sync-index.json 查找 Json 与图片
+## 通过 asset-sync-index.json 查找文件
 
-Json 和图片共用一份索引，分别位于 `datasets.json` 与 `datasets.images`，不是两份独立的索引文件。
+TableCfg 使用 `tableCfgData.versions`，Json 和图片分别位于 `datasets.json` 与 `datasets.images`。
 
 | 字段 | 含义 |
 | --- | --- |
 | `schemaVersion` | 索引结构版本，目前为 `2` |
 | `revision` / `updatedAt` | 整份资产索引的修订标记与更新时间 |
+| `tableCfgData.versions[版本ID].root` | 对应 TableCfg 版本的目录，如 `public/1.7.2/12286495-6/TableCfg` |
+| `tableCfgData.versions[版本ID].files` | 以相对表文件路径为键，记录 `size`、`md5` 与该版本的 `version` |
 | `datasets.json.root` | Json 资源根目录，当前为 `public/Json` |
 | `datasets.images.root` | 图片资源根目录，当前为 `public/images` |
 | `datasets.<类型>.files` | 以相对路径为键的文件记录集合 |
@@ -66,9 +68,13 @@ function fileUrl(root, path) {
 const manifest = await readJson('manifest.json');
 const selected = manifest.versions.find(row => row.id === manifest.latest);
 if (!selected) throw new Error('latest 对应的版本不存在');
-const itemTableUrl = fileUrl(selected.tableCfgPath, 'ItemTable.json');
-
 const index = await readJson('asset-sync-index.json');
+const tables = index.tableCfgData?.versions?.[selected.id];
+const itemTable = tables?.root === selected.tableCfgPath
+    ? tables.files['ItemTable.json']
+    : undefined;
+const itemTableUrl = fileUrl(selected.tableCfgPath, 'ItemTable.json');
+const itemTableMd5 = itemTable?.md5;
 const jsonDataset = index.datasets.json;
 const npcPath = 'GameplayConfig/NpcProxyExDataTable.json';
 const npcUrl = jsonDataset.files[npcPath]
@@ -81,7 +87,7 @@ const imagePath = Object.keys(imageDataset.files).find(path =>
     path.startsWith('assets/beyond/dynamicassets/gameplay/ui/sprites/') && /\.png$/i.test(path)
 );
 const imageUrl = imagePath ? fileUrl(imageDataset.root, imagePath) : null;
-console.log({ itemTableUrl, npcUrl, imageUrl });
+console.log({ itemTableUrl, itemTableMd5, npcUrl, imageUrl });
 ```
 
 使用时请注意：

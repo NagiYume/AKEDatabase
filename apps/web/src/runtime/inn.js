@@ -1,3 +1,5 @@
+import { cnRange, formatCnRange } from './game-time.js';
+
 export default function initialize() {
     'use strict';
     const life = window.AKELifeCatalog;
@@ -90,14 +92,49 @@ export default function initialize() {
         };
         return life.renderVillage(row, presentation);
     }
-    let entries = [], groups = [];
+    function operatingSchedule(c) {
+        const T = c.tables, constants = T.InnManagementConst || {};
+        const period = id => {
+            const range = id && cnRange(T.TimeRangeTable, id);
+            return range && (range.open || range.close) ? formatCnRange(range.open, range.close) : '';
+        };
+        const activities = c.values(T.ActivityTable).filter(activity => activity.panelId === 'ActivityInn'
+            || (constants.teachingQuestId && activity.introMissionQuestId === constants.teachingQuestId));
+        const sections = activities.map(activity => {
+            const mainWindow = cnRange(T.TimeRangeTable, activity.timeId);
+            const main = formatCnRange(mainWindow.open, mainWindow.close);
+            const rows = c.values(T.ActivityConditionalMultiStageTable?.[activity.id]?.stageList)
+                .sort((a, b) => a.sortId - b.sortId)
+                .flatMap(stage => {
+                    const active = period(stage.timeId);
+                    if (!active) return [];
+                    const calendar = stage.showTimeId !== stage.timeId && period(stage.showTimeId);
+                    const label = c.text(stage.phaseName) || t('stageNumber', { value: stage.sortId });
+                    const details = c.rich(stage.phaseDesc) || c.rich(stage.desc);
+                    return [[c.h(label) + (details ? `<div>${details}</div>` : ''), c.h(active) +
+                        (calendar && calendar !== active ? `<div>${c.h(t('calendarPeriod', { value: calendar }))}</div>` : '')]];
+                });
+            const name = c.name(activity.name, activity.id);
+            const title = main ? t(mainWindow.close ? 'limitedSchedule' : 'openSchedule', { name }) : name;
+            return c.section(title, (main ? line(t('eventPeriod'), c.h(main), c) : '') +
+                (rows.length ? c.table([t('stage'), t('eventPeriod')], rows) : ''), true);
+        });
+        const chefTime = period(constants.privateChefOpenTime);
+        if (chefTime) sections.push(c.section(t('privateChef'), line(t('eventPeriod'), c.h(chefTime), c) +
+            (constants.privateChefUnlockLevel == null ? '' : line(t('unlock'), c.h(t('level', { value: constants.privateChefUnlockLevel })), c)), true));
+        return sections.join('');
+    }
+    let entries = [], groups = [], schedule = '';
     life.mount('inn', {
         showRaw: false,
+        optional: ['ActivityTable', 'ActivityConditionalMultiStageTable', 'TimeRangeTable'],
         build(c) {
             entries = life.build('inn', c);
             groups = life.definitions.inn.filter(([kind]) => kind !== 'chef').map(([kind]) => ({
                 id: `group:${kind}`, kind, name: kind === 'skill' ? t('bonus') : window.akeI18n.t(`modules.life.${kind}`), sources: [], raw: {}
             }));
+            schedule = operatingSchedule(c);
+            if (schedule) groups.splice(1, 0, { id: 'group:schedule', kind: 'schedule', name: t('schedule'), sources: [], raw: {} });
             return [...groups, ...entries];
         },
         createView({ root, select }) {
@@ -120,6 +157,7 @@ export default function initialize() {
             };
         },
         render(entry, c) {
+            if (entry.kind === 'schedule') return schedule;
             // Keep the synchronous catalog pass small; mountDetail owns cancellable batches.
             return `<div class="ake-ui-list" data-inn-cards></div><div data-inn-progress>${c.state(c.t('loading'))}</div>`;
         },
@@ -127,6 +165,7 @@ export default function initialize() {
             const kind = kindOf(entry);
             const group = groups.find(row => row.kind === kind);
             detail.querySelector('.ake-ui-detail').firstElementChild.replaceWith(window.AKEUI.detailHeader({ title: group.name }));
+            if (kind === 'schedule') return;
             const list = detail.querySelector('[data-inn-cards]');
             const progress = detail.querySelector('[data-inn-progress]');
             const members = entries.filter(row => row.kind === kind);
