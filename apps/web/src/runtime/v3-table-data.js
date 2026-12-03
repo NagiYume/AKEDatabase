@@ -978,30 +978,17 @@ export default function initialize() {
     }
 
     async function itemManifest(version) {
-        const [items, itemTypes, showingTypes, itemsByType, itemsByShowingType, gifts, times] = await Promise.all([
+        const [items, itemTypes, showingTypes, gifts, times] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('ItemShowingTypeTable', version),
-            table('ItemListByTypeTable', version), table('ItemListByShowingTypeTable', version),
             table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
         ]);
-        const showingTypeByItem = {};
-        Object.entries(itemsByShowingType).forEach(([showingType, row]) => {
-            (row.list || []).forEach(itemId => { showingTypeByItem[itemId] = showingType; });
-        });
-        const typeByItem = {};
-        Object.entries(itemsByType).forEach(([type, row]) => {
-            (row.list || []).forEach(itemId => { typeByItem[itemId] = type; });
-        });
         const rows = Object.entries(items).map(([itemId, row], index) => {
-            const showingType = String(showingTypeByItem[itemId] ?? row.showingType ?? 0);
-            const showing = showingTypes[showingType];
-            const type = String(typeByItem[itemId] ?? row.type);
+            const type = row.type;
             const itemType = itemTypes[type];
-            const categoryId = showing && showingType !== '0' ? `showing:${showingType}` : `type:${type}`;
-            return { itemId, name: text(row.name, itemId), rarity: row.rarity, type: row.type, categoryId,
-                categoryName: text(showing?.name, text(itemType?.name, itemT('typeFallback', { type }))),
-                categoryOrder: showing ? showing.sortId : 1000 + Number(type),
+            return { itemId, name: text(row.name, itemId), rarity: row.rarity, type, categoryId: `type:${type}`,
+                categoryName: text(itemType?.name, itemT('typeFallback', { type })), categoryOrder: Number(type),
                 icon: icon('item', itemId, row.iconId), sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, itemType, showing, type, showingType, itemPeriods(row, gifts[itemId], times)]) };
+                __diffSignature: diffSignature([row, itemType, showingTypes[row.showingType], itemPeriods(row, gifts[itemId], times)]) };
         });
         return assignPriority(rows.sort(byRarityThenId));
     }

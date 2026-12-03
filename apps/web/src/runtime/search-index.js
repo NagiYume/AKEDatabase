@@ -611,8 +611,6 @@ window.AKESearchIndex = {
       "FactoryMachineCraftTable",
       "FactoryManualCraftTable",
       "ItemIconCompositeTable",
-      "ItemListByShowingTypeTable",
-      "ItemListByTypeTable",
       "ItemShowingTypeTable",
       "ItemTable",
       "ItemTypeTable",

@@ -1,12 +1,19 @@
 # Special announcement
 
-AKEData 1.4.2 shows game schedules in China server time (UTC+8). Open Arsenal Exchange in the shop to see the weekly and daily rotations. Open Despot Weaponized in Umbral Monument to see when each half unlocks and when the limited-time rewards end.
+AKEData 1.4.3 brings the recipe tree to item pages. To see how Ferrium is made and what you can make with it, open Items, select the Material filter, then follow the facilities and items in Ferrium’s recipe tree.
 
 Visit the previous version at [v1d3.akedata.wiki](https://v1d3.akedata.wiki/)
 
 Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.aspx#).
 
 # AKEData Version Changelog
+
+### v1.4.3
+
+- Open the recipe tree on an item page and switch to another item's production chain without leaving the page or losing your zoom and viewing position. The standalone viewer in Miscellaneous also lets you search for an item.
+- When an item has several recipes, expand the alternatives and choose a default for that item. Your browser remembers the choice. You can pan, zoom, enter full screen, or export the expanded tree as a PNG.
+- Item pages list recipes that produce the selected item and recipes that consume it. Each card highlights the selected item. Item and equipment recipe cards show input and output quantities, along with the facility and crafting time when available.
+- Item filters, sidebar labels, and overview groups now use the game's base item types. For example, Ferrium appears under Material, and its item page also shows the Products label.
 
 ### v1.4.2
 
