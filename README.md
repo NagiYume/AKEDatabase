@@ -68,9 +68,9 @@ AKEData 同时为以下工具和网站提供数据支持：
 
 项目使用的AI工具有（按照使用先后顺序排序）：
 
-- [Deepseek](https://www.deepseek.com/): v4
+- [Deepseek](https://www.deepseek.com/): v4-pro, v4.1-flash
 - [Xiaomi-Mimo](https://mimo.mi.com/): v2.5
-- [ChatGPT](https://chatgpt.com/)：5.6-luna, 5.6-sol, 6-astra, 6.1-sol
+- [ChatGPT](https://chatgpt.com/)：5.6-luna, 5.6-sol, 6-astra, 6.1-sol, 6.1-terra, 6.2-sol, 6.2-astra
 
 ## 免责声明
 
