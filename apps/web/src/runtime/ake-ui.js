@@ -36,7 +36,7 @@ export default function initialize() {
     }
 
     function icon(name) {
-        if (!['plus', 'minus', 'disclosure', 'locate'].includes(name)) return null;
+        if (!['plus', 'minus', 'disclosure', 'locate', 'chevron-right'].includes(name)) return null;
         const namespace = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(namespace, 'svg');
         svg.setAttribute('class', `ake-ui-icon ake-ui-icon--${name}`);
@@ -62,6 +62,10 @@ export default function initialize() {
             svg.append(center,
                 line(12, 2, 12, 5), line(12, 19, 12, 22),
                 line(2, 12, 5, 12), line(19, 12, 22, 12));
+        } else if (name === 'chevron-right') {
+            const chevron = document.createElementNS(namespace, 'polyline');
+            chevron.setAttribute('points', '9 5 16 12 9 19');
+            svg.appendChild(chevron);
         } else {
             svg.appendChild(line(5, 12, 19, 12));
             if (name !== 'minus') svg.appendChild(line(12, 5, 12, 19, 'ake-ui-icon__vertical'));
@@ -1035,22 +1039,39 @@ export default function initialize() {
     }
 
     function materialItem(data = {}) {
-        if (!data || (!isPresent(data.name) && !isPresent(data.icon))) return null;
+        const square = data?.variant === 'square';
+        const placeholder = square && isNode(data.iconPlaceholder) ? data.iconPlaceholder : null;
+        if (!data || (!isPresent(data.name) && !isPresent(data.icon) && !placeholder)) return null;
         const classes = ['ake-ui-material__item'];
         if (data.className) classes.push(...String(data.className).split(/\s+/).filter(Boolean));
         const item = element(data.element || 'span', classes.join(' '));
         applyAttributes(item, data.attributes);
         if (isPresent(data.description)) item.title = String(data.description);
+        const media = square ? element('span', 'ake-ui-material__square') : item;
+        if (square) {
+            item.dataset.variant = 'square';
+            if (isPresent(data.rarityColor)) item.style.setProperty('--ake-ui-material-rarity', data.rarityColor);
+            item.appendChild(media);
+        }
         if (isPresent(data.icon)) {
             const image = element('img', 'ake-ui-material__item-icon');
             image.src = data.icon;
             image.alt = '';
             image.loading = 'lazy';
             image.decoding = 'async';
-            item.appendChild(image);
+            media.appendChild(image);
+        } else if (placeholder) {
+            media.appendChild(placeholder);
         }
         if (isPresent(data.name)) item.appendChild(element('span', 'ake-ui-material__item-name', data.name));
-        if (isPresent(data.count)) item.appendChild(element('strong', 'ake-ui-material__item-count', `×${data.count}`));
+        if (isPresent(data.count)) {
+            const count = element('strong', 'ake-ui-material__item-count', `×${data.count}`);
+            if (square) {
+                count.classList.add('ake-ui-badge');
+                count.dataset.density = 'compact';
+            }
+            media.appendChild(count);
+        }
         return item;
     }
 

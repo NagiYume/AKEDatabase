@@ -49,28 +49,25 @@ export function createItemDetailRenderer(itemTypeMap) {
         function renderProperties(it, itt, periods) {
             const props = [];
             if (it.maxStackCount !== undefined && it.maxStackCount !== -1)
-                props.push({ l: t('properties.maxStack'), v: it.maxStackCount });
+                props.push({ label: t('properties.maxStack'), value: it.maxStackCount });
             if (it.maxBackpackStackCount !== undefined && it.maxBackpackStackCount !== -1)
-                props.push({ l: t('properties.backpackStackLimit'), v: it.maxBackpackStackCount });
+                props.push({ label: t('properties.backpackStackLimit'), value: it.maxBackpackStackCount });
             if (itt.storageSpace !== undefined)
-                props.push({ l: t('properties.storageSpace'), v: itt.storageSpace });
+                props.push({ label: t('properties.storageSpace'), value: itt.storageSpace });
             for (const [key, range] of Object.entries(periods || {})) {
-                if (range?.open || range?.close) props.push({ l: t(key), v: formatCnRange(range.open, range.close) });
+                if (range?.open || range?.close) props.push({ label: t(key), value: formatCnRange(range.open, range.close) });
             }
             if (!props.length) return '';
 
+            const grid = window.AKEUI.metaGrid(props.map(({ label, value }) => ({
+                label,
+                value: window.AKEUI.fragment(String(valueTip(value, value, label)))
+            })), { layout: 'auto' });
             return `
-                <div class="ake-ui-section">
-                    <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.properties')}</h3></div>
-                    <div class="v2i-props-grid">
-                        ${props.map(p => `
-                            <div class="v2i-prop-item">
-                                <span class="v2i-prop-label">${p.l}</span>
-                                <span class="v2i-prop-value">${valueTip(p.v, p.v, p.l)}</span>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
+                <section class="ake-ui-section">
+                    <header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.properties')}</h3></header>
+                    ${grid.outerHTML}
+                </section>
             `;
         }
 
@@ -186,8 +183,11 @@ export function createItemDetailRenderer(itemTypeMap) {
                 return [[days, 'days'], [hours, 'hours'], [minutes, 'minutes'], [seconds, 'seconds']]
                     .filter(([value]) => value).map(([value, unit]) => commonT(`time.${unit}`, { count: value })).join('') || commonT('time.lessThanSecond');
             };
-            const group = (label, rows) => rows.length ?
-                `<section class="industry-group"><h4>${label}</h4>${rows.map(recipe => renderRecipeRow(recipe, itemTable, data.craftRarityColors, formatDuration)).join('')}</section>` : '';
+            const group = (label, rows) => rows.length ? `<section class="industry-group">
+                <header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${label}</h3></header>
+                <div class="ake-ui-card-grid industry-recipe-grid" data-size="wide">${rows.map(recipe =>
+                    renderRecipeRow(recipe, itemTable, data.craftRarityColors, formatDuration, data.itemId)).join('')}</div>
+            </section>` : '';
             return `<section class="ake-ui-section industry-recipes">${group(t('sections.obtainWays'), incoming)}${group(t('craft.participates'), outgoing)}</section>`;
         }
 
@@ -223,14 +223,6 @@ export function createItemDetailRenderer(itemTypeMap) {
                 h += `</div></div>`;
             }
 
-            if (data.itemshowingtypetable) {
-                const s = data.itemshowingtypetable;
-                h += `<div class="ake-ui-section">
-                    <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.displayType')}</h3></div>
-                    <span class="ake-ui-badge">${s.name?.text || s.type}</span>
-                </div>`;
-            }
-
             if (showHidden && data.wikientrydatatable) {
                 const w = data.wikientrydatatable;
                 h += `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.encyclopediaEntry')}</h3></div><div class="v2i-props-grid">`;
@@ -250,6 +242,12 @@ export function createItemDetailRenderer(itemTypeMap) {
             const iconId = it.iconId || '';
             const iconBig = iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png` : (item.icon || '');
             const typeName = getTypeName(it.type, itt);
+            const showingType = data.itemshowingtypetable;
+            const displayType = showingType?.name?.text || showingType?.type;
+            const badges = [commonT('rarityLabel', { rarity }), typeName];
+            if (displayType != null && displayType !== typeName) {
+                badges.push({ label: displayType, title: t('sections.displayType') });
+            }
             const desc = it.desc?.text || '';
             const decoDesc = it.decoDesc?.text || '';
             const showDeco = decoDesc && decoDesc !== desc;
@@ -257,10 +255,7 @@ export function createItemDetailRenderer(itemTypeMap) {
                 icon: { src: iconBig },
                 title: name,
                 id: data.itemId || item.itemId,
-                badges: [
-                    commonT('rarityLabel', { rarity }),
-                    typeName
-                ]
+                badges
             });
 
             let html = `
