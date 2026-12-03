@@ -24,12 +24,18 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 描述或数值缺失看 renderProperties / renderUseEffects；材料、产物方向错误看 renderCraftRecipes 和共享适配器。装备模板配方用 equipmentRecipeVariants，工业环境用 factoryEnvironment。
 
+`renderProperties` 使用 `AKEUI.metaGrid` 的自适应布局。数值通过原始值提示节点传入网格，零值照常展示。物品详情一级标题的色带与文字行垂直居中。
+
+物品页首在稀有度和主分类旁显示 `ItemShowingTypeTable` 标签。显示类型和主分类名称相同时共用一个可见标签。
+
 名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
 
 物品属性的未获得展示时段来自 ItemTable.notObtainShowTimeId，仅在 notObtainShow 未允许一直展示时适用。礼物流行时段来自同物品键的 GiftItemTable.finishPopularTimeId，并要求 isPopular。isShowPopularFinishTime 为 false 时隐藏截止时间。两者读取国服时段并参与物品版本差分。
 
-物品页与流程图共用 recipe-data.js 归一化的配方。获取方式取产物，参与配方取材料。recipe-row.js 绘制设备、用时和带数量的物品图标；设备经 FactoryBuildingItemReverseTable.itemId 跳转。所有有配方的条目及工业物品都内嵌流程图。图内切换复用左侧目录的 select，在同一页更新当前条目，按查看器原来的屏幕坐标调整详情滚动。
+物品页与流程图共用 recipe-data.js 归一化的配方。获取方式取产物，参与配方取材料，两组均使用通用卡片网格。recipe-row.js 由物品卡片和装备弹层共用，绘制设备、用时、物品名称、稀有度与数量。投入和产出各自在组内换行，物品页传入当前物品 ID 以高亮对应方块。设备经 FactoryBuildingItemReverseTable.itemId 跳转。所有有配方的条目及工业物品都内嵌流程图。图内切换复用左侧目录的 select，在同一页更新当前条目，按查看器原来的屏幕坐标调整详情滚动。
 
 杂项配方流程查看器会对同批关系建立上下游。新增一种生产来源时，对照两处的方向、单位及替代配方。
+
+配方行通过 `AKEUI.materialItem` 的方形变体展示物品与数量。组内条目用留白分隔，SVG 连线对齐图块中心，耗时显示在线条上方。链接保留 `v2i-craft-item` 和 `data-item-id`，供物品页在当前目录内更新选中的条目。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)
