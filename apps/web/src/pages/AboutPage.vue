@@ -20,7 +20,6 @@ onMounted(async () => {
         );
         if (!response.ok) throw new Error("HTTP " + response.status);
         sponsors.value = (await response.json())
-            .filter((row) => !row.languages || row.languages.includes(language))
             .sort(
                 (a, b) =>
                     Number(b.money.replace(/^CNY\s+/, "")) -
@@ -440,6 +439,12 @@ onMounted(async () => {
                                 用户反馈群
                             </dt>
                             <dd>1091817282</dd>
+                            <dt data-i18n="modules.about.contact.email">邮箱</dt>
+                            <dd>
+                                <a href="mailto:contact@akedata.wiki"
+                                    >contact@akedata.wiki</a
+                                >
+                            </dd>
                             <dt>GitHub</dt>
                             <dd>
                                 <a

@@ -17,8 +17,10 @@ description: 维护 AKEDatabase 的关于模块（about）。页面展示项目�
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 读取名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `loadSponsors` |
-| 名单与语言可见性 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) · `languages` |
+| 名单来源 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) · `AboutPage.vue` |
 | 显示名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `renderSponsor` |
+| 联系方式 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `ake-about__facts` |
+| 语言文案 | [i18n.json](../../../apps/web/public/public/CH/i18n.json) · `messages` |
 | 页面样式 | [light.css](../../../apps/web/public/theme/light.css) · `@scope (.ake-about)` |
 
 ## 修改与排查

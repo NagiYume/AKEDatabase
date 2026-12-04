@@ -52,6 +52,7 @@ AKEData 同时为以下工具和网站提供数据支持：
 
 - Bilibili：[@渚汐奏梦](https://space.bilibili.com/694452100)
 - 用户反馈群：1091817282
+- 邮箱：[contact@akedata.wiki](mailto:contact@akedata.wiki)
 - 项目地址：[nagiyume/AKEDatabase](https://github.com/nagiyume/AKEDatabase)
 
 ## 致谢
