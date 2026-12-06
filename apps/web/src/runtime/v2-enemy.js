@@ -1,3 +1,5 @@
+import { renderDropEntry } from './enemy-drop-data.js';
+
 export default function initialize() {
         const t = window.akeI18n.scope('modules.enemy');
         const commonT = window.akeI18n.scope('common');
@@ -205,7 +207,6 @@ export default function initialize() {
             const attrData = rawData.enemyattributetemplatetable?.[attrTemplateId] || {};
             const abilityDescs = rawData.enemyabilitydesctable || {};
             const displayType = rawData.displayenemytypetable?.name?.text || '';
-            const distributionInfo = rawData.distributioninfotable || {};
 
             const skillDescs = [];
             (displayInfo.abilityDescIds || []).forEach(id => {
@@ -228,7 +229,9 @@ export default function initialize() {
                 poiseKnotPct: attrData.poiseKnotPctList?.join(', '),
                 poiseKnotBuffList: attrData.poiseKnotBuffList || [],
                 poiseKnotBuffModifiersStr: buffModifierSummary(attrData.poiseKnotBuffList || []),
-                distributionInfo: distributionInfo,
+                enemySources: rawData.enemySources || [],
+                dropIds: rawData.dropIds || [],
+                dropItems: rawData.dropItems || {},
                 baseSnapshot: baseSnapshot,
                 variants: []
             };
@@ -380,9 +383,13 @@ export default function initialize() {
         }
 
         function renderDistributionTags(data) {
-            const entries = Object.values(data.distributionInfo || {});
-            if (!entries.length) return '';
-            return entries.map(d => d.areaName?.text ? `<span class="ake-ui-badge">${d.areaName.text}</span>` : '').join('');
+            return data.enemySources.map(source => {
+                const label = source.areaName?.text || (source.pointId ? window.akeI18n.t('modules.energy_point.title') : '');
+                if (!label) return '';
+                return source.pointId
+                    ? window.AKEUI.entryLinkHtml({ plugin: 'energy_point', id: source.pointId, label, className: 'ake-ui-badge' })
+                    : window.AKEUI.badge({ label }).outerHTML;
+            }).join('');
         }
 
         function renderVariantDiff(variant, baseSnapshot) {
@@ -730,9 +737,15 @@ export default function initialize() {
             ` : '');
 
             const variantsHtml = renderVariants(data.variants, data.baseSnapshot);
+            const dropsHtml = data.dropIds.length ? `<section class="ake-ui-section">
+                <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.drops')}</h3></div>
+                <div class="ake-ui-material__items">${data.dropIds.map(id =>
+                    renderDropEntry('v3_item', id, data.dropItems[id], showHidden)).join('')}</div>
+            </section>` : '';
 
             return `<article class="ake-ui-detail" data-detail-kind="enemy">
                 ${detailHeader?.outerHTML || ''}
+                ${dropsHtml}
                 ${metaHtml ? `<section class="ake-ui-section v2e-meta">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.combatStats', null, 'Combat Parameters')}</h3></div>
                     <div class="v2e-meta-groups">${metaHtml}</div>
@@ -829,3 +842,4 @@ export default function initialize() {
 
         initModule();
     }
+

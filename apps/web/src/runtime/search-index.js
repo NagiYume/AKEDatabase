@@ -590,13 +590,34 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/v2-dungeon.js",
+      "apps/web/src/runtime/dungeon-stage.js",
+      "apps/web/src/runtime/dungeon-spawn-map.js",
       "apps/web/src/runtime/v3-table-data.js#dungeon",
       "apps/web/src/pages/V3DungeonPage.vue"
+    ]
+  },
+  "energy_point": {
+    "tables": [
+      "WorldEnergyPointGroupTable", "WorldEnergyPointTable", "GemTable", "LevelDescTable",
+      "GameMechanicTable", "RewardTable", "RewardDropTable", "ItemTable",
+      "EnemyTable", "EnemyTemplateDisplayInfoTable", "EnemyAttributeTemplateTable",
+      "WikiEnemyDropTable", "FactoryManualCraftFormulaUnlockTable", "DistributionInfoTable", "SystemJumpTable"
+    ],
+    "sources": [
+      "apps/web/src/pages/EnergyPointPage.vue",
+      "apps/web/src/runtime/energy-point.js",
+      "apps/web/src/runtime/energy-point-data.js",
+      "apps/web/src/runtime/enemy-drop-data.js",
+      "apps/web/src/runtime/dungeon-stage.js",
+      "apps/web/src/runtime/dungeon-spawn-map.js"
     ]
   },
   "v3_item": {
     "tables": [
       "BusinessCardTopicTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
+      "WikiEnemyDropTable",
       "EquipFormulaChainTable",
       "EquipFormulaTable",
       "EquipItemTable",
@@ -637,6 +658,7 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/v2-item.js",
+      "apps/web/src/runtime/enemy-drop-data.js",
       "apps/web/src/runtime/recipe-row.js",
       "apps/web/src/runtime/recipe-data.js",
       "apps/web/src/runtime/misc-recipe-flow-viewer.js",
@@ -825,13 +847,20 @@ window.AKESearchIndex = {
       "EnemyAbilityDescTable",
       "EnemyAttributeTemplateTable",
       "EnemyTable",
-      "EnemyTemplateDisplayInfoTable"
+      "EnemyTemplateDisplayInfoTable",
+      "ItemTable",
+      "WikiEnemyDropTable",
+      "SystemJumpTable",
+      "WorldEnergyPointGroupTable",
+      "WorldEnergyPointTable"
     ],
     "sources": [
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
       "apps/web/src/runtime/v2-enemy.js",
+      "apps/web/src/runtime/enemy-drop-data.js",
+      "apps/web/src/runtime/energy-point-data.js",
       "apps/web/src/runtime/v3-table-data.js#enemy",
       "apps/web/src/pages/V3EnemyPage.vue"
     ]

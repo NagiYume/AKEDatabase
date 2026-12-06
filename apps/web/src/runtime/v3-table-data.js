@@ -1,6 +1,8 @@
 import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
 import { cnRange, cnTimestamp } from './game-time.js';
+import { enemyDropRelations } from './enemy-drop-data.js';
+import { energyPointFromJump, energyPointStages } from './energy-point-data.js';
 
 export default function initialize() {
     if (window.AKEV3) return;
@@ -830,17 +832,35 @@ export default function initialize() {
     }
 
     async function enemyDetail(id, version) {
-        const [display, enemies, attrs, abilities, types, distributions] = await Promise.all([
+        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('EnemyAttributeTemplateTable', version),
-            table('EnemyAbilityDescTable', version), table('DisplayEnemyTypeTable', version), table('DistributionInfoTable', version)
+            table('EnemyAbilityDescTable', version), table('DisplayEnemyTypeTable', version), table('DistributionInfoTable', version),
+            table('WikiEnemyDropTable', version, { optional: true }), table('ItemTable', version),
+            table('SystemJumpTable', version), table('WorldEnergyPointGroupTable', version, { optional: true }),
+            table('WorldEnergyPointTable', version, { optional: true })
         ]);
         const info = display[id] || {};
         const variants = valuesBy(enemies, 'templateId', id);
         const attrIds = new Set([id]);
         Object.values(variants).forEach(row => attrIds.add(row.attrTemplateId));
+        const dropIds = [...new Set(enemyDropRelations(enemies, drops)
+            .filter(relation => relation.templateId === id).map(relation => relation.itemId))];
+        const distributionRows = pick(distributions, info.distributionIds || []);
+        const linkedPoints = new Set();
+        const sources = Object.values(distributionRows).map(row => {
+            const pointId = energyPointFromJump(jumps[row.jumpId], pointGroups);
+            if (pointId) linkedPoints.add(pointId);
+            return { areaName: row.areaName, pointId };
+        });
+        for (const [pointId, group] of Object.entries(pointGroups)) {
+            if (linkedPoints.has(pointId)) continue;
+            const stages = energyPointStages(pointId, group, pointStages);
+            if (!stages.some(stage => stage.enemyIds?.some(enemyId => (enemies[enemyId]?.templateId || enemyId) === id))) continue;
+            sources.push({ pointId, areaName: stages.at(-1)?.gameName || group.gameGroupName });
+        }
         return { templateId: id, enemytemplatedisplayinfotable: info, enemytable: variants,
             enemyattributetemplatetable: pick(attrs, Array.from(attrIds)), enemyabilitydesctable: pick(abilities, info.abilityDescIds || []),
-            displayenemytypetable: types[info.displayType] || {}, distributioninfotable: pick(distributions, info.distributionIds || []) };
+            displayenemytypetable: types[info.displayType] || {}, enemySources: sources, dropIds, dropItems: pick(items, dropIds) };
     }
 
     async function equipManifest(version) {
@@ -995,14 +1015,16 @@ export default function initialize() {
 
     async function itemDetail(id, version) {
         const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
-            factoryItems, buildingItems, buildingsByItem, rarityColors] = await Promise.all([
+            factoryItems, buildingItems, buildingsByItem, rarityColors, drops, enemies, enemyDisplay] = await Promise.all([
             Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
             table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), loadI18n(),
             table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
             table('TimeRangeTable', version, { optional: true }), table('FactoryItemTable', version, { optional: true }),
             table('FactoryBuildingItemReverseTable', version, { optional: true }), table('FactoryBuildingItemTable', version, { optional: true }),
-            table('RarityColorTable', version, { optional: true })
+            table('RarityColorTable', version, { optional: true }),
+            table('WikiEnemyDropTable', version, { optional: true }), table('EnemyTable', version),
+            table('EnemyTemplateDisplayInfoTable', version)
         ]);
         const items = recipeTables[0];
         const item = items[id] || {};
@@ -1018,8 +1040,11 @@ export default function initialize() {
             .filter(([, topic]) => topic.itemId === id)
             .sort(([, a], [, b]) => (a.sort ?? Infinity) - (b.sort ?? Infinity))
             .map(([topicId]) => topicId);
+        const dropEnemyIds = [...new Set(enemyDropRelations(enemies, drops)
+            .filter(relation => relation.itemId === id).map(relation => relation.templateId))];
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
-            businessCardTopicIds, industrial, craftRarityColors: rarityColors, periods: itemPeriods(item, gifts[id], times),
+            businessCardTopicIds, dropEnemyIds, dropEnemies: pick(enemyDisplay, dropEnemyIds),
+            industrial, craftRarityColors: rarityColors, periods: itemPeriods(item, gifts[id], times),
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,
             craftitemtable: pick(items, Array.from(recipeItemIds)) };

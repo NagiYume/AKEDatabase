@@ -288,6 +288,25 @@
                     "seatIntroDurationMs": "座位介绍"
                 }
             },
+            "energy_point": {
+                "title": "淤积点",
+                "overview": "基质词条总览",
+                "obtainable": "可刷取",
+                "unobtainable": "不可刷取",
+                "terms": "可刷取词条",
+                "termGroup": "词条类别",
+                "termGroups": { "0": "基础属性", "1": "附加属性", "2": "技能" },
+                "worldLevel": "世界等级",
+                "clearReward": "通关奖励",
+                "possibleEssences": "可能掉落的基质",
+                "handbook": "简制手册刷取一图流",
+                "handbookEnemy": "敌人",
+                "handbookDrop": "掉落物",
+                "waveKillCount": "第 {wave} 波击杀 {count} 只后",
+                "waveDefeated": "第 {wave} 波全灭后",
+                "spawnUnavailable": "当前数据无法确认出怪配置。",
+                "spawnLoadFailed": "出怪配置加载失败。"
+            },
             "catalog": {
                 "unassignedRooms": "未关联房间的等级配置",
                 "levelCount": "{count} 条等级配置",
@@ -963,7 +982,7 @@
                 "columns": { "maxHp": "最大生命值", "defense": "防御力" },
                 "flags": { "dangerous": "危险", "globalEffect": "全局特效", "pinnedHealthBar": "置顶血条" },
                 "modifierLabels": { "buffBonus": "Buff 加成" },
-                "sections": { "poiseBreakBuffs": "失衡打断 Buff", "variantAttributes": "变种属性", "enemyTraits": "敌人特性", "combatStats": "战斗参数" },
+                "sections": { "poiseBreakBuffs": "失衡打断 Buff", "variantAttributes": "变种属性", "enemyTraits": "敌人特性", "combatStats": "战斗参数", "drops": "掉落物" },
                 "metaGroups": { "poiseAndArmor": "失衡与抗打断", "damageAndResistance": "处决与抗性", "resilienceAndMovement": "韧性与位移", "combatBehavior": "战斗与行为" },
                 "meta": {
                     "initialSuperArmor": "初始抗打断", "zeroPoiseSuperArmor": "失衡时抗打断", "superArmorWhenResilienceZero": "韧性归零时抗打断", "executionDamageScalar": "处决承伤系数", "breakingAttackedAtbObtain": "处决技力回复", "physicalDamageTakenScalar": "物理承伤系数", "naturalDamageTakenScalar": "自然承伤系数", "coldDamageTakenScalar": "寒冷承伤系数", "electroDamageTakenScalar": "电磁承伤系数", "fireDamageTakenScalar": "灼热承伤系数", "etherDamageTakenScalar": "超域承伤系数", "physicalResistScalar": "物理抗性系数", "naturalResistScalar": "自然抗性系数", "coldResistScalar": "寒冷抗性系数", "electroResistScalar": "电磁抗性系数", "fireResistScalar": "灼热抗性系数", "etherResistScalar": "超域抗性系数", "normalAttackRange": "普通攻击范围", "maxPoise": "失衡值上限", "poiseRecTime": "失衡恢复时间", "poiseKnotPct": "失衡节点", "weight": "重量", "attackValueAgainstTower": "对塔攻击值", "maxResilience": "最大韧性", "pushedBackCoefficient": "回弹系数", "resilienceDecreaseWhenHurt": "受伤韧性降低", "resilienceFullRecoverTime": "韧性完全回复时长", "resilienceRecover": "韧性回复值", "resilienceRecoverInterval": "韧性回复间隔", "criticalRate": "暴击率", "criticalDamage": "暴击伤害", "hatred": "仇恨值", "attackSpeed": "攻击速度"
@@ -989,7 +1008,7 @@
                 "giftPopular": "礼物流行时段",
                 "title": "物品", "search": "搜索物品（名称/ID）", "loading": "加载物品数据...", "select": "请选择物品", "noMatches": "无匹配物品", "loadFailed": "加载失败：{message}", "typeFallback": "类型 {type}", "otherItems": "其他物品",
                 "overview": { "title": "物品总览", "description": "按游戏内展示分类分组，汇总所有物品与稀有度", "fallback": "物品" },
-                "sections": { "obtainWays": "获取方式", "properties": "属性", "useEffects": "使用效果", "craftingPaths": "合成路径", "applicableWeapons": "适用武器", "choiceBoxContents": "自选箱内容", "iconComposite": "图标合成", "displayType": "显示类型", "encyclopediaEntry": "百科条目" },
+                "sections": { "obtainWays": "获取方式", "enemyDrops": "掉落敌人", "properties": "属性", "useEffects": "使用效果", "craftingPaths": "合成路径", "applicableWeapons": "适用武器", "choiceBoxContents": "自选箱内容", "iconComposite": "图标合成", "displayType": "显示类型", "encyclopediaEntry": "百科条目" },
                 "properties": { "maxStack": "最大堆叠", "backpackStackLimit": "背包堆叠上限", "storageSpace": "占用空间" },
                 "effects": { "afterUse": "使用后效果", "afterEquip": "装备后效果", "duration": "持续时间 {duration}", "useCount": "使用次数 {count}", "cooldown": "冷却 {duration}", "castTime": "施放 {duration}", "recoverCount": "可恢复 {count} 次", "recoveryInterval": "恢复间隔 {duration}" },
                 "craft": { "participates": "参与配方", "duration": "制作时间 {duration}", "notConfigured": "未配置", "noMaterials": "无物品材料", "sources": "合成来源", "uses": "可用于合成", "usableLevel": "可用等级 {level}", "facilityLevel": "设施等级 {level}" },

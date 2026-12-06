@@ -2069,7 +2069,7 @@ a.mobile-menu-item:focus-visible {
 }
 
 /* Source: theme/v2_dungeon.css */
-@scope (body:is([data-ake-module="v3_dungeon"], [data-ake-module="v3_cc"], [data-ake-module="season_tower"], [data-ake-module="monument"])) {.v2d-series-desc {
+@scope (body:is([data-ake-module="v3_dungeon"], [data-ake-module="v3_cc"], [data-ake-module="season_tower"], [data-ake-module="monument"], [data-ake-module="energy_point"])) {.v2d-series-desc {
     border-left: 3px solid var(--accent-color, #1e6f9f);
     padding-left: 12px;
     margin: 12px 0 20px;
@@ -2464,8 +2464,8 @@ a.mobile-menu-item:focus-visible {
 }
 }
 
-/* Shared dungeon stage detail used by the dungeon and monument directories. */
-@scope (body:is([data-ake-module="monument"], [data-ake-module="v3_dungeon"])) {
+/* Stage details shared by dungeon, monument, and energy point directories. */
+@scope (body:is([data-ake-module="monument"], [data-ake-module="v3_dungeon"], [data-ake-module="energy_point"])) {
     .ake-ui-detail[data-detail-kind="monument"] { padding: 0 0 24px; }
     .ake-ui-detail[data-detail-kind="monument"] .ake-ui-detail-header { align-items: center; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: var(--ake-ui-border); }
     .ake-ui-detail[data-detail-kind="monument"] .ake-ui-detail-media { width: 56px; height: 56px; flex-basis: 56px; }
@@ -8288,6 +8288,55 @@ body .ake-ui-table[class] th { overflow-wrap: anywhere; text-align: center; vert
 body .ake-ui-table[class] td { overflow-wrap: normal; white-space: nowrap; word-break: normal; }
 .ake-ui-table tbody tr:last-child td { border-bottom: 0; }
 .ake-ui-table tbody tr:hover { background: var(--ake-ui-surface-hover); }
+.energy-point-overview-button { align-self: stretch; margin: var(--ake-ui-space-2); }
+.energy-point-overview-button[aria-pressed="true"] {
+    background: var(--ake-ui-surface-hover);
+    font-weight: 700;
+}
+.energy-point-matrix-shell.ake-ui-table-shell { max-height: none; }
+.energy-point-matrix {
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 100%;
+    width: max-content;
+    max-width: none;
+}
+body .energy-point-matrix.ake-ui-table :is(th, td) { padding-inline: 4px; }
+body .energy-point-matrix.ake-ui-table thead th { white-space: nowrap; }
+.energy-point-matrix-shell.has-vertical-headers thead th:not(:first-child) > span {
+    display: inline-block;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+}
+body .energy-point-matrix.ake-ui-table tr > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    text-align: start;
+    white-space: nowrap;
+    border-inline-end: var(--ake-ui-border);
+}
+.energy-point-matrix tbody th[scope="row"] { top: auto; background: var(--ake-ui-surface); }
+.energy-point-matrix thead th:first-child { z-index: 2; }
+.energy-point-matrix td[data-obtainable="true"] { font-weight: 700; color: var(--text-color); }
+.energy-point-matrix td[data-obtainable="false"] { color: var(--desc-color); }
+.v2d-stage .energy-point-reward-rows { display: grid; grid-template-columns: minmax(0, 1fr); }
+.v2d-stage .ake-ui-meta-grid.energy-point-combat-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.energy-point-combat-meta .ake-ui-meta-grid__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+}
+.energy-point-combat-meta .ake-ui-select { min-width: 0; }
+.energy-point-handbook-shell.ake-ui-table-shell { max-height: none; }
+.energy-point-handbook th[scope="row"] {
+    position: static;
+    vertical-align: top;
+    border-inline-end: var(--ake-ui-border);
+}
+body .energy-point-handbook.ake-ui-table td { text-align: start; white-space: normal; }
 @media (prefers-reduced-motion: no-preference) {
     .ake-ui-tree__group-toggle,
     .ake-ui-tree__item,
