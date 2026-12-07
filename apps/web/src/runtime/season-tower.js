@@ -1,6 +1,8 @@
 import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const t = window.akeI18n.scope('modules.seasonTower');
     const ccT = window.akeI18n.scope('modules.cc');
     const commonT = window.akeI18n.scope('common');
@@ -627,8 +629,8 @@ export default function initialize() {
                 });
                 return { id, name: text(row.name, t('season', { id })), weeks, openTime: weeks[0]?.openTime || '', closeTime: weeks[weeks.length - 1]?.closeTime || '', data: null };
             }).sort((a, b) => Number(a.id) - Number(b.id));
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId && !selectSeason(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!activeSeasonId) selectSeason((seasons.find(season => seasonStatus(season).key === 'active') || seasons[seasons.length - 1])?.id, false);
         } catch (error) {

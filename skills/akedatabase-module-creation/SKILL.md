@@ -62,7 +62,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 | --- | --- |
 | `apps/web/src/pages/<Name>Page.vue` | 页面片段、根标识、依赖顺序与移动端结构 |
 | `apps/web/src/runtime/` | 新业务转换或复用适配器；必要的挂载、选择和释放能力 |
-| `apps/web/public/plugin/manifest.json` | 唯一 `id`、标题键、`page`、位置及适用的图标/可见性字段 |
+| `apps/web/public/plugin/manifest.json` | 唯一 `id`、标题键、`page`、`defaultMenu`（`primary` / `secondary`）、`priority` 及适用的图标/可见性字段 |
 | `apps/web/public/public/CH/i18n.json`、`apps/web/public/public/EN/i18n.json` | 导航及模块界面文案，保留占位符语义 |
 | `apps/web/src/runtime/search-index.js` | 实际用到的主表、关联表和代码来源，包含动态依赖 |
 | `apps/web/src/runtime/search-data.js` | 根据命中字段、记录键和真实关联生成模块与条目 ID |

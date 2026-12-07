@@ -201,7 +201,10 @@ export default function initialize() {
                 view?.status?.('loading');
                 if (window.configLoaded) await window.configLoaded;
                 const names = [...new Set(['ItemTable', 'RewardTable', ...(spec.tables || [])])];
-                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, undefined, { optional: (spec.optional || []).includes(name) })));
+                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, undefined, {
+                    optional: (spec.optional || []).includes(name),
+                    signal: abort.signal
+                })));
                 if (destroyed || token !== generation) return;
                 const tables = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
                 diagnostics.sources = Object.fromEntries(names.map(name => [name, Object.keys(tables[name]).length]));

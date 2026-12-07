@@ -94,8 +94,7 @@ export default function initialize() {
         if (key == null || key === '') return '—';
         const row = get(c, source, key);
         const route = `${kind}:${key}`;
-        return row ? c.link(module === 'gamble' ? 'misc' : module === 'farming' ? 'inn' : module,
-            module === 'gamble' ? `gamble/${encodeURIComponent(route)}` : route, label(c, kind, key, row)) : c.h(c.t('unavailable'));
+        return row ? c.link(module === 'farming' ? 'inn' : module, route, label(c, kind, key, row)) : c.h(c.t('unavailable'));
     }
     function descriptions(c, row) {
         return textFields.filter(k => !['name', 'handTypeName', 'clientShowName'].includes(k)).map(k => {

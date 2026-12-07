@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的角色技能弹窗生成器模块（character
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=character_skill_popup_generator`，杂项内。页面在[CharacterSkillPopupGeneratorPage.vue](../../../../apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue)。
+- 注册入口 `/?plugin=character_skill_popup_generator`，默认位于二级菜单。页面在[CharacterSkillPopupGeneratorPage.vue](../../../../apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue)。
 - 相关脚本包括 [ake-watermark.js](../../../../apps/web/src/runtime/ake-watermark.js)、[misc-character-skill-popup-generator.js](../../../../apps/web/src/runtime/misc-character-skill-popup-generator.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

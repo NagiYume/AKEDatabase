@@ -2,6 +2,8 @@ import { cnRange, formatCnRange } from './game-time.js';
 
 export default function initialize() {
     'use strict';
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
 
     const root = document.getElementById('missionModule');
     if (!root || root.dataset.initialized === 'true') return;
@@ -1414,8 +1416,8 @@ export default function initialize() {
             renderTypeOptions();
             installEvents();
             updateFilterSummary();
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId) {
                 const row = state.rows.find(item => item.id === deepId);
                 if (row) await selectMission(row.id);

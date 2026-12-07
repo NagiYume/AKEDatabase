@@ -9,7 +9,7 @@ TyphoeaArcheryLevelTable、每日训练、模拟训练组与关卡等表组织�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=typhoea_archery`，杂项内。页面在[TyphoeaArcheryPage.vue](../../../../apps/web/src/pages/TyphoeaArcheryPage.vue)。
+- 注册入口 `/?plugin=typhoea_archery`，默认位于二级菜单。页面在[TyphoeaArcheryPage.vue](../../../../apps/web/src/pages/TyphoeaArcheryPage.vue)。
 - 相关脚本包括 [misc-typhoea-archery.js](../../../../apps/web/src/runtime/misc-typhoea-archery.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

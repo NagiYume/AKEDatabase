@@ -3,6 +3,8 @@ import { weeklyShopTimeId } from './shop-rotation.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const MODULE_ID = 'v3_shop';
     const root = document.getElementById('akeShopModule');
     if (!root || !window.AKEV3) return;
@@ -1076,8 +1078,8 @@ export default function initialize() {
                 }
                 prepareVersionChanges();
             }
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId && !selectGroup(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
             scheduleSaleRefresh();

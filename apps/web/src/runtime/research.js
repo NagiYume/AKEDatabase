@@ -1,4 +1,6 @@
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.research');
         const commonT = window.akeI18n.scope('common');
         let allDocs = [];
@@ -107,17 +109,17 @@ export default function initialize() {
                 container.appendChild(item);
             });
 
-            if (window.__deepLinkId) {
-                const deepItem = filtered.find(function(d) { return d.id === window.__deepLinkId; });
+            if (pendingRouteId) {
+                const deepItem = filtered.find(function(d) { return d.id === pendingRouteId; });
                 if (deepItem) {
                     activeDocId = deepItem.id;
                 } else {
-                    const existsInRaw = rawAllDocs.some(function(d) { return d.id === window.__deepLinkId; });
+                    const existsInRaw = rawAllDocs.some(function(d) { return d.id === pendingRouteId; });
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
 
             const activeExists = filtered.some(function(d) { return d.id === activeDocId; });

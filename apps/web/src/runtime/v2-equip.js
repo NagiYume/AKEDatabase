@@ -2,6 +2,8 @@ import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.equip');
         const commonT = window.akeI18n.scope('common');
         let allSuits = [];
@@ -256,17 +258,17 @@ export default function initialize() {
                 container.appendChild(item);
             });
 
-            if (window.__deepLinkId) {
-                const deepItem = filtered.find(c => c.suitID === window.__deepLinkId);
+            if (pendingRouteId) {
+                const deepItem = filtered.find(c => c.suitID === pendingRouteId);
                 if (deepItem) {
                     activeSuitId = deepItem.suitID;
                 } else {
-                    const existsInRaw = rawAllSuits.some(c => c.suitID === window.__deepLinkId);
+                    const existsInRaw = rawAllSuits.some(c => c.suitID === pendingRouteId);
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
 
             const activeExists = filtered.some(s => s.suitID === activeSuitId);

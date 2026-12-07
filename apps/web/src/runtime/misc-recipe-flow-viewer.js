@@ -981,6 +981,7 @@ export default function createController(context) {
             const normalized = String(id || '').trim();
             if (!normalized) return;
             selectedId = normalized;
+            context.navigate?.(selectedId);
             expandedCraftKeys.clear();
             expandedRepeatedKeys.clear();
             if (search) {

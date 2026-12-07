@@ -1,6 +1,8 @@
 import { cnRange, formatCnRange } from './game-time.js';
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const t = window.akeI18n.scope('modules.region');
     const commonT = window.akeI18n.scope('common');
     const equipT = window.akeI18n.scope('modules.equip');
@@ -439,7 +441,7 @@ export default function initialize() {
     }
 
     function facilityCard(title, subtitle, rows, effectTitle = null, route = null) {
-        const heading = route?.id ? window.AKEUI.entryLinkHtml({ plugin: route.plugin, id: route.id, label: title, className: 'ake-ui-card__title', contentHtml: escapeHtml(title) }) : `<h4 class="ake-ui-card__title">${escapeHtml(title)}</h4>`;
+        const heading = route?.plugin ? window.AKEUI.entryLinkHtml({ plugin: route.plugin, id: route.id, moduleOnly: !route.id, label: title, className: 'ake-ui-card__title', contentHtml: escapeHtml(title) }) : `<h4 class="ake-ui-card__title">${escapeHtml(title)}</h4>`;
         return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading">${heading}${subtitle ? `<div class="ake-ui-card__id">${escapeHtml(subtitle)}</div>` : ''}</div></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr><th>${commonT('level')}</th><th>${t('upgradeCost', null, '升级消耗调度券')}</th><th>${effectTitle || t('facilityEffect', null, '说明、奖励或解锁内容')}</th></tr></thead><tbody>${rows}</tbody></table></div></div></article>`;
     }
 
@@ -487,7 +489,7 @@ export default function initialize() {
             const limited = tables.activityTable?.[tables.typhoeaConst?.shootingRangeLimitedActivityId];
             const period = availability(tables, limited?.timeId);
             const subtitle = [period && t('limitedActivity', { value: period }), showTechnicalIds() && archery.mapLevel && t('archery.mapLevel', { level: archery.mapLevel })].filter(Boolean).join(' · ');
-            if (rows) cards.push(facilityCard(t('archery.title', null, '提弗洛斯的靶场'), subtitle, rows, t('levelRewards', null, '等级奖励'), { plugin: 'misc', id: 'typhoea_archery' }));
+            if (rows) cards.push(facilityCard(t('archery.title', null, '提弗洛斯的靶场'), subtitle, rows, t('levelRewards', null, '等级奖励'), { plugin: 'typhoea_archery' }));
         }
         if (!cards.length) return '';
         return renderCollapsibleSection(t('facilities', null, '地区设施等级'), `<div class="ake-ui-card-grid" data-size="wide">${cards.join('')}</div>`);
@@ -538,8 +540,8 @@ export default function initialize() {
             entries.push({ ...buildDomain(domain, levelEntries, currentVersion, tables), tables, factoryFiles });
         }
         domains = entries.sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
-        const deepId = window.__deepLinkId;
-        window.__deepLinkId = null;
+        const deepId = pendingRouteId;
+        pendingRouteId = null;
         const deepDomain = deepId ? domains.find(domain => domain.domainId === deepId) : null;
         if (deepId && !deepDomain) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
         activeDomainId = deepDomain?.domainId || domains[0]?.domainId || null;

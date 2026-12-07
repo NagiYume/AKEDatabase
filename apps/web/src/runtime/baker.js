@@ -1,5 +1,7 @@
 export default function initialize() {
     'use strict';
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
 
     const root = document.getElementById('bakerModule');
     if (!root || root.dataset.initialized === 'true') return;
@@ -510,8 +512,8 @@ export default function initialize() {
 
     loadData().then(() => {
         renderContacts();
-        const deepLinkId = window.__deepLinkId;
-        window.__deepLinkId = null;
+        const deepLinkId = pendingRouteId;
+        pendingRouteId = null;
         if (deepLinkId && !selectChat(deepLinkId, false)) {
             window.__akeRouter?.onDeepLinkNotFound?.(deepLinkId, false);
             return;

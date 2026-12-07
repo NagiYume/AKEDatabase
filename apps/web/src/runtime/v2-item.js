@@ -282,8 +282,8 @@ export function createItemDetailRenderer(itemTypeMap) {
             if (cardTopics.length) {
                 const label = t('viewBusinessCardPreview');
                 const links = cardTopics.map(topicId => window.AKEUI.entryLinkHtml({
-                    plugin: 'misc',
-                    id: 'businesscard/' + encodeURIComponent(topicId),
+                    plugin: 'businesscard',
+                    id: topicId,
                     label,
                     className: 'ake-ui-button'
                 }));

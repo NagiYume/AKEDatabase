@@ -1,6 +1,8 @@
 import { formatCnRange, formatCnTime } from './game-time.js';
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const t = window.akeI18n.scope('modules.cc');
     const commonT = window.akeI18n.scope('common');
     let allGames = [];
@@ -359,17 +361,17 @@ export default function initialize() {
             container.appendChild(item);
         });
 
-        if (window.__deepLinkId) {
-            const deepGame = filtered.find(g => g.gameId === window.__deepLinkId);
+        if (pendingRouteId) {
+            const deepGame = filtered.find(g => g.gameId === pendingRouteId);
             if (deepGame) {
                 activeGameId = deepGame.gameId;
             } else {
-                const existsInRaw = allGames.some(g => g.gameId === window.__deepLinkId);
+                const existsInRaw = allGames.some(g => g.gameId === pendingRouteId);
                 if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                    window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                    window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                 }
             }
-            window.__deepLinkId = null;
+            pendingRouteId = null;
         }
         const activeExists = filtered.some(g => g.gameId === activeGameId);
         if (!activeExists && filtered.length > 0) {

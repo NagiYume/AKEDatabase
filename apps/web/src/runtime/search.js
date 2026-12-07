@@ -17,7 +17,7 @@ export default function initialize() {
     const summary = root.querySelector('#searchSummary');
     const pagination = root.querySelector('#searchPagination');
     const pageSize = 30;
-    const storageKey = 'akedata-search-session-v3';
+    const storageKey = 'akedata-search-session-v4';
     let generation = 0, request = null, timer = null, destroyed = false, inputTimer = null, composing = false;
     const idleState = { query: '', results: [], diagnostics: null, phase: 'idle', page: 0, context: '', moduleFilter: '' };
     let state = { ...idleState };

@@ -2,6 +2,8 @@ import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody 
 import { cnTimestamp, formatCnRange, formatCnTime } from './game-time.js'
 
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.dungeon');
         const commonT = window.akeI18n.scope('common');
         const monumentT = window.akeI18n.scope('modules.monument');
@@ -241,18 +243,18 @@ export default function initialize() {
                 container.appendChild(node);
             });
 
-            if (window.__deepLinkId) {
-                const matchesDeepLink = c => c.templateId === window.__deepLinkId || c.seriesIds?.includes(window.__deepLinkId);
+            if (pendingRouteId) {
+                const matchesDeepLink = c => c.templateId === pendingRouteId || c.seriesIds?.includes(pendingRouteId);
                 const deepItem = filtered.find(matchesDeepLink);
                 if (deepItem) {
                     activeSeriesId = deepItem.templateId;
                 } else {
                     const existsInRaw = rawAllSeries.some(matchesDeepLink);
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
 
             const activeExists = filtered.some(s => s.templateId === activeSeriesId);

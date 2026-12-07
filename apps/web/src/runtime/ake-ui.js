@@ -1078,10 +1078,10 @@ export default function initialize() {
     function entryLink(options = {}) {
         const plugin = String(options.plugin || '').trim();
         const id = String(options.id || '').trim();
-        if (!plugin || !id) return null;
+        if (!plugin || (!id && !options.moduleOnly)) return null;
         const link = element('a', options.className || '');
         const attributes = window.__akeRouter?.entryAttributes?.(plugin, id, options.label) || {
-            href: `/?plugin=${encodeURIComponent(plugin)}&id=${encodeURIComponent(id)}`,
+            href: `/?plugin=${encodeURIComponent(plugin)}${id ? '&id=' + encodeURIComponent(id) : ''}`,
             'data-ake-entry-plugin': plugin,
             'data-ake-entry-id': id
         };

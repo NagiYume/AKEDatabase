@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=racing_dungeon_tasks`，杂项内。页面在[RacingDungeonTasksPage.vue](../../../../apps/web/src/pages/RacingDungeonTasksPage.vue)。
+- 注册入口 `/?plugin=racing_dungeon_tasks`，默认位于二级菜单。页面在[RacingDungeonTasksPage.vue](../../../../apps/web/src/pages/RacingDungeonTasksPage.vue)。
 - 相关脚本包括 [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

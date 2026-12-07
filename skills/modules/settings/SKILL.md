@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 # 全局设置
 
-侧栏底部的设置按钮与弹窗主要在 index-app.js。独立 SettingsPage.vue 页面绑定主题与隐藏开关。
+侧栏底部的设置按钮与弹窗主要在 index-app.js。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒在 App.vue 的全局设置弹窗配置，由 module-menu-preferences.js 持久化。
 
 ## 从哪里开始
 

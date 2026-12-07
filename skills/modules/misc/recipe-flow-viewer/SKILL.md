@@ -9,7 +9,7 @@ normalizeRecipes 将制造机、手工、枢纽、装备、飞船等来源转换
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=recipe_flow_viewer`，杂项内。页面在[RecipeFlowViewerPage.vue](../../../../apps/web/src/pages/RecipeFlowViewerPage.vue)。
+- 注册入口 `/?plugin=recipe_flow_viewer`，默认位于二级菜单。页面在[RecipeFlowViewerPage.vue](../../../../apps/web/src/pages/RecipeFlowViewerPage.vue)。
 - 相关脚本包括 [misc-recipe-flow-viewer.js](../../../../apps/web/src/runtime/misc-recipe-flow-viewer.js)。
 - 物品详情原位挂载 RecipeFlowViewerPage，与杂项共用控制器。内嵌模式由条目指定主物品，省略搜索框。切换链路或查看百科调用物品页的 select，复用画布并保持查看器在屏幕上的位置。杂项入口保留搜索和按物品 ID 定位。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。

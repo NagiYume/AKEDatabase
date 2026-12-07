@@ -68,7 +68,7 @@ function bootstrap() {
 
     const moduleList = document.getElementById('moduleListContainer');
     const navigationIsReady = () => Boolean(moduleList?.querySelector(
-        '.module-item, .ake-ui-state[data-state="empty"], .ake-ui-state[data-state="error"]'
+        '.module-item[data-id], .ake-ui-state[data-state="error"]'
     ));
     shellObserver = new MutationObserver(() => {
         if (navigationIsReady()) void revealNavigationShell();

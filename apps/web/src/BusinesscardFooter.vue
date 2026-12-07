@@ -20,7 +20,7 @@ function chooseTheme(event) {
     else catalog?.querySelector('[data-catalog-search]')?.focus()
 }
 async function copyLink() {
-    const url = window.__akeRouter.entryUrl('misc', 'businesscard/' + encodeURIComponent(props.theme))
+    const url = window.__akeRouter.entryUrl('businesscard', props.theme)
     try {
         await navigator.clipboard.writeText(url)
         window.showToast?.(tr('themeLinkCopied'), 'success')
