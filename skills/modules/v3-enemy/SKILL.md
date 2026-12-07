@@ -24,6 +24,10 @@ description: 维护 AKEDatabase 的敌人模块（v3_enemy）。目录以 EnemyT
 
 数量或变种缺失从 enemyManifest / enemyDetail 查；单个变种的显示差异看 buildVariantRows / renderVariants。等级、模板、变种及 Buff 的计算共用 ake-stats.js。
 
+掉落物通过 `WikiEnemyDropTable.dropItemIds` 读取，按 `EnemyTable.templateId` 汇总到敌人详情并链接 `ItemTable` 条目。物品页使用同一关联反查敌人。[掉落关联](../../../apps/web/src/runtime/enemy-drop-data.js)
+
+顶部来源标签通过 `DistributionInfoTable.jumpId → SystemJumpTable.phaseArgs.instId` 查地图标记对应的淤积点组。从 `WorldEnergyPointTable.enemyIds` 补充未配置来源标签的淤积点，按组 ID 生成详情页链接。
+
 跨玩法属性不同先核对具体敌人、等级和关卡出生修正。用同一模板名对比可能选中了不同变种。合约有可追溯的生命值算例，见项目记忆。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

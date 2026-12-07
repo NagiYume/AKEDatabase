@@ -1,4 +1,6 @@
 import { cashShopSalePeriod } from './shop-sale-periods.js';
+import { enemyDropRelations } from './enemy-drop-data.js';
+import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
 
 export default function initialize() {
     'use strict';
@@ -301,6 +303,97 @@ export default function initialize() {
             const series = (await table('DungeonSeriesTable'))[id];
             if (series?.gameCategory) add('v3_dungeon', id, title(series));
             if (series?.gameCategory === 'dungeon_highdifficulty' && has('monument')) add('monument', id, title(series));
+        }
+        if ((source === 'ItemTable' && field === 'name' && has('v3_enemy')) ||
+            (source === 'EnemyTemplateDisplayInfoTable' && field === 'name' && has('v3_item'))) {
+            const [enemyRows, dropRows] = await Promise.all([table('EnemyTable'), table('WikiEnemyDropTable', true)]);
+            const relations = enemyDropRelations(enemyRows, dropRows);
+            if (source === 'ItemTable') {
+                const ids = new Set(relations.filter(relation => relation.itemId === key).map(relation => relation.templateId));
+                for (const id of ids) await from('EnemyTemplateDisplayInfoTable', id, 'v3_enemy');
+            } else {
+                const ids = new Set(relations.filter(relation => relation.templateId === key).map(relation => relation.itemId));
+                for (const id of ids) await from('ItemTable', id, 'v3_item');
+            }
+        }
+        if (source === 'DistributionInfoTable' && field === 'areaName' && (has('v3_enemy') || has('energy_point'))) {
+            if (has('v3_enemy')) {
+                for (const [id, enemy] of entries(await table('EnemyTemplateDisplayInfoTable'))) {
+                    if (enemy.distributionIds?.includes(key)) add('v3_enemy', id, title(enemy));
+                }
+            }
+            if (has('energy_point') && row.jumpId) {
+                const [jumps, groups, stages] = await Promise.all([
+                    table('SystemJumpTable'), table('WorldEnergyPointGroupTable'), table('WorldEnergyPointTable')
+                ]);
+                const id = energyPointFromJump(jumps[row.jumpId], groups);
+                if (id) add('energy_point', id, plain(energyPointStages(id, groups[id], stages).at(-1)?.gameName) || plain(row.areaName));
+            }
+        }
+        const energyPointField = {
+            WorldEnergyPointGroupTable: ['gameGroupName'],
+            WorldEnergyPointTable: ['gameName', 'desc'],
+            LevelDescTable: ['showName'],
+            GemTable: ['tagName'],
+            ItemTable: ['name'],
+            EnemyTemplateDisplayInfoTable: ['name', 'nickname', 'description']
+        }[source]?.includes(field);
+        if (energyPointField && has('energy_point')) {
+            const [groups, stages] = await Promise.all([table('WorldEnergyPointGroupTable'), table('WorldEnergyPointTable')]);
+            const [mechanics, rewards, drops, enemies, enemyDrops, manualUnlocks] = await Promise.all([
+                source === 'ItemTable' ? table('GameMechanicTable') : {},
+                source === 'ItemTable' ? table('RewardTable') : {},
+                source === 'ItemTable' ? table('RewardDropTable') : {},
+                ['ItemTable', 'EnemyTemplateDisplayInfoTable'].includes(source) ? table('EnemyTable') : {},
+                source === 'ItemTable' ? table('WikiEnemyDropTable', true) : {},
+                source === 'ItemTable' ? table('FactoryManualCraftFormulaUnlockTable', true) : {}
+            ]);
+            const tracked = handbookItemIds(manualUnlocks);
+            for (const [id, group] of entries(groups)) {
+                const groupStages = energyPointStages(id, group, stages);
+                const representative = groupStages.at(-1);
+                let matches;
+                switch (source) {
+                    case 'WorldEnergyPointGroupTable':
+                        matches = key === id && !plain(representative?.gameName);
+                        break;
+                    case 'WorldEnergyPointTable':
+                        matches = field === 'gameName'
+                            ? String(representative?.gameName?.id) === hit.Id && groupStages.some(stage => stage.gameMechanicsId === key)
+                            : groupStages.some(stage => stage.gameMechanicsId === key);
+                        break;
+                    case 'LevelDescTable':
+                        matches = representative?.levelId === key;
+                        break;
+                    case 'GemTable':
+                        matches = TERM_FIELDS.some(termField => group[termField]?.includes(key));
+                        break;
+                    case 'ItemTable': {
+                        const includesReward = (rewardId, resolvePool = false) => {
+                            const reward = rewards[rewardId];
+                            const poolIds = drops[rewardId]?.itemIds || [];
+                            return [...(reward?.itemBundles || []), ...(reward?.probItemBundles || [])].some(item =>
+                                item.id === key || (resolvePool && poolIds.includes(item.id)
+                                    && energyPointRewardItemId(item.id) === key));
+                        };
+                        matches = includesReward(group.firstPassRewardId) || groupStages.some(stage => {
+                            const rewardId = mechanics[stage.gameMechanicsId]?.rewardId;
+                            return rewardId ? includesReward(rewardId, true) || stage.probGemItemIds?.includes(key)
+                                : stage.regularItemIds?.includes(key);
+                        });
+                        if (!matches && tracked.has(key)) {
+                            const handbook = energyPointHandbookDrops(groupStages, enemies, enemyDrops, tracked);
+                            matches = handbook.itemIds.has(key);
+                        }
+                        break;
+                    }
+                    case 'EnemyTemplateDisplayInfoTable':
+                        matches = groupStages.some(stage => stage.enemyIds?.some(enemyId =>
+                            (enemies[enemyId]?.templateId || enemyId) === key));
+                        break;
+                }
+                if (matches) add('energy_point', id, plain(representative?.gameName) || plain(group.gameGroupName));
+            }
         }
         if (['CharGrowthTable', 'CharacterPotentialTable', 'SpaceshipCharSkillTable'].includes(source)) await from('CharacterTable', key, 'v3_character');
         if (has('spaceship')) {

@@ -25,6 +25,16 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 # AKEDatabase 项目记忆
 
+- **1.4.4 本地发版（2026-12-06，main 工作区）**　将 `1.4.3-pre4` 定为 `1.4.4`。同步 README 和中英文更新日志，涵盖淤积点、简制手册、掉落双向链接、研究、关于及多语言补齐，补记已提交的 `1.4.3-1` 活动时间轴修订。中英文「特别说明」恢复原文。发版规则记录该段由用户手动维护，明确要求时才编辑。按要求保留工作区改动，未提交。[中文更新日志](../apps/web/public/public/CH/tip.md) · [发版规则](akedatabase-development/references/versions.md)
+
+- **淤积点简制手册和敌人掉落（1.4.3-pre4，2026-12-06，main 工作区）**　世界等级选择与推荐等级、消耗理智同排。基质词条总览下方新增每个重度淤积点一行的简制手册表。各档 `enemyIds` 汇总到敌人列，经 `WikiEnemyDropTable` 和 `FactoryManualCraftFormulaUnlockTable` 确认 37 种手册材料并在掉落物列去重。敌人与物品详情共用掉落关系生成双向链接，敌人来源由 `SystemJumpTable` 地图标记定位到淤积点并用各档敌人配置补齐遗漏。当前两个有掉落记录的敌人缺展示模板，仅保留占位信息。已静态核对本地表和源码。[淤积点](modules/energy-point/SKILL.md) · [敌人](modules/v3-enemy/SKILL.md) · [物品](modules/v3-item/SKILL.md)
+
+- **淤积点（1.4.3-pre3，2026-12-06，main 工作区）**　普通入口 `energy_point` 展示 14 个重度淤积点及 31 个词条，小型淤积点暂不纳入。总览表格随内容展开，横排标题超宽时纵排。通过 LevelData 交互物的 `system_inst_key` 追踪 ControlledGame 脚本和 SpawnerConfig，本地 14 组均可唯一关联。详情共用副本的波次、站位和敌人属性，世界等级选择移至战斗区上方。奖励三行显示首通、通关及可能掉落的基质，侧栏图标取组表的 `icon`。已核对 14 张本地图标、98 条世界等级记录及怪物属性外键，待浏览器与远端资产验证。[模块维护](modules/energy-point/SKILL.md)
+
+- **联系方式与多语言基线补充（2026-12-04，main 工作区）**　根 README 与关于页联系方式新增 `contact@akedata.wiki` 邮箱，关于页使用 `mailto:` 链接。所有语言的 `i18n.json` 以 CH 的 `messages` 键树为基线补齐，保留已有翻译并以中文填充缺失项。关于页赞助名单统一读取 CH 目录并完整展示，不再按界面语言过滤。仅完成静态源码与差异核对，未运行构建、测试或浏览器验证。[关于模块](modules/about/SKILL.md)
+
+- **活动总览时间轴（1.4.3-pre1，2026-12-04，main 工作区）**　`activity.js` 按有明确结束时间的活动确定时间轴范围，永久活动仅在实际显示区间内开启时绘制。已核对 `ActivityTable.timeId` 关联的国服时段与源码差异，待浏览器验证。维护规则见[活动模块](modules/v3-activity/SKILL.md)。
+
 - **国服开放时段（2026-12-02，main 工作区）**　游戏日期统一读取 TimeRangeTable 国服项，以 UTC+8 解释和显示。武库完整表恢复原有 12 列，每行按周四至周三显示连续周次和起止日期。1.0 的 14 件旧式周商品按 sortId 恢复前七周；国服可售时刻随图标悬停显示。商店、推荐页和搜索只按商品在所选版本 TimeRangeTable 中的国服 closeTime 下架，已清除公告与渠道日期、票券推算和旧搜索会话的影响。开启隐藏内容可回看。协议回音收藏包的国服窗口为 2027-01-22 12:00 至 2027-02-18 06:00。影拓丰碑按实际解锁分期，活动奖励截止单列。活动、关卡、经营、任务与资料条目按各自配置展示开放、推荐、可见或奖励时间。数据快照 1.7.2 / 12286495-6。1.4.2 收录这一轮改动，发布前静态核对首七周武器、丰碑阶段和礼包时段。时段处理见 [game-time.js](../apps/web/src/runtime/game-time.js)，模块维护点见[模块索引](modules/index.md)。
 
 - **TableCfg 逐表索引（2026-12-02，main）**　桌面 `ake_tool/release.py` 与 Linux `ake_server/storage.py` 向 `asset-sync-index.json` 的 `tableCfgData.versions[版本ID]` 写入对应目录和逐表 size、MD5、version，根清单仍决定已发布版本与 latest。桌面删除同时清理对应索引；两端用 R2 ETag 条件提交以保留并发写入。桌面环境更新后需安装 `requirements.txt` 中的 boto3。本轮已部署 `ake-tablecfg.service`、恢复自动监听，并按计划回填 27 个版本共 19,716 条记录；HTTP 抽查最新和最早版本的 ItemTable 大小与 MD5，回读核对既有索引字段与 manifest。服务器备份位于 `/opt/ake-tablecfg/backup-tablecfg-index.VU8MsHPp`。桌面上传及删除、服务后续新版本自动发布未实跑；源码与 [DATA API](../DATA_API.md) 留在本地 main 工作区。维护流程见[数据契约](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。

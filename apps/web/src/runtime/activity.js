@@ -312,25 +312,35 @@ export default function initialize() {
             const windowStart = startOfDay(now.getTime() - TIMELINE_PAST_DAYS * TIMELINE_DAY_MS);
             const windowEnd = startOfDay(now.getTime() + (TIMELINE_FUTURE_DAYS + 1) * TIMELINE_DAY_MS);
 
-            const timedItems = items.map(item => {
+            const scheduledItems = items.map(item => {
                 const start = parseActivityTime(item.openTime);
                 const end = parseActivityTime(item.closeTime);
                 const open = start || (end && end > windowStart ? windowStart : null);
-                const close = end || (start && start < windowEnd ? windowEnd : null);
-                return { item, open, close };
-            }).filter(entry => entry.open && entry.close && entry.close > entry.open);
-            let visibleItems = timedItems.filter(entry => entry.close > windowStart && entry.open < windowEnd);
-            if (!visibleItems.length) {
-                visibleItems = timedItems.sort((a, b) => b.close - a.close).slice(0, 12);
+                return { item, open, close: end };
+            });
+            const limitedItems = scheduledItems.filter(entry => entry.open && entry.close && entry.close > entry.open);
+            const permanentItems = scheduledItems.filter(entry => entry.open && !entry.close);
+            let visibleItems = limitedItems.filter(entry => entry.close > windowStart && entry.open < windowEnd);
+            const recentPermanentItems = permanentItems.filter(entry => entry.open >= windowStart && entry.open < windowEnd);
+            if (!visibleItems.length && !recentPermanentItems.length) {
+                visibleItems = limitedItems.sort((a, b) => b.close - a.close).slice(0, 12);
             }
-            if (!visibleItems.length) return;
+            if (!visibleItems.length && !recentPermanentItems.length) return;
+
+            let rangeStart = windowStart;
+            let rangeEnd = windowEnd;
+            if (visibleItems.length) {
+                const earliestOpen = Math.min(...visibleItems.map(entry => entry.open.getTime()));
+                const latestClose = Math.max(...visibleItems.map(entry => entry.close.getTime()));
+                const intersects = earliestOpen < windowEnd && latestClose > windowStart;
+                rangeStart = startOfDay(intersects ? Math.max(earliestOpen, windowStart.getTime()) : earliestOpen);
+                rangeEnd = startOfDay((intersects ? Math.min(latestClose, windowEnd.getTime()) : latestClose) + TIMELINE_DAY_MS);
+            }
+            visibleItems.push(...permanentItems
+                .filter(entry => entry.open >= rangeStart && entry.open < rangeEnd)
+                .map(entry => ({ ...entry, close: rangeEnd })));
 
             visibleItems.sort((a, b) => a.open - b.open || a.close - b.close || String(a.item.name).localeCompare(String(b.item.name), timelineLocale()));
-            const earliestOpen = Math.min(...visibleItems.map(entry => entry.open.getTime()));
-            const latestClose = Math.max(...visibleItems.map(entry => entry.close.getTime()));
-            const intersects = earliestOpen < windowEnd && latestClose > windowStart;
-            const rangeStart = startOfDay(intersects ? Math.max(earliestOpen, windowStart.getTime()) : earliestOpen);
-            const rangeEnd = startOfDay((intersects ? Math.min(latestClose, windowEnd.getTime()) : latestClose) + TIMELINE_DAY_MS);
             const dayCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_DAY_MS));
 
             const section = document.createElement('section');

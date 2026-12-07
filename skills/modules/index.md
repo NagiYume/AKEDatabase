@@ -33,6 +33,7 @@
 | [战斗](v3-skill/SKILL.md) | `v3_skill` | 普通入口 |
 | [Buff](v3-buff/SKILL.md) | `v3_buff` | 普通入口 |
 | [副本](v3-dungeon/SKILL.md) | `v3_dungeon` | 普通入口 |
+| [淤积点](energy-point/SKILL.md) | `energy_point` | 普通入口 |
 | [危机合约](v3-cc/SKILL.md) | `v3_cc` | 普通入口 |
 | [战争回响](season-tower/SKILL.md) | `season_tower` | 普通入口 |
 | [牌局](cardgame/SKILL.md) | `cardgame` | 普通入口 |

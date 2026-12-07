@@ -26,12 +26,12 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 高难关卡共用场景时，用战斗子场景的 `subgame_Title` 或 `task_title`（`dungeon_hard_<dungeonId>_title`），或者旧脚本按当前副本 ID 分派的 `BattleStart`，定位唯一战斗脚本。刷怪器按 `belongLevelScriptId` 和脚本的 `SpawnerPtr` 取数，保留同一脚本的多个刷怪器。归属冲突或刷怪资源缺失时回退到副本表的敌人及等级。脚本直接配置的怪物 Buff 只在所属脚本已确认时读取。
 
-renderDungeonCard 与影拓丰碑共用。危机合约在自己的控制器按 gameId 筛关，不要在共享 dungeonDetail 裁掉同系列其他关卡。
+`renderDungeonCard` 与影拓丰碑共用。[关卡渲染器](../../../apps/web/src/runtime/dungeon-stage.js) 还为淤积点提供波次、出怪、奖励和敌人详情。危机合约在自己的控制器按 gameId 筛关，不要在共享 dungeonDetail 裁掉同系列其他关卡。
 
 关卡开放信息由 `dungeonSchedules` 汇总。活动副本用 `ActivityDungeonTable.gameMap` 的解锁、关闭阶段关联活动阶段时段；设置活动结束时关闭的关卡受活动截止限制。仅在 `ActivityDungeonState` 中关联阶段的关卡显示解锁时间。丰碑 Boss 用 `HighDifficultyBossGroupTable.openTimeId` 与 `HighDifficultyBossGameTable.gameList` 关联。解密用 `ActivityGameEntranceGameTable.gameList[].timeOffset` 显示相对系列开放的小时数。
 
 普通副本详情顶部可复用 `monumentPeriodData` 显示丰碑系列的奖励活动时段，与关卡开放条件分别展示。
 
-站位图读取刷怪配置中各波次的 `action.position.x/z`。`renderSpawnMap` 调用 [AKECombatData.spawnMapProjection](../../../apps/web/src/runtime/ake-combat-data.js)，按全部波次的最大坐标绝对值确定两轴共同范围。网格间距、敌人标记共用同一比例，原点在中心，正 Z 朝上。
+站位图读取刷怪配置中各波次的 `action.position.x/z`。[renderSpawnMap](../../../apps/web/src/runtime/dungeon-spawn-map.js) 由副本和淤积点共用。它调用 [AKECombatData.spawnMapProjection](../../../apps/web/src/runtime/ake-combat-data.js)，按全部波次的最大坐标绝对值确定两轴共同范围。网格间距、敌人标记共用同一比例，原点在中心，正 Z 朝上。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

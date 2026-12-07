@@ -1,5 +1,6 @@
 import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
+import { renderDropEntry } from './enemy-drop-data.js';
 
 export function createItemDetailRenderer(itemTypeMap) {
         const t = window.akeI18n.scope('modules.item');
@@ -27,21 +28,28 @@ export function createItemDetailRenderer(itemTypeMap) {
             const it = data.itemtable || {};
             const sj = data.systemjumptable || {};
             const ids = it.obtainWayIds || [];
-            if (ids.length === 0) return '';
-
             const ways = ids.map(id => sj[id]).filter(Boolean);
-            if (ways.length === 0) return '';
+            const enemyIds = data.dropEnemyIds || [];
+            if (!ways.length && !enemyIds.length) return '';
+            const enemyLinks = enemyIds.map(id =>
+                renderDropEntry('v3_enemy', id, data.dropEnemies?.[id], getCurrentShowHidden())).join('');
 
             return `
                 <div class="ake-ui-section">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.obtainWays')}</h3></div>
-                    <div class="ake-ui-card-grid" data-size="regular">
+                    ${ways.length ? `<div class="ake-ui-card-grid" data-size="regular">
                         ${ways.map(w => `
                             <div class="ake-ui-card has-media" data-ake-component="card" data-card-kind="item-obtain" data-density="compact">
                                 <div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__media"><img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemtips/${w.iconId}.png" alt=""></div><div class="ake-ui-card__heading"><div class="ake-ui-card__body">${parseText(w.desc?.text || w.id)}</div></div></header></div>
                             </div>
                         `).join('')}
-                    </div>
+                    </div>` : ''}
+                    ${enemyLinks ? `<section class="ake-ui-section">
+                        <div class="ake-ui-section__header ake-ui-section__header--nested">
+                            <h4 class="ake-ui-section__title">${t('sections.enemyDrops')}</h4>
+                        </div>
+                        <div class="ake-ui-material__items">${enemyLinks}</div>
+                    </section>` : ''}
                 </div>
             `;
         }

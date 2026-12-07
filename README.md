@@ -4,11 +4,11 @@ AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。
 
 **在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.4.3 更新
+## 1.4.4 更新
 
-- 物品详情内嵌配方树，可沿材料向上查制造来源，沿产物向下查用途。有多种做法时，可为该物品选择默认配方，也可将展开的配方树导出为 PNG。
-- 物品与装备详情的配方卡片列出投入、产出及各自的数量。配方配置了生产设备和用时时，卡片一并显示。
-- 物品筛选、侧栏标签和总览分组统一采用游戏基础类型。蓝铁块归入「材料」，详情另列「产物」显示标签。
+- 新增「淤积点」模块。基质词条总览可对照 14 个重度能量淤积点的 31 个词条。详情可按世界等级查看理智消耗、奖励、怪物与出怪波次。
+- 「简制手册刷取一图流」按淤积点汇总敌人及手册材料。敌人与掉落物详情支持双向跳转，敌人的淤积点来源标签可直达对应条目。
+- 「游戏研究」更新《新乘区导论》，「关于」新增联系邮箱并更新赞助名单。各语言界面资源补齐了缺失条目。
 
 [完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 
@@ -52,6 +52,7 @@ AKEData 同时为以下工具和网站提供数据支持：
 
 - Bilibili：[@渚汐奏梦](https://space.bilibili.com/694452100)
 - 用户反馈群：1091817282
+- 邮箱：[contact@akedata.wiki](mailto:contact@akedata.wiki)
 - 项目地址：[nagiyume/AKEDatabase](https://github.com/nagiyume/AKEDatabase)
 
 ## 致谢

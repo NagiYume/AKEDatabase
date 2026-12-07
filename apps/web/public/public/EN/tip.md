@@ -1,12 +1,22 @@
 # Special announcement
 
-AKEData 1.4.3 brings the recipe tree to item pages. To see how Ferrium is made and what you can make with it, open Items, select the Material filter, then follow the facilities and items in Ferrium’s recipe tree.
+AKEData 1.4 is here! The new Vue 3 site is faster and easier to use.
 
 Visit the previous version at [v1d3.akedata.wiki](https://v1d3.akedata.wiki/)
 
 Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.aspx#).
 
 # AKEData Version Changelog
+
+### v1.4.4
+
+- Added Energy Alluvium. The overview compares 14 Severe Energy Alluvia and 31 Essence traits, with checkmarks and crosses showing which traits each location can roll. Trait headings turn vertical when the horizontal headings run out of space.
+- Select a World Level to see the recommended level, stamina cost, first-clear rewards, clear rewards, and possible Essence drops. Select an enemy wave to see its positions on the spawn map. Enemy cards show levels and combat stats.
+- The Crafting Manual Farming Guide lists one row per location, with separate columns for enemies across World Levels and the Crafting Manual materials available there. It covers 37 materials.
+- Enemy pages link to their drops, and item pages list the enemies that drop them under How to Obtain. Energy Alluvium source tags and relevant site search results link directly to the corresponding location.
+- The Research section has an updated Chinese guide to entity attributes, damage types, and in-game damage multipliers.
+- The About page adds `contact@akedata.wiki` and shows the full updated sponsor list in every site language. Interface entries missing a translation now fall back to Chinese, with existing translations preserved.
+- The event timeline uses events with a defined end time to set its display range. It includes permanent events whose start date falls within that range.
 
 ### v1.4.3
 

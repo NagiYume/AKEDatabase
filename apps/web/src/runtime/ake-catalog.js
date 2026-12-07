@@ -102,9 +102,10 @@ export default function initialize() {
         let pendingNotFound = null, lastHidden = hidden();
         let disposeDetail = null;
         let diagnostics = { state: 'loading', sources: {}, issues: [], coverage: {} };
-        const deepId = Object.prototype.hasOwnProperty.call(spec, 'deepId') ? spec.deepId : window.__deepLinkId;
+        let deepId = Object.prototype.hasOwnProperty.call(spec, 'deepId') ? spec.deepId : window.__deepLinkId;
         if (!Object.prototype.hasOwnProperty.call(spec, 'deepId')) window.__deepLinkId = null;
         const title = () => window.akeI18n.t(`modules.${spec.id}.title`);
+        const overviewButtons = root.querySelectorAll('[data-catalog-overview]');
         const entryIcon = row => {
             if (!row.icon) return undefined;
             const image = document.createElement('img');
@@ -126,14 +127,19 @@ export default function initialize() {
             disposeDetail = null;
             if (!ctx) return;
             const row = rows.find(entry => entry.id === activeId);
-            if (!row) { detail.innerHTML = state(); return; }
+            if (!row) {
+                detail.innerHTML = spec.renderOverview?.(rows, ctx) || state();
+                disposeDetail = spec.mountOverview?.(detail) || null;
+                return;
+            }
             const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
                 attributes: row.iconBackground ? { style: `--ake-ui-detail-accent: ${row.iconBackground}` } : undefined });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
             disposeDetail = spec.mountDetail?.(row, ctx, detail) || null;
         }
         function select(id, update = true) {
-            if (!(view && id === null) && !rows.some(row => row.id === id)) return false;
+            const overview = id === null && (view || spec.renderOverview);
+            if (!overview && !rows.some(row => row.id === id)) return false;
             activeId = id;
             renderList(); renderDetail(); close();
             if (update) {
@@ -143,6 +149,7 @@ export default function initialize() {
             return true;
         }
         function renderList() {
+            for (const button of overviewButtons) button.setAttribute('aria-pressed', String(activeId === null));
             if (view) { view.update({ rows, ctx, activeId }); return; }
             const query = search.value.trim().toLocaleLowerCase();
             const filtered = rows.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
@@ -180,7 +187,7 @@ export default function initialize() {
                 window.__akeRouter?.onDeepLinkNotFound?.(pendingNotFound, false);
                 pendingNotFound = null;
             }
-            activeId = rows.some(row => row.id === preferred) ? preferred : (view ? null : rows[0]?.id || null);
+            activeId = rows.some(row => row.id === preferred) ? preferred : ((view || spec.renderOverview) ? null : rows[0]?.id || null);
             renderList(); renderDetail();
         }
         async function load() {
@@ -201,6 +208,7 @@ export default function initialize() {
                 ctx = context(tables, diagnostics, spec);
                 diagnostics.state = 'ready';
                 rebuild(activeId || deepId);
+                if (spec.renderOverview) deepId = null;
             } catch (error) {
                 if (destroyed || token !== generation) return;
                 ctx = null;
@@ -213,6 +221,7 @@ export default function initialize() {
         listen(filter, 'change', renderList);
         const onListClick = event => { const button = event.target.closest('[data-catalog-id]'); if (button) select(button.dataset.catalogId); };
         listen(directory, 'click', onListClick); listen(mobile, 'click', onListClick);
+        for (const button of overviewButtons) listen(button, 'click', () => select(null));
         listen(root.querySelector('[data-catalog-open]'), 'click', () => { overlay.classList.add('is-open'); overlay.setAttribute('aria-hidden', 'false'); });
         listen(overlay, 'click', event => { if (event.target === overlay || event.target.closest('[data-catalog-close]')) close(); });
         listen(root, 'keydown', event => { if (event.key === 'Escape') close(); });

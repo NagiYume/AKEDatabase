@@ -30,6 +30,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
 
+获取方式中的「掉落敌人」反查 `WikiEnemyDropTable.dropItemIds`，按 `EnemyTable.templateId` 去重并链接敌人详情。缺少展示模板的敌人显示占位文字。[掉落关联](../../../apps/web/src/runtime/enemy-drop-data.js)
+
 物品属性的未获得展示时段来自 ItemTable.notObtainShowTimeId，仅在 notObtainShow 未允许一直展示时适用。礼物流行时段来自同物品键的 GiftItemTable.finishPopularTimeId，并要求 isPopular。isShowPopularFinishTime 为 false 时隐藏截止时间。两者读取国服时段并参与物品版本差分。
 
 物品页与流程图共用 recipe-data.js 归一化的配方。获取方式取产物，参与配方取材料，两组均使用通用卡片网格。recipe-row.js 由物品卡片和装备弹层共用，绘制设备、用时、物品名称、稀有度与数量。投入和产出各自在组内换行，物品页传入当前物品 ID 以高亮对应方块。设备经 FactoryBuildingItemReverseTable.itemId 跳转。所有有配方的条目及工业物品都内嵌流程图。图内切换复用左侧目录的 select，在同一页更新当前条目，按查看器原来的屏幕坐标调整详情滚动。
