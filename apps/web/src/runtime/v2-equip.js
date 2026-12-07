@@ -147,6 +147,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: suit.name,
+                shortcutId: suit.suitID,
                 id: suit.suitID,
                 icon: { src: suit.icon || '', alt: '' },
                 accent: { type: 'rarity', value: suit.rarity || 1 },
@@ -814,5 +815,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_equip', id => allSuits.find(entry => entry.suitID === id), entry => {
+            activeSuitId = entry.suitID;
+            closeMobileList();
+            loadSuitDetail(entry, document.getElementById('v2equipDetail'));
+        }, initModule());
     }

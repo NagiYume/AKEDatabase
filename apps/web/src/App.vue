@@ -9,12 +9,25 @@ const desktopMenu = ref('primary')
 const moduleDrag = createModuleMenuDrag({
     getMenu: () => desktopMenu.value,
     setMenu: menu => { desktopMenu.value = menu },
-    moveModule: (...args) => navigation.moveModule(...args)
+    moveModule: (...args) => navigation.moveModule(...args),
+    getEntry: element => navigation.getEntryShortcutSource?.(element),
+    addShortcut: (...args) => navigation.addEntryShortcut(...args),
+    moveShortcut: (...args) => navigation.moveEntryShortcut(...args),
+    removeShortcut: href => navigation.removeEntryShortcut(href)
 })
 const { preview: dragPreview } = moduleDrag
 const desktopMenuLabel = computed(() => {
-    if (desktopMenu.value === 'secondary') return dragPreview.value ? 'nav.moveToPrimary' : 'nav.backToPrimary'
-    return dragPreview.value ? 'nav.moveToSecondary' : 'nav.secondaryMenu'
+    const movingModule = dragPreview.value?.kind === 'module'
+    if (desktopMenu.value === 'secondary') return movingModule ? 'nav.moveToPrimary' : 'nav.backToPrimary'
+    return movingModule ? 'nav.moveToSecondary' : 'nav.secondaryMenu'
+})
+const contentDropHint = computed(() => {
+    const drag = dragPreview.value
+    if (drag?.kind === 'shortcut') return 'nav.shortcutRemoveHint'
+    if (drag?.kind === 'module') {
+        return drag.oppositeLevel === 'primary' ? 'nav.dropToPrimary' : 'nav.dropToSecondary'
+    }
+    return null
 })
 const mobileSecondaryButton = ref(null)
 const mobileSecondaryBack = ref(null)
@@ -30,7 +43,7 @@ async function setMobileSecondary(open) {
 <template>
 <div class="app" @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
     @pointerup="moduleDrag.finish" @pointercancel="moduleDrag.cancel"
-    @lostpointercapture="moduleDrag.cancel" @click.capture="moduleDrag.click">
+    @lostpointercapture="moduleDrag.cancel" @dragstart="moduleDrag.preventNativeDrag" @click.capture="moduleDrag.click">
         <div class="sidebar">
             <div class="brand" id="brandHome" title="返回起始页" data-i18n-title="nav.home" data-ake-shell-part hidden
                 @click="desktopMenu = 'primary'">
@@ -56,7 +69,7 @@ async function setMobileSecondary(open) {
             </div>
             <div class="sidebar-module-footer" data-ake-shell-part hidden>
                 <button type="button" class="module-item module-menu-toggle" data-module-menu-switch
-                    :data-module-switch-active="dragPreview ? '' : undefined"
+                    :data-module-switch-active="dragPreview?.kind === 'module' ? '' : undefined"
                     aria-controls="moduleListContainer" :title="tr(desktopMenuLabel)" :aria-label="tr(desktopMenuLabel)"
                     :data-i18n-title="desktopMenuLabel" :data-i18n-aria-label="desktopMenuLabel"
                     @click="desktopMenu = desktopMenu === 'primary' ? 'secondary' : 'primary'">
@@ -88,12 +101,17 @@ async function setMobileSecondary(open) {
             </div>
         </div>
 
-        <div class="main-content">
+        <div class="main-content" data-menu-content-drop
+            :data-menu-drop-active="dragPreview?.overContent ? dragPreview.kind : undefined">
             <div class="content-area" id="contentArea">
                 <div class="ake-ui-state" data-state="loading" data-layout="page">
                     <strong class="ake-ui-state__title" data-i18n="common.loadingData">正在加载数据...</strong>
                 </div>
             </div>
+        </div>
+        <div v-if="contentDropHint" class="menu-content-drop-hint" :data-drag-kind="dragPreview.kind"
+            :class="{ 'is-target': dragPreview.overContent }" role="status">
+            {{ tr(contentDropHint) }}
         </div>
         <span v-if="dragPreview" class="module-drag-preview" aria-hidden="true"
             :style="{ transform: 'translate(' + (dragPreview.x + 12) + 'px, ' + (dragPreview.y + 12) + 'px)' }">

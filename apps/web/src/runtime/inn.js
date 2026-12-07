@@ -149,6 +149,7 @@ export default function initialize() {
                     for (const target of root.querySelectorAll('[data-catalog-list], [data-catalog-mobile-list]')) {
                         target.replaceChildren(...visible.map(group => window.AKEUI.directoryItem({
                             title: group.name, active: group.kind === (active && kindOf(active)),
+                            shortcutId: group.id,
                             attributes: { 'data-catalog-id': group.id }
                         })));
                         if (!visible.length) target.innerHTML = ctx.state(ctx.t('noMatches'));

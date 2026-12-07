@@ -325,6 +325,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: character.name,
+                shortcutId: character.charId,
                 id: character.charId,
                 icon: { src: character.icon || '', alt: '' },
                 meta: getCharacterMetaIcons(character),
@@ -2049,5 +2050,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_character', id => allCharacters.find(entry => entry.charId === id), entry => {
+            activeCharId = entry.charId;
+            closeMobileList();
+            loadCharacterDetail(entry, document.getElementById('v2characterDetail'));
+        }, initModule());
     }

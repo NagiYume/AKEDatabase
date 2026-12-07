@@ -117,6 +117,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: displaySeriesName(series),
+                shortcutId: series.templateId,
                 subtitle,
                 id: getCurrentShowHidden() ? series.templateId : '',
                 icon: { src: series.image || '', alt: '' },
@@ -498,5 +499,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector(routeModuleId, id => allSeries.find(entry => entry.templateId === id || entry.seriesIds?.includes(id)), entry => {
+            activeSeriesId = entry.templateId;
+            closeMobileList();
+            loadSeriesDetail(entry, document.getElementById('v2dungeonDetail'));
+        }, initModule());
     }

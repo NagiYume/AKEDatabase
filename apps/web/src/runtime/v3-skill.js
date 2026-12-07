@@ -1002,6 +1002,7 @@ export default function initialize() {
             const renderSkillItems = group => group.skills.map(item => `
                 <button type="button" class="ake-ui-tree__item${item.id === state.activeSkillId ? ' is-active' : ''}"
                     data-combatv3-action="select-skill" data-skill-id="${escapeHtml(item.id)}"
+                    data-ake-shortcut-id="${escapeHtml(item.id)}"
                     data-character-id="${escapeHtml(character.id)}" data-group-id="${escapeHtml(group.id)}"
                     aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
@@ -2828,5 +2829,5 @@ export default function initialize() {
         destroy
     };
     window.AKEV3Skill = window.__akeV3SkillController;
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectSkill(id, { updateUrl: false }), load());
 }

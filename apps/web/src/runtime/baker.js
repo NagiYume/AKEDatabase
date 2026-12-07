@@ -237,6 +237,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            shortcutId: row.id,
             subtitle: row.preview,
             icon,
             titleMeta: [{ label: chatType(row.chat).label, kind: 'baker-type' }],
@@ -510,7 +511,7 @@ export default function initialize() {
     elements.mobile.addEventListener('click', () => root.classList.add('is-mobile-open'));
     elements.backdrop.addEventListener('click', () => root.classList.remove('is-mobile-open'));
 
-    loadData().then(() => {
+    const ready = loadData().then(() => {
         renderContacts();
         const deepLinkId = pendingRouteId;
         pendingRouteId = null;
@@ -527,4 +528,5 @@ export default function initialize() {
         elements.list.innerHTML = '';
         elements.conversation.innerHTML = `<div class="ake-ui-state" data-state="error"><div><strong>${escapeHtml(t('loadFailed'))}</strong><span>${escapeHtml(error.message)}</span></div></div>`;
     });
+    window.__akeRouter?.registerEntrySelector('baker', selectChat, ready);
 }

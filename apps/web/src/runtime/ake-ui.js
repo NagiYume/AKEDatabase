@@ -784,6 +784,7 @@ export default function initialize() {
         if (node.tagName === 'BUTTON') node.type = 'button';
         applyCommonState(node, options);
         applyAttributes(node, options.attributes);
+        if (options.shortcutId != null) node.dataset.akeShortcutId = options.shortcutId;
         if (options.active) {
             node.classList.add('is-active');
             node.setAttribute('aria-current', 'true');

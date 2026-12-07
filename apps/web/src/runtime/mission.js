@@ -754,6 +754,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            shortcutId: row.id,
             id: row.id,
             meta: [
                 { label: row.typeDef.name, kind: 'mission-type' },
@@ -1435,5 +1436,6 @@ export default function initialize() {
     }
 
     window.__akeMission = { state, dialogueData, questEntries, collectRuntimeDialogueRefs, levelScriptDialogFlow, snsTimeline, selectSnsOption };
-    initialize();
+    window.__akeRouter?.registerEntrySelector('v3_mission',
+        id => state.rows.some(row => row.id === id) ? selectMission(id) : false, initialize());
 }

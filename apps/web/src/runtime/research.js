@@ -70,6 +70,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: doc.name,
+                shortcutId: doc.id,
                 subtitle: doc.summary || doc.id,
                 meta: [{ label: doc.category || '', kind: 'research-category' }],
                 active: options.active,
@@ -347,5 +348,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('research', id => allDocs.find(entry => entry.id === id), entry => {
+            activeDocId = entry.id;
+            closeMobileList();
+            loadDocDetail(entry, document.getElementById('researchDetail'));
+        }, initModule());
     }

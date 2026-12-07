@@ -20,6 +20,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: category.name,
+                shortcutId: category.categoryId,
                 id: category.categoryId,
                 icon: { src: category.icon || '', alt: '' },
                 meta: [{
@@ -369,5 +370,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_achievement', id => allCategories.find(entry => entry.categoryId === id), entry => {
+            activeCategoryId = entry.categoryId;
+            closeMobileList();
+            loadCategoryDetail(entry, document.getElementById('achievementDetail'));
+        }, initModule());
     }

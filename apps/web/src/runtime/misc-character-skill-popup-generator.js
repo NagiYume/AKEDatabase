@@ -841,6 +841,8 @@ export default function createController(context) {
             button.type = 'button';
             button.className = 'misc-icon-generator__character';
             button.dataset.characterId = character.id;
+            button.dataset.akeShortcutId = character.id;
+            button.dataset.akeShortcutLabel = character.name;
             button.setAttribute('role', 'option');
             button.setAttribute('aria-selected', String(character.id === selectedCharacterId));
             button.title = character.name;
@@ -1884,6 +1886,11 @@ export default function createController(context) {
         }
 
         return {
+            onRoute(id) {
+                if (!characters.some(character => character.id === id)) return false;
+                selectCharacter(id, false);
+                return true;
+            },
             destroy() {
                 disposed = true;
                 renderGeneration += 1;

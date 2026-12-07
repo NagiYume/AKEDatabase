@@ -4,10 +4,13 @@ const viewportSelector = '[data-module-menu]'
 const listSelector = '[data-module-menu-list]'
 const switchSelector = '[data-module-menu-switch]'
 const itemSelector = '[data-module-draggable]'
+const shortcutSelector = '[data-entry-shortcut]'
+const rowSelector = `${itemSelector}, ${shortcutSelector}`
+const contentDropSelector = '[data-menu-content-drop]'
 const dragThreshold = 5
 const scrollEdge = 28
 
-export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
+export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, addShortcut, moveShortcut, removeShortcut }) {
   const preview = shallowRef(null)
   let gesture = null
   let indicator = null
@@ -23,7 +26,7 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
 
   function end(target) {
     if (!gesture) return
-    const { pointerId, root, source, origin, active } = gesture
+    const { pointerId, root, source, origin, active, kind, entry, shortcut } = gesture
     gesture = null
     if (!active) return
 
@@ -35,10 +38,19 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
     window.removeEventListener('keydown', keyDown, true)
     if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId)
     suppressClick = true
-    if (target) {
-      moveModule(source.dataset.id, target.menu.dataset.moduleMenuList, target.anchor?.dataset.id, target.after)
-    } else {
+    if (!target) {
       setMenu(origin)
+      return
+    }
+    const targetId = target.anchor?.dataset.id
+    if (target.remove) {
+      removeShortcut(shortcut)
+    } else if (kind === 'entry') {
+      addShortcut(entry, targetId, target.after)
+    } else if (kind === 'shortcut') {
+      moveShortcut(shortcut, targetId, target.after)
+    } else {
+      moveModule(source.dataset.id, target.level ?? target.menu.dataset.moduleMenuList, targetId, target.after)
     }
   }
 
@@ -54,11 +66,18 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
     gesture = null
     suppressClick = false
     if (event.pointerType === 'touch' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    const source = event.target.closest?.(itemSelector)
+    const shortcut = event.target.closest?.(shortcutSelector)
+    const module = event.target.closest?.(itemSelector)
+    const entry = !shortcut && !module && getEntry(event.target)
+    const source = shortcut || module || (entry && event.target.closest('[data-ake-shortcut-id], a[href], [data-ake-entry-id]'))
     if (!source) return
+    const origin = getMenu()
     gesture = {
-      source, root: event.currentTarget, pointerId: event.pointerId, origin: getMenu(),
-      startX: event.clientX, startY: event.clientY, label: source.title,
+      source, root: event.currentTarget, pointerId: event.pointerId, origin,
+      startX: event.clientX, startY: event.clientY, label: entry?.label || source.title,
+      kind: shortcut ? 'shortcut' : entry ? 'entry' : 'module',
+      oppositeLevel: origin === 'primary' ? 'secondary' : 'primary',
+      entry, shortcut: shortcut?.dataset.entryShortcut,
       active: false, onSwitch: false
     }
   }
@@ -70,25 +89,28 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
 
   function destination(menu, element, clientY) {
     if (!menu) return null
-    const rows = [...menu.querySelectorAll(itemSelector)]
+    const { source, origin, kind } = gesture
+    const level = menu.dataset.moduleMenuList
+    if (kind !== 'module' && level !== 'primary') return null
+    const rows = [...menu.querySelectorAll(rowSelector)]
     // While sliding, use the destination list's vertical rows across the whole viewport.
-    const item = menu.contains(element) ? element.closest(itemSelector) : rows.find(row => {
+    const item = menu.contains(element) ? element.closest(rowSelector) : rows.find(row => {
       const bounds = row.getBoundingClientRect()
       return clientY >= bounds.top && clientY < bounds.bottom
     })
-    const { source, origin } = gesture
-    if (item?.dataset.id === source.dataset.id) return null
+    const sourceId = kind === 'entry' ? null : source.dataset.id
+    if (item && item.dataset.id === sourceId) return null
     if (!item) return { menu, anchor: null, after: true }
 
-    const promoted = menu.dataset.moduleMenuList === 'primary' && origin === 'primary'
+    const promoted = kind === 'module' && level === 'primary' && origin === 'primary'
       && source.hasAttribute('data-module-promoted')
     if (promoted === item.hasAttribute('data-module-promoted')) {
       const bounds = item.getBoundingClientRect()
       return { menu, anchor: item, after: clientY >= bounds.top + bounds.height / 2 }
     }
 
-    // Keep temporary promotions after the manually pinned modules.
-    const group = rows.filter(entry => entry.dataset.id !== source.dataset.id
+    // Keep temporary promotions below the regular modules and shortcuts.
+    const group = rows.filter(entry => entry.dataset.id !== sourceId
       && entry.hasAttribute('data-module-promoted') === promoted)
     return { menu, anchor: promoted ? group[0] : group.at(-1), after: !promoted }
   }
@@ -96,7 +118,11 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
   function updateTarget() {
     const { x, y } = preview.value
     const element = document.elementFromPoint(x, y)
-    const switchButton = element?.closest(switchSelector)
+    if (gesture.kind !== 'entry') {
+      const overContent = Boolean(element?.closest(contentDropSelector))
+      if (overContent !== preview.value.overContent) preview.value = { ...preview.value, overContent }
+    }
+    const switchButton = gesture.kind === 'module' && element?.closest(switchSelector)
     if (switchButton) {
       if (!gesture.onSwitch) {
         gesture.onSwitch = true
@@ -139,16 +165,28 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
       gesture.root.setPointerCapture(event.pointerId)
       gesture.source.dataset.moduleDragging = 'true'
       window.addEventListener('keydown', keyDown, true)
+      if (gesture.kind === 'entry') setMenu('primary')
     }
     event.preventDefault()
-    preview.value = { label: gesture.label, x: event.clientX, y: event.clientY }
+    preview.value = {
+      label: gesture.label, kind: gesture.kind, oppositeLevel: gesture.oppositeLevel,
+      x: event.clientX, y: event.clientY, overContent: preview.value?.overContent ?? false
+    }
     cancelAnimationFrame(frame)
     scroll()
   }
 
   function finish(event) {
     if (event.pointerId !== gesture?.pointerId) return
-    const element = gesture.active && document.elementFromPoint(event.clientX, event.clientY)
+    if (!gesture.active) {
+      end()
+      return
+    }
+    const element = document.elementFromPoint(event.clientX, event.clientY)
+    if (gesture.kind !== 'entry' && element?.closest(contentDropSelector)) {
+      end(gesture.kind === 'shortcut' ? { remove: true } : { level: gesture.oppositeLevel })
+      return
+    }
     end(destination(menuAt(element), element, event.clientY))
   }
 
@@ -163,5 +201,9 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule }) {
     event.stopPropagation()
   }
 
-  return { preview, start, move, finish, cancel, click }
+  function preventNativeDrag(event) {
+    if (gesture) event.preventDefault()
+  }
+
+  return { preview, start, move, finish, cancel, click, preventNativeDrag }
 }

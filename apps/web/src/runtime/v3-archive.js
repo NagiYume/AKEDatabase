@@ -1164,6 +1164,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: directoryRichText(gameHtml(groupDisplayName(group))),
+            shortcutId: group.firstLvId,
             subtitle: directoryRichText(gameHtml(secondary)),
             icon: { src: groupIcon(group), alt: '' },
             count: record.items.length,
@@ -1324,6 +1325,7 @@ export default function initialize() {
                 'data-akearchive-action': 'open-investigation',
                 'data-investigation-id': row.id,
                 'data-ake-entry-plugin': 'v3_archive',
+                'data-ake-entry-label': investigationDisplayName(row),
                 'data-ake-entry-id': `investigation:${row.id}`
             }
         }).outerHTML;
@@ -2059,5 +2061,13 @@ export default function initialize() {
         openGroup: groupId => openGroup(groupId, { updateUrl: true })
     };
 
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => {
+        const options = { updateUrl: false, focusContent: false };
+        if (id === 'investigations') {
+            showInvestigationList(options);
+            return true;
+        }
+        if (id.startsWith('investigation:')) return openInvestigation(id.slice('investigation:'.length), options);
+        return selectItem(id, { ...options, routeItem: true }) || openGroup(id, options);
+    }, load());
 }

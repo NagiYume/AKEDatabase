@@ -2,6 +2,7 @@
 import { onMounted } from 'vue'
 import initAkeWatermark from '../runtime/ake-watermark.js'
 export { default as createController } from '../runtime/misc-character-skill-popup-generator.js'
+export const cacheController = true
 export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
   onMounted(() => {
     initAkeWatermark()

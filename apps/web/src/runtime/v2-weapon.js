@@ -147,6 +147,7 @@ export default function initialize() {
         const item = window.AKEUI.directoryItem({
             layout: 'entity',
             title: weapon.name,
+            shortcutId: weapon.weaponId,
             id: weapon.weaponId,
             icon: { src: weapon.icon || '', alt: '' },
             meta: [{ label: getWeaponTypeName(weapon.weaponType), kind: 'weapon-type' }],
@@ -718,5 +719,9 @@ export default function initialize() {
         await refreshModule();
     }
 
-    initModule();
+    window.__akeRouter?.registerDirectoryEntrySelector('v3_weapon', id => allWeapons.find(entry => entry.weaponId === id), entry => {
+        activeWeaponId = entry.weaponId;
+        closeMobileList();
+        loadWeaponDetail(entry, document.getElementById('v2wpnDetail'));
+    }, initModule());
 }

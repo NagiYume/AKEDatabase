@@ -495,6 +495,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: season.name,
+            shortcutId: season.id,
             subtitle: `${formatDate(season.openTime).split(' ')[0]} - ${formatDate(season.closeTime).split(' ')[0]}`,
             icon: window.AKEUI.element('span', 'ake-ui-directory__item-icon is-symbol', seasonCode),
             meta: [{ label: status.label, kind: `status-${status.key}` }],
@@ -710,5 +711,5 @@ export default function initialize() {
     window.__akeSeasonTowerController = {
         destroy() { destroyed = true; window.removeEventListener('globalConfigChanged', onConfigChanged); }
     };
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectSeason(id, false), load());
 }

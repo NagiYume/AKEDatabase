@@ -157,12 +157,18 @@ function configChanged() {
   refresh()
 }
 watch(filtered, updateDetail, {flush:'post'})
-onMounted(async () => {
+onMounted(() => {
   initOverview()
   window.addEventListener('globalConfigChanged', configChanged)
-  await window.configLoaded
-  try { types.value = (await window.akeLoadMaps()).item_type_map || {} } catch { types.value = {} }
-  await refresh()
+  const ready = (async () => {
+    await window.configLoaded
+    try { types.value = (await window.akeLoadMaps()).item_type_map || {} } catch { types.value = {} }
+    await refresh()
+  })()
+  window.__akeRouter.registerEntrySelector('v3_item', id => {
+    const item = rows.value.find(row => row.itemId === id)
+    return item ? select(item) : false
+  }, ready)
 })
 onUnmounted(() => {
   ++generation

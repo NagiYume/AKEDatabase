@@ -603,6 +603,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
+            shortcutId: group.shopGroupId,
             subtitle: groupType(group),
             count: productCount(group),
             change: changeType ? { type: changeType, label: changeLabel } : null,
@@ -1144,5 +1145,5 @@ export default function initialize() {
             stopCountdown();
         }
     };
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectGroup(id, false), load());
 }

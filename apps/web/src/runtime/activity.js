@@ -459,6 +459,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: activityName(activity),
+                shortcutId: activity.activityId,
                 id: getCurrentShowHidden() ? activity.activityId : '',
                 background: activity.tabImg ? {
                     src: activity.tabImg,
@@ -803,5 +804,10 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_activity', id => allActivities.find(entry => entry.activityId === id), entry => {
+            gachaMode = false;
+            activeActivityId = entry.activityId;
+            closeMobileList();
+            loadActivityDetail(entry, document.getElementById('activityDetail'));
+        }, initModule());
     }

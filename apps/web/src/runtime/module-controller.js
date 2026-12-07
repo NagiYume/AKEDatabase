@@ -36,8 +36,11 @@ function createScope(module, entryId, host, navigate) {
         },
         on(target, type, listener, options) {
             if (!target?.addEventListener || typeof listener !== 'function') return () => {};
-            target.addEventListener(type, listener, options);
-            const cleanup = () => target.removeEventListener(type, listener, options);
+                const scoped = event => {
+                    if (context.root?.isConnected) listener.call(target, event);
+                };
+                target.addEventListener(type, scoped, options);
+                const cleanup = () => target.removeEventListener(type, scoped, options);
             addCleanup(cleanup);
             return cleanup;
         },
@@ -70,6 +73,15 @@ function createScope(module, entryId, host, navigate) {
 
     return {
         context,
+        get canSelectEntry() { return typeof (controller?.onRoute || controller?.select) === 'function'; },
+        async selectEntry(id) {
+            const select = controller?.onRoute || controller?.select;
+            if (!select) return false;
+            const result = await select.call(controller, id);
+            if (context.signal.aborted || result === false) return false;
+            context.routeId = id;
+            return true;
+        },
         dispose() {
             if (disposed) return;
             disposed = true;

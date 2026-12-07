@@ -166,6 +166,7 @@ export default function initialize() {
     function domainListItem(domain, active) {
         return window.AKEUI.directoryItem({
             layout: 'entity', title: domain.name, id: showTechnicalIds() ? domain.domainId : undefined,
+            shortcutId: domain.domainId,
             icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png', alt: '' },
             active, attributes: { 'data-region-id': domain.domainId }, onSelect: () => selectDomain(domain.domainId, true)
         });
@@ -505,13 +506,13 @@ export default function initialize() {
     }
 
     function selectDomain(id, updateUrl = false) {
+        const domain = domains.find(item => item.domainId === id);
+        if (!domain) return false;
         activeDomainId = id;
         renderLists();
-        const domain = domains.find(item => item.domainId === id);
-        if (domain) {
-            renderDetail(domain);
-            if (updateUrl) window.__akeRouter?.updateUrl?.('region', domain.domainId);
-        }
+        renderDetail(domain);
+        if (updateUrl) window.__akeRouter?.updateUrl?.('region', domain.domainId);
+        return true;
     }
 
     async function load() {
@@ -555,11 +556,11 @@ export default function initialize() {
         const overlay = document.getElementById('regionMobileListOverlay');
         mobileButton?.addEventListener('click', () => { renderLists(); overlay?.classList.add('is-open'); overlay?.setAttribute('aria-hidden', 'false'); });
         overlay?.addEventListener('click', event => { if (event.target === overlay) { overlay.classList.remove('is-open'); overlay.setAttribute('aria-hidden', 'true'); } });
-        load().catch(error => {
+        return load().catch(error => {
             const detail = document.getElementById('regionDetail');
             if (detail) detail.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: error.message })}</div>`;
         });
     }
 
-    init();
+    window.__akeRouter?.registerEntrySelector('region', id => selectDomain(id), init());
 }

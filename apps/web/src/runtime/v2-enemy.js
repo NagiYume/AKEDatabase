@@ -461,6 +461,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: enemy.name,
+                shortcutId: enemy.templateId,
                 id: enemy.templateId,
                 icon: { src: enemy.icon || '', alt: '' },
                 meta: [{ label: getEnemyTypeName(enemy), kind: 'enemy-type' }],
@@ -842,6 +843,10 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_enemy', id => allEnemies.find(entry => entry.templateId === id), entry => {
+            activeEnemyId = entry.templateId;
+            closeMobileList();
+            loadEnemyDetail(entry, document.getElementById('v2enemyDetail'));
+        }, initModule());
     }
 

@@ -133,7 +133,11 @@ export default function initialize() {
                 return;
             }
             const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
-                attributes: row.iconBackground ? { style: `--ake-ui-detail-accent: ${row.iconBackground}` } : undefined });
+                attributes: {
+                    'data-ake-shortcut-id': row.id,
+                    'data-ake-shortcut-label': row.name,
+                    style: row.iconBackground ? `--ake-ui-detail-accent: ${row.iconBackground}` : undefined
+                } });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
             disposeDetail = spec.mountDetail?.(row, ctx, detail) || null;
         }
@@ -292,6 +296,7 @@ export default function initialize() {
         const titleElement = root.querySelector('[data-catalog-title]');
         if (titleElement) titleElement.textContent = title();
         controller.ready = load();
+        window.__akeRouter?.registerEntrySelector(spec.id, select, controller.ready);
         return controller;
     }
     window.AKECatalog = { mount, iconTile, getDiagnostics: id => id ? controllers.get(id)?.diagnostics() : Object.fromEntries([...controllers].map(([id, controller]) => [id, controller.diagnostics()])) };

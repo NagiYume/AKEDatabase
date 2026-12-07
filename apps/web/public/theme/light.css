@@ -10026,6 +10026,33 @@ button.module-menu-toggle {
 .mobile-menu-item.active { background: var(--ake-shell-nav-active); }
 button.module-menu-toggle:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
 [data-module-draggable] { user-select: none; }
+[data-ake-shortcut-id], [data-entry-shortcut] { user-select: none; }
+.menu-content-drop-hint {
+    position: fixed;
+    inset-block-start: var(--ake-ui-space-4);
+    inset-inline-end: var(--ake-ui-space-4);
+    z-index: 1190;
+    padding: var(--ake-ui-space-3);
+    color: var(--text-color);
+    background: var(--ake-ui-surface);
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius);
+    box-shadow: var(--ake-ui-shadow-hover);
+    pointer-events: none;
+}
+.menu-content-drop-hint.is-target {
+    border-color: var(--accent-color);
+}
+.menu-content-drop-hint[data-drag-kind="shortcut"].is-target {
+    color: var(--error-text);
+    background: var(--error-bg);
+    border-color: var(--error-border);
+}
+[data-menu-drop-active] {
+    outline: 2px dashed var(--accent-color);
+    outline-offset: -2px;
+}
+[data-menu-drop-active="shortcut"] { outline-color: var(--error-border); }
 [data-module-dragging] { opacity: .5; }
 .module-drag-preview {
     position: fixed;

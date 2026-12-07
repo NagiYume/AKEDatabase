@@ -66,6 +66,7 @@ export default function createController(context) {
                         for (const target of root.querySelectorAll('[data-catalog-list], [data-catalog-mobile-list]')) {
                             target.replaceChildren(...groups.map(group => window.AKEUI.directoryItem({
                                 title: group.name, active: group.kind === active?.kind,
+                                shortcutId: group.id,
                                 attributes: { 'data-catalog-id': group.id }
                             })));
                         }

@@ -1,5 +1,6 @@
 <script>
 export { default as createController } from '../runtime/businesscard.js'
+export const cacheController = true
 </script>
 
 <template>

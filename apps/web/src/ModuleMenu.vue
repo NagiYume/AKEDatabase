@@ -9,6 +9,10 @@ const failedImages = reactive(new Set())
 const tr = key => window.akeI18n?.t(key) ?? key
 const modules = computed(() => props.secondary ? navigation.secondary : navigation.primary)
 
+function isCurrent(module) {
+  return !module.shortcut && navigation.active === module.id
+}
+
 function iconScale(module) {
   const scale = Number(module.navIconScale)
   return Number.isFinite(scale) && scale !== 1 ? { '--ake-icon-scale': Math.min(1.25, Math.max(0.75, scale)) } : undefined
@@ -17,6 +21,11 @@ function iconScale(module) {
 function open(event, module) {
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   emit('select')
+  if (module.shortcut) {
+    event.preventDefault()
+    navigation.openEntryShortcut(module, props.position === 'mobile')
+    return
+  }
   if (!module.externalUrl) {
     event.preventDefault()
     navigation.open(module, props.position === 'mobile')
@@ -53,11 +62,12 @@ function submitSearch(module) {
     <div v-else-if="secondary && !modules.length" class="ake-ui-state" data-state="empty"
       data-density="compact">{{ tr('nav.noSecondaryModules') }}</div>
     <a v-for="m in modules" :key="m.id" class="module-item"
-      :class="{ active: navigation.active === m.id, 'mobile-menu-item': position === 'mobile' }"
-      :href="m.externalUrl || '?plugin=' + encodeURIComponent(m.id)" :data-id="m.id"
-      draggable="false" :data-module-draggable="position === 'desktop' ? '' : undefined"
+      :class="{ active: isCurrent(m), 'mobile-menu-item': position === 'mobile' }"
+      :href="m.shortcut || m.externalUrl || '?plugin=' + encodeURIComponent(m.id)" :data-id="m.id"
+      draggable="false" :data-module-draggable="position === 'desktop' && !m.shortcut ? '' : undefined"
+      :data-entry-shortcut="position === 'desktop' ? m.shortcut : undefined"
       :data-module-promoted="m.promoted || undefined"
-      :aria-current="navigation.active === m.id ? 'page' : undefined" :title="m.label" @click="open($event, m)">
+      :aria-current="isCurrent(m) ? 'page' : undefined" :title="m.label" @click="open($event, m)">
       <span class="module-title">
         <img v-if="m.navIcon && !failedImages.has(m.id)" class="module-nav-icon" :src="m.navIcon" :style="iconScale(m)" alt="" aria-hidden="true" draggable="false" data-no-image-fallback @error="failedImages.add(m.id)">
         <span v-else-if="m.icon" class="module-icon" aria-hidden="true">{{ m.icon }}</span>

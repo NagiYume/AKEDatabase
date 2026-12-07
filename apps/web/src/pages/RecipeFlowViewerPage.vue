@@ -1,5 +1,6 @@
 <script>
 export { default as createController } from '../runtime/misc-recipe-flow-viewer.js'
+export const cacheController = true
 export default {name: 'RecipeFlowViewerPage'}
 </script>
 

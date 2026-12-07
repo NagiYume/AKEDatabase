@@ -1,5 +1,6 @@
 <script>
 export { default as createController } from '../runtime/misc-character-icon-generator.js'
+export const cacheController = true
 export default {name: 'CharacterIconGeneratorPage'}
 </script>
 

@@ -290,6 +290,7 @@ export default function initialize() {
         const item = window.AKEUI.directoryItem({
             layout: 'entity',
             title: displayGameName(game),
+            shortcutId: game.gameId,
             id: game.activityId || game.gameId,
             icon,
             meta: [{ label: t(STATUS_NAMES[game.statusOrder] || 'statuses.permanent'), kind: `status-${status}` }],
@@ -1979,5 +1980,9 @@ export default function initialize() {
         await refreshModule();
     }
 
-    initModule();
+    window.__akeRouter?.registerDirectoryEntrySelector('v3_cc', id => allGames.find(entry => entry.gameId === id), entry => {
+        activeGameId = entry.gameId;
+        closeMobileList();
+        loadGameDetail(entry, document.getElementById('v2ccDetail'));
+    }, initModule());
 }

@@ -76,6 +76,16 @@ export function createModuleMenuPreferences(storage) {
             }
             saveLayout();
         },
+        setPrimaryOrder(order) {
+            layout.order.primary = order;
+            saveLayout();
+        },
+        removeFromPrimaryOrder(id) {
+            const order = layout.order.primary;
+            if (!order.includes(id)) return;
+            layout.order.primary = order.filter(entry => entry !== id);
+            saveLayout();
+        },
         resetLayout() {
             layout.pinned.clear();
             layout.order = defaultOrder();
