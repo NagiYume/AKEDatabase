@@ -27,6 +27,8 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 「显示隐藏模块」切换后立即生效，配置保存到 `akedata-showHidden`，并通过 `globalConfigChanged` 通知模块。
 
+全局设置弹窗底部的「重读新手教程」由 App.vue 提供，index-app.js 走既有设置保存流程后返回首页并启动 onboarding.js。根 `version.json` 的 `tutorial` 布尔值控制教程，false 时隐藏重读入口并阻止教程启动。首次完成或跳过状态记录在 `akedata-tutorial-v1`。教程中设置项仍使用现有控件、保存及数据版本切换流程，临时展示隐藏的长图导出入口使用独立的界面标记。
+
 例如属性勾选异常，应核对 modalEnemyAttrEnabled 和下游怪物渲染；只改 settings.html 不会更新首页弹窗。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

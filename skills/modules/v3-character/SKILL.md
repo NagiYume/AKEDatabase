@@ -25,6 +25,8 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 查漏收或前瞻条目先读 characterManifest、characterDetail；页面分支在 renderForesightCharacterDetail 与 renderDetail。回礼由 characterGiftRewardIds 定位 RewardTable，然后展开物品，通用赠礼物品表不能替代回礼来源。
 
+新手教程通过 `chr_0013_aglina` 定位洁尔佩塔，通过详情 ID、属性成长行列标记和现有 raw-value-tip 判断加载及数值浮层状态。目录可通过 `ake:reveal-character` 临时收录被筛选排除的教程条目，增长表通过 `ake:set-growth-expanded` 使用现有展开逻辑，结束时恢复临时展示；生命值讲解从当前渲染的原始值和显示值取数。
+
 技能或语音重复时区分角色技能组、后勤 skillIndex 与特殊情境语音。模型按钮使用 ake-character-model-viewer.js 按需加载，修改详情时保留这个加载时机。
 
 干员试用时间通过 ActivityCharTrial.dungeonId → DungeonTable.relatedCharId 找到干员，再按试用活动的 ActivityTable.timeId 读取国服开放时间。另从 GachaCharPoolTable.upCharIds 关联正式干员与概率提升寻访，其 trialActivityJumpId → SystemJumpTable.phaseArgs.activityId 补足副本角色 ID 与正式 ID 不同的试用。每个干员按活动去重；试用时段只标作试用。干员赠送由 ActivityCharacterGiftConfigTable.characterId、activityId 指向正式干员与赠送活动。

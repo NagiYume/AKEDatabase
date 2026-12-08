@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **新用户交互教程（1.4.4-pre14，2026-12-08，`beta` 未提交）**　根 `version.json` 的 `tutorial` 布尔字段控制启用，false 时不启动教程并隐藏设置中的重读入口，运行时遵循同版本 version.json 中的开关值。首页最终路由确定后启动教程，完成与跳过持久化，设置底部可重读。通过真实 DOM 展示语言、主题、目录、洁尔佩塔 89 级生命值及浮层、导航拖放与快捷方式、长图导出和全局设置。导航提交前后累计同层换位、跨层移动，最后判定一级第一位。触屏提供分步文字演示。源码涉及 onboarding.js、index-app.js、main.js、Home.vue、App.vue、ModuleMenu.vue、navigation.js、v2-character.js、i18n.js、中英文语言包和 light.css。已按 TableCfg 核对洁尔佩塔 89 级原始生命值 5439 和现有公式显示值 5438.78，检查源码与 Git 差异；桌面及移动实际交互待人工验收。[导航](modules/misc/SKILL.md) · [干员](modules/v3-character/SKILL.md) · [设置](modules/settings/SKILL.md)
+
 - **隐藏模块开关（1.4.4-pre12，2026-12-08，`beta` 未提交）**　移除全局设置开启隐藏内容时的浏览器确认框及其多语言文案。已核对 `index-app.js` 的开关事件、配置读写和 Git 差异，浏览器交互待验收。[设置模块](modules/settings/SKILL.md)
 
 - **帝江号、缘缘庄与通用界面（1.4.4-pre11，2026-12-08，`feature/frontend-polish-next-round`）**　基于 1.4.4-pre10 记录本轮新增改动。

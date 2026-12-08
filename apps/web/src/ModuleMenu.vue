@@ -66,6 +66,7 @@ function submitSearch(module) {
       :href="m.shortcut || m.externalUrl || '?plugin=' + encodeURIComponent(m.id)" :data-id="m.id"
       draggable="false" :data-module-draggable="position === 'desktop' && !m.shortcut ? '' : undefined"
       :data-entry-shortcut="position === 'desktop' ? m.shortcut : undefined"
+      :data-shortcut-module="m.moduleId" :data-shortcut-entry="m.entryId"
       :data-module-promoted="m.promoted || undefined"
       :aria-current="isCurrent(m) ? 'page' : undefined" :title="m.label" @click="open($event, m)">
       <span class="module-title">

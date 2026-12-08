@@ -97,6 +97,7 @@ function bootstrap() {
                 const { updatedAt, updatedBy, totime, desc } = metadata;
                 window.akeVersion = Object.freeze({
                     ...version,
+                    tutorial: typeof metadata.tutorial === 'boolean' ? metadata.tutorial : version.tutorial,
                     updatedAt: updatedAt ?? version.updatedAt,
                     updatedBy: updatedBy ?? version.updatedBy,
                     totime: totime ?? version.totime,

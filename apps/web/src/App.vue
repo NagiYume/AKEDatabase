@@ -6,6 +6,7 @@ import { navigation } from "./navigation.js"
 
 const tr = key => window.akeI18n?.t(key) ?? key
 const desktopMenu = ref('primary')
+navigation.setDesktopMenu = level => { desktopMenu.value = level }
 const moduleDrag = createModuleMenuDrag({
     getMenu: () => desktopMenu.value,
     setMenu: menu => { desktopMenu.value = menu },
@@ -277,6 +278,9 @@ async function setMobileSecondary(open) {
                 <div class="app-meta" id="appVersionInfo">
                     <p data-i18n="version.loading">version.loading</p>
                 </div>
+                <div class="app-actions" id="tutorialSettingsAction" hidden>
+                    <button class="ake-ui-button ake-ui-button--secondary" id="replayTutorialBtn" type="button" data-i18n="tutorial.replay">Reread the tutorial</button>
+                </div>
             </div>
         </div>
     </div>
@@ -305,6 +309,8 @@ async function setMobileSecondary(open) {
                 </span>
                 <button v-if="navigation.mobileSecondaryOpen" ref="mobileSecondaryBack" class="ake-ui-button ake-ui-button--secondary"
                     type="button" data-i18n="nav.backToModules" @click="setMobileSecondary(false)">返回模块列表</button>
+                <button v-else class="ake-ui-button ake-ui-button--secondary" id="mobileHomeButton"
+                    type="button" data-i18n="nav.home" @click="navigation.home?.()">返回首页</button>
             </div>
             <div class="module-menu-viewport">
                 <div class="module-menu-track" :class="{ 'is-secondary': navigation.mobileSecondaryOpen }">

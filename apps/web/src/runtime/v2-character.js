@@ -27,6 +27,8 @@ export default function initialize() {
         let globalSkillExpand = false;
         let skillExpandMap = {};
         let showAllCharLevels = false;
+        let directoryLanguage = window.akeI18n.getLanguage();
+        let revealedCharacterId = null;
 
         // 筛选状态
         let selectedRarities = new Set();
@@ -342,6 +344,7 @@ export default function initialize() {
 
         function filterCharacters(chars) {
             return chars.filter(c => {
+                if (c.charId === revealedCharacterId) return true;
                 // 搜索过滤
                 if (searchTerm) {
                     const term = searchTerm.toLowerCase();
@@ -628,6 +631,7 @@ export default function initialize() {
                 currentCharData = data;
                 currentCharacter = character;
                 container.innerHTML = renderDetail(data);
+                container.firstElementChild.dataset.characterDetailId = character.charId;
                 const baselineData = rawData.__versionDiff?.baseline
                     ? normalizeV2ToLegacy(character, rawData.__versionDiff.baseline)
                     : null;
@@ -666,11 +670,15 @@ export default function initialize() {
 
                 const toggleCharBtn = container.querySelector('.toggle-char-levels-btn');
                 if (toggleCharBtn) {
-                    toggleCharBtn.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        showAllCharLevels = !showAllCharLevels;
+                    const setExpanded = expanded => {
+                        showAllCharLevels = expanded;
                         updateGrowthTable();
+                    };
+                    toggleCharBtn.addEventListener('click', event => {
+                        event.preventDefault();
+                        setExpanded(!showAllCharLevels);
                     });
+                    toggleCharBtn.addEventListener('ake:set-growth-expanded', event => setExpanded(event.detail === true));
                 }
 
                 container.querySelectorAll('.collapsible-section > .ake-ui-section__header').forEach(header => {
@@ -1258,7 +1266,7 @@ export default function initialize() {
             const header = `
                 <tr>
                     <th scope="col">${t('level')}</th>
-                    ${visibleLevels.map(level => `<th scope="col">${t('levelAbbreviation', { name: level })}</th>`).join('')}
+                    ${visibleLevels.map(level => `<th scope="col" data-growth-level="${level}">${t('levelAbbreviation', { name: level })}</th>`).join('')}
                 </tr>
             `;
             const rows = GROWTH_ATTRIBUTES.map(attribute => {
@@ -1269,9 +1277,10 @@ export default function initialize() {
                     const display = Number(val).toFixed(precision);
                     const detail = data.growthDetails?.[attribute.id]?.[level - 1];
                     const html = window.renderRawValueTip ? window.renderRawValueTip(display, detail || val) : display;
-                    return `<td>${html}</td>`;
+                    const raw = detail?.rawValue ?? val;
+                    return `<td data-growth-level="${level}"${Number.isFinite(raw) ? ` data-growth-raw="${raw}"` : ''}>${html}</td>`;
                 }).join('');
-                return `<tr><th scope="row">${t(attribute.key)}</th>${cells}</tr>`;
+                return `<tr data-growth-attribute="${attribute.id}"><th scope="row">${t(attribute.key)}</th>${cells}</tr>`;
             }).join('');
             return { header, rows };
         }
@@ -1985,6 +1994,7 @@ export default function initialize() {
             const list = document.getElementById('v2characterList');
             const detail = document.getElementById('v2characterDetail');
             if (!list || !detail) return;
+            directoryLanguage = window.akeI18n.getLanguage();
             const showHidden = window.akeData?.getConfig().showHidden ?? false;
             const chars = await loadCharacterManifest(showHidden);
             allCharacters = chars;
@@ -2045,6 +2055,20 @@ export default function initialize() {
             document.getElementById('v2charSearchInput')?.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderCharacterList();
+            });
+
+            document.getElementById('v2characterList')?.addEventListener('ake:reveal-character', event => {
+                const id = event.detail;
+                if (!id && !revealedCharacterId) return;
+                revealedCharacterId = allCharacters.some(character => character.charId === id) ? id : null;
+                if (id && !revealedCharacterId) return;
+                renderCharacterList();
+                if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
+            });
+            window.addEventListener('ake:module-activate', event => {
+                if (event.detail.moduleId === 'v3_character' && directoryLanguage !== window.akeI18n.getLanguage()) {
+                    void refreshModule();
+                }
             });
 
             await refreshModule();
