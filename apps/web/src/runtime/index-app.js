@@ -1275,7 +1275,10 @@ export default function initialize() {
 
     async function loadModulesFromManifest() {
         try {
-            const response = await (window.akeFetch || fetch)('plugin/manifest.json?v=' + encodeURIComponent(bootstrapVersion.appversion || ''));
+            const path = 'plugin/manifest.json?v=' + encodeURIComponent(bootstrapVersion.appversion || '');
+            const response = import.meta.env.DEV
+                ? await fetch(path, { cache: 'no-store' })
+                : await (window.akeFetch || fetch)(path);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const manifest = await response.json();
             if (!Array.isArray(manifest)) throw new Error('Invalid module manifest');
@@ -1657,7 +1660,6 @@ export default function initialize() {
         rawValueAnchor = null;
         rawValueTooltip.classList.remove('visible');
         rawValueTooltip.setAttribute('aria-hidden', 'true');
-        rawValueTooltip.textContent = '';
     }
 
     function positionRawValueTip() {

@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 
 # 缘缘庄
 
-经营和农牧在一个目录内。life-catalog.js 的 definitions.inn 合并农牧定义，inn.js 以类别呈现菜谱、饮品、主题、干员加成、动物与作物。
+经营和农牧在一个目录内。life-catalog.js 的 definitions.inn 合并农牧定义。inn.js 将目录分成餐饮与主题、经营成长、农牧生产三组。分组标题使用 `ake-ui-tree__section-header`，分类和搜索结果沿用 `AKEUI.directoryItem` 的常规实体布局。搜索命中条目时可直接定位卡片。
 
 ## 从哪里开始
 
@@ -24,7 +24,9 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 
 菜品价格取 price，制作时间取 timeCost；材料 ingredient 与 ingredientNum 按位置配对，长度失配会留下诊断。主题解锁沿 unlockTopicId 查 InnTopicTable。
 
-干员加成按规则整组展示，旧 chef 条目仍能定位。较大类别分批渲染，修改卡片时保留切换类别后取消旧批次的行为。
+菜谱、饮品和农牧数据使用 AKEUI 卡片、属性格和材料标签。经营主题保留原图、菜单要求及评分奖励，详细属性用公共折叠栏。类别与菜品特性可双向跳转，饮品共用 `recipeCategory` 读取条目或 InnManagementConst 的类别配置。
+
+干员加成分爱好与属性两组展示，旧 chef 条目定位其首个可用加成。较大类别分批渲染，修改卡片时保留切换类别后取消旧批次的行为。
 
 “经营时段”入口为 `group:schedule`。ActivityInn 面板和与 InnManagementConst.teachingQuestId 共享引导任务的活动分别显示开放时段，保留限时与后续常驻同名记录。ActivityConditionalMultiStageTable 的 timeId 与 showTimeId 分别对应阶段和日历。食有老饕读取 privateChefOpenTime 与 privateChefUnlockLevel，时间只使用国服配置。
 

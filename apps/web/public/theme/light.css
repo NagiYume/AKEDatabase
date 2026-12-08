@@ -109,7 +109,6 @@
     margin-bottom: 2px;
     border: 0;
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
     list-style: none;
     position: relative;
     display: flex;
@@ -583,13 +582,11 @@ a.mobile-menu-item:focus-visible {
     background: var(--dialog-surface, #ffffff);
     box-shadow: var(--dialog-shadow, 0 22px 60px rgba(18, 31, 45, 0.28));
     color: var(--dialog-text, #1e2b3c);
-    animation: appDialogIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }.app-dialog--announcement {
     max-height: min(760px, calc(100vh - 48px));
 }
 
-@keyframes appDialogIn {from { opacity: 0; transform: translateY(8px); }to { opacity: 1; transform: translateY(0); }
-}.app-dialog-header {
+.app-dialog-header {
     display: flex;
     flex: 0 0 60px;
     align-items: center;
@@ -900,7 +897,6 @@ a.mobile-menu-item:focus-visible {
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }.ake-ui-select.is-open .ake-ui-select__trigger svg {
     transform: rotate(180deg);
 }.ake-ui-select__menu {
@@ -914,8 +910,6 @@ a.mobile-menu-item:focus-visible {
     background: var(--dialog-surface, #ffffff);
     box-shadow: var(--control-menu-shadow, 0 14px 36px rgba(20, 22, 25, 0.2));
     color: var(--control-text, var(--dialog-text, #1e2b3c));
-    transform-origin: top center;
-    animation: akeUiSelectMenuIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }.ake-ui-select__list {
     overflow-x: hidden;
     overflow-y: auto;
@@ -926,9 +920,6 @@ a.mobile-menu-item:focus-visible {
 .ake-ui-select__list {
     --ake-scrollbar-track: var(--dialog-surface, #ffffff);
     --ake-scrollbar-thumb: color-mix(in srgb, var(--control-border-hover, #858a91) 55%, var(--dialog-surface, #ffffff));
-}.ake-ui-select__menu.opens-above {
-    transform-origin: bottom center;
-    animation-name: akeUiSelectMenuInAbove;
 }.ake-ui-select__menu[hidden] {
     display: none;
 }.ake-ui-select__connector {
@@ -969,11 +960,7 @@ a.mobile-menu-item:focus-visible {
     border-left: 7px solid transparent;
 }
 
-@keyframes akeUiSelectMenuIn {from { opacity: 0; transform: translateY(-5px) scale(0.985); }to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes akeUiSelectMenuInAbove {from { opacity: 0; transform: translateY(5px) scale(0.985); }to { opacity: 1; transform: translateY(0) scale(1); }
-}.ake-ui-select__group {
+.ake-ui-select__group {
     padding: 9px 10px 5px;
     color: var(--control-muted, var(--dialog-muted, #68798b));
     font-size: 0.72rem;
@@ -5213,6 +5200,8 @@ a.mobile-menu-item:focus-visible {
     --ake-ui-space-3: 12px;
     --ake-ui-space-4: 16px;
     --ake-ui-space-5: 20px;
+    --ake-ui-motion-duration: 160ms;
+    --ake-ui-motion: var(--ake-ui-motion-duration) ease;
     --ake-ui-radius-sm: 3px;
     --ake-ui-radius: 6px;
     --ake-ui-radius-lg: 8px;
@@ -5518,7 +5507,7 @@ body { background-color: var(--ake-shell-page); color: var(--text-color); }
     gap: var(--ake-ui-space-2);
     padding: 13px 5px 5px;
     color: var(--desc-color);
-    border-bottom: 1px solid var(--ake-ui-tree-border);
+    border-bottom: 1px solid var(--ake-ui-tree-border, var(--border-color));
     font-size: .68rem;
     font-weight: 700;
 }
@@ -6261,7 +6250,6 @@ details[open] > summary .ake-ui-icon--disclosure .ake-ui-icon__vertical { opacit
 .ake-ui-details__body { min-width: 0; padding: 10px; overflow-wrap: anywhere; }
 .ake-ui-details__body > :first-child { margin-top: 0; }
 .ake-ui-details__body > :last-child { margin-bottom: 0; }
-
 .ake-ui-popover-anchor { position: relative; }
 .ake-ui-popover {
     --ake-ui-popover-arrow-size: 9px;
@@ -8317,14 +8305,17 @@ body .energy-point-matrix.ake-ui-table tr > :first-child {
 }
 body .energy-point-handbook.ake-ui-table td { text-align: start; white-space: normal; }
 @media (prefers-reduced-motion: no-preference) {
+    .sidebar .module-item,
     .ake-ui-tree__group-toggle,
     .ake-ui-tree__item,
     .ake-ui-details > summary,
     .ake-ui-table tbody tr,
     .article-content .ake-ui-table tr > td,
     .ake-ui-detail[data-detail-kind="character"] .character-matrix-table tbody th {
-        transition: background-color .16s ease;
+        transition: background-color var(--ake-ui-motion);
     }
+    .sidebar .module-title { transition: color var(--ake-ui-motion); }
+    .ake-ui-select__trigger svg { transition: transform var(--ake-ui-motion); }
     .ake-ui-segmented__button,
     .ake-ui-icon-button {
         transition: background-color .16s ease, color .16s ease;
@@ -8336,23 +8327,127 @@ body .energy-point-handbook.ake-ui-table td { text-align: start; white-space: no
     .ake-ui-details > summary > .ake-ui-icon--disclosure {
         transition: border-color .16s ease;
     }
+
+    /* Tab bodies can be swapped or rebuilt. Only the incoming body fades in. */
+    :is([role="tabpanel"], [data-ake-tab-panel]):not([hidden]) {
+        animation: akeShellEnter var(--ake-ui-motion);
+    }
+
+    @supports (transition-behavior: allow-discrete) {
+        .app-modal,
+        .ake-ui-select__menu,
+        .ake-ui-select__connector,
+        .ake-ui-popover__panel,
+        .raw-value-popover,
+        .ake-ui-directory__mobile-overlay,
+        .ake-ui-tech-tree__drawer,
+        .combatv3-editor__timeline,
+        .combatv3-editor__inspector {
+            opacity: 1;
+            transition: opacity var(--ake-ui-motion), display var(--ake-ui-motion) allow-discrete;
+        }
+        :is(.app-modal, .ake-ui-select__menu, .ake-ui-select__connector, .ake-ui-tech-tree__drawer,
+            .combatv3-editor__timeline, .combatv3-editor__inspector)[hidden],
+        .ake-ui-popover__panel:not(.pinned):not(.ake-ui-popover-anchor:hover > *),
+        .raw-value-popover:not(.visible),
+        .ake-ui-directory__mobile-overlay:not(.is-open):not(.is-mobile-open > *) {
+            opacity: 0;
+            pointer-events: none;
+            interactivity: inert;
+        }
+        .app-dialog,
+        .ake-ui-directory__mobile-panel { transition: translate var(--ake-ui-motion); }
+        .app-modal[hidden] > .app-dialog,
+        .ake-ui-directory__mobile-overlay:not(.is-open):not(.is-mobile-open > *) > .ake-ui-directory__mobile-panel {
+            translate: 0 8px;
+        }
+        @starting-style {
+            .app-modal,
+            .ake-ui-select__menu,
+            .ake-ui-select__connector,
+            .ake-ui-popover__panel,
+            .raw-value-popover,
+            .ake-ui-directory__mobile-overlay,
+            .ake-ui-tech-tree__drawer,
+            .combatv3-editor__timeline,
+            .combatv3-editor__inspector { opacity: 0; }
+            .app-dialog,
+            .ake-ui-directory__mobile-panel { translate: 0 8px; }
+        }
+    }
+
+    @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+        .ake-ui-filter__content,
+        .collapsible-section > .collapse-content,
+        .buffv3-action-more-panel,
+        .v2cc-spawner-body {
+            interpolate-size: allow-keywords;
+            block-size: auto;
+            opacity: 1;
+            transition: block-size var(--ake-ui-motion), padding-block var(--ake-ui-motion),
+                margin-block var(--ake-ui-motion), opacity var(--ake-ui-motion), display var(--ake-ui-motion) allow-discrete;
+        }
+        .ake-ui-filter__content[hidden],
+        .collapsible-section:not(.is-open) > .collapse-content,
+        .buffv3-action-more-panel[hidden],
+        .v2cc-spawner-block.collapsed .v2cc-spawner-body {
+            block-size: 0;
+            padding-block: 0;
+            margin-block: 0;
+            opacity: 0;
+            overflow: clip;
+            interactivity: inert;
+        }
+        @starting-style {
+            .ake-ui-filter__content,
+            .collapsible-section > .collapse-content,
+            .buffv3-action-more-panel,
+            .v2cc-spawner-body { block-size: 0; opacity: 0; padding-block: 0; margin-block: 0; }
+        }
+
+        @supports selector(::details-content) {
+            .app details::details-content {
+                block-size: auto;
+                interpolate-size: allow-keywords;
+                transition: block-size var(--ake-ui-motion), content-visibility var(--ake-ui-motion) allow-discrete,
+                    overflow 0s var(--ake-ui-motion-duration) allow-discrete;
+            }
+            .app details:not([open])::details-content {
+                block-size: 0;
+                overflow: clip;
+                interactivity: inert;
+                transition-delay: 0s;
+            }
+        }
+    }
 }
-/* Logistics filters reuse shared buttons, materials and tables; only the comparison layout differs. */
-[data-spaceship-skills] [data-skill-search] { width: 100%; box-sizing: border-box; }
-[data-spaceship-skills] .ake-ui-filter__button {
-    border-color: var(--ake-spaceship-filter-color);
-    background: color-mix(in srgb, var(--ake-spaceship-filter-color) 18%, var(--ake-ui-surface));
+@media (prefers-reduced-motion: reduce) {
+    .ake-ui-filter__chevron,
+    .ake-ui-switch::before,
+    .v2cc-spawner-chevron { transition: none; }
 }
+/* Logistics comparison uses the shared controls and table. */
+[data-spaceship-skills] [data-skill-toolbar] { display: flex; align-items: center; gap: var(--ake-ui-space-2); }
+[data-skill-toolbar] [data-skill-search] { flex: 1 1 auto; box-sizing: border-box; }
+[data-spaceship-skills] [data-skill-options] { margin-block: var(--ake-ui-space-3); gap: var(--ake-ui-space-2) var(--ake-ui-space-4); }
+[data-skill-options] label { display: inline-flex; align-items: center; gap: var(--ake-ui-space-2); font-size: .78rem; cursor: pointer; }
+[data-skill-options] .ake-ui-switch { flex: none; margin: 0; }
+[data-skill-effect-filters] > summary > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ake-ui-space-2); }
+[data-active-effect] { white-space: normal; }
+[data-active-effect][hidden] { display: none; }
+[data-skill-effect-filters] [data-numeric-hint],
+[data-spaceship-skills] [data-skill-sort] { margin: 0 0 var(--ake-ui-space-2); color: var(--desc-color); font-size: .78rem; }
+[data-spaceship-skills] [data-skill-result-count] { max-width: 55%; overflow-wrap: anywhere; }
+[data-spaceship-skills] .ake-ui-filter__button { border-inline-start-color: var(--ake-spaceship-filter-color); }
 [data-spaceship-skills] .ake-ui-filter__button[aria-pressed="true"] {
-    color: #232323;
-    background: var(--ake-spaceship-filter-color);
+    border-color: color-mix(in srgb, var(--ake-spaceship-filter-color) 65%, var(--border-color));
+    background: color-mix(in srgb, var(--ake-spaceship-filter-color) 22%, var(--ake-ui-surface));
 }
 [data-spaceship-skills] .ake-ui-table-shell { max-height: none; }
-body .ake-ui-table[data-table-kind="spaceship-skills"] { min-width: 680px; table-layout: fixed; }
-body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(1) { width: 15%; }
+body .ake-ui-table[data-table-kind="spaceship-skills"] { min-width: 620px; table-layout: fixed; }
+body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(1) { width: 17%; }
 body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(2) { width: 13%; }
-body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(3) { width: 12%; }
-body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(4) { width: 22%; }
+body .ake-ui-table[data-table-kind="spaceship-skills"] thead th:nth-child(3) { width: 30%; }
 body .ake-ui-table[data-table-kind="spaceship-skills"] tbody th {
     position: static;
     background: var(--ake-ui-surface);
@@ -8364,9 +8459,67 @@ body .ake-ui-table[data-table-kind="spaceship-skills"] td {
     text-align: start;
 }
 [data-table-kind="spaceship-skills"] tbody + tbody { border-top: var(--ake-ui-border); }
+[data-table-kind="spaceship-skills"] tr[data-skill-match]:not(:hover) { background: color-mix(in srgb, var(--accent-color) 8%, var(--ake-ui-surface)); }
+[data-table-kind="spaceship-skills"] [data-skill-identity] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+[data-table-kind="spaceship-skills"] [data-skill-identity] + .ake-ui-section__description { margin-top: 4px; color: var(--desc-color); font-size: .75rem; }
+[data-table-kind="spaceship-skills"] td > .ake-ui-badge { margin-top: 4px; }
+[data-table-kind="spaceship-skills"] [data-skill-score] { border-color: var(--accent-color); font-weight: 700; }
 [data-table-kind="spaceship-skills"] .ake-ui-material__item { max-width: 100%; }
 [data-table-kind="spaceship-skills"] .ake-ui-material__item-icon { width: 32px; height: 32px; flex-basis: 32px; }
 [data-table-kind="spaceship-skills"] small { display: block; overflow-wrap: anywhere; }
+
+[data-room-level-nav] { margin-block-start: var(--ake-ui-space-4); }
+[data-room-level-nav] .ake-ui-button {
+    height: 32px;
+    padding-inline: var(--ake-ui-space-3);
+    border-radius: var(--ake-ui-radius-sm);
+    box-shadow: none;
+}
+[data-room-level-heading] { scroll-margin-block-start: var(--ake-ui-space-3); }
+[data-room-unlocks] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ake-ui-space-1) var(--ake-ui-space-2);
+    margin-block-start: var(--ake-ui-space-2);
+}
+[data-room-unlocks] h4 { margin: 0; color: var(--desc-color); font-size: .75rem; }
+[data-room-unlocks] dl { margin: 0; }
+[data-room-unlocks] .ake-ui-badge { min-width: 0; max-width: 100%; min-block-size: 26px; gap: var(--ake-ui-space-1); }
+[data-room-unlocks] dd { min-width: 0; margin: 0; color: var(--text-color); overflow-wrap: anywhere; }
+[data-room-unlocks] dd .ake-ui-material__item { padding-block: 0; }
+.ake-ui-directory[data-ake-module="spaceship"] [data-room-level-overview] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--ake-ui-space-3) var(--ake-ui-space-5);
+    margin-block-start: var(--ake-ui-space-3);
+}
+[data-room-level-overview] > .ake-ui-section { flex: 1 1 285px; margin-top: 0; }
+[data-room-level-overview] > .ake-ui-section:has(.ake-ui-meta-grid) { flex: 2 1 520px; }
+[data-room-level-overview] .ake-ui-material__items > .ake-ui-badge { gap: var(--ake-ui-space-1); white-space: pre-wrap; }
+body .ake-ui-table[data-table-kind="spaceship-room-skills"] { min-width: 560px; table-layout: fixed; }
+body .ake-ui-table[data-table-kind="spaceship-room-skills"] th:first-child { width: 8rem; }
+body .ake-ui-table[data-table-kind="spaceship-room-skills"] th:last-child { width: 32%; }
+body .ake-ui-table[data-table-kind="spaceship-room-skills"] :is(th, td) {
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+[data-room-skill-operators] { display: grid; gap: var(--ake-ui-space-1); }
+[data-room-skill-unlock] {
+    display: grid;
+    grid-template-columns: min(34%, 88px) minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--ake-ui-space-2);
+}
+[data-room-skill-unlock] > .ake-ui-badge { justify-self: start; }
+[data-room-skill-unlock] > div { color: var(--desc-color); }
+body .ake-ui-table:is([data-table-kind="spaceship-credit-rewards"], [data-table-kind="spaceship-credit-rates"]) :is(th, td) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+body .ake-ui-table[data-table-kind="spaceship-credit-rates"] :is(th, td):first-child { text-align: start; }
 
 .ake-ui-directory__item-icon { width: 36px; height: 36px; object-fit: contain; }
 .ake-ui-directory__item-icon.baker-avatar { object-fit: cover; }
@@ -8848,6 +9001,7 @@ body[data-ake-module="v3_mission"] .ake-ui-directory__item[data-layout="entity"]
 .industry-connector { grid-row: 2; width: 40px; height: 12px; color: var(--accent-color); }
 .industry-empty { display: flex; align-items: center; min-height: 58px; color: var(--desc-color); font-size: .7rem; }
 .industry-recipe-popover { width: min(480px, calc(100vw - 32px)); white-space: normal; }
+[data-card-kind="spaceship-recipe"] > .industry-equation:first-child { margin-top: 0; }
 #v2itemDetail #recipeFlowViewerUpstream:empty { min-height: clamp(440px, 72vh, 900px); }
 #v2itemDetail > .recipe-flow-panel:not(:fullscreen) {
     margin: var(--ake-ui-space-4) var(--ake-ui-space-5) 0;
@@ -9714,7 +9868,10 @@ body[data-ake-module="tech_tree"] .ake-ui-material__item-icon { background: var(
     .combatv3-editor__graph { grid-area: 1 / 1; }
     .combatv3-editor__timeline { grid-area: 3 / 1; }
     .combatv3-editor__timeline[hidden] { display: none; }
-    .combatv3-editor.is-timeline-collapsed { grid-template-rows: minmax(0, 1fr) 26px 0; }
+    .combatv3-editor.is-timeline-collapsed { grid-template-rows: minmax(0, 100fr) 26px minmax(0, 0fr); }
+    @media (prefers-reduced-motion: no-preference) {
+        .combatv3-editor:not(.is-resizing-timeline) { transition: grid-template-rows var(--ake-ui-motion); }
+    }
     .combatv3-editor__divider { grid-area: 2 / 1; display: flex; min-width: 0; align-items: stretch; justify-content: flex-end; border-block: var(--ake-ui-border); background: var(--combatv3-surface-muted); }
     .combatv3-editor__divider > .ake-ui-disclosure-button { height: 100%; min-height: 0; padding: 0 10px; border: 0; border-left: var(--ake-ui-border); border-radius: 0; background: transparent; font-size: .7rem; box-shadow: none; }
     .combatv3-editor__divider > .ake-ui-disclosure-button:hover,
@@ -9863,98 +10020,42 @@ body[data-ake-module="tech_tree"] .ake-ui-material__item-icon { background: var(
     .model-viewer__playback { grid-column: 1 / -1; }
 }
 
-/* Yuanyuan Villa shares card structure with the equipment catalogue. */
-.ake-ui-directory[data-ake-module="inn"] {
-    --inn-category-icon-bg: #303743;
-    --inn-topic-opacity: .3;
-    --inn-topic-surface: #f8fafd;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-recipe-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
-    gap: 16px;
-    align-items: start;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] {
-    position: relative;
-    min-width: 0;
-    padding: 14px;
-    border: var(--ake-ui-border);
-    border-radius: 8px;
-    background: var(--module-bg, var(--inn-topic-surface));
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] .ake-ui-card__content {
-    position: relative;
-    min-width: 0;
-    display: grid;
-    gap: 10px;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] .ake-ui-card__header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] .ake-ui-card__media img {
-    width: 64px;
-    height: 64px;
-    object-fit: contain;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-card-row {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-card-label {
-    color: var(--desc-color);
-    font-size: .85em;
-    font-weight: 600;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-card-row .ake-ui-material__item {
-    display: inline-flex;
-    margin: 0 12px 4px 0;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind="topic"] {
-    isolation: isolate;
-    background: var(--inn-topic-surface);
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-topic-background {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: min(32%, 180px);
-    height: 160px;
-    object-fit: contain;
-    object-position: top right;
-    opacity: var(--inn-topic-opacity);
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: -1;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-recipe-price {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] .ake-ui-meta-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind] .ake-ui-table-shell {
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-}
-.ake-ui-directory[data-ake-module="inn"] .inn-inline-item {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-.ake-ui-directory[data-ake-module="inn"] [data-inn-kind="category"] .ake-ui-card__media {
-    background: var(--inn-category-icon-bg);
-    border-radius: 8px;
-    padding: 8px;
+/* Yuanyuan Villa uses shared directory, card, material and table components. */
+@scope (.ake-ui-directory[data-ake-module="inn"]) {
+    :scope { --inn-category-icon-bg: #303743; }
+    .inn-directory-group + .inn-directory-group { margin-block-start: var(--ake-ui-space-2); }
+    .inn-directory-group > .ake-ui-tree__section-header { margin-block-end: var(--ake-ui-space-2); }
+    .inn-directory-matches { margin-inline-start: var(--ake-ui-space-3); }
+    [data-inn-entry]:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+    [data-inn-kind] .ake-ui-card__header { align-items: center; }
+    [data-inn-kind="topic"] .ake-ui-card__media {
+        width: min(38%, 180px);
+        flex: 0 0 min(38%, 180px);
+        height: auto;
+        aspect-ratio: 3.4;
+    }
+    [data-inn-kind] .ake-ui-card__media[hidden] { display: none; }
+    [data-inn-kind="category"] .ake-ui-card__media,
+    .inn-category-mark .ake-ui-material__item-icon { background: var(--inn-category-icon-bg); }
+    .inn-category-mark .ake-ui-material__item-icon { padding: 2px; border-radius: var(--ake-ui-radius-sm); }
+    [data-inn-kind="category"] .ake-ui-card__media img { padding: var(--ake-ui-space-2); }
+    :is([data-inn-kind="dish"], [data-inn-kind="drink"]) .ake-ui-card__content { height: 100%; }
+    [data-inn-kind] .ake-ui-card__footer { justify-content: flex-start; }
+    .inn-card-body { display: grid; gap: var(--ake-ui-space-2); min-width: 0; font-size: .82rem; line-height: 1.55; }
+    .inn-card-body .ake-ui-section { margin-block-start: 0; }
+    .inn-card-body .ake-ui-details + .ake-ui-details { margin-block-start: 0; }
+    .inn-card-body .ake-ui-section__body > :is(div, p) + :is(div, p) { margin-block-start: var(--ake-ui-space-2); }
+    .inn-card-body .ake-ui-badge { max-width: 100%; overflow-wrap: anywhere; }
+    .inn-card-body .ake-ui-badge:has(.ake-ui-material__item) { gap: var(--ake-ui-space-1); }
+    a.ake-ui-badge:hover { border-color: var(--accent-color); background: var(--ake-ui-surface-hover); }
+    @media (prefers-reduced-motion: no-preference) {
+        a.ake-ui-badge { transition: border-color var(--ake-ui-motion), background-color var(--ake-ui-motion); }
+    }
+    [data-inn-schedule] .ake-ui-table .ake-ui-card__subtitle { text-align: start; }
+    [data-inn-schedule] .ake-ui-table :is(th, td):first-child { text-align: start; }
+    [data-inn-kind="topic"] .ake-ui-table :is(th, td):last-child { text-align: start; }
+    [data-inn-schedule] .ake-ui-card__header { align-items: center; }
+    [data-inn-schedule] .ake-ui-card__header > .ake-ui-card__badges { justify-content: flex-end; }
 }
 
 @scope (.ake-ui-directory[data-ake-module="akegf"]) {

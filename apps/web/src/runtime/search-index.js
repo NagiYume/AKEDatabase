@@ -98,6 +98,7 @@ window.AKESearchIndex = {
     "tables": [
       "CharacterTable",
       "ItemTable",
+      "RarityColorTable",
       "RewardTable",
       "SpaceshipCharSkillTable",
       "SpaceshipClueDataIndex2IdTable",
@@ -121,6 +122,8 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/ake-catalog.js",
+      "apps/web/src/runtime/recipe-data.js",
+      "apps/web/src/runtime/recipe-row.js",
       "apps/web/src/runtime/spaceship.js",
       "apps/web/src/runtime/spaceship-skills.js",
       "apps/web/src/pages/SpaceshipPage.vue"

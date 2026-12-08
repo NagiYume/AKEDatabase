@@ -372,6 +372,20 @@ export default function initialize() {
         });
     }
 
+    function bindDirectoryToggle(button, key, toggle, findPanel) {
+        button.dataset.assetToggleKey = key;
+        button.addEventListener('click', () => {
+            const list = button.closest('.ake-ui-tree');
+            window.AKEUI.animateTreeToggle({
+                button,
+                toggle,
+                render: renderDirectoryLists,
+                findButton: () => list.querySelector(`[data-asset-toggle-key="${CSS.escape(key)}"]`),
+                findPanel
+            });
+        });
+    }
+
     function renderSidebarSection(target, key, labelText, count, renderContent) {
         const section = document.createElement('div');
         section.className = 'ake-ui-tree__group';
@@ -394,10 +408,9 @@ export default function initialize() {
 
         const content = document.createElement('div');
         content.className = 'ake-ui-tree__children';
-        toggle.addEventListener('click', () => {
+        bindDirectoryToggle(toggle, `section:${key}`, () => {
             if (state.collapsedSidebarSections.has(key)) state.collapsedSidebarSections.delete(key);
             else state.collapsedSidebarSections.add(key);
-            renderDirectoryLists();
         });
         section.append(toggle, content);
         target.appendChild(section);
@@ -456,11 +469,10 @@ export default function initialize() {
             toggle.className = 'asset-tree-toggle';
             toggle.setAttribute('aria-expanded', String(expanded));
             toggle.setAttribute('aria-label', node.name);
-            toggle.addEventListener('click', () => {
+            bindDirectoryToggle(toggle, `directory:${node.key}`, () => {
                 if (state.expanded.has(node.key)) state.expanded.delete(node.key);
                 else state.expanded.add(node.key);
-                renderDirectoryLists();
-            });
+            }, control => control.closest('.asset-tree-branch')?.querySelector(':scope > .asset-tree-children'));
             row.appendChild(toggle);
         } else {
             const spacer = document.createElement('span');

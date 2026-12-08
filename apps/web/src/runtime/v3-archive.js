@@ -1603,10 +1603,12 @@ export default function initialize() {
             subtitle: window.AKEUI.fragment(gameHtml(description)),
             after: headerActions ? window.AKEUI.fragment(headerActions) : null
         });
+        const entryTabs = renderEntryTabs(group, item);
+        const entryContent = item.type === 'map_text' ? renderMapText(item) : item.type === 'multi_media' ? renderTranscript(item, popup) : renderDocument(item, popup);
         elements.content.innerHTML = `<article class="ake-ui-detail" data-detail-kind="archive">
             ${detailHeader?.outerHTML || ''}
-            ${renderEntryTabs(group, item)}
-            ${item.type === 'map_text' ? renderMapText(item) : item.type === 'multi_media' ? renderTranscript(item, popup) : renderDocument(item, popup)}
+            ${entryTabs}
+            ${entryTabs ? `<div data-ake-tab-panel>${entryContent}</div>` : entryContent}
             ${investigationLinks(item)}
         </article>`;
         if (!elements.content.querySelector('[data-ake-voice-id]')) {

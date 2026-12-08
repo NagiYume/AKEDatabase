@@ -15,7 +15,7 @@ onMounted(() => {
 <div class="ake-ui-directory" data-ake-module="inn">
     <aside class="ake-ui-directory__sidebar">
         <label class="ake-ui-directory__search">
-            <input class="ake-ui-input" type="search" data-catalog-search data-i18n-placeholder="modules.catalog.search" data-i18n-aria-label="modules.catalog.search">
+            <input class="ake-ui-input" type="search" data-catalog-search data-i18n-placeholder="modules.inn.search" data-i18n-aria-label="modules.inn.search">
         </label>
         <div class="ake-ui-directory__list" id="innList" data-catalog-list></div>
     </aside>
