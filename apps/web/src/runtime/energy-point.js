@@ -41,13 +41,16 @@ function termName(id, c) {
     return c.name(c.tables.GemTable[id]?.tagName, id);
 }
 
+function locationLink(row, className) {
+    return window.AKEUI.entryLinkHtml({
+        plugin: MODULE, id: row.id, label: row.area, title: row.name, className
+    });
+}
+
 function renderHandbook(rows, c) {
-    const { EnemyTable, EnemyTemplateDisplayInfoTable, ItemTable, WikiEnemyDropTable, FactoryManualCraftFormulaUnlockTable } = c.tables;
-    const tracked = handbookItemIds(FactoryManualCraftFormulaUnlockTable);
-    if (!tracked.size || !Object.keys(WikiEnemyDropTable).length) return section(t('handbook'), c.state(), c);
-    const body = rows.map(row => {
-        const { enemyIds, itemIds } = energyPointHandbookDrops(row.stages, EnemyTable, WikiEnemyDropTable, tracked);
-        const region = window.AKEUI.entryLinkHtml({ plugin: MODULE, id: row.id, label: row.area });
+    const { EnemyTemplateDisplayInfoTable, ItemTable } = c.tables;
+    if (!rows.length) return c.state();
+    const body = rows.map(({ row, enemyIds, itemIds }) => {
         const enemies = [...enemyIds].map(enemyId => {
             const display = EnemyTemplateDisplayInfoTable[enemyId];
             if (!display) c.issue('missing-reference', 'EnemyTemplateDisplayInfoTable', enemyId);
@@ -57,61 +60,154 @@ function renderHandbook(rows, c) {
             if (!ItemTable[id]) c.issue('missing-reference', 'ItemTable', id);
             return renderDropEntry('v3_item', id, ItemTable[id], c.hidden());
         }).join('');
-        return `<tr><th scope="row">${region}</th>
+        return `<tr><th scope="row">${locationLink(row)}</th>
             <td><div class="ake-ui-material__items">${enemies || '—'}</div></td>
             <td><div class="ake-ui-material__items">${items || '—'}</div></td></tr>`;
     }).join('');
-    if (!body) return section(t('handbook'), c.state(), c);
     const headers = [t('title'), t('handbookEnemy'), t('handbookDrop')];
-    return section(t('handbook'), `<div class="ake-ui-table-shell energy-point-handbook-shell" tabindex="0" role="region" aria-label="${c.h(t('handbook'))}">
+    return `<div class="ake-ui-table-shell energy-point-handbook-shell" tabindex="0" role="region" aria-label="${c.h(t('handbook'))}">
         <table class="ake-ui-table energy-point-handbook"><thead><tr>${headers.map(label =>
-            `<th scope="col">${c.h(label)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`, c);
+            `<th scope="col">${c.h(label)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function renderOverview(rows, c) {
-    if (!rows.length) return c.state();
-    const ids = orderedTerms(new Set(rows.flatMap(row => [...row.termIds])), c);
+function renderMatrix(rows, ids, c) {
     const head = ids.map(id => `<th scope="col"><span>${c.h(termName(id, c))}</span></th>`).join('');
     const body = rows.map(row => {
-        const link = window.AKEUI.entryLinkHtml({
-            plugin: MODULE, id: row.id, label: row.area, title: row.name
-        });
-        return `<tr><th scope="row">${link}</th>${ids.map(id => {
+        const cells = ids.map(id => {
             const available = row.termIds.has(id);
             return `<td data-obtainable="${available}" aria-label="${c.h(t(available ? 'obtainable' : 'unobtainable'))}">${available ? '✓' : '✕'}</td>`;
-        }).join('')}</tr>`;
+        }).join('');
+        return `<tr><th scope="row">${locationLink(row)}</th>${cells}</tr>`;
     }).join('');
-    return `<article class="ake-ui-detail"><h2>${c.h(t('overview'))}</h2>
-        <div class="ake-ui-table-shell energy-point-matrix-shell" tabindex="0" role="region" aria-label="${c.h(t('overview'))}">
+    return `<div class="ake-ui-table-shell energy-point-matrix-shell" tabindex="0" role="region" aria-label="${c.h(t('overview'))}">
             <table class="ake-ui-table energy-point-matrix">
                 <thead><tr><th scope="col">${c.h(t('title'))}</th>${head}</tr></thead>
                 <tbody>${body}</tbody>
             </table>
+        </div>`;
+}
+
+function overviewFilterPanel(key, fields, c) {
+    const controls = fields.map(([field, label]) => {
+        const id = `energy-point-${field}-filter`;
+        return `<div class="energy-point-filter__field">
+            <label for="${id}">${c.h(label)}</label>
+            <select class="ake-ui-control ake-ui-control--select" id="${id}" name="${field}"></select>
+        </div>`;
+    }).join('');
+    return `<div data-energy-point-filter="${key}">
+        <div class="ake-ui-toolbar energy-point-filter" hidden>
+            ${controls}
+            <span class="energy-point-filter__count" role="status"></span>
         </div>
-        ${renderHandbook(rows, c)}
+        <div data-energy-point-results></div>
+    </div>`;
+}
+
+function renderOverview(rows, c) {
+    if (!rows.length) return c.state();
+    const termFields = TERM_FIELDS.map((field, index) => [field, t(`termGroups.${index}`)]);
+    return `<article class="ake-ui-detail">
+        ${section(t('overview'), overviewFilterPanel('term', termFields, c), c, 'h2')}
+        ${section(t('handbook'), overviewFilterPanel('material', [['material', t('filters.material')]], c), c, 'h2')}
     </article>`;
 }
 
-function mountOverview(detail) {
-    const shell = detail.querySelector('.energy-point-matrix-shell');
-    if (!shell) return;
+function bindOverviewFilter(panel, { key, options, filters, signal, render }) {
+    const toolbar = panel.querySelector('.energy-point-filter');
+    const selects = [...toolbar.querySelectorAll('select')];
+    const count = toolbar.querySelector('[role="status"]');
+    const results = panel.querySelector('[data-energy-point-results]');
+    toolbar.hidden = !selects.some(select => options[select.name].size);
+    const update = () => {
+        for (const select of selects) filters[select.name] = select.value;
+        const { html, total } = render(filters);
+        results.innerHTML = html;
+        count.textContent = t('filters.count', { count: total });
+    };
+    for (const select of selects) {
+        const choices = options[select.name];
+        select.add(new Option(t(`filters.all.${key}`), ''));
+        for (const [id, label] of choices) select.add(new Option(label, id));
+        select.value = choices.has(filters[select.name]) ? filters[select.name] : '';
+        select.disabled = choices.size === 0;
+        if (!toolbar.hidden) window.AKEUI.refreshSelect(select);
+        select.addEventListener('change', update, { signal });
+    }
+    update();
+    return results;
+}
+
+function mountOverview(detail, rows, c, filters) {
+    const matrix = detail.querySelector('[data-energy-point-filter="term"]');
+    if (!matrix) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const ids = orderedTerms(new Set(rows.flatMap(row => [...row.termIds])), c);
+    const termOptions = Object.fromEntries(TERM_FIELDS.map(field => {
+        const groupIds = orderedTerms(new Set(rows.flatMap(row => row.config[field] || [])), c);
+        return [field, new Map(groupIds.map(id => [id, termName(id, c)]))];
+    }));
     let lastWidth;
-    function fitHeaders() {
+    function fitHeaders(shell) {
+        if (!shell) return;
         const width = shell.clientWidth;
-        if (!width || width === lastWidth) return;
-        lastWidth = width;
+        if (!width) return;
         shell.classList.remove('has-vertical-headers');
         shell.classList.toggle('has-vertical-headers', shell.scrollWidth > width);
     }
-    fitHeaders();
-    const observer = new ResizeObserver(fitHeaders);
-    observer.observe(shell);
-    return () => observer.disconnect();
+    const matrixResults = bindOverviewFilter(matrix, {
+        key: 'term', options: termOptions, filters, signal,
+        render(selected) {
+            const selectedFields = TERM_FIELDS.filter(field => selected[field]);
+            if (!selectedFields.length) return { html: renderMatrix(rows, ids, c), total: rows.length };
+            const matched = rows.filter(row => selectedFields.every(field =>
+                row.config[field]?.includes(selected[field])));
+            const html = matched.length
+                ? `<ul class="ake-ui-material__items energy-point-locations">${matched.map(row =>
+                    `<li>${locationLink(row, 'ake-ui-badge')}</li>`).join('')}</ul>`
+                : c.state(t('filters.noMatchingTerms'));
+            return { html, total: matched.length };
+        }
+    });
+    const resize = () => {
+        const width = matrixResults.clientWidth;
+        if (width === lastWidth) return;
+        lastWidth = width;
+        fitHeaders(matrixResults.querySelector('.energy-point-matrix-shell'));
+    };
+    matrix.addEventListener('change', () => {
+        fitHeaders(matrixResults.querySelector('.energy-point-matrix-shell'));
+    }, { signal });
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(matrixResults);
+
+    const { EnemyTable, ItemTable, WikiEnemyDropTable, FactoryManualCraftFormulaUnlockTable } = c.tables;
+    const tracked = handbookItemIds(FactoryManualCraftFormulaUnlockTable);
+    const handbookRows = selected => rows.map(row => ({
+        row, ...energyPointHandbookDrops(row.stages, EnemyTable, WikiEnemyDropTable, tracked, selected)
+    }));
+    const allRows = tracked.size && Object.keys(WikiEnemyDropTable).length ? handbookRows('') : [];
+    const materials = new Set(allRows.flatMap(row => [...row.itemIds]));
+    const options = new Map([...materials].map(id => [id, c.name(ItemTable[id]?.name, id)])
+        .sort((a, b) => a[1].localeCompare(b[1])));
+    bindOverviewFilter(detail.querySelector('[data-energy-point-filter="material"]'), {
+        key: 'material', options: { material: options }, filters, signal,
+        render({ material }) {
+            const matched = material ? handbookRows(material).filter(row => row.itemIds.has(material)) : allRows;
+            return { html: renderHandbook(matched, c), total: matched.length };
+        }
+    });
+    return () => {
+        observer.disconnect();
+        controller.abort();
+    };
 }
 
-function section(title, html, c) {
+function section(title, html, c, heading = 'h3') {
     return `<section class="ake-ui-section">
-        <header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${c.h(title)}</h3></header>
+        <header class="ake-ui-section__header"><${heading} class="ake-ui-section__title">${c.h(title)}</${heading}></header>
         <div class="ake-ui-section__body">${html || c.state()}</div>
     </section>`;
 }
@@ -299,6 +395,7 @@ function mountDetail(row, c, detail, renderer, mapsReady) {
 
 export default function mountEnergyPoints(root) {
     const renderer = createDungeonCombatRenderer();
+    const filters = {};
     let mapsReady;
     return window.AKECatalog.mount({
         id: MODULE, root, showRaw: false,
@@ -307,7 +404,8 @@ export default function mountEnergyPoints(root) {
             'WikiEnemyDropTable', 'FactoryManualCraftFormulaUnlockTable'],
         optional: ['WikiEnemyDropTable', 'FactoryManualCraftFormulaUnlockTable'],
         primary: ['WorldEnergyPointGroupTable', 'WorldEnergyPointTable'],
-        build, renderOverview, mountOverview, render: renderDetail,
+        build, renderOverview, render: renderDetail,
+        mountOverview: (detail, rows, c) => mountOverview(detail, rows, c, filters),
         mountDetail: (row, c, detail) => mountDetail(row, c, detail, renderer, mapsReady ||= renderer.loadMaps())
     });
 }

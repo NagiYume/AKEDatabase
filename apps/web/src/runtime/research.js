@@ -1,356 +1,388 @@
 export default function initialize() {
-        let pendingRouteId = window.__deepLinkId;
-        window.__deepLinkId = null;
-        const t = window.akeI18n.scope('modules.research');
-        const commonT = window.akeI18n.scope('common');
-        let allDocs = [];
-        let rawAllDocs = [];
-        let activeDocId = null;
-        let isInitialized = false;
-        let searchTerm = '';
+    const root = document.getElementById('akeResearchModule');
+    const detail = root.querySelector('#researchDetail');
+    const directory = root.querySelector('#researchList');
+    const search = root.querySelector('#researchSearchInput');
+    const mobileButton = root.querySelector('#researchMobileListBtn');
+    const mobileOverlay = root.querySelector('#researchMobileListOverlay');
+    const mobileList = root.querySelector('#researchMobileListContent');
+    const mobileSearch = root.querySelector('#researchMobileSearch');
+    const toc = root.querySelector('#researchToc');
+    const tocNav = toc.querySelector('nav');
+    const tocToggle = root.querySelector('#researchTocToggle');
+    const lightbox = root.querySelector('#researchImagePreview');
+    const lightboxImage = lightbox.querySelector('img');
+    const lightboxClose = lightbox.querySelector('button');
+    const t = window.akeI18n.scope('modules.research');
+    const ui = window.AKEUI;
+    const overview = window.AKEModuleOverview;
+    const router = window.__akeRouter;
+    const pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
 
-        const mobileBtn = document.getElementById('researchMobileListBtn');
-        const mobileOverlay = document.getElementById('researchMobileListOverlay');
-        const mobileContent = document.getElementById('researchMobileListContent');
+    let docs = [];
+    let activeDocId = null;
+    let articleRequest = 0;
+    let manifestError = null;
+    let headingLinks = [];
+    let currentHeading = null;
+    let tocFrame = 0;
+    let imageTrigger = null;
 
-        function escapeHtml(text) {
-            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        }
-
-        function isItemUnlocked(doc) {
-            if (!doc.token) return true;
-            return window.akeData && window.akeData.isTokenUnlocked
-                ? window.akeData.isTokenUnlocked(doc.token)
-                : false;
-        }
-
-        function filterDocs(docs) {
-            let result = docs.filter(function(d) { return isItemUnlocked(d); });
-            if (searchTerm) {
-                const term = searchTerm.toLowerCase();
-                result = result.filter(function(d) {
-                    return (d.name && window.AKEModuleSearch.matches(d.name, term)) ||
-                           (d.id && window.AKEModuleSearch.matches(d.id, term));
-                });
-            }
-            return result;
-        }
-
-        async function loadResearchManifest(showHidden) {
-            try {
-                const res = await (window.akeFetch || fetch)('/public/CH/research/manifest.json');
-                if (!res.ok) throw new Error('无法加载研究文档清单');
-                const all = await res.json();
-                rawAllDocs = all;
-                let docs = showHidden ? all : all.filter(function(d) { return !d.hidden; });
-                docs.sort(function(a, b) { return (a.priority || 999) - (b.priority || 999); });
-                return docs;
-            } catch (err) {
-                console.error('加载研究文档清单失败:', err);
-                return [];
-            }
-        }
-
-        function renderResearchOverview(items, container) {
-            window.AKEModuleOverview.render(container, {
-                title: t('overview.title'), description: t('overview.description'),
-                variant: 'text',
-                group: function (item) { return { id: item.category || 'research-topic', name: item.category || t('topics.general'), order: item.categoryOrder }; },
-                onReset: function () { activeDocId = null; },
-                onSelect: function (item) { activeDocId = item.id; renderDocList(); },
-                sidebarSelector: function (item) { return '.ake-ui-directory__item[data-doc-id="' + CSS.escape(item.id) + '"]'; },
-                items: items.map(function (item) { return { ...item, fallback: t('overview.fallback'), tags: [item.summary] }; })
-            });
-            var toc = document.getElementById('researchToc');
-            if (toc) toc.innerHTML = '';
-        }
-
-        function createResearchDirectoryItem(doc, options) {
-            options = options || {};
-            const item = window.AKEUI.directoryItem({
-                layout: 'entity',
-                title: doc.name,
-                shortcutId: doc.id,
-                subtitle: doc.summary || doc.id,
-                meta: [{ label: doc.category || '', kind: 'research-category' }],
-                active: options.active,
-                attributes: { 'data-doc-id': doc.id },
-                onSelect: options.onSelect
-            });
-            window.AKEModuleOverview?.markVersionChange(item, doc);
-            return item;
-        }
-
-        function renderDocList() {
-            const container = document.getElementById('researchList');
-            const detailContainer = document.getElementById('researchDetail');
-            if (!container) return;
-
-            const filtered = filterDocs(allDocs);
-            container.innerHTML = '';
-
-            if (filtered.length === 0) {
-                container.innerHTML = '<div class="ake-ui-state">' + escapeHtml(searchTerm ? t('empty.noMatches') : t('empty.noDocuments')) + '</div>';
-                if (detailContainer) detailContainer.innerHTML = '<div class="ake-ui-state">' + escapeHtml(t('empty.selectDocument')) + '</div>';
-                activeDocId = null;
-                return;
-            }
-
-            filtered.forEach(function(doc) {
-                const item = createResearchDirectoryItem(doc, {
-                    active: doc.id === activeDocId,
-                    onSelect: function() {
-                        window.AKEUI.setDirectoryItemActive(container, item);
-                        activeDocId = doc.id;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('research', doc.id);
-                        loadDocDetail(doc, detailContainer);
-                    }
-                });
-
-                container.appendChild(item);
-            });
-
-            if (pendingRouteId) {
-                const deepItem = filtered.find(function(d) { return d.id === pendingRouteId; });
-                if (deepItem) {
-                    activeDocId = deepItem.id;
-                } else {
-                    const existsInRaw = rawAllDocs.some(function(d) { return d.id === pendingRouteId; });
-                    if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
-                    }
-                }
-                pendingRouteId = null;
-            }
-
-            const activeExists = filtered.some(function(d) { return d.id === activeDocId; });
-            if (!activeExists && filtered.length > 0) {
-                activeDocId = null;
-                renderResearchOverview(filtered, detailContainer);
-            } else if (activeExists) {
-                const activeDoc = filtered.find(function(d) { return d.id === activeDocId; });
-                if (activeDoc) {
-                    const activeItem = container.querySelector('.ake-ui-directory__item[data-doc-id="' + activeDocId + '"]');
-                    if (activeItem) window.AKEUI.setDirectoryItemActive(container, activeItem);
-                    if (window.__akeRouter) window.__akeRouter.updateUrl('research', activeDocId);
-                    loadDocDetail(activeDoc, detailContainer);
-                }
-            }
-        }
-
-        function scrollToHeading(detailEl, targetId) {
-            var target = detailEl.querySelector('#' + CSS.escape(targetId));
-            if (!target) return;
-            detailEl.scrollTo({ top: Math.max(0, target.offsetTop - 10), behavior: 'smooth' });
-        }
-
-        var tocObserver = null;
-
-        function buildToc(detailEl) {
-            var tocEl = document.getElementById('researchToc');
-            if (!tocEl) return;
-            var content = detailEl.querySelector('.article-content');
-            if (!content) { tocEl.innerHTML = ''; return; }
-            var headings = content.querySelectorAll('h1, h2, h3');
-            if (headings.length < 2) { tocEl.innerHTML = ''; return; }
-
-            var html = '<div class="ake-ui-toc__title">' + escapeHtml(t('toc.title')) + '</div><nav class="ake-ui-toc__nav">';
-            for (var i = 0; i < headings.length; i++) {
-                var h = headings[i];
-                var level = parseInt(h.tagName.charAt(1), 10);
-                var id = h.id;
-                var text = h.textContent;
-                html += '<a class="ake-ui-toc__link" data-level="' + level + '" href="#' + id + '" data-target="' + id + '">' + escapeHtml(text) + '</a>';
-            }
-            html += '</nav>';
-            tocEl.innerHTML = html;
-
-            tocEl.querySelectorAll('.ake-ui-toc__link').forEach(function(a) {
-                a.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    scrollToHeading(detailEl, a.dataset.target);
-                });
-            });
-
-            if (tocObserver) tocObserver.disconnect();
-            var links = tocEl.querySelectorAll('.ake-ui-toc__link');
-            var linkMap = {};
-            links.forEach(function(l) { linkMap[l.dataset.target] = l; });
-
-            tocObserver = new IntersectionObserver(function(entries) {
-                var active = null;
-                for (var j = 0; j < entries.length; j++) {
-                    if (entries[j].isIntersecting) {
-                        active = entries[j].target.id;
-                    }
-                }
-                if (active && linkMap[active]) {
-                    links.forEach(function(l) { l.classList.remove('is-active'); });
-                    linkMap[active].classList.add('is-active');
-                }
-            }, { root: detailEl, rootMargin: '-10% 0px -80% 0px', threshold: 0 });
-
-            for (var k = 0; k < headings.length; k++) {
-                tocObserver.observe(headings[k]);
-            }
-        }
-
-        async function loadDocDetail(doc, container) {
-            var tocEl = document.getElementById('researchToc');
-            if (tocEl) tocEl.innerHTML = '';
-            if (!isItemUnlocked(doc)) {
-                container.innerHTML = '<div class="not-found-page">' +
-                    '<div class="not-found-code">404</div>' +
-                    '<div class="not-found-title">' + escapeHtml(t('notFound.title')) + '</div>' +
-                    '<div class="not-found-desc">' + escapeHtml(t('notFound.description')) + '</div>' +
-                    '</div>';
-                return;
-            }
-            container.innerHTML = '<div class="ake-ui-state" data-state="loading">' + escapeHtml(t('document.loading')) + '</div>';
-            try {
-                const res = await (window.akeFetch || fetch)(doc.contentFile);
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const mdText = await res.text();
-                const fragment = await window.akeRenderMarkdown(mdText, doc.contentFile);
-                if (activeDocId !== doc.id) return;
-                container.innerHTML = '<div class="research-article"><div class="article-content"></div></div>';
-                container.querySelector('.article-content').replaceChildren(fragment);
-                container.scrollTop = 0;
-                container.querySelectorAll('.anchor-link').forEach(function(a) {
-                    a.addEventListener('click', function(e) {
-                        e.preventDefault();
-                        var targetId = a.getAttribute('href').substring(1);
-                        scrollToHeading(container, targetId);
-                    });
-                });
-                buildToc(container);
-                container.querySelectorAll('.md-img').forEach(function(img) {
-                    img.addEventListener('click', function() {
-                        var lightbox = document.getElementById('imgLightbox');
-                        var lightboxImg = lightbox ? lightbox.querySelector('.img-lightbox-img') : null;
-                        if (lightbox && lightboxImg) {
-                            lightboxImg.src = img.src;
-                            lightboxImg.alt = img.alt;
-                            lightbox.classList.add('is-open');
-                        }
-                    });
-                });
-            } catch (err) {
-                if (activeDocId !== doc.id) return;
-                container.innerHTML = '<div class="ake-ui-state" data-state="error">' + escapeHtml(t('document.loadFailed', { message: err.message })) + '</div>';
-            }
-        }
-
-        function buildMobileList() {
-            if (!mobileContent) return;
-            const filtered = filterDocs(allDocs);
-            mobileContent.innerHTML = '';
-            if (filtered.length === 0) {
-                mobileContent.innerHTML = '<div class="ake-ui-state">' + escapeHtml(searchTerm ? t('empty.noMatches') : t('empty.noDocuments')) + '</div>';
-                return;
-            }
-            filtered.forEach(function(doc) {
-                const item = createResearchDirectoryItem(doc, {
-                    active: doc.id === activeDocId,
-                    onSelect: function() {
-                        activeDocId = doc.id;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('research', doc.id);
-                        loadDocDetail(doc, document.getElementById('researchDetail'));
-                        closeMobileList();
-                        var desktopList = document.getElementById('researchList');
-                        var activeItem = desktopList && desktopList.querySelector('.ake-ui-directory__item[data-doc-id="' + CSS.escape(doc.id) + '"]');
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            if (mobileOverlay) {
-                mobileOverlay.classList.add('is-open');
-                mobileOverlay.setAttribute('aria-hidden', 'false');
-            }
-        }
-
-        function closeMobileList() {
-            if (mobileOverlay) {
-                mobileOverlay.classList.remove('is-open');
-                mobileOverlay.setAttribute('aria-hidden', 'true');
-            }
-        }
-
-        async function refreshModule() {
-            var list = document.getElementById('researchList');
-            var detail = document.getElementById('researchDetail');
-            if (!list || !detail) return;
-            list.innerHTML = '<div class="ake-ui-state" data-state="loading" data-density="compact">' + escapeHtml(t('loading')) + '</div>';
-            if (!activeDocId) detail.innerHTML = '<div class="ake-ui-state" data-state="loading" data-layout="page">' + escapeHtml(commonT('loadingData')) + '</div>';
-            var showHidden = (window.akeData && window.akeData.getConfig) ? window.akeData.getConfig().showHidden : false;
-            var docs = await loadResearchManifest(showHidden);
-            allDocs = docs;
-            renderDocList();
-            if (mobileOverlay && mobileOverlay.classList.contains('is-open')) buildMobileList();
-        }
-
-        async function initModule() {
-            if (isInitialized) return;
-            isInitialized = true;
-            if (window.configLoaded) await window.configLoaded;
-
-            window.addEventListener('globalConfigChanged', function() {
-                searchTerm = '';
-                var searchInput = document.getElementById('researchSearchInput');
-                if (searchInput) searchInput.value = '';
-                refreshModule();
-            });
-
-            var searchInput = document.getElementById('researchSearchInput');
-            if (searchInput) {
-                searchInput.addEventListener('input', function(e) {
-                    searchTerm = e.target.value;
-                    renderDocList();
-                    if (mobileOverlay && mobileOverlay.classList.contains('is-open')) buildMobileList();
-                });
-            }
-
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', function(e) {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
-
-            var lightbox = document.getElementById('imgLightbox');
-            var lightboxImg = lightbox ? lightbox.querySelector('.img-lightbox-img') : null;
-            var lightboxClose = lightbox ? lightbox.querySelector('.img-lightbox-close') : null;
-            if (lightbox && lightboxClose) {
-                lightboxClose.addEventListener('click', function() { lightbox.classList.remove('is-open'); });
-                lightbox.addEventListener('click', function(e) {
-                    if (e.target === lightbox) lightbox.classList.remove('is-open');
-                });
-            }
-
-            var tocToggleBtn = document.getElementById('tocToggleBtn');
-            var tocPanel = document.getElementById('researchToc');
-            if (tocToggleBtn && tocPanel) {
-                tocToggleBtn.addEventListener('click', function() {
-                    var isOpen = tocPanel.classList.toggle('is-open');
-                    tocToggleBtn.classList.toggle('is-open', isOpen);
-                });
-                document.addEventListener('click', function(e) {
-                    if (tocPanel.classList.contains('is-open') && !tocPanel.contains(e.target) && e.target !== tocToggleBtn) {
-                        tocPanel.classList.remove('is-open');
-                        tocToggleBtn.classList.remove('is-open');
-                    }
-                });
-            }
-
-            await refreshModule();
-        }
-
-        window.__akeRouter?.registerDirectoryEntrySelector('research', id => allDocs.find(entry => entry.id === id), entry => {
-            activeDocId = entry.id;
-            closeMobileList();
-            loadDocDetail(entry, document.getElementById('researchDetail'));
-        }, initModule());
+    function categoryFor(doc) {
+        return {
+            id: doc.category || 'research-topic',
+            name: doc.category || t('topics.general'),
+            order: doc.categoryOrder ?? 999
+        };
     }
+
+    function visibleDocs() {
+        const showHidden = window.akeData?.getConfig().showHidden;
+        return docs.filter(doc => (!doc.hidden || showHidden) && (!doc.token || window.akeData?.isTokenUnlocked(doc.token)));
+    }
+
+    function filteredDocs() {
+        const term = search.value.trim();
+        return visibleDocs().filter(doc => !term || [doc.name, doc.id].some(value => window.AKEModuleSearch.matches(value, term)));
+    }
+
+    function documentSelector(id) {
+        return '[data-ake-shortcut-id="' + CSS.escape(id) + '"]';
+    }
+
+    function renderDirectory(list, records) {
+        if (!records.length) {
+            ui.setState(list, {
+                state: manifestError ? 'error' : 'empty',
+                density: 'compact',
+                message: manifestError
+                    ? t('document.loadFailed', { message: manifestError.message })
+                    : t(search.value.trim() ? 'empty.noMatches' : 'empty.noDocuments')
+            });
+            return;
+        }
+
+        const groups = new Map();
+        for (const doc of records) {
+            const category = categoryFor(doc);
+            if (!groups.has(category.id)) groups.set(category.id, { ...category, docs: [] });
+            groups.get(category.id).docs.push(doc);
+        }
+
+        const contents = document.createDocumentFragment();
+        for (const group of groups.values()) {
+            const section = document.createElement('section');
+            section.className = 'research-directory-group';
+            const header = document.createElement('h2');
+            header.className = 'ake-ui-tree__section-header';
+            const name = document.createElement('span');
+            name.textContent = group.name;
+            const count = document.createElement('span');
+            count.textContent = group.docs.length;
+            header.append(name, count);
+            section.append(header);
+
+            for (const doc of group.docs) {
+                const item = ui.directoryItem({
+                    layout: 'entity',
+                    title: doc.name,
+                    shortcutId: doc.id,
+                    active: doc.id === activeDocId,
+                    onSelect: () => selectDocument(doc, { focusDetail: list === mobileList })
+                });
+                overview.markVersionChange(item, doc);
+                section.append(item);
+            }
+            contents.append(section);
+        }
+        list.replaceChildren(contents);
+    }
+
+    function syncDirectories(records = filteredDocs()) {
+        renderDirectory(directory, records);
+        if (mobileOverlay.classList.contains('is-open')) renderDirectory(mobileList, records);
+    }
+
+    function setTocExpanded(expanded) {
+        toc.classList.toggle('is-open', expanded);
+        tocToggle.setAttribute('aria-expanded', String(expanded));
+    }
+
+    function resetToc() {
+        headingLinks = [];
+        currentHeading = null;
+        tocNav.replaceChildren();
+        setTocExpanded(false);
+        toc.hidden = tocToggle.hidden = true;
+    }
+
+    function setSearch(value) {
+        search.value = mobileSearch.value = value;
+    }
+
+    function setMobileDirectory(open, restoreFocus = false) {
+        mobileOverlay.classList.toggle('is-open', open);
+        mobileOverlay.setAttribute('aria-hidden', String(!open));
+        mobileButton.setAttribute('aria-expanded', String(open));
+        if (open) {
+            renderDirectory(mobileList, filteredDocs());
+            root.querySelector('#researchMobileListClose').focus();
+        } else if (restoreFocus) {
+            mobileButton.focus();
+        }
+    }
+
+    function showOverview(resetSearch = false) {
+        clearArticle();
+        if (resetSearch) setSearch('');
+        const items = filteredDocs();
+        syncDirectories(items);
+        if (!items.length) {
+            ui.setState(detail, {
+                state: manifestError ? 'error' : 'empty',
+                layout: 'page',
+                message: manifestError
+                    ? t('document.loadFailed', { message: manifestError.message })
+                    : t(search.value.trim() ? 'empty.noMatches' : 'empty.noDocuments')
+            });
+            return;
+        }
+        const options = {
+            title: t('overview.title'),
+            description: t('overview.description'),
+            variant: 'text',
+            showSummary: true,
+            items,
+            group: categoryFor,
+            onReset() {
+                clearArticle();
+                options.items = filteredDocs();
+                syncDirectories(options.items);
+            },
+            onSelect: selectDocument,
+            sidebarSelector: doc => '#researchList ' + documentSelector(doc.id)
+        };
+        overview.render(detail, options);
+    }
+
+    function clearArticle() {
+        articleRequest++;
+        activeDocId = null;
+        resetToc();
+        detail.scrollTop = 0;
+    }
+
+    function selectDocument(doc, { focusDetail = false } = {}) {
+        activeDocId = doc.id;
+        for (const list of [directory, mobileList]) {
+            ui.setDirectoryItemActive(list, list.querySelector(documentSelector(doc.id)));
+        }
+        setMobileDirectory(false);
+        if (focusDetail) detail.focus({ preventScroll: true });
+        router.updateUrl('research', doc.id);
+        void loadDocDetail(doc);
+    }
+
+    function scrollToHeading(heading) {
+        const detailTop = detail.getBoundingClientRect().top;
+        detail.scrollTo({
+            top: detail.scrollTop + heading.getBoundingClientRect().top - detailTop - 16,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+    }
+
+    function updateActiveHeading() {
+        if (!headingLinks.length) return;
+        const threshold = detail.getBoundingClientRect().top + 64;
+        let active = headingLinks[0];
+        for (const entry of headingLinks) {
+            if (entry.heading.getBoundingClientRect().top > threshold) break;
+            active = entry;
+        }
+        if (detail.scrollTop > 0 && detail.scrollTop + detail.clientHeight >= detail.scrollHeight - 1) {
+            active = headingLinks.at(-1);
+        }
+        if (currentHeading === active.link) return;
+        currentHeading?.removeAttribute('aria-current');
+        currentHeading = active.link;
+        currentHeading.setAttribute('aria-current', 'location');
+    }
+
+    function buildToc(content) {
+        const headings = Array.from(content.querySelectorAll('h1[id], h2[id], h3[id]'));
+        if (headings.length < 2) return;
+        headingLinks = headings.map(heading => {
+            const link = document.createElement('a');
+            link.className = 'ake-ui-toc__link';
+            link.dataset.level = heading.tagName.slice(1);
+            link.href = '#' + encodeURIComponent(heading.id);
+            link.textContent = heading.textContent.trim();
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                if (toc.classList.contains('is-open')) {
+                    heading.tabIndex = -1;
+                    heading.focus({ preventScroll: true });
+                }
+                setTocExpanded(false);
+                scrollToHeading(heading);
+            });
+            return { heading, link };
+        });
+        tocNav.replaceChildren(...headingLinks.map(entry => entry.link));
+        toc.hidden = tocToggle.hidden = false;
+        updateActiveHeading();
+    }
+
+    async function loadDocDetail(doc) {
+        const request = ++articleRequest;
+        resetToc();
+        ui.setState(detail, { state: 'loading', message: t('document.loading') });
+        try {
+            const response = await (window.akeFetch || fetch)(doc.contentFile);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const markdown = await response.text();
+            if (request !== articleRequest) return;
+            const fragment = await window.akeRenderMarkdown(markdown, doc.contentFile);
+            if (request !== articleRequest) return;
+            const article = document.createElement('article');
+            article.className = 'research-document';
+            const content = document.createElement('div');
+            content.className = 'article-content';
+            content.append(fragment);
+            article.append(content);
+            detail.replaceChildren(article);
+            detail.scrollTop = 0;
+            buildToc(content);
+
+            content.querySelectorAll('.md-img').forEach(image => {
+                image.tabIndex = 0;
+                image.setAttribute('role', 'button');
+                image.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        image.click();
+                    }
+                });
+            });
+        } catch (error) {
+            if (request !== articleRequest) return;
+            ui.setState(detail, { state: 'error', layout: 'page', message: t('document.loadFailed', { message: error.message }) });
+        }
+    }
+
+    function closeLightbox() {
+        lightbox.classList.remove('is-open');
+        lightbox.setAttribute('aria-hidden', 'true');
+        lightboxImage.removeAttribute('src');
+        imageTrigger?.focus();
+        imageTrigger = null;
+    }
+
+    detail.addEventListener('click', event => {
+        const anchor = event.target.closest('a.anchor-link');
+        if (anchor) {
+            const heading = detail.querySelector('#' + CSS.escape(anchor.getAttribute('href').slice(1)));
+            if (heading) {
+                event.preventDefault();
+                scrollToHeading(heading);
+            }
+            return;
+        }
+        const image = event.target.closest('.md-img');
+        if (image) {
+            imageTrigger = image;
+            lightboxImage.src = image.currentSrc || image.src;
+            lightboxImage.alt = image.alt;
+            lightbox.classList.add('is-open');
+            lightbox.setAttribute('aria-hidden', 'false');
+            lightboxClose.focus();
+        }
+    });
+    detail.addEventListener('scroll', () => {
+        if (!tocFrame && headingLinks.length) {
+            tocFrame = requestAnimationFrame(() => {
+                tocFrame = 0;
+                updateActiveHeading();
+            });
+        }
+    }, { passive: true });
+
+    for (const input of [search, mobileSearch]) {
+        input.addEventListener('input', () => {
+            setSearch(input.value);
+            if (activeDocId) syncDirectories();
+            else showOverview();
+        });
+    }
+    root.querySelector('#researchHome').addEventListener('click', () => {
+        showOverview(true);
+        router.updateUrl('research');
+    });
+    mobileButton.addEventListener('click', () => setMobileDirectory(true));
+    root.querySelector('#researchMobileListClose').addEventListener('click', () => setMobileDirectory(false, true));
+    tocToggle.addEventListener('click', () => {
+        const expanded = !toc.classList.contains('is-open');
+        setTocExpanded(expanded);
+        if (expanded) (currentHeading || headingLinks[0]?.link)?.focus();
+    });
+    lightboxClose.addEventListener('click', closeLightbox);
+    root.addEventListener('click', event => {
+        if (event.target === lightbox) closeLightbox();
+        if (event.target === mobileOverlay) setMobileDirectory(false, true);
+        if (!toc.contains(event.target) && !tocToggle.contains(event.target)) setTocExpanded(false);
+    });
+    root.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (lightbox.classList.contains('is-open')) closeLightbox();
+        else if (mobileOverlay.classList.contains('is-open')) setMobileDirectory(false, true);
+        else if (toc.classList.contains('is-open')) {
+            setTocExpanded(false);
+            tocToggle.focus();
+        } else return;
+        event.stopPropagation();
+    });
+
+    async function init() {
+        ui.setState(directory, { state: 'loading', density: 'compact', message: t('loading') });
+        await window.configLoaded;
+        try {
+            const response = await (window.akeFetch || fetch)('/public/CH/research/manifest.json');
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            docs = (await response.json()).sort((first, second) =>
+                (first.categoryOrder ?? 999) - (second.categoryOrder ?? 999)
+                || (first.priority ?? 999) - (second.priority ?? 999));
+        } catch (error) {
+            manifestError = error;
+        }
+        if (pendingRouteId && !manifestError) {
+            const doc = visibleDocs().find(entry => entry.id === pendingRouteId);
+            if (doc) {
+                syncDirectories();
+                selectDocument(doc);
+                return;
+            }
+            router.onDeepLinkNotFound?.(pendingRouteId, docs.some(entry => entry.id === pendingRouteId));
+        }
+        showOverview();
+    }
+
+    window.addEventListener('globalConfigChanged', () => {
+        if (!root.isConnected || manifestError) return;
+        setSearch('');
+        if (activeDocId && visibleDocs().some(doc => doc.id === activeDocId)) {
+            syncDirectories();
+        } else {
+            showOverview();
+            router.updateUrl('research');
+        }
+    });
+
+    router.registerDirectoryEntrySelector('research', id => visibleDocs().find(entry => entry.id === id), doc => {
+        if (!filteredDocs().includes(doc)) {
+            setSearch('');
+            syncDirectories();
+        }
+        selectDocument(doc);
+    }, init());
+}

@@ -32,15 +32,15 @@ export function handbookItemIds(unlocks) {
     return new Set(Object.values(unlocks).map(row => row.itemId).filter(Boolean));
 }
 
-export function energyPointHandbookDrops(stages, enemies, drops, handbookItems) {
+export function energyPointHandbookDrops(stages, enemies, drops, handbookItems, selectedItem = '') {
     const enemyIds = new Set();
     const itemIds = new Set();
     const stageEnemyIds = new Set(stages.flatMap(stage => stage.enemyIds || []));
     for (const enemyId of stageEnemyIds) {
-        enemyIds.add(enemies[enemyId]?.templateId || enemyId);
-        for (const itemId of enemyDropIds(enemyId, enemies, drops)) {
-            if (handbookItems.has(itemId)) itemIds.add(itemId);
-        }
+        const matches = enemyDropIds(enemyId, enemies, drops)
+            .filter(id => handbookItems.has(id) && (!selectedItem || id === selectedItem));
+        if (!selectedItem || matches.length) enemyIds.add(enemies[enemyId]?.templateId || enemyId);
+        for (const itemId of matches) itemIds.add(itemId);
     }
     return { enemyIds, itemIds };
 }

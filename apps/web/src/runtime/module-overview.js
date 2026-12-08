@@ -6,7 +6,6 @@ export default function initialize() {
     const homeIconHtml = '<span class="ake-module-home__icon" aria-hidden="true">&#8962;</span>';
     const searchSelectors = {
         v3_cc: '[data-ake-module="cc"] .ake-ui-directory__search',
-        research: '[data-ake-module="research"] .ake-ui-directory__search',
         v3_character: '[data-ake-module="character"] .ake-ui-directory__search',
         v3_weapon: '[data-ake-module="weapon"] .ake-ui-directory__search',
         v3_enemy: '[data-ake-module="enemy"] .ake-ui-directory__search',

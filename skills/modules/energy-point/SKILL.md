@@ -7,10 +7,10 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 
 - 普通入口 `/?plugin=energy_point` 打开基质词条矩阵。追加 `&id=<WorldEnergyPointGroupTable 的记录键>` 直达条目。[Vue 页面](../../../apps/web/src/pages/EnergyPointPage.vue)
 - [页面适配器](../../../apps/web/src/runtime/energy-point.js) 通过 AKECatalog 加载表。小型淤积点暂不纳入，条目从 `WorldEnergyPointGroupTable` 枚举。当前共 14 个重度淤积点。
-- 详情和矩阵共用 `primAttrTermIds`、`secAttrTermIds`、`skillTermIds`。用 `GemTable.tagName` 和 `sortOrder` 展示与排序，按词条 ID 去重。当前并集 31 项。矩阵行名优先用 `LevelDescTable.showName`。表格按内容展开，横排标题超过可用宽度时纵排。
+- 详情和矩阵共用 `primAttrTermIds`、`secAttrTermIds`、`skillTermIds`。用 `GemTable.tagName` 和 `sortOrder` 展示与排序，按词条 ID 去重。当前并集 31 项。矩阵行名优先用 `LevelDescTable.showName`。表格按内容展开，横排标题超过可用宽度时纵排。筛选按基础属性、附加属性、技能分别取选项，每组最多选一个词条，只显示同时满足所选组别条件的淤积点链接。三组都选「不限」时恢复完整矩阵。
 - 目录条目图标由 `WorldEnergyPointGroupTable.icon` 指向 `monstericonbig/<icon>.png`。逐项核对当前本地 14 张图片。
 - `worldLevel2GameMechanicsIdMap` 关联 `WorldEnergyPointTable` 对应记录。默认选最高世界等级。描述、敌人和等级读取所选记录的 `desc`、`enemyIds` 与同序的 `enemyLevels`。
-- 基质总览下方的「简制手册刷取一图流」每个重度淤积点一行。敌人取各世界等级的 `enemyIds`，按 `EnemyTable.templateId` 去重。掉落取 `WikiEnemyDropTable`，优先读具体敌人，无对应记录时读模板。用 `FactoryManualCraftFormulaUnlockTable.itemId` 判定手册材料，按物品 ID 去重。敌人和掉落物各用一列，数据均取自 TableCfg。
+- 基质总览下方的「简制手册刷取一图流」每个重度淤积点一行。敌人取各世界等级的 `enemyIds`，按 `EnemyTable.templateId` 去重。掉落取 `WikiEnemyDropTable`，优先读具体敌人，无对应记录时读模板。用 `FactoryManualCraftFormulaUnlockTable.itemId` 判定手册材料，按物品 ID 去重。材料筛选只列出可掉落该材料的淤积点，并在每行显示对应的敌人。两个总览筛选状态独立，从详情返回时恢复。
 - 世界等级选择与推荐等级、理智消耗共用一行。奖励按首通、通关、可能掉落的基质三个整行展示。首通用组的 `firstPassRewardId`。常规奖励用 `GameMechanicTable.rewardId → RewardTable.itemBundles`，缺少奖励引用时用 `regularItemIds / regularItemCount`。奖励引用存在时，可能掉落一行同时读取 `RewardTable.probItemBundles` 和 `WorldEnergyPointTable.probGemItemIds`。只有 `RewardDropTable[rewardId].itemIds` 明确列出的奖励池才按已知 gold/purple 命名映射为无瑕/高纯基质。数量沿用奖励包。
 
 ## 刷怪链路

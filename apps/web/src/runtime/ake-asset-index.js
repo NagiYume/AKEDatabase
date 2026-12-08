@@ -30,7 +30,7 @@ export default function initialize() {
         return url.href.replace(/\/+$/, '');
     }
 
-    function validateIndex(index) {
+    async function validateIndex(index) {
         if (!index || index.schemaVersion !== 2 || !String(index.revision || '') || !index.datasets || typeof index.datasets !== 'object') {
             throw new Error('远端资产索引格式无效');
         }
@@ -39,17 +39,21 @@ export default function initialize() {
                 throw new Error(`资产索引数据集无效：${name}`);
             }
         }
+        let validated = 0;
         for (const group of assetFileGroups(index)) {
             if (typeof group.root !== 'string' || !group.files || typeof group.files !== 'object' || Array.isArray(group.files)) {
                 throw new Error('资产索引文件组格式无效');
             }
             if (group.root) safeSegmentPath(group.root);
-            for (const [relative, record] of Object.entries(group.files)) {
+            for (const relative in group.files) {
+                if (!Object.hasOwn(group.files, relative)) continue;
+                const record = group.files[relative];
                 safeSegmentPath(relative);
                 if (!Number.isInteger(record?.size) || record.size < 0 || !/^[0-9a-f]{32}$/.test(record.md5 || '') ||
                     (record.version !== undefined && !/^[^@\s]+@[^@\s]+$/.test(record.version))) {
                     throw new Error(`资产索引记录无效：${group.root}/${relative}`);
                 }
+                if (++validated % 4096 === 0) await new Promise(resolve => window.setTimeout(resolve, 0));
             }
         }
         return index;
@@ -94,24 +98,24 @@ export default function initialize() {
     async function load(options = {}) {
         const requestedBase = options?.baseUrl ? normalizeBaseUrl(options.baseUrl) : '';
         const forceRefresh = window.__akeForceRefreshTimestamp || '';
-        const cacheKey = `${requestedBase || '__default__'}|${forceRefresh}`;
+        const state = await window.akeDataSource.ready;
+        const base = requestedBase || (state.debugMode ? productionBase : state.baseUrl);
+        const cacheKey = `${base}|${forceRefresh}`;
         if (!sharedPromises.has(cacheKey)) {
             sharedPromises.set(cacheKey, (async () => {
-                const state = await window.akeDataSource.ready;
-                const base = requestedBase || (state.debugMode ? productionBase : state.baseUrl);
                 const url = new URL(`${base}/asset-sync-index.json`);
                 if (forceRefresh) url.searchParams.set('t', forceRefresh);
                 const response = await fetch(url.href, { cache: forceRefresh ? 'no-store' : 'no-cache' });
                 if (!response.ok) throw new Error(`无法加载远端资产索引 (HTTP ${response.status})`);
-                const index = validateIndex(await response.json());
-                if (base === state.baseUrl) window.akeDataSource.setAssetRevision(index.revision);
-                return Object.freeze(index);
+                return Object.freeze(await validateIndex(await response.json()));
             })().catch(error => {
                 sharedPromises.delete(cacheKey);
                 throw error;
             }));
         }
-        return sharedPromises.get(cacheKey);
+        const index = await sharedPromises.get(cacheKey);
+        if (base === window.akeDataSource.getState().baseUrl) window.akeDataSource.setAssetRevision(index.revision);
+        return index;
     }
 
     // Keep archive membership and global-search routes on the same source relations.

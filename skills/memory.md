@@ -1,5 +1,11 @@
 # 正式站与测试站
 
+- **多模块通用组件与浏览优化（1.4.4-pre15，2026-12-08，`feature/research-ui` 未提交）**　以 `beta` 的 `154b8288` 为基线，记本轮新增改动。
+  - 研究页统一文献目录、总览卡片和正文布局，保留章节高亮、深链和图片预览。工业科技树统一工具栏和详情抽屉，保留各计划的浏览位置，支持连续定位搜索结果，节点图文居中。武库的下批轮换与完整轮换表共用通用折叠栏。[研究](modules/research/SKILL.md) · [科技树](modules/tech-tree/SKILL.md) · [商店](modules/v3-shop/SKILL.md)
+  - 资产页分批构建索引和搜索列表，列表分页与缩略图按需加载，图片及 JSON 通过独立面板预览。全站搜索将模块筛选和分页移到搜索框旁，命中可按条目展开，返回时恢复筛选、页码、展开状态与滚动位置。[资产](modules/asset/SKILL.md) · [搜索](modules/search/SKILL.md)
+  - 淤积点基质总览支持基础属性、附加属性和技能的组合筛选，手册材料反查列出实际掉落该材料的敌人。两个角色生成器共用 AKEUI 选角和技能卡，统一搜索、选项和导出控件，并清理旧样式、未调用的绘制辅助函数和废弃搜索文案。[淤积点](modules/energy-point/SKILL.md) · [角色图标生成器](modules/misc/character-icon-generator/SKILL.md) · [角色技能弹窗生成器](modules/misc/character-skill-popup-generator/SKILL.md)
+  - PC 端实测搜索同名条目跳转、长文本、无结果与状态恢复，淤积点实测三组词条交集、材料反查和世界等级切换。两个生成器实测选角、技能切换、自定义尺寸或技能等阶与自主编辑，均成功导出 PNG。提交前核对 Git 差异、语言包与淘汰代码的引用。
+
 - **新用户交互教程（1.4.4-pre14，2026-12-08，`beta` 未提交）**　根 `version.json` 的 `tutorial` 布尔字段控制启用，false 时不启动教程并隐藏设置中的重读入口，运行时遵循同版本 version.json 中的开关值。首页最终路由确定后启动教程，完成与跳过持久化，设置底部可重读。通过真实 DOM 展示语言、主题、目录、洁尔佩塔 89 级生命值及浮层、导航拖放与快捷方式、长图导出和全局设置。导航提交前后累计同层换位、跨层移动，最后判定一级第一位。触屏提供分步文字演示。源码涉及 onboarding.js、index-app.js、main.js、Home.vue、App.vue、ModuleMenu.vue、navigation.js、v2-character.js、i18n.js、中英文语言包和 light.css。已按 TableCfg 核对洁尔佩塔 89 级原始生命值 5439 和现有公式显示值 5438.78，检查源码与 Git 差异；桌面及移动实际交互待人工验收。[导航](modules/misc/SKILL.md) · [干员](modules/v3-character/SKILL.md) · [设置](modules/settings/SKILL.md)
 
 - **隐藏模块开关（1.4.4-pre12，2026-12-08，`beta` 未提交）**　移除全局设置开启隐藏内容时的浏览器确认框及其多语言文案。已核对 `index-app.js` 的开关事件、配置读写和 Git 差异，浏览器交互待验收。[设置模块](modules/settings/SKILL.md)

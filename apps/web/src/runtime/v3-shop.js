@@ -775,7 +775,12 @@ export default function initialize() {
             </div>
             ${periodSummary ? `<div class="akeshop-note">${escapeHtml(periodSummary)}</div>` : ''}
             <div class="ake-ui-card-grid" data-size="wide">${products.map(renderProduct).join('')}</div>
-            ${hasNext ? `<details class="akeshop-next-details"><summary>${escapeHtml(t('rotation.nextBatch'))}<span class="akeshop-details-chevron" aria-hidden="true"></span></summary><div class="ake-ui-card-grid" data-size="wide">${nextProducts.map(renderProduct).join('')}</div></details>` : ''}
+            ${hasNext ? `<details class="ake-ui-details akeshop-next-details">
+                <summary><span>${escapeHtml(t('rotation.nextBatch'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+                <div class="ake-ui-details__body">
+                    <div class="ake-ui-card-grid" data-size="wide">${nextProducts.map(renderProduct).join('')}</div>
+                </div>
+            </details>` : ''}
         </div>`;
     }
 
@@ -908,12 +913,14 @@ export default function initialize() {
             rows.push(`<tr class="${active ? 'is-active' : ''}"><td>${week + 1}</td><td>${dateLabel(firstDay)}</td><td>${dateLabel(firstDay + 6)}</td>${weeklyCells.join('')}${dailyCells.join('')}</tr>`);
         }
 
-        return `<div class="akeshop-rotation-full"><details class="akeshop-rotation-details"><summary>${escapeHtml(t('rotation.fullTable'))}</summary>
-            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
+        return `<details class="ake-ui-details akeshop-rotation-full">
+            <summary><span>${escapeHtml(t('rotation.fullTable'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body"><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
             <tr><th colspan="${3 + columns.length}">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th></tr>
             <tr><th>${escapeHtml(t('rotation.weekNumber'))}</th><th>${escapeHtml(t('rotation.startDate'))}</th><th>${escapeHtml(t('rotation.endDate'))}</th>
                 ${columns.map(rarity => `<th>${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('')}</tr>
-            </thead><tbody>${rows.join('')}</tbody></table></div></details></div>`;
+            </thead><tbody>${rows.join('')}</tbody></table></div></div>
+        </details>`;
     }
 
     function renderRotation(shop) {

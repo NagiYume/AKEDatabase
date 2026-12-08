@@ -19,7 +19,7 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 | 文本 ID 精度 | [search-data.js](../../../apps/web/src/runtime/search-data.js) · `parseResponse` |
 | 记录归属 | [search-data.js](../../../apps/web/src/runtime/search-data.js) · `targetsFor` |
 | 结果分组 | [search.js](../../../apps/web/src/runtime/search.js) · `groupedResults` |
-| 高级搜索与分页 | [SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue) · `searchAdvanced`，[search.js](../../../apps/web/src/runtime/search.js) · `renderResults` |
+| 模块筛选与分页 | [SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue) · `searchFilterControl`，[search.js](../../../apps/web/src/runtime/search.js) · `renderResults` |
 
 ## 修改与排查
 
@@ -29,7 +29,7 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 
 查不到先区分远端接口无命中、版本不符、候选模块不可见、命中未归属四种情况。精确跳转应同时满足文本 ID、源记录路径和业务外键。
 
-搜索从统一清单读取可见业务模块，菜单位置不参与搜索筛选。结果按清单优先级升序分节，同优先级沿用清单顺序。模块内按条目 ID 合并文本命中并保留首次出现顺序，归属未确认的命中统一放在末尾并保留候选提示。高级搜索的下拉选项来自当前结果中已确认归属的模块。选择模块后在当前结果上筛选并回到第一页，更换关键词后恢复全部结果。返回搜索时可从有效的会话记录恢复原筛选和页码。
+搜索从统一清单读取可见业务模块，菜单位置不参与搜索筛选。结果按清单优先级升序分节，同优先级沿用清单顺序。模块内按条目 ID 合并文本命中并保留首次出现顺序，每个条目默认预览前两条命中，其余通过通用折叠栏展开。归属未确认的命中统一放在末尾并保留候选提示。搜索栏旁的下拉选项来自当前结果中已确认归属的模块。选择模块后在当前结果上筛选并回到第一页，更换关键词后恢复全部结果。通过侧栏搜索按钮返回时，空查询可恢复会话中的筛选、页码、展开状态和滚动位置。
 
 接口 Id 可能超出 JS 安全整数。缓存按关键词、语言及数据源版本隔离。模块内拼音筛选由 ake-module-search.js 单独处理。
 

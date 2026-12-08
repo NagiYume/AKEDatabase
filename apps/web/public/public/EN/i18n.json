@@ -783,19 +783,21 @@
                 "keyword": "Keywords",
                 "placeholder": "Enter a name or text fragment",
                 "submit": "Search",
-                "cancel": "Cancel",
-                "resolved": "Linked to an entry",
                 "unresolved": "Entry not yet identified",
                 "start": "Enter keywords to search automatically.",
                 "loading": "Searching and identifying entries…",
                 "progress": "Resolving results: {completed} / {total}",
-                "summary": "{hits} text hits · {groups} entries · {unresolved} unlinked hits · {restricted} hidden by visibility settings",
                 "invalid": "Another {count} service records have an unsupported format.",
                 "candidateModules": "Possibly related: {modules} (entry not confirmed)",
-                "advanced": "Advanced search",
                 "moduleFilter": "Matching module",
                 "allModules": "All results",
-                "filteredSummary": "Entries in {module} ({count})",
+                "resultRange": "Showing {start}–{end} of {total} entries",
+                "entryCount": "{count} entries",
+                "textHits": "{count} text hits",
+                "unlinkedHits": "{count} unlinked hits",
+                "restrictedHits": "{count} hidden by visibility settings",
+                "moreMatches": "{count} more matches",
+                "pagination": "Search results pagination",
                 "uncategorized": "Unconfirmed module",
                 "unassigned": "Module association not yet supported",
                 "unnamed": "Unnamed entry",
@@ -929,6 +931,12 @@
                 "handbook": "Crafting Manual Farming Guide",
                 "handbookEnemy": "Enemy",
                 "handbookDrop": "Drops",
+                "filters": {
+                    "material": "Manual material",
+                    "all": { "term": "Any", "material": "All materials" },
+                    "count": "Energy Alluvium sites: {count}",
+                    "noMatchingTerms": "No Energy Alluvium sites match all selected traits."
+                },
                 "waveKillCount": "After defeating {count} enemies from wave {wave}",
                 "waveDefeated": "After clearing wave {wave}",
                 "spawnUnavailable": "The spawn configuration could not be resolved.",
@@ -1129,10 +1137,13 @@
                 "zoomOut": "Zoom out",
                 "fit": "Fit to view",
                 "graph": "Industrial technology graph",
+                "viewControls": "View controls",
+                "controlsHelp": "Controls help",
                 "details": "Technology details",
                 "help": "Drag to pan; scroll or pinch to zoom. Select a node for details or a phase title for unlock requirements. Arrows point from prerequisites to dependent technologies. Arrow keys pan, + / − zoom, and Home fits the graph.",
                 "nodeCount": "{count} technology nodes in this plan",
                 "matches": "{count} matches across all plans; use Next match to browse",
+                "matchPosition": "{current} of {count} · {name}",
                 "missingNode": "Prerequisite data unavailable",
                 "relatedPlans": "Prerequisites from related plans",
                 "unassigned": "Unassigned plan",
@@ -1354,6 +1365,8 @@
                 "closeContacts": "Close contacts"
             },
             "asset": {
+                "preview": { "action": "View file", "close": "Close preview", "loading": "Loading preview", "unavailable": "No preview for this file type", "empty": "This file is empty", "failed": "Preview failed: {message}", "truncated": "Showing the first {size}. Open the original for the full file." },
+                "pagination": { "title": "File list pagination", "previous": "Previous", "next": "Next", "page": "Page number", "range": "{start}–{end} of {total} items" },
                 "title": "Assets",
                 "overview": "Choose a folder to browse its assets",
                 "fileVersion": "Version {version}",
@@ -1370,7 +1383,6 @@
                 "downloadFailed": "Download failed",
                 "openOriginal": "Open original",
                 "imageFailed": "Image failed to load",
-                "loadMore": "Load more",
                 "selected": "Located from search results",
                 "loading": {
                     "index": "Loading unified index"
@@ -3949,12 +3961,11 @@
                 "title": "Research",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
-                "index": "📑 Contents",
                 "select": "Select document",
+                "closeDirectory": "Close document directory",
                 "overview": {
                     "title": "Research Overview",
-                    "description": "Data mechanics, focused analyses, and reference materials",
-                    "fallback": "Document"
+                    "description": "Data mechanics, focused analyses, and reference materials"
                 },
                 "topics": {
                     "general": "Research Topics"
@@ -3963,17 +3974,14 @@
                     "title": "Contents"
                 },
                 "document": {
+                    "imagePreview": "Image preview",
+                    "closeImage": "Close image preview",
                     "loading": "Loading document...",
                     "loadFailed": "Failed to load: {message}"
                 },
-                "notFound": {
-                    "title": "Page Not Found",
-                    "description": "The requested document does not exist"
-                },
                 "empty": {
                     "noMatches": "No matching documents",
-                    "noDocuments": "No research documents are available",
-                    "selectDocument": "Select a document"
+                    "noDocuments": "No research documents are available"
                 }
             },
             "about": {
