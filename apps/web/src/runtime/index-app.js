@@ -2274,13 +2274,6 @@ export default function initialize() {
             window.akeI18n?.setLanguage(e.target.value);
         });
         modalShowHiddenCheck.addEventListener('change', (e) => {
-            if (e.target.checked) {
-                const confirmed = confirm(tr('settings.showHiddenConfirm'));
-                if (!confirmed) {
-                    e.target.checked = false;
-                    return;
-                }
-            }
             config.showHidden = e.target.checked;
             document.documentElement.classList.toggle('ake-show-hidden', config.showHidden);
             applyFilterAndRender();

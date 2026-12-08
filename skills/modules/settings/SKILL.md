@@ -17,12 +17,15 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 首页设置弹窗 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `settingsModal` |
+| 显示隐藏模块 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `modalShowHiddenCheck`、`toggleShowHidden` |
 | 怪物属性项目 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `modalEnemyAttrEnabled` |
 | 模块内基础控件 | [SettingsPage.vue](../../../apps/web/src/pages/SettingsPage.vue) · `onActivated` |
 
 ## 修改与排查
 
 改主题、数据版本、怪物属性项目、打开新标签页等用户日常操作，先定位首页弹窗控件及其配置读写，再找使用该配置的具体模块。
+
+「显示隐藏模块」切换后立即生效，配置保存到 `akedata-showHidden`，并通过 `globalConfigChanged` 通知模块。
 
 例如属性勾选异常，应核对 modalEnemyAttrEnabled 和下游怪物渲染；只改 settings.html 不会更新首页弹窗。
 
