@@ -136,7 +136,7 @@ export default function initialize() {
             const row = rows.find(entry => entry.id === activeId);
             if (!row) {
                 detail.innerHTML = spec.renderOverview?.(rows, ctx) || state();
-                disposeDetail = spec.mountOverview?.(detail) || null;
+                disposeDetail = spec.mountOverview?.(detail, rows, ctx) || null;
                 return;
             }
             const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,

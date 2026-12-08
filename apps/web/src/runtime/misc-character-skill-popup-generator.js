@@ -1,17 +1,16 @@
+import { normalizeCharacterSearch, renderCharacterOptions, renderSkillOptions } from './misc-character-generator-ui.js';
+
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'character_skill_popup_generator';
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
     const SKILL_ICON_ROOT = `${IMAGE_ROOT}/skillicon`;
     const ARTS_ROOT = '/public/images/assets/beyond/arts/ui/sprites';
     const SKILL_TYPES = [0, 1, 2, 3];
-    const CONTENT_WIDTH = 664;
     const BACKGROUND_EXTENSION = 25;
     const OUTPUT_WIDTH = 714;
     const OUTPUT_SCALE = 2;
     const PADDING = Object.freeze({ left: 20, right: 20, top: 30, bottom: 28 });
-    const TITLE_HEIGHT = 90;
     const DESCRIPTION_WIDTH = 622;
     const DESCRIPTION_MAX_HEIGHT = 320;
     const EXTRA_HEIGHT = 52;
@@ -22,38 +21,6 @@ export default function createController(context) {
     // The generated game-style popup keeps the dark-background slot regardless of site theme.
     const SKILL_RICH_TEXT_STYLE_SLOT = 1;
     const SKILL_DEFAULT_COLOR = '#d6d6d6';
-    const SKILL_DAMAGE_COLORS = Object.freeze({
-        0: '#d6d6d6',
-        1: '#ffffff',
-        2: '#ff623d',
-        3: '#ffc000',
-        4: '#21c6d0',
-        5: '#db8cff',
-        6: '#abbf00',
-        7: '#b58cff'
-    });
-    const DAMAGE_TYPE_NAMES = Object.freeze({
-        0: 'Physical',
-        1: 'Real',
-        2: 'Fire',
-        3: 'Pulse',
-        4: 'Cryst',
-        5: 'LifeDrain',
-        6: 'Natural',
-        7: 'Ether'
-    });
-    const DAMAGE_TYPE_IDS = Object.freeze({
-        Physical: 0,
-        Real: 1,
-        Fire: 2,
-        Pulse: 3,
-        Cryst: 4,
-        Crystal: 4,
-        LifeDrain: 5,
-        Lifedrain: 5,
-        Natural: 6,
-        Ether: 7
-    });
     const UI_ASSETS = Object.freeze({
         overlayMask: `${ARTS_ROOT}/charinfo/mainnew/deco_bg03.png`,
         blurMask: '/public/images/assets/beyond/dynamicassets/gameplay/ui/prefabs/nonnarrative/bg_white_full.png',
@@ -147,10 +114,6 @@ export default function createController(context) {
             return window.akeDataSource?.resolveUrl?.(path) || path;
         }
 
-        function normalizeSearch(value) {
-            return String(value || '').trim().toLocaleLowerCase();
-        }
-
         function skillTypeLabel(type) {
             if (type === 'talent') return t('skillTypes.talent', null, '天赋');
             if (type === 'attributeNode') return t('skillTypes.attributeNode', null, '属性节点');
@@ -166,17 +129,6 @@ export default function createController(context) {
                 2: '终结技',
                 3: '连携技'
             }[normalizedType]);
-        }
-
-        function damageTypeId(value) {
-            if (Number.isInteger(value)) return value;
-            const numeric = Number(value);
-            if (Number.isInteger(numeric)) return numeric;
-            return DAMAGE_TYPE_IDS[String(value || '')] ?? 0;
-        }
-
-        function damageTypeName(value) {
-            return DAMAGE_TYPE_NAMES[damageTypeId(value)] || DAMAGE_TYPE_NAMES[0];
         }
 
         function avatarPath(characterId) {
@@ -431,36 +383,37 @@ export default function createController(context) {
                 wrapper.dataset.extraIndex = String(index);
                 const title = document.createElement('input');
                 title.className = 'ake-ui-control';
+                title.id = `skill-popup-extra-title-${index}`;
                 title.type = 'text';
                 title.maxLength = 40;
                 title.value = item.title;
                 title.dataset.editorField = 'extra-title';
-                title.setAttribute('aria-label', `${t('extraInfo', null, '附加信息')} ${index + 1}`);
                 const value = document.createElement('input');
                 value.className = 'ake-ui-control';
+                value.id = `skill-popup-extra-value-${index}`;
                 value.type = 'text';
                 value.maxLength = 40;
                 value.value = item.value;
                 value.dataset.editorField = 'extra-value';
-                value.setAttribute('aria-label', `${t('valueLabel', null, '数值')} ${index + 1}`);
                 const titleRow = document.createElement('div');
-                titleRow.className = 'app-field';
+                titleRow.className = 'ake-ui-form-row';
                 const titleLabel = document.createElement('label');
-                titleLabel.className = 'app-field-label';
+                titleLabel.htmlFor = title.id;
                 titleLabel.textContent = `${t('extraInfo', null, '附加信息')} ${index + 1}`;
                 titleRow.append(titleLabel, title);
                 const valueRow = document.createElement('div');
-                valueRow.className = 'app-field';
+                valueRow.className = 'ake-ui-form-row';
                 const valueLabel = document.createElement('label');
-                valueLabel.className = 'app-field-label';
-                valueLabel.textContent = t('valueLabel', null, '数值');
+                valueLabel.htmlFor = value.id;
+                valueLabel.textContent = `${t('valueLabel', null, '数值')} ${index + 1}`;
                 valueRow.append(valueLabel, value);
                 const remove = document.createElement('button');
                 remove.className = 'ake-ui-button ake-ui-button--icon ake-ui-button--secondary';
                 remove.type = 'button';
                 remove.dataset.removeExtra = String(index);
                 remove.textContent = '×';
-                remove.title = t('removeExtra', null, '删除附加信息');
+                remove.setAttribute('aria-label', t('removeExtra', null, '删除附加信息'));
+                remove.title = remove.getAttribute('aria-label');
                 wrapper.append(titleRow, valueRow, remove);
                 return wrapper;
             }));
@@ -836,62 +789,19 @@ export default function createController(context) {
             canvas.setAttribute('aria-label', label || t('preview', null, '预览'));
         }
 
-        function createCharacterButton(character) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'misc-icon-generator__character';
-            button.dataset.characterId = character.id;
-            button.dataset.akeShortcutId = character.id;
-            button.dataset.akeShortcutLabel = character.name;
-            button.setAttribute('role', 'option');
-            button.setAttribute('aria-selected', String(character.id === selectedCharacterId));
-            button.title = character.name;
-            const image = document.createElement('img');
-            image.alt = '';
-            image.src = avatarPath(character.id);
-            const name = document.createElement('span');
-            name.textContent = character.name;
-            button.append(image, name);
-            return button;
-        }
-
         function renderCharacterList() {
-            const query = normalizeSearch(characterSearch.value);
-            const visible = characters.filter(character => !query || window.AKEModuleSearch.matches(character.searchText, query));
-            characterList.replaceChildren(...visible.map(createCharacterButton));
-            characterCount.textContent = `${visible.length}/${characters.length}`;
-            if (!visible.length) {
-                const empty = document.createElement('div');
-                empty.className = 'misc-icon-generator__empty';
-                empty.textContent = t('noCharacters', null, '没有匹配的角色');
-                characterList.append(empty);
-            }
+            renderCharacterOptions({
+                list: characterList, count: characterCount, characters, query: characterSearch.value,
+                selectedId: selectedCharacterId, avatarPath, emptyMessage: t('noCharacters', null, '没有匹配的角色')
+            });
         }
 
         function renderSkillList() {
             const character = selectedCharacter();
-            skillList.replaceChildren();
-            if (!character) return;
-            selectableSkills(character).forEach(group => {
-                const selectionKey = skillSelectionKey(group);
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.className = `misc-icon-generator__skill${selectionKey === selectedSkillType ? ' is-active' : ''}`;
-                button.dataset.skillType = String(selectionKey);
-                button.setAttribute('role', 'radio');
-                button.setAttribute('aria-checked', String(selectionKey === selectedSkillType));
-                const image = document.createElement('img');
-                image.alt = '';
-                image.src = skillPath(group.icon);
-                const copy = document.createElement('span');
-                const typeName = document.createElement('small');
-                typeName.textContent = skillTypeLabel(group.type);
-                const skillName = document.createElement('strong');
-                skillName.textContent = group.name;
-                copy.append(typeName, skillName);
-                button.append(image, copy);
-                skillList.append(button);
-            });
+            const skills = character ? selectableSkills(character) : [];
+            renderSkillOptions(skillList, skills.map(group => ({
+                key: skillSelectionKey(group), type: skillTypeLabel(group.type), name: group.name, icon: skillPath(group.icon)
+            })), selectedSkillType);
         }
 
         function renderLevelOptions() {
@@ -946,16 +856,6 @@ export default function createController(context) {
             return imagePromises.get(url);
         }
 
-        async function loadUiAsset(spec) {
-            const image = await loadImage(spec.path);
-            const width = image.naturalWidth || image.width || 0;
-            const height = image.naturalHeight || image.height || 0;
-            if (width !== spec.width || height !== spec.height) {
-                throw new Error(`Invalid UI asset dimensions: ${spec.path}`);
-            }
-            return image;
-        }
-
         function drawCover(ctx, image, x, y, width, height) {
             if (!image) return;
             const sourceWidth = image.naturalWidth || image.width || 1;
@@ -974,16 +874,6 @@ export default function createController(context) {
                 width,
                 height
             );
-        }
-
-        function drawImageCover(ctx, image, x, y, width, height, radius) {
-            if (!image) return;
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(x + width / 2, y + height / 2, radius, 0, Math.PI * 2);
-            ctx.clip();
-            drawCover(ctx, image, x, y, width, height);
-            ctx.restore();
         }
 
         function roundedRect(ctx, x, y, width, height, radius) {
@@ -1782,7 +1672,7 @@ export default function createController(context) {
                         groups,
                         specialSkills,
                         order: Number(row.sortOrder ?? growthTable?.[id]?.sortOrder ?? 9999),
-                        searchText: normalizeSearch(`${defaultName} ${id}`)
+                        searchText: normalizeCharacterSearch(`${defaultName} ${id}`)
                     };
                 })
                 .filter(character => SKILL_TYPES.every(type => character.groups.has(type)))
@@ -1878,10 +1768,9 @@ export default function createController(context) {
             if (!context.signal.aborted) {
                 console.error('角色技能弹窗生成器加载失败', error);
                 setStatus('loadFailed', `读取失败：${error.message}`, 'error', { message: error.message });
-                const empty = document.createElement('div');
-                empty.className = 'misc-icon-generator__empty';
-                empty.textContent = t('loadFailed', null, '读取角色数据失败');
-                characterList.replaceChildren(empty);
+                window.AKEUI.setState(characterList, {
+                    state: 'error', density: 'compact', message: t('loadFailed', { message: error.message }, '读取角色数据失败')
+                });
             }
         }
 

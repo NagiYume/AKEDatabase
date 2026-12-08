@@ -1,7 +1,8 @@
+import { normalizeCharacterSearch, renderCharacterOptions, renderSkillOptions } from './misc-character-generator-ui.js';
+
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'character_icon_generator';
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
     const SKILL_ICON_ROOT = `${IMAGE_ROOT}/skillicon`;
     const SKILL_DATA_ROOT = '/public/Json/SkillData';
@@ -215,10 +216,6 @@ export default function createController(context) {
             return selectedCharacter()?.groups.get(selectedSkillType) || null;
         }
 
-        function normalizeSearch(value) {
-            return String(value || '').trim().toLocaleLowerCase();
-        }
-
         function updateSegmentedControl(container, dataName, value) {
             container.querySelectorAll(`[data-${dataName}]`).forEach(button => {
                 const active = String(button.dataset[dataName]) === String(value);
@@ -266,69 +263,20 @@ export default function createController(context) {
             void renderPreview();
         }
 
-        function createCharacterButton(character) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'misc-icon-generator__character';
-            button.dataset.characterId = character.id;
-            button.dataset.akeShortcutId = character.id;
-            button.dataset.akeShortcutLabel = character.name;
-            button.setAttribute('role', 'option');
-            button.setAttribute('aria-selected', String(character.id === selectedCharacterId));
-            button.title = character.name;
-
-            const image = document.createElement('img');
-            image.src = avatarPath(character.id);
-            image.alt = '';
-            image.loading = 'lazy';
-            image.decoding = 'async';
-            const name = document.createElement('span');
-            name.textContent = character.name;
-            button.append(image, name);
-            return button;
-        }
-
         function renderCharacterList() {
-            const query = normalizeSearch(characterSearch.value);
-            const visible = characters.filter(character => !query || window.AKEModuleSearch.matches(character.searchText, query));
-            characterList.replaceChildren(...visible.map(createCharacterButton));
-            characterCount.textContent = `${visible.length}/${characters.length}`;
-            if (!visible.length) {
-                const empty = document.createElement('div');
-                empty.className = 'misc-icon-generator__empty';
-                empty.textContent = t('noCharacters', null, '没有匹配的角色');
-                characterList.append(empty);
-            }
+            renderCharacterOptions({
+                list: characterList, count: characterCount, characters, query: characterSearch.value,
+                selectedId: selectedCharacterId, avatarPath, emptyMessage: t('noCharacters', null, '没有匹配的角色')
+            });
         }
 
         function renderSkillList() {
             const character = selectedCharacter();
-            skillList.replaceChildren();
-            if (!character) return;
-            SKILL_TYPES.forEach(type => {
-                const group = character.groups.get(type);
-                if (!group) return;
-                const button = document.createElement('button');
-                const active = type === selectedSkillType;
-                button.type = 'button';
-                button.className = `misc-icon-generator__skill${active ? ' is-active' : ''}`;
-                button.dataset.skillType = String(type);
-                button.setAttribute('role', 'radio');
-                button.setAttribute('aria-checked', String(active));
-
-                const image = document.createElement('img');
-                image.src = skillPath(group.icon);
-                image.alt = '';
-                image.decoding = 'async';
-                const copy = document.createElement('span');
-                const typeName = document.createElement('small');
-                const skillName = document.createElement('strong');
-                typeName.textContent = skillTypeLabel(type);
-                skillName.textContent = group.name;
-                copy.append(typeName, skillName);
-                button.append(image, copy);
-                skillList.append(button);
+            const skills = SKILL_TYPES.flatMap(type => {
+                const group = character?.groups.get(type);
+                return group ? [{ key: type, type: skillTypeLabel(type), name: group.name, icon: skillPath(group.icon) }] : [];
             });
+            renderSkillOptions(skillList, skills, selectedSkillType);
         }
 
         function updateSelectionLabel() {
@@ -795,7 +743,7 @@ export default function createController(context) {
                         name,
                         groups,
                         order: Number(row.sortOrder ?? growthTable?.[id]?.sortOrder ?? 9999),
-                        searchText: normalizeSearch(`${name} ${id}`)
+                        searchText: normalizeCharacterSearch(`${name} ${id}`)
                     };
                 })
                 .filter(character => SKILL_TYPES.every(type => character.groups.has(type)))
@@ -873,10 +821,9 @@ export default function createController(context) {
             if (!context.signal.aborted) {
                 console.error('角色图标生成器加载失败', error);
                 setStatus('loadFailed', `读取失败：${error.message}`, 'error', { message: error.message });
-                const empty = document.createElement('div');
-                empty.className = 'misc-icon-generator__empty';
-                empty.textContent = t('loadFailed', null, '读取角色数据失败');
-                characterList.replaceChildren(empty);
+                window.AKEUI.setState(characterList, {
+                    state: 'error', density: 'compact', message: t('loadFailed', { message: error.message }, '读取角色数据失败')
+                });
             }
         }
 

@@ -946,6 +946,10 @@ export default function initialize() {
     };
 
     navigation.search = async (module, query, mobile = false) => {
+        if (!query) {
+            await navigation.open(module, mobile);
+            return;
+        }
         window.__akePendingSearchQuery = query;
         try {
             if (await navigation.open(module, mobile)) window.__akeSearchController?.search(query);
