@@ -2384,6 +2384,7 @@ export default function initialize() {
         const height = workspace.clientHeight - handle.parentElement.offsetHeight;
         if (height <= 0) return;
         timelineResize = { pointerId: event.pointerId, y: event.clientY, share: state.graphShare, height, workspace };
+        workspace.classList.add('is-resizing-timeline');
         elements.detail.setPointerCapture(event.pointerId);
         handle.focus({ preventScroll: true });
         hideTooltip();
@@ -2400,6 +2401,7 @@ export default function initialize() {
     function stopTimelineResize(event) {
         if (!timelineResize || (event && event.pointerId !== timelineResize.pointerId)) return;
         const pointerId = timelineResize.pointerId;
+        timelineResize.workspace.classList.remove('is-resizing-timeline');
         timelineResize = null;
         if (elements.detail.hasPointerCapture(pointerId)) elements.detail.releasePointerCapture(pointerId);
     }

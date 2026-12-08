@@ -19,6 +19,7 @@ description: 维护 AKEDatabase 的战斗模块（v3_skill）。由索引中的 
 | 资源列表 | [v3-skill.js](../../../apps/web/src/runtime/v3-skill.js) · `fetchManifest` |
 | 静态语义解析 | [v3-skill-data.js](../../../apps/web/src/runtime/v3-skill-data.js) · `analyzeSkill` |
 | 节点与时间轴 | [v3-skill.js](../../../apps/web/src/runtime/v3-skill.js) · `renderWorkspace` |
+| 时间轴折叠 | [v3-skill.js](../../../apps/web/src/runtime/v3-skill.js) · `updateTimelineLayout`，网格行使用公共过渡时长，拖动分隔条时暂停网格过渡 |
 
 ## 修改与排查
 

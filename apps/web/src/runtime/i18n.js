@@ -98,7 +98,7 @@ export default function initialize() {
             const forceRefresh = Boolean(window.__akeForceRefreshTimestamp);
             const loadMessages = async directory => {
                 const response = await fetch(buildI18nUrl(directory), {
-                    cache: forceRefresh ? 'no-store' : 'force-cache',
+                    cache: forceRefresh || import.meta.env.DEV ? 'no-store' : 'force-cache',
                     headers: forceRefresh ? { 'X-AKE-Page-Cache': '1' } : undefined
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);

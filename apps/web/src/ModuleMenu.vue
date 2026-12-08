@@ -15,7 +15,7 @@ function isCurrent(module) {
 
 function iconScale(module) {
   const scale = Number(module.navIconScale)
-  return Number.isFinite(scale) && scale !== 1 ? { '--ake-icon-scale': Math.min(1.25, Math.max(0.75, scale)) } : undefined
+  return Number.isFinite(scale) && scale !== 1 ? { '--ake-icon-scale': Math.min(1.25, Math.max(0.7, scale)) } : undefined
 }
 
 function open(event, module) {

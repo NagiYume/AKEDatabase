@@ -52,7 +52,14 @@ export default function initialize() {
             }
             return link('v3_item', id, name(row?.name, id)) + (count === undefined || count === null ? '' : ` × ${number(count)}`);
         };
-        const items = rows => list(rows).map(row => item(row.id ?? row.itemId ?? row.costItemId, row.count ?? row.itemCount ?? row.costItemCount)).join('<br>') || '—';
+        const items = (rows, { layout } = {}) => {
+            const entries = list(rows).map(row => item(row.id ?? row.itemId ?? row.costItemId, row.count ?? row.itemCount ?? row.costItemCount));
+            if (!entries.length) return '—';
+            if (layout === 'wrap') {
+                return `<div class="ake-ui-material__items">${entries.map(entry => `<span class="ake-ui-badge">${entry}</span>`).join('')}</div>`;
+            }
+            return entries.join('<br>');
+        };
         const reward = id => {
             if (!id) return '—';
             const row = tables.RewardTable?.[id];

@@ -19,6 +19,7 @@ description: 维护 AKEDatabase 的资产模块（asset）。资产页从统一�
 | 版本维度 | [asset.js](../../../apps/web/src/runtime/asset.js) · `parseAssetVersion` |
 | 文件记录与标记 | [asset.js](../../../apps/web/src/runtime/asset.js) · `makeTree` |
 | 停止旧列表 | [asset.js](../../../apps/web/src/runtime/asset.js) · `stopProgressiveRender` |
+| 目录展开与收起 | [asset.js](../../../apps/web/src/runtime/asset.js) · `bindDirectoryToggle`，使用 `AKEUI.animateTreeToggle` 保留重绘后的焦点 |
 
 ## 修改与排查
 

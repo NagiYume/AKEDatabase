@@ -308,8 +308,6 @@ export default function initialize() {
             list.style.maxHeight = `${Math.max(106, maxHeight - 14)}px`;
             menu.style.top = openAbove ? 'auto' : `${rect.bottom + menuGap}px`;
             menu.style.bottom = openAbove ? `${window.innerHeight - rect.top + menuGap}px` : 'auto';
-            menu.classList.toggle('opens-above', openAbove);
-            menu.classList.toggle('opens-below', !openAbove);
             connector.classList.toggle('opens-above', openAbove);
             connector.classList.toggle('opens-below', !openAbove);
             connector.style.left = `${connectorLeft}px`;
@@ -1325,18 +1323,24 @@ export default function initialize() {
     });
     window.addEventListener('scroll', () => openSelectInstance?.positionMenu(), true);
 
-    function animateTreeToggle({ button, toggle, render, findButton, animate = true } = {}) {
+    function animateTreeToggle({
+        button,
+        toggle,
+        render,
+        findButton,
+        findPanel = control => control.closest('.ake-ui-tree__group')?.querySelector(':scope > .ake-ui-tree__children'),
+        animate = true
+    } = {}) {
         if (!(button instanceof HTMLElement) || typeof toggle !== 'function' || typeof render !== 'function') return;
         if (button.dataset.akeTreeAnimating === 'true') return;
 
         const tree = button.closest('.ake-ui-tree');
-        const group = button.closest('.ake-ui-tree__group');
-        const panel = group?.querySelector(':scope > .ake-ui-tree__children');
         const wasOpen = button.getAttribute('aria-expanded') === 'true';
-        const motionAllowed = animate && panel && typeof panel.animate === 'function'
+        const panel = wasOpen ? findPanel(button) : null;
+        const motionAllowed = animate && (!wasOpen || panel) && typeof button.animate === 'function'
             && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const update = () => {
-            if (!tree?.isConnected) return null;
+            if (!tree?.isConnected || !button.isConnected) return null;
             const restoreFocus = document.activeElement === button;
             render();
             const nextButton = findButton?.();
@@ -1362,14 +1366,13 @@ export default function initialize() {
             const transition = panel.animate([
                 { height: `${height}px`, paddingBottom, opacity: 1 },
                 { height: '0px', paddingBottom: '0px', opacity: 0 }
-            ], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+            ], { duration: 160, easing: 'ease', fill: 'forwards' });
             transition.finished.then(update, update);
             return;
         }
 
         const nextButton = update();
-        const nextPanel = nextButton?.closest('.ake-ui-tree__group')
-            ?.querySelector(':scope > .ake-ui-tree__children');
+        const nextPanel = nextButton && findPanel(nextButton);
         if (!nextPanel) return;
         nextPanel.style.overflow = 'hidden';
         const originalBoxSizing = nextPanel.style.boxSizing;
@@ -1379,7 +1382,7 @@ export default function initialize() {
         const transition = nextPanel.animate([
             { height: '0px', paddingBottom: '0px', opacity: 0 },
             { height: `${height}px`, paddingBottom, opacity: 1 }
-        ], { duration: 180, easing: 'ease-out' });
+        ], { duration: 160, easing: 'ease' });
         transition.finished.then(() => {
             nextPanel.style.overflow = '';
             nextPanel.style.boxSizing = originalBoxSizing;
@@ -1396,6 +1399,7 @@ export default function initialize() {
         fragment,
         icon,
         filterButton,
+        setFilterButtonPressed,
         updateFilterPanel,
         refreshSelect,
         enhanceCard,

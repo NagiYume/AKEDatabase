@@ -82,13 +82,14 @@ export default function initialize() {
         const abort = new AbortController(), characters = collect(c);
         const rooms = new Map();
         const filters = new Map();
-        let activeFilter = '', sortOrder = '';
+        let activeFilter = '';
         const selectedRooms = new Set();
         for (const character of characters) for (const skill of character.skills) {
             rooms.set(skill.room, skill.roomName);
             const n = skill.numeric;
             const key = JSON.stringify([skill.room, n.effect, n.target]);
-            filters.set(key, { room: skill.room, effect: n.effect, target: n.target, label: n.targetName || n.label });
+            filters.set(key, { room: skill.room, effect: n.effect, target: n.target,
+                label: [n.targetName, n.label].filter(Boolean).join(' · ') });
         }
         const button = (label, attrs) => window.AKEUI.filterButton({ label, attributes: attrs, pressed: false });
         const group = (label, content) => `<div class="ake-ui-filter__group"><div class="ake-ui-filter__label">${c.h(label)}</div><div class="ake-ui-filter__options">${content}</div></div>`;
@@ -100,36 +101,62 @@ export default function initialize() {
         const roomButtons = orderedRooms.map(([id, label]) => button(label, { 'data-room': id, style: `--ake-spaceship-filter-color: ${roomColor(id)}` }).outerHTML).join('');
         const effectButtons = orderedRooms.map(([room, label]) => group(label, [...filters].filter(([, filter]) => filter.room === room).map(([key, filter]) =>
             button(filter.label, { 'data-numeric-filter': key, style: `--ake-spaceship-filter-color: ${roomColor(room)}` }).outerHTML).join(''))).join('');
-        root.innerHTML = `<section class="ake-ui-section" data-variant="surface">${group(t('rooms'), roomButtons)}${effectButtons}</section>
-            <section class="ake-ui-section"><div class="ake-ui-toolbar">
-                <button class="ake-ui-button" type="button" data-reset>${c.h(t('reset'))}</button>
-                <label><input type="checkbox" data-related-only> ${c.h(t('relatedOnly'))}</label>
-                <label><input type="checkbox" data-highest-only> ${c.h(t('highestOnly'))}</label>
-            </div><p class="ake-ui-section__description" data-numeric-hint></p><input class="ake-ui-input" type="search" data-skill-search aria-label="${c.h(t('search'))}" placeholder="${c.h(t('search'))}"></section>
-            <section class="ake-ui-section" data-skill-results aria-live="polite"></section>`;
+        root.innerHTML = `<section class="ake-ui-section" data-variant="surface">
+                <div data-skill-toolbar role="search">
+                    <input class="ake-ui-control" type="search" data-skill-search aria-label="${c.h(t('search'))}" placeholder="${c.h(t('search'))}">
+                    <button class="ake-ui-button ake-ui-button--secondary" type="button" data-reset>${c.h(t('reset'))}</button>
+                </div>
+                ${group(t('rooms'), roomButtons)}
+                <div class="ake-ui-filter__options" data-skill-options>
+                    <label><input class="ake-ui-switch" type="checkbox" role="switch" data-related-only> ${c.h(t('relatedOnly'))}</label>
+                    <label><input class="ake-ui-switch" type="checkbox" role="switch" data-highest-only> ${c.h(t('highestOnly'))}</label>
+                </div>
+                ${effectButtons ? `<details class="ake-ui-details" data-skill-effect-filters>
+                    <summary><span>${c.h(t('filterEffects'))}<span class="ake-ui-badge" data-active-effect hidden></span></span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+                    <div class="ake-ui-details__body">
+                        <p class="ake-ui-section__description" data-numeric-hint>${c.h(t('numericHint'))}</p>
+                        ${effectButtons}
+                    </div>
+                </details>` : ''}
+            </section>
+            <section class="ake-ui-section">
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title">${c.h(t('results'))}</h3>
+                    <div class="ake-ui-section__meta" role="status" data-skill-result-count></div>
+                </header>
+                <p class="ake-ui-section__description" data-skill-sort hidden></p>
+                <div data-skill-results></div>
+            </section>`;
         const search = root.querySelector('[data-skill-search]');
         const relatedOnly = root.querySelector('[data-related-only]');
         const highestOnly = root.querySelector('[data-highest-only]');
         const results = root.querySelector('[data-skill-results]');
-        function refreshNumeric() {
+        const resultCount = root.querySelector('[data-skill-result-count]');
+        const sortHint = root.querySelector('[data-skill-sort]');
+        const activeEffect = root.querySelector('[data-active-effect]');
+        const numericHint = root.querySelector('[data-numeric-hint]');
+        const roomFilters = root.querySelectorAll('[data-room]');
+        const effectFilters = root.querySelectorAll('[data-numeric-filter]');
+        function refreshFilters() {
+            const filter = filters.get(activeFilter);
+            if (activeEffect) {
+                activeEffect.hidden = !filter;
+                activeEffect.textContent = filter ? `${rooms.get(filter.room)} · ${filter.label}` : '';
+                numericHint.textContent = t(filter?.effect === '6' ? 'tierHint' : 'numericHint');
+            }
+            roomFilters.forEach(node => window.AKEUI.setFilterButtonPressed(node, selectedRooms.has(node.dataset.room)));
+            effectFilters.forEach(node => window.AKEUI.setFilterButtonPressed(node, node.dataset.numericFilter === activeFilter));
+        }
+        const material = (name, icon) => window.AKEUI.materialItem({ name, icon })?.outerHTML || c.h(name);
+        const effectValue = numeric => numeric.value === null ? c.h(c.t('unavailable')) : numeric.effect === '6'
+            ? c.h(t('tier', { value: numeric.value })) : `${c.number(numeric.value)}%`;
+        function renderResults() {
+            const query = search.value.trim().toLocaleLowerCase();
+            const hidden = c.hidden();
             const filter = filters.get(activeFilter);
             const comparable = filter && ['0', '1', '3', '4', '6', '7'].includes(filter.effect)
                 && (!['3', '6', '7'].includes(filter.effect) || filter.target !== '');
-            sortOrder = comparable ? 'desc' : '';
-            root.querySelector('[data-numeric-hint]').textContent = t(filter?.effect === '6' ? 'tierHint' : 'numericHint');
-            root.querySelectorAll('[data-numeric-filter]').forEach(node => {
-                const selected = node.dataset.numericFilter === activeFilter;
-                node.setAttribute('aria-pressed', String(selected));
-                node.classList.toggle('is-active', selected);
-            });
-        }
-        const matches = (character, skill, query) => (!selectedRooms.size || selectedRooms.has(skill.room))
-            && (!activeFilter || (skill.room === filters.get(activeFilter).room && skill.numeric.effect === filters.get(activeFilter).effect && skill.numeric.target === filters.get(activeFilter).target))
-            && (!query || window.AKEModuleSearch.matches(`${plain(character.name)} ${skill.search} ${c.hidden() ? `${character.charId} ${skill.id}` : ''}`, query));
-        const material = (name, icon) => window.AKEUI.materialItem({ name, icon })?.outerHTML || c.h(name);
-        function renderResults() {
-            const query = search.value.trim().toLocaleLowerCase();
-            const bodies = [];
+            const filtering = Boolean(query || filter || selectedRooms.size);
             const groups = [];
             for (const character of characters) {
                 let skills = character.skills;
@@ -141,49 +168,62 @@ export default function initialize() {
                     }
                     skills = skills.filter(skill => Number(skill.row.level || 0) === best.get(String(skill.slot.skillIndex ?? skill.id)));
                 }
-                const matched = skills.filter(skill => matches(character, skill, query));
+                const matched = skills.filter(skill => (!selectedRooms.size || selectedRooms.has(skill.room))
+                    && (!filter || (skill.room === filter.room && skill.numeric.effect === filter.effect && skill.numeric.target === filter.target))
+                    && (!query || window.AKEModuleSearch.matches(`${plain(character.name)} ${skill.search} ${hidden ? `${character.charId} ${skill.id}` : ''}`, query)));
                 if (!matched.length) continue;
-                if (relatedOnly.checked) skills = skills.filter(skill => matches(character, skill, query));
                 const values = matched.map(skill => skill.numeric.value).filter(value => value !== null);
                 const score = values.length ? Math.max(...values) : null;
-                groups.push({ character, skills, score });
+                groups.push({ character, skills: relatedOnly.checked ? matched : skills, matched: new Set(matched), score });
             }
-            if (sortOrder) groups.sort((a, b) => a.score === null ? (b.score === null ? 0 : 1) : b.score === null ? -1 : b.score - a.score);
-            for (const { character, skills } of groups) {
+            if (comparable) groups.sort((a, b) => a.score === null ? (b.score === null ? 0 : 1) : b.score === null ? -1 : b.score - a.score);
+            const countText = t('resultCount', {
+                characters: groups.filter(({ character }) => character.charId).length,
+                skills: groups.reduce((count, group) => count + group.skills.length, 0)
+            });
+            if (resultCount.textContent !== countText) resultCount.textContent = countText;
+            sortHint.hidden = !comparable;
+            sortHint.textContent = comparable ? t(filter.effect === '6' ? 'sortedByTier' : 'descending') : '';
+            const bodies = groups.map(({ character, skills, matched, score }) => {
                 const identity = character.character ? window.AKEUI.entryLinkHtml({ plugin: 'v3_character', id: character.charId, label: character.name,
                     contentHtml: material(character.name, portrait(character.charId)) }) : c.h(character.name);
-                bodies.push(`<tbody>${skills.map((skill, index) => `<tr>
-                    ${index === 0 ? `<th scope="rowgroup" rowspan="${skills.length}">${identity}${c.hidden() && character.charId ? `<small class="ake-ui-section__description">${c.h(character.charId)}</small>` : ''}</th>` : ''}
-                    <td>${skill.unlock || '—'}</td><td>${c.h(skill.roomName)}</td>
-                    <td>${material(skill.name, skillIcon(skill.row))}${c.hidden() ? `<small class="ake-ui-section__description">${c.h(skill.id)}</small>` : ''}</td>
-                    <td><div class="ake-ui-section__body">${skill.desc || c.h(c.t('unavailable'))}</div>${c.hidden() ? `<span class="ake-ui-badge">${c.h(skill.numeric.label)}${skill.numeric.targetName ? ` · ${c.h(skill.numeric.targetName)}` : ''} · ${skill.numeric.value === null ? c.h(c.t('unavailable')) : skill.numeric.effect === '6' ? c.h(t('tier', { value: skill.numeric.value })) : `${c.number(skill.numeric.value)}%`}</span>` : ''}</td>
-                </tr>`).join('')}</tbody>`);
-            }
-            results.innerHTML = bodies.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table" data-table-kind="spaceship-skills"><thead><tr>${['character', 'unlock', 'rooms', 'skill', 'effect'].map(key => `<th scope="col">${c.h(t(key))}</th>`).join('')}</tr></thead>${bodies.join('')}</table></div>` : c.state(c.t('noMatches'));
-        }
-        function refreshButtons() {
-            root.querySelectorAll('[data-room]').forEach(node => {
-                const selected = selectedRooms.has(node.dataset.room);
-                node.setAttribute('aria-pressed', String(selected));
-                node.classList.toggle('is-active', selected);
+                const highlight = filtering && matched.size < skills.length;
+                return `<tbody>${skills.map((skill, index) => {
+                    const numeric = skill.numeric;
+                    const rankedValue = comparable && matched.has(skill) && numeric.value !== null;
+                    const topRankedValue = rankedValue && numeric.value === score;
+                    const badge = hidden ? [c.h(numeric.label), c.h(numeric.targetName), effectValue(numeric)].filter(Boolean).join(' · ')
+                        : rankedValue ? effectValue(numeric) : '';
+                    return `<tr${highlight && matched.has(skill) ? ' data-skill-match' : ''}>
+                        ${index === 0 ? `<th scope="rowgroup" rowspan="${skills.length}">${identity}${hidden && character.charId ? `<small>${c.h(character.charId)}</small>` : ''}</th>` : ''}
+                        <td>${c.h(skill.roomName)}</td>
+                        <td><div data-skill-identity>${material(skill.name, skillIcon(skill.row))}${skill.row.level != null
+                            ? `<span class="ake-ui-badge">${c.h(c.t('levelValue', { value: skill.row.level }))}</span>` : ''}</div>
+                            ${skill.unlock ? `<div class="ake-ui-section__description">${skill.unlock}</div>` : ''}
+                            ${hidden ? `<small>${c.h(skill.id)}</small>` : ''}
+                        </td>
+                        <td><div class="ake-ui-section__body">${skill.desc || c.h(c.t('unavailable'))}</div>${badge ? `<span class="ake-ui-badge"${topRankedValue ? ' data-skill-score' : ''}>${badge}</span>` : ''}</td>
+                    </tr>`;
+                }).join('')}</tbody>`;
             });
+            results.innerHTML = bodies.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table" data-table-kind="spaceship-skills" aria-label="${c.h(t('results'))}"><thead><tr>${['character', 'rooms', 'skillAndUnlock', 'effect'].map(key => `<th scope="col">${c.h(t(key))}</th>`).join('')}</tr></thead>${bodies.join('')}</table></div>` : c.state(c.t('noMatches'));
         }
         root.addEventListener('click', event => {
             const node = event.target.closest('button');
             if (!node) return;
             if (node.hasAttribute('data-reset')) {
                 selectedRooms.clear(); search.value = ''; relatedOnly.checked = false; highestOnly.checked = false;
-                activeFilter = ''; sortOrder = '';
+                activeFilter = '';
             } else if (node.hasAttribute('data-room')) {
                 const id = node.dataset.room;
                 selectedRooms.has(id) ? selectedRooms.delete(id) : selectedRooms.add(id);
-                activeFilter = ''; sortOrder = '';
+                activeFilter = '';
             } else if (node.hasAttribute('data-numeric-filter')) {
                 activeFilter = activeFilter === node.dataset.numericFilter ? '' : node.dataset.numericFilter;
                 selectedRooms.clear();
                 if (activeFilter) selectedRooms.add(filters.get(activeFilter).room);
             } else return;
-            refreshButtons(); refreshNumeric(); renderResults();
+            refreshFilters(); renderResults();
         }, { signal: abort.signal });
         let timer;
         const queueSearch = () => { clearTimeout(timer); timer = setTimeout(renderResults, 150); };
@@ -192,7 +232,7 @@ export default function initialize() {
         search.addEventListener('compositionend', queueSearch, { signal: abort.signal });
         relatedOnly.addEventListener('change', renderResults, { signal: abort.signal });
         highestOnly.addEventListener('change', renderResults, { signal: abort.signal });
-        refreshNumeric();
+        refreshFilters();
         renderResults();
         return () => { clearTimeout(timer); abort.abort(); };
     }
