@@ -3,7 +3,6 @@ import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'protocol_pass_tasks';
     const LABEL_TIME_IDS = Object.freeze({
         bp_task_label_return_01: 'time_bp_return_1'
     });
@@ -22,6 +21,7 @@ export default function createController(context) {
 
     async function mount(context) {
         const root = context.root;
+        const ui = window.AKEUI;
         const t = (key, params, fallback) => window.akeI18n?.t(`modules.misc.protocolPassTasks.${key}`, params, fallback) || fallback || key;
         const escape = context.escapeHtml;
         const text = (value, fallback) => context.text(value, fallback) || fallback || '';
@@ -33,6 +33,7 @@ export default function createController(context) {
         const tasksRoot = root.querySelector('#miscPassTasks');
         const countRoot = root.querySelector('#miscPassCount');
         const levelContent = root.querySelector('#miscPassLevelContent');
+        root.querySelector('#miscPassLevels > summary').append(ui.icon('disclosure'));
         let tables;
         let selectedSeason = '';
         let selectedCategory = '';
@@ -72,25 +73,36 @@ export default function createController(context) {
             return state === 'upcoming' ? t('upcoming', null, '尚未开放') : state === 'closed' ? t('closed', null, '已结束') : t('active', null, '开放中');
         }
 
+        function statusBadge(state) {
+            return { label: stateLabel(state), tone: state === 'active' ? 'accent' : 'muted' };
+        }
+
         function rewardBundles(rewardId) {
             const reward = tables.rewards?.[rewardId] || {};
             return [...(reward.itemBundles || []), ...(reward.probItemBundles || [])];
         }
 
         function renderRewardId(rewardId) {
-            if (!rewardId) return `<span class="misc-pass-track-empty">${escape(t('noReward', null, '无奖励'))}</span>`;
+            if (!rewardId) return ui.badge({ label: t('noReward', null, '无奖励'), tone: 'muted' });
             const bundles = rewardBundles(rewardId);
             if (!bundles.length) {
                 return showHidden()
-                    ? `<code>${escape(rewardId)}</code>`
-                    : escape(t('rewardUnavailable', null, '奖励配置不可用'));
+                    ? ui.element('code', null, rewardId)
+                    : ui.badge({ label: t('rewardUnavailable', null, '奖励配置不可用'), tone: 'muted' });
             }
-            return bundles.map(bundle => {
+            const list = ui.element('div', 'ake-ui-material__items');
+            for (const bundle of bundles) {
                 const item = tables.items?.[bundle.id] || {};
-                const name = text(item.name, showHidden() ? bundle.id : t('unnamedItem', null, '未命名物品'));
+                const name = text(item.name, showHidden() && bundle.id ? bundle.id : t('unnamedItem', null, '未命名物品'));
                 const icon = item.iconId || (showHidden() ? bundle.id : '');
-                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, className: 'misc-reward', contentHtml: `${icon ? `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escape(icon)}.png" alt="" loading="lazy" decoding="async">` : ''}<span>${escape(name)}</span><b>x${Number(bundle.count || 0).toLocaleString()}</b>` });
-            }).join('');
+                const content = ui.materialItem({
+                    name,
+                    icon: icon ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(icon)}.png` : '',
+                    count: Number(bundle.count || 0).toLocaleString()
+                });
+                list.append(ui.entryLink({ plugin: 'v3_item', id: bundle.id, label: name, content }) || content);
+            }
+            return list;
         }
 
         function rewardTracks() {
@@ -146,22 +158,32 @@ export default function createController(context) {
             const range = rangeFor(`time_${selectedSeason}`);
             const state = stateFor(range);
             statusRoot.innerHTML = `
-                <span class="misc-task-chip is-${state}">${escape(stateLabel(state))}</span>
+                ${ui.badge(statusBadge(state)).outerHTML}
                 <span class="misc-task-status__time">${escape(formatCnRange(range.open, range.close) || t('unknownTime', null, '时间未知'))} · ${escape(window.akeI18n.t('gameTime.zone'))}</span>
-                <span class="misc-task-chip">${escape(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`))}</span>`;
+                ${ui.badge(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`)).outerHTML}`;
         }
 
-        function renderTabs() {
-            const categories = categoriesFor(selectedSeason);
-            if (!categories.some(category => category.id === selectedCategory)) selectedCategory = categories[0]?.id || '';
-            labelsRoot.innerHTML = categories.map((category, index) => `<button type="button" class="${category.id === selectedCategory ? 'is-active' : ''}" data-category-index="${index}">${escape(text(category.label.name, t('taskCategory', null, '任务类别')))}</button>`).join('');
-            labelsRoot.querySelectorAll('button').forEach(button => context.on(button, 'click', () => {
-                selectedCategory = categories[Number(button.dataset.categoryIndex)]?.id || '';
-                selectedWeek = '';
-                renderTabs();
-                renderTimeline();
-                renderTasks();
+        function renderTabs(categories) {
+            labelsRoot.replaceChildren();
+            if (!categories.length) return;
+            labelsRoot.append(ui.tabs({
+                role: 'group',
+                variant: 'underline',
+                label: t('taskCategory', null, '任务类别'),
+                items: categories.map(category => ({
+                    label: text(category.label.name, t('taskCategory', null, '任务类别')),
+                    active: category.id === selectedCategory,
+                    attributes: { 'data-category-id': category.id }
+                }))
             }));
+        }
+
+        function weekButton({ title, period, state, id }) {
+            const label = document.createDocumentFragment();
+            label.append(ui.element('b', null, title));
+            if (state) label.append(ui.badge(statusBadge(state)));
+            if (period) label.append(ui.element('small', null, period));
+            return ui.filterButton({ label, attributes: { 'data-week-label': id }, pressed: selectedWeek === id });
         }
 
         function renderTimeline() {
@@ -174,30 +196,27 @@ export default function createController(context) {
                 .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
             if (!labels.length) {
                 selectedWeek = '';
-                timelineRoot.innerHTML = '';
+                timelineRoot.replaceChildren();
                 return;
             }
             if (selectedWeek && !labels.some(label => label.labelId === selectedWeek)) selectedWeek = '';
-            const allWeeks = labels.length > 1 ? `<button type="button" class="misc-release-step ${selectedWeek ? '' : 'is-selected'}" data-week-index="-1"><span></span><b>${escape(t('allWeeks', null, '全部周次'))}</b><small>${escape(t('showAllWeeks', null, '显示全部'))}</small></button>` : '';
-            timelineRoot.innerHTML = allWeeks + labels.map((label, index) => {
+            const weeks = labels.map((label, index) => {
                 const range = labelTime(label.labelId, seasonRange);
                 const state = stateFor(range);
                 const date = formatCnRange(range.open, range.close);
-                const period = range.hasLabelRange ? date : t('seasonPeriod', { time: date }, `赛季时段 ${date}`);
-                if (labels.length === 1) {
-                    return `<div class="misc-release-step is-${state}"><span></span><b>${escape(text(label.name, t('taskCategory', null, '任务类别')))}</b><small>${escape(date ? period : '')}</small></div>`;
-                }
-                return `<button type="button" class="misc-release-step is-${state} ${label.labelId === selectedWeek ? 'is-selected' : ''}" data-week-index="${index}"><span></span><b>${escape(text(label.name, t('week', { week: index + 1 }, `第 ${index + 1} 周`)))}</b><small>${escape(date ? period : '')}</small></button>`;
-            }).join('');
-            timelineRoot.querySelectorAll('button[data-week-index]').forEach(button => context.on(button, 'click', () => {
-                selectedWeek = labels[Number(button.dataset.weekIndex)]?.labelId || '';
-                renderTimeline();
-                renderTasks();
-            }));
+                const period = date && (range.hasLabelRange ? date : t('seasonPeriod', { time: date }, `赛季时段 ${date}`));
+                const fallback = labels.length === 1 ? t('taskCategory', null, '任务类别') : t('week', { week: index + 1 }, `第 ${index + 1} 周`);
+                return { title: text(label.name, fallback), period, state, id: label.labelId };
+            });
+            if (weeks.length === 1) {
+                const { title, period, state } = weeks[0];
+                timelineRoot.replaceChildren(ui.card({ density: 'compact', header: { title, subtitle: period, badges: [statusBadge(state)] } }));
+                return;
+            }
+            timelineRoot.replaceChildren(weekButton({ title: t('allWeeks', null, '全部周次'), id: '' }), ...weeks.map(weekButton));
         }
 
         function renderTasks() {
-            const parents = parentLabelMap();
             const seasonRange = rangeFor(`time_${selectedSeason}`);
             const lowerQuery = query.trim().toLocaleLowerCase();
             const rows = tasksForCategory(selectedSeason, selectedCategory)
@@ -206,7 +225,7 @@ export default function createController(context) {
                 .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
             countRoot.textContent = t('taskCount', { count: rows.length }, `${rows.length} 项`);
             if (!rows.length) {
-                tasksRoot.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escape(t('noTasks', null, '没有匹配的任务'))}</div>`;
+                ui.setState(tasksRoot, { density: 'compact', message: t('noTasks', null, '没有匹配的任务') });
                 return;
             }
             tasksRoot.innerHTML = rows.map(task => {
@@ -215,18 +234,23 @@ export default function createController(context) {
                 const release = labelTime(label.labelId || group.labelId, seasonRange);
                 const releaseState = stateFor(release);
                 const conditions = (task.conditionIds || []).map(id => ({ id, target: tables.conditions?.[id]?.progressToCompare }));
-                return `<article class="ake-ui-card" data-card-kind="misc-task"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
+                return `<article class="ake-ui-card" data-ake-component="card" data-density="regular"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
+                  <div class="ake-ui-card__content">
                     <div class="ake-ui-card__badges">
-                        <span class="ake-ui-badge is-${releaseState}">${escape(stateLabel(releaseState))}</span>
-                        <span class="ake-ui-badge">+${Number(task.addexp || 0).toLocaleString()} EXP</span>
+                        ${ui.badge(statusBadge(releaseState)).outerHTML}
+                        ${ui.badge(`+${Number(task.addexp || 0).toLocaleString()} EXP`).outerHTML}
                     </div>
                     <h4 class="ake-ui-card__title">${context.parseText(formattedTaskName(task))}</h4>
-                    ${showHidden() ? `<div class="ake-ui-card__body">${conditions.map(condition => `<span class="misc-condition" title="${escape(condition.id)}">${escape(t('conditionTarget', { value: Number(condition.target || 0).toLocaleString() }, `目标 ${Number(condition.target || 0).toLocaleString()}`))}</span>`).join('')}</div>` : ''}
+                    ${showHidden() && conditions.length ? `<div class="ake-ui-card__badges">${conditions.map(condition => {
+                        const value = Number(condition.target || 0).toLocaleString();
+                        return ui.badge({ label: t('conditionTarget', { value }, `目标 ${value}`), title: condition.id }).outerHTML;
+                    }).join('')}</div>` : ''}
                     <footer class="ake-ui-card__footer">
                         <span>${escape(text(label.name, t('taskCategory', null, '任务类别')))}</span>
                         <span>${escape(t('operationType', { type: task.opType }, `组合类型 ${task.opType}`))}</span>
                         ${task.defaultEnable ? '' : `<span>${escape(t('conditionGated', null, '条件启用'))}</span>`}
                     </footer>
+                  </div>
                 </article>`;
             }).join('');
         }
@@ -241,47 +265,58 @@ export default function createController(context) {
                 .filter(level => Number(level.level || 0) <= Number(season.maxLevel || 0) || level.isRecurring)
                 .sort((a, b) => Number(a.level || 0) - Number(b.level || 0));
             const tracks = rewardTracks();
-            levelContent.innerHTML = levels.length ? `
-                <div class="misc-pass-level-scroll" tabindex="0" aria-label="${escape(t('levelRewardTable', null, '通行证全部等级奖励'))}">
-                    <div class="misc-pass-level-table">
-                        <div class="misc-pass-level-head" aria-hidden="true">
-                            <span>${escape(t('levelColumn', null, '等级'))}</span>
-                            ${tracks.map(track => `<span>${escape(track.name)}</span>`).join('')}
-                        </div>
-                        ${levels.map(level => `
-                            <article class="misc-pass-level-row ${level.isMilestone ? 'is-milestone' : ''} ${level.isRecurring ? 'is-recurring' : ''}">
-                                <header>
-                                    <b>${escape(level.isRecurring ? t('recurringLevel', { level: level.level }, `${level.level}+ 循环`) : t('level', { level: level.level }, `等级 ${level.level}`))}</b>
-                                    <small>${Number(level.levelExp || 0).toLocaleString()} EXP</small>
-                                </header>
-                                ${tracks.map(track => `
-                                    <section class="misc-pass-level-track" aria-label="${escape(track.name)}">
-                                        <span class="misc-pass-level-track__name">${escape(track.name)}</span>
-                                        <div class="misc-task-rewards">${renderRewardId(level[track.rewardField])}</div>
-                                    </section>`).join('')}
-                            </article>`).join('')}
-                    </div>
-                </div>` : `<div class="misc-task-empty">${escape(t('noLevels', null, '没有等级配置'))}</div>`;
+            if (!levels.length) {
+                levelContent.replaceChildren(ui.stateView({ density: 'compact', message: t('noLevels', null, '没有等级配置') }));
+                return;
+            }
+            const columns = ui.element('div', 'misc-pass-reward-tracks');
+            columns.append(...tracks.map(track => ui.element('span', null, track.name)));
+            const header = ui.progressionRow({
+                className: 'misc-pass-level-heading',
+                attributes: { 'aria-hidden': 'true' },
+                stage: t('levelColumn', null, '等级'),
+                content: columns
+            });
+            const rows = levels.map(level => {
+                const label = level.isRecurring
+                    ? t('recurringLevel', { level: level.level }, `${level.level}+ 循环`)
+                    : t('level', { level: level.level }, `等级 ${level.level}`);
+                const stage = document.createDocumentFragment();
+                stage.append(ui.element('b', null, label), ui.element('small', null, `${Number(level.levelExp || 0).toLocaleString()} EXP`));
+                if (level.isMilestone) stage.append(ui.badge({ label: t('milestone', null, '里程碑'), tone: 'accent' }));
+                const content = ui.element('div', 'misc-pass-reward-tracks');
+                for (const track of tracks) {
+                    const cell = ui.element('div', 'misc-pass-reward-track');
+                    cell.setAttribute('role', 'group');
+                    cell.setAttribute('aria-label', track.name);
+                    const name = ui.element('strong', 'misc-pass-reward-track__name', track.name);
+                    name.setAttribute('aria-hidden', 'true');
+                    cell.append(name, renderRewardId(level[track.rewardField]));
+                    content.append(cell);
+                }
+                return { element: 'article', stage, content };
+            });
+            levelContent.replaceChildren(ui.progressionList({ rows: [header, ...rows] }));
         }
 
         function renderSeason() {
             const categories = categoriesFor(selectedSeason);
             selectedCategory = categories.some(category => category.id === selectedCategory) ? selectedCategory : categories[0]?.id || '';
             renderStatus();
-            renderTabs();
+            renderTabs(categories);
             renderTimeline();
             renderTasks();
             renderLevels();
         }
 
         try {
-            const names = ['BattlePassSeasonTable', 'BattlePassTaskLabelTable', 'BattlePassTaskLabelMapTable', 'BattlePassTaskSubLabelMapTable', 'BattlePassTaskGroupTable', 'BattlePassTaskTable', 'BattlePassConditionTable', 'BattlePassLevelTable', 'BattlePassOverrideLevelTable', 'BattlePassTrackTable', 'TimeRangeTable', 'RewardTable', 'ItemTable'];
+            const names = ['BattlePassSeasonTable', 'BattlePassTaskLabelTable', 'BattlePassTaskSubLabelMapTable', 'BattlePassTaskGroupTable', 'BattlePassTaskTable', 'BattlePassConditionTable', 'BattlePassLevelTable', 'BattlePassOverrideLevelTable', 'BattlePassTrackTable', 'TimeRangeTable', 'RewardTable', 'ItemTable'];
             const values = await Promise.all(names.map(name => context.table(name)));
             if (context.signal.aborted) return;
             tables = Object.fromEntries(names.map((name, index) => [name, values[index] || {}]));
             tables = {
                 seasons: tables.BattlePassSeasonTable, labels: tables.BattlePassTaskLabelTable,
-                labelMap: tables.BattlePassTaskLabelMapTable, subLabelMap: tables.BattlePassTaskSubLabelMapTable,
+                subLabelMap: tables.BattlePassTaskSubLabelMapTable,
                 groups: tables.BattlePassTaskGroupTable, tasks: tables.BattlePassTaskTable,
                 conditions: tables.BattlePassConditionTable, levels: tables.BattlePassLevelTable,
                 overrideLevels: tables.BattlePassOverrideLevelTable, tracks: tables.BattlePassTrackTable,
@@ -294,20 +329,49 @@ export default function createController(context) {
             selectedSeason = (deepLinkSeason || active || seasons[seasons.length - 1]).id;
             seasonSelect.innerHTML = seasons.map((season, index) => `<option value="${index}">${escape(text(season.name, showHidden() ? season.id : t('seasonNumber', { number: index + 1 }, `赛季 ${index + 1}`)))}</option>`).join('');
             seasonSelect.value = String(Math.max(0, seasons.findIndex(season => season.id === selectedSeason)));
+            seasonSelect.disabled = false;
+            ui.refreshSelect(seasonSelect);
             searchInput.placeholder = showHidden() ? t('searchPlaceholder', null, '任务名称或 ID') : t('searchNamePlaceholder', null, '任务名称');
             renderSeason();
             context.on(seasonSelect, 'change', () => {
                 selectedSeason = seasons[Number(seasonSelect.value)]?.id || selectedSeason;
                 selectedCategory = '';
+                selectedWeek = '';
                 context.navigate(selectedSeason);
                 renderSeason();
+            });
+            context.on(labelsRoot, 'click', event => {
+                const button = event.target.closest('button[data-category-id]');
+                if (!button || button.dataset.categoryId === selectedCategory) return;
+                selectedCategory = button.dataset.categoryId;
+                selectedWeek = '';
+                for (const option of labelsRoot.querySelectorAll('button[data-category-id]')) {
+                    ui.setFilterButtonPressed(option, option === button);
+                }
+                renderTimeline();
+                renderTasks();
+            });
+            context.on(timelineRoot, 'click', event => {
+                const button = event.target.closest('button[data-week-label]');
+                if (!button || button.dataset.weekLabel === selectedWeek) return;
+                selectedWeek = button.dataset.weekLabel;
+                for (const option of timelineRoot.querySelectorAll('button[data-week-label]')) {
+                    ui.setFilterButtonPressed(option, option === button);
+                }
+                renderTasks();
             });
             context.on(searchInput, 'input', () => {
                 query = searchInput.value;
                 renderTasks();
             });
         } catch (error) {
-            if (!context.signal.aborted) tasksRoot.innerHTML = `<div class="misc-task-error">${escape(t('loadFailed', { message: error.message }, `读取失败：${error.message}`))}</div>`;
+            if (!context.signal.aborted) {
+                ui.setState(tasksRoot, {
+                    state: 'error',
+                    density: 'compact',
+                    message: t('loadFailed', { message: error.message }, `读取失败：${error.message}`)
+                });
+            }
         }
 
         return {};

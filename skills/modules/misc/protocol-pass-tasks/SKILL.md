@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的协议通行证任务模块（protocol_pass_t
 
 - 注册入口 `/?plugin=protocol_pass_tasks`，默认位于二级菜单。页面在[ProtocolPassTasksPage.vue](../../../../apps/web/src/pages/ProtocolPassTasksPage.vue)。
 - 相关脚本包括 [misc-protocol-pass-tasks.js](../../../../apps/web/src/runtime/misc-protocol-pass-tasks.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -24,6 +24,10 @@ description: 维护 AKEDatabase 的协议通行证任务模块（protocol_pass_t
 ## 修改与排查
 
 某一奖励轨道缺失先查 TRACK_REWARD_FIELDS 的 freeRewardId、originiumRewardId、payRewardId，再查奖励包。任务周次从标签及其开放时间推导。
+
+赛季使用 AKEUI 下拉，任务分类使用通用页签，周次使用 `AKEUI.filterButton`。分类和周次切换会保留当前按钮的焦点，切换赛季时清除原先的周次筛选。任务卡片使用通用卡片结构与 `AKEUI.badge`，分类、周次和搜索只更新任务区。
+
+等级奖励使用 `ake-ui-details` 和 `AKEUI.progressionList`，桌面并排显示三轨，窄屏纵向保留各轨名称。里程碑用通用标签标明，循环等级注明「循环」。奖励物品由 `AKEUI.materialItem` 与百科链接组合。
 
 赛季有效期、任务有效期与循环等级奖励各自独立。维护展示要兼顾基础、源石、协议定制三轨和重复奖励等级。
 

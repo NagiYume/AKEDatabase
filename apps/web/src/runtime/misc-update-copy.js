@@ -29,13 +29,16 @@ export default function createController(context) {
 
     function mount(context) {
         const root = context.root;
+        const ui = window.AKEUI;
         const oldSelect = root.querySelector('[data-copy-old]');
         const newSelect = root.querySelector('[data-copy-new]');
         const run = root.querySelector('[data-copy-run]');
         const copy = root.querySelector('[data-copy-clipboard]');
         const status = root.querySelector('[data-copy-status]');
+        const preview = root.querySelector('[data-copy-preview]');
         const results = root.querySelector('[data-copy-results]');
         const diagnosticsRoot = root.querySelector('[data-copy-diagnostics]');
+        root.querySelector('[data-copy-summary]').append(ui.icon('disclosure'));
         let versions = [], generation = 0, output = '';
         const alive = token => !context.signal.aborted && token === generation;
         const load = (name, version) => window.AKEV3.table(name, version, { hydrate: false, signal: context.signal });
@@ -183,8 +186,29 @@ export default function createController(context) {
 
         function clear() {
             generation += 1;
-            output = ''; copy.disabled = true;
-            results.replaceChildren(); diagnosticsRoot.replaceChildren();
+            output = '';
+            copy.disabled = true;
+            preview.hidden = true;
+            results.replaceChildren();
+            diagnosticsRoot.replaceChildren();
+        }
+
+        function showStatus(state, message) {
+            return ui.setState(status, { state, density: 'compact', message });
+        }
+
+        function renderDiagnostics(reports) {
+            const table = ui.dataTable({
+                columns: ['模块', '旧版本条目', '新版本条目', '数据诊断'],
+                rows: reports.map(({ title, before, after }) => {
+                    if (!after) return [title, '—', '—', '读取失败，请重试；详细原因已记录到控制台。'];
+                    const diagnostics = [`名称或关联缺失 ${after.issues.length} 项。`];
+                    diagnostics.push(...Object.entries(after.excluded).map(([reason, count]) => `${reason} ${count} 项。`));
+                    diagnostics.push([...new Set(after.issues.map(issue => issue.reason))].join('；'));
+                    return [title, before.rows.size, after.rows.size, diagnostics.join('')];
+                })
+            });
+            diagnosticsRoot.replaceChildren(table);
         }
 
         async function generate() {
@@ -193,17 +217,22 @@ export default function createController(context) {
             const oldVersion = versions.find(version => version.id === oldSelect.value);
             const newVersion = versions.find(version => version.id === newSelect.value);
             if (!oldVersion || !newVersion || compareVersions(oldVersion, newVersion) >= 0) {
-                status.textContent = '请选择早于新版本的旧版本。'; return;
+                showStatus('error', '请选择早于新版本的旧版本。');
+                return;
             }
             run.disabled = true;
-            const lines = [], reports = [];
+            const versionLine = `数据版本：${oldVersion.id} → ${newVersion.id}`;
+            const lines = [versionLine], reports = [];
+            const progress = showStatus('loading', '正在读取版本文本…').querySelector('.ake-ui-state__message');
             let failed = 0;
             try {
                 const chinese = await load('I18nTextTable_CN', newVersion);
                 if (!alive(token)) return;
+                results.append(ui.element('p', 'update-copy-version', versionLine));
+                preview.hidden = false;
                 for (const [module, title, names] of definitions) {
                     if (!alive(token)) return;
-                    status.textContent = `正在比较${title}（${reports.length + 1}/${definitions.length}）…`;
+                    progress.textContent = `正在比较${title}（${reports.length + 1}/${definitions.length}）…`;
                     let line, shopLine = '';
                     try {
                         const snapshots = await Promise.all([oldVersion, newVersion].map(async version => {
@@ -234,35 +263,24 @@ export default function createController(context) {
                         if (!alive(token)) return;
                         failed += 1;
                         line = `${title}模块：无法比较（数据缺失或读取失败，请重试）`;
-                        reports.push({ title, error: error.message });
+                        reports.push({ title });
                         console.warn(`[update_copy] ${title}`, error);
                     }
-                    lines.push(line);
-                    const paragraph = document.createElement('p');
-                    paragraph.textContent = line;
-                    results.appendChild(paragraph);
-                    if (shopLine) {
-                        lines.push(shopLine);
-                        const note = document.createElement('p');
-                        note.textContent = shopLine;
-                        results.appendChild(note);
+                    for (const content of shopLine ? [line, shopLine] : [line]) {
+                        lines.push(content);
+                        results.append(ui.element('p', null, content));
                     }
                 }
                 if (!alive(token)) return;
-                output = [`数据版本：${oldVersion.id} → ${newVersion.id}`, ...lines].join('\n');
+                renderDiagnostics(reports);
+                output = lines.join('\n');
                 copy.disabled = false;
-                status.textContent = failed ? `比较完成，${failed} 个模块无法比较；复制文案会保留失败提示。` : '比较完成，可复制文案。';
-                for (const report of reports) {
-                    const paragraph = document.createElement('p');
-                    const after = report.after;
-                    paragraph.textContent = report.error ? `${report.title}：读取失败，请重试；详细原因已记录到控制台。`
-                        : `${report.title}：旧版本 ${report.before.rows.size} 条，新版本 ${after.rows.size} 条；名称或关联缺失 ${after.issues.length} 项。`
-                            + Object.entries(after.excluded).map(([reason, count]) => `${reason} ${count} 项。`).join('')
-                            + [...new Set(after.issues.map(issue => issue.reason))].join('；');
-                    diagnosticsRoot.appendChild(paragraph);
-                }
+                showStatus('ready', failed ? `比较完成，${failed} 个模块无法比较；复制文案会保留失败提示。` : '比较完成，可复制文案。');
             } catch (error) {
-                if (alive(token)) status.textContent = '读取版本中文文本失败，未生成文案。请重试。';
+                if (alive(token)) {
+                    preview.hidden = true;
+                    showStatus('error', '无法完成版本比较，未生成文案。请重试。');
+                }
                 console.warn('[update_copy]', error);
             } finally {
                 if (alive(token)) run.disabled = false;
@@ -272,15 +290,16 @@ export default function createController(context) {
         context.on(run, 'click', generate);
         for (const select of [oldSelect, newSelect]) context.on(select, 'change', () => {
             clear(); run.disabled = versions.length < 2;
-            status.textContent = '版本已更改，请重新生成文案。';
+            showStatus('ready', '版本已更改，请重新生成文案。');
         });
         context.on(copy, 'click', async () => {
+            if (!output) return;
             const token = generation;
             try {
                 await navigator.clipboard.writeText(output);
-                if (alive(token)) status.textContent = '文案已复制。';
+                if (alive(token)) showStatus('ready', '文案已复制。');
             } catch {
-                if (alive(token)) status.textContent = '无法访问剪贴板，请直接选中概览文字复制。';
+                if (alive(token)) showStatus('error', '无法访问剪贴板，请直接选中概览文字复制。');
             }
         });
 
@@ -291,19 +310,23 @@ export default function createController(context) {
                     if (context.signal.aborted) return;
                     const state = window.akeDataSource.getState();
                     versions = [...state.manifest.versions].filter(version => version.hotfixVersion !== 'local').sort((a, b) => compareVersions(b, a));
-                    for (const select of [oldSelect, newSelect]) {
+                    const enoughVersions = versions.length >= 2;
+                    for (const [select, index] of [[oldSelect, 1], [newSelect, 0]]) {
                         select.replaceChildren(...versions.map(version => new Option(`${version.gameVersion} · ${version.hotfixVersion}`, version.id)));
+                        select.value = versions[index]?.id ?? versions[0]?.id ?? '';
+                        select.disabled = !enoughVersions;
+                        ui.refreshSelect(select);
                     }
-                    if (versions.length < 2) { status.textContent = '至少需要两个可用的数据版本才能比较。'; return; }
-                    newSelect.value = versions[0].id;
-                    oldSelect.value = versions[1].id;
+                    if (!enoughVersions) {
+                        showStatus('empty', '至少需要两个可用的数据版本才能比较。');
+                        return;
+                    }
                     run.disabled = false;
                     // The version controls are ready. Generate the report in the background.
                     void generate();
                 } catch (error) {
-                    if (!context.signal.aborted) status.textContent = '版本列表读取失败，请重新进入模块重试。';
+                    if (!context.signal.aborted) showStatus('error', '版本列表读取失败，请重新进入模块重试。');
                     console.warn('[update_copy]', error);
-                    return false;
                 }
             },
             destroy() { generation += 1; }

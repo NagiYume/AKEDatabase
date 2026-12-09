@@ -13,6 +13,12 @@
 .model-viewer__stage .ake-ui-state { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; pointer-events: none; }
 .model-viewer__stage .ake-ui-state[data-state="error"] .ake-ui-state__message { pointer-events: auto; }
 .model-viewer__stage .ake-ui-state[data-state="ready"] { background: transparent; }
+.model-viewer__stage .ake-ui-state:not([data-state="error"]) { color: #bac6d4; }
+.model-viewer__stage .ake-ui-state:not([data-state="error"]) .ake-ui-state__title { color: #f0f4f9; }
+@media (prefers-reduced-motion: reduce) {
+    .model-viewer__progress-bar { transition: none; }
+    .model-viewer__progress.is-indeterminate .model-viewer__progress-bar { animation: none; }
+}
 @media (max-width: 720px) {
     .model-viewer__stage { min-height: 68vh; border-radius: 12px; }
 }

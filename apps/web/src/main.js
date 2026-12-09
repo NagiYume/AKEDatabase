@@ -171,8 +171,6 @@ function bootstrap() {
     }
     const themeLink = document.getElementById('theme-style');
     if (themeLink) themeLink.removeAttribute('href');
-    const guideImageLink = document.getElementById('guide-image-generator-style');
-    if (guideImageLink) guideImageLink.href = resourceUrl('/theme/guide-image-generator.css');
     const assetLink = document.getElementById('asset-style');
     if (assetLink) assetLink.href = resourceUrl('/theme/asset.css');
     const modelViewerStyleLink = document.getElementById('model-viewer-style');

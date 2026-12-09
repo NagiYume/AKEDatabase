@@ -4,14 +4,18 @@ export default {name: 'SimulationTrainingTasksPage'}
 </script>
 
 <template>
-<section class="ake-ui-page" data-ake-view="activity-page" data-misc-module="simulation_training_tasks" aria-labelledby="simulationTrainingTasksTitle">
-    <header class="ake-ui-page__header">
-        <p class="ake-ui-page__eyebrow">选剑演武</p>
-        <h2 id="simulationTrainingTasksTitle">演武集算任务</h2>
-        <div class="misc-activity-meta" data-role="activity-meta" aria-live="polite"></div>
+<section class="ake-ui-page ake-ui-detail" data-ake-view="activity-page" data-ake-module="simulation_training_tasks" aria-labelledby="simulationTrainingTasksTitle">
+    <header class="ake-ui-detail-header">
+        <div class="ake-ui-detail-copy">
+            <div class="ake-ui-detail-eyebrow">选剑演武</div>
+            <div class="ake-ui-detail-title-row">
+                <h2 class="ake-ui-detail-title" id="simulationTrainingTasksTitle">演武集算任务</h2>
+            </div>
+        </div>
     </header>
+    <div class="misc-activity-meta" data-role="activity-meta" aria-live="polite"></div>
     <main class="ake-ui-page__content" data-role="content">
-        <p role="status">正在读取演武集算任务...</p>
+        <div class="ake-ui-state" data-state="loading" data-density="compact" role="status"><p>正在读取演武集算任务…</p></div>
     </main>
 </section>
 </template>

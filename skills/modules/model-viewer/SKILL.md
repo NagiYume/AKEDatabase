@@ -24,6 +24,8 @@ description: 维护 AKEDatabase 的模型查看器模块（model-viewer）。独
 
 独立页可选角色，详情通过 options.characterId 固定角色。只在嵌入页失败时查 ake-character-model-viewer.js 的按需脚本加载以及容器卸载。
 
+独立页使用通用详情标题及两排工具栏，分别承载角色和动画选择、播放和进度。重置角色时清空旧进度与播放状态，动画选择在角色的动画目录加载后启用。
+
 模型资源位于数据域的 endfield-bundles 路径，与普通 Sprite 索引分开；按选中的动画下载资源。切换角色时留意挂起请求和渲染器清理。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

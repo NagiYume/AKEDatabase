@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 
 - 注册入口 `/?plugin=racing_dungeon_tasks`，默认位于二级菜单。页面在[RacingDungeonTasksPage.vue](../../../../apps/web/src/pages/RacingDungeonTasksPage.vue)。
 - 相关脚本包括 [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -20,7 +20,7 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 | 期次与活动时间 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `racingById`、`renderPeriod`、`showTaskPeriods` |
 | 阶段与里程碑时间 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `stageByTime`、`milestoneView` |
 | 任务条件 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `conditionView` |
-| 奖励项 | [misc-racing-dungeon-tasks.js](../../../../apps/web/src/runtime/misc-racing-dungeon-tasks.js) · `rewardItems` |
+| 奖励项 | [misc-task-rewards.js](../../../../apps/web/src/runtime/misc-task-rewards.js) · `renderTaskRewards` |
 
 ## 修改与排查
 
@@ -30,6 +30,6 @@ description: 维护 AKEDatabase 的奇境任务模块（racing_dungeon_tasks）�
 - 任务按 `ActivityConditionalMultiStageTaskConfigTable[activityId].TaskConfigMap[*].unlockTimeId` 分组，用同一期 `ActivityConditionalMultiStageTable[activityId].stageList[*].timeId` 查阶段顺序。任务条件沿 `completeConditionId` 读取。
 - 根脉历程每档由 `ActivityRacingDungeonMilestoneTable[activityId].milestoneMap[*].unlockStageId` 指向同一期 `stageList[unlockStageId]`，展示该阶段序号与时段。积分门槛取 `completeScore`，重要节点取 `isBig`，奖励取节点的 `rewardId`。
 
-保留普通与重要里程碑标记。缺少时间或关卡表时，不能把其他阶段的时间或奖励安到当前条目。
+期次使用 AKEUI 下拉，活动摘要使用通用属性网格。普通与重要里程碑共用紧凑卡片，重要节点用通用标签标明，时间靠阶段关联，奖励与竞技大会共用物品展示。缺少时间或关卡表时，不能把其他阶段的时间或奖励安到当前条目。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

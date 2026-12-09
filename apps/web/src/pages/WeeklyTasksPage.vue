@@ -4,7 +4,7 @@ export default {name: 'WeeklyTasksPage'}
 </script>
 
 <template>
-<section class="ake-ui-page" data-ake-view="task-page" data-misc-module="weekly_tasks" aria-labelledby="miscWeeklyTitle">
+<section class="ake-ui-page" data-ake-view="task-page" data-ake-module="weekly_tasks" aria-labelledby="miscWeeklyTitle">
     <header class="ake-ui-page__header">
         <div>
             <div class="ake-ui-page__eyebrow" data-i18n="modules.misc.weeklyTasks.eyebrow">周期任务</div>
@@ -14,25 +14,30 @@ export default {name: 'WeeklyTasksPage'}
         <div class="ake-ui-page__status" id="miscWeeklyStatus"></div>
     </header>
 
-    <div class="ake-ui-toolbar" aria-label="周次选择">
-        <button type="button" id="miscWeeklyPrevious" aria-label="上一周">&#x2039;</button>
-        <label>
-            <span data-i18n="modules.misc.weeklyTasks.weekLabel">任务周</span>
-            <select id="miscWeeklySelect"></select>
-        </label>
-        <button type="button" id="miscWeeklyNext" aria-label="下一周">&#x203A;</button>
-        <button type="button" id="miscWeeklyCurrent" data-i18n="modules.misc.weeklyTasks.currentWeek">当前周</button>
+    <div class="ake-ui-toolbar">
+        <div class="misc-week-controls" role="group" data-i18n-aria-label="modules.misc.weeklyTasks.weekLabel" aria-label="任务周">
+            <button class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button" id="miscWeeklyPrevious"
+                data-i18n-aria-label="modules.misc.weeklyTasks.previousWeek" aria-label="上一周" disabled></button>
+            <select class="ake-ui-control ake-ui-control--select" id="miscWeeklySelect"
+                data-i18n-aria-label="modules.misc.weeklyTasks.weekLabel" aria-label="任务周" disabled></select>
+            <button class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button" id="miscWeeklyNext"
+                data-i18n-aria-label="modules.misc.weeklyTasks.nextWeek" aria-label="下一周" disabled></button>
+        </div>
+        <button class="ake-ui-button ake-ui-button--secondary" type="button" id="miscWeeklyCurrent"
+            data-i18n="modules.misc.weeklyTasks.currentWeek" disabled>当前周</button>
     </div>
 
     <section class="ake-ui-section" aria-labelledby="miscWeeklyMilestoneTitle">
-        <h3 id="miscWeeklyMilestoneTitle" data-i18n="modules.misc.weeklyTasks.milestones">事务积分里程碑</h3>
-        <div id="miscWeeklyMilestones" class="misc-milestone-track"></div>
+        <header class="ake-ui-section__header">
+            <h3 class="ake-ui-section__title" id="miscWeeklyMilestoneTitle" data-i18n="modules.misc.weeklyTasks.milestones">事务积分里程碑</h3>
+        </header>
+        <div id="miscWeeklyMilestones" class="ake-ui-card-grid" data-size="compact"></div>
     </section>
 
     <section class="ake-ui-section" aria-labelledby="miscWeeklyListTitle">
         <div class="ake-ui-section__header">
-            <h3 id="miscWeeklyListTitle" data-i18n="modules.misc.weeklyTasks.taskList">任务列表</h3>
-            <span id="miscWeeklyCount" class="misc-task-chip"></span>
+            <h3 class="ake-ui-section__title" id="miscWeeklyListTitle" data-i18n="modules.misc.weeklyTasks.taskList">任务列表</h3>
+            <span id="miscWeeklyCount" class="ake-ui-section__meta" role="status"></span>
         </div>
         <div id="miscWeeklyTasks" class="misc-task-grid"></div>
     </section>

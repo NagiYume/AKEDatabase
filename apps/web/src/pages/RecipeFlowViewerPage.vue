@@ -42,22 +42,35 @@ onMounted(async () => {
 </script>
 
 <template>
-<section ref="panelRoot" class="recipe-flow-panel" data-ake-entry-target="self" data-ake-view="recipe-flow-viewer" data-misc-module="recipe_flow_viewer" aria-labelledby="recipeFlowViewerTitle">
+<section ref="panelRoot" class="recipe-flow-panel" data-ake-entry-target="self" data-ake-view="recipe-flow-viewer" data-ake-module="recipe_flow_viewer" aria-labelledby="recipeFlowViewerTitle">
     <header class="recipe-flow-top">
-        <h2 id="recipeFlowViewerTitle" data-i18n="modules.misc.recipeFlowViewer.title">Recipe Flow Viewer</h2>
-        <strong id="recipeFlowViewerMainItem"></strong>
+        <div class="recipe-flow-heading">
+            <h2 id="recipeFlowViewerTitle" data-i18n="modules.misc.recipeFlowViewer.title">Recipe Flow Viewer</h2>
+            <strong id="recipeFlowViewerMainItem" class="ake-ui-badge" data-tone="muted"></strong>
+        </div>
         <div v-if="!itemId" class="recipe-flow-picker">
-            <input id="recipeFlowViewerSearch" type="search" autocomplete="off"
+            <input id="recipeFlowViewerSearch" class="ake-ui-control" type="search" autocomplete="off" spellcheck="false" disabled
+                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="recipeFlowViewerOptions"
                 data-i18n-placeholder="modules.misc.recipeFlowViewer.searchPlaceholder"
                 data-i18n-aria-label="modules.misc.recipeFlowViewer.searchItem" aria-label="Search items">
-            <div id="recipeFlowViewerResults" class="ake-ui-tree" role="listbox" hidden></div>
+            <div id="recipeFlowViewerResults" class="ake-ui-tree" hidden>
+                <div class="ake-ui-tree__section-header">
+                    <span id="recipeFlowViewerResultsLabel" data-i18n="modules.misc.recipeFlowViewer.searchResults">Search results</span>
+                    <span id="recipeFlowViewerResultCount" role="status"></span>
+                </div>
+                <div id="recipeFlowViewerOptions" role="listbox" aria-labelledby="recipeFlowViewerResultsLabel"></div>
+            </div>
         </div>
-        <button id="recipeFlowViewerFullscreen" type="button" aria-label="Full screen">⛶</button>
-        <button id="recipeFlowViewerExport" type="button" aria-label="Export PNG">↓</button>
+        <div class="recipe-flow-actions">
+            <button id="recipeFlowViewerFullscreen" class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button"
+                data-i18n-aria-label="modules.misc.recipeFlowViewer.fullscreen" aria-label="Full screen" disabled></button>
+            <button id="recipeFlowViewerExport" class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button"
+                data-i18n-aria-label="modules.misc.recipeFlowViewer.exportPng" aria-label="Export PNG" disabled></button>
+        </div>
+        <div id="recipeFlowViewerStatus" role="status" aria-live="polite"></div>
     </header>
     <div id="recipeFlowViewerUpstream"></div>
     <output id="recipeFlowViewerZoom" hidden></output>
     <section id="recipeFlowViewerSelected" class="recipe-flow-inspector" aria-live="polite" hidden></section>
-    <div id="recipeFlowViewerStatus" role="status" aria-live="polite"></div>
 </section>
 </template>

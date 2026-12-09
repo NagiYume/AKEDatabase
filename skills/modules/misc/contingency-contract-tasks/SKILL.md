@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的合约任务模块（contingency_contract_tas
 
 - 注册入口 `/?plugin=contingency_contract_tasks`，默认位于二级菜单。页面在[ContingencyContractTasksPage.vue](../../../../apps/web/src/pages/ContingencyContractTasksPage.vue)。
 - 相关脚本包括 [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -22,6 +22,8 @@ description: 维护 AKEDatabase 的合约任务模块（contingency_contract_tas
 | 解锁 | [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js) · `releaseView` |
 
 ## 修改与排查
+
+期次选择复用 [misc-task-periods.js](../../../../apps/web/src/runtime/misc-task-periods.js) 的通用下拉栏。活动摘要与任务组分别使用 `AKEUI.metaGrid`、`AKEUI.section` 和 `AKEUI.card`。任务奖励通过 [misc-task-rewards.js](../../../../apps/web/src/runtime/misc-task-rewards.js) 生成。
 
 期次枚举 ActivityContingencyContractTable 的 activityId，默认打开最近已开始的一期，也可通过活动或玩法 ID 进入指定期次。任务的 completeConditionId 和 rewardId 分别用于条件和奖励，不依赖怪物计算。
 

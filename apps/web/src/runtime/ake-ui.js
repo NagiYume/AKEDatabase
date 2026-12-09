@@ -36,7 +36,13 @@ export default function initialize() {
     }
 
     function icon(name) {
-        if (!['plus', 'minus', 'disclosure', 'locate', 'chevron-right'].includes(name)) return null;
+        const paths = {
+            fullscreen: 'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
+            'exit-fullscreen': 'M4 8h4V4m12 4h-4V4M8 20v-4H4m12 4v-4h4',
+            download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
+            'arrow-right': 'M3 12h17m-5-5 5 5-5 5'
+        };
+        if (!Object.hasOwn(paths, name) && !['plus', 'minus', 'disclosure', 'locate', 'chevron-right'].includes(name)) return null;
         const namespace = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(namespace, 'svg');
         svg.setAttribute('class', `ake-ui-icon ake-ui-icon--${name}`);
@@ -54,7 +60,11 @@ export default function initialize() {
             if (className) node.setAttribute('class', className);
             return node;
         };
-        if (name === 'locate') {
+        if (Object.hasOwn(paths, name)) {
+            const path = document.createElementNS(namespace, 'path');
+            path.setAttribute('d', paths[name]);
+            svg.appendChild(path);
+        } else if (name === 'locate') {
             const center = document.createElementNS(namespace, 'circle');
             center.setAttribute('cx', '12');
             center.setAttribute('cy', '12');
@@ -266,7 +276,6 @@ export default function initialize() {
         selectInstances.set(select, instance);
         select.parentNode.insertBefore(shell, select);
         shell.append(select, trigger);
-        document.body.append(menu, connector);
         select.classList.add('ake-ui-select__native');
         select.tabIndex = -1;
         select.setAttribute('aria-hidden', 'true');
@@ -327,6 +336,10 @@ export default function initialize() {
         }
 
         function rebuild() {
+            if (menu.hidden) {
+                sync();
+                return;
+            }
             list.replaceChildren();
             instance.items = [];
             optionEntries(select).forEach(entry => {
@@ -362,9 +375,10 @@ export default function initialize() {
         function open() {
             if (select.disabled) return;
             if (openSelectInstance && openSelectInstance !== instance) openSelectInstance.close();
-            rebuild();
+            if (!menu.isConnected) document.body.append(menu, connector);
             menu.hidden = false;
             connector.hidden = false;
+            rebuild();
             shell.classList.add('is-open');
             trigger.setAttribute('aria-expanded', 'true');
             openSelectInstance = instance;
@@ -382,6 +396,11 @@ export default function initialize() {
         }
 
         instance.close = close;
+        instance.detachMenu = () => {
+            close();
+            menu.remove();
+            connector.remove();
+        };
         instance.rebuild = rebuild;
         instance.positionMenu = positionMenu;
 
@@ -567,7 +586,12 @@ export default function initialize() {
         }
         const node = element(definition.element || 'section', 'ake-ui-section');
         if (definition.variant) node.dataset.variant = definition.variant;
-        if (isPresent(definition.title)) node.appendChild(element('h3', 'ake-ui-section__title', definition.title));
+        if (isPresent(definition.title)) {
+            const header = element('header', 'ake-ui-section__header');
+            header.appendChild(element('h3', 'ake-ui-section__title', definition.title));
+            if (isPresent(definition.meta)) header.appendChild(element('span', 'ake-ui-section__meta', definition.meta));
+            node.appendChild(header);
+        }
 
         let content = definition.content;
         if (definition.type === 'meta') content = metaGrid(definition.items, definition);
@@ -1309,13 +1333,22 @@ export default function initialize() {
         if (anchor) scheduleAnchoredPopover(anchor);
     }, true);
     new MutationObserver(records => {
-        records.forEach(record => Array.from(record.addedNodes).forEach(node => {
-            if (node instanceof Element) {
-                enhanceSelects(node);
-                enhanceStates(node);
-            }
-        }));
-        if (openSelectInstance && openSelectInstance.trigger.offsetParent === null) openSelectInstance.close();
+        records.forEach(record => {
+            record.addedNodes.forEach(node => {
+                if (node instanceof Element && node.isConnected) {
+                    enhanceSelects(node);
+                    enhanceStates(node);
+                }
+            });
+            record.removedNodes.forEach(node => {
+                if (!(node instanceof Element) || node.isConnected) return;
+                const selects = node.matches('select') ? [node] : node.querySelectorAll('select.ake-ui-select__native');
+                selects.forEach(select => {
+                    if (!select.isConnected) selectInstances.get(select)?.detachMenu();
+                });
+            });
+        });
+        if (openSelectInstance?.trigger.getClientRects().length === 0) openSelectInstance.close();
     }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     window.addEventListener('resize', () => {
         openSelectInstance?.positionMenu();

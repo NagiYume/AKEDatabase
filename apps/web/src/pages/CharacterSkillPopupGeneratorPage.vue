@@ -1,9 +1,10 @@
 <script>
 import { onMounted } from 'vue'
+import AkeDetails from '../AkeDetails.vue'
 import initAkeWatermark from '../runtime/ake-watermark.js'
 export { default as createController } from '../runtime/misc-character-skill-popup-generator.js'
 export const cacheController = true
-export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
+export default {name: 'CharacterSkillPopupGeneratorPage', components: { AkeDetails }, setup() {
   onMounted(() => {
     initAkeWatermark()
   })
@@ -11,19 +12,23 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
 </script>
 
 <template>
-<section class="ake-ui-tool" data-ake-view="icon-generator" data-misc-module="character_skill_popup_generator" aria-labelledby="miscSkillPopupGeneratorTitle">
-    <header class="misc-icon-generator__header">
-        <h2 id="miscSkillPopupGeneratorTitle" data-i18n="modules.misc.characterSkillPopupGenerator.title">角色技能弹窗生成器</h2>
+<section class="ake-ui-tool ake-ui-page ake-ui-detail" data-ake-view="icon-generator" data-ake-module="character_skill_popup_generator" aria-labelledby="miscSkillPopupGeneratorTitle">
+    <header class="ake-ui-detail-header misc-icon-generator__header">
+        <div class="ake-ui-detail-copy">
+            <div class="ake-ui-detail-title-row">
+                <h2 class="ake-ui-detail-title" id="miscSkillPopupGeneratorTitle" data-i18n="modules.misc.characterSkillPopupGenerator.title">角色技能弹窗生成器</h2>
+            </div>
+        </div>
         <span id="miscSkillPopupGeneratorStatus" class="ake-ui-state misc-icon-generator__status" data-density="compact" role="status" aria-live="polite"></span>
     </header>
 
     <div class="misc-icon-generator__workspace">
         <div class="misc-icon-generator__controls">
             <section class="ake-ui-section" aria-labelledby="miscSkillPopupCharacterLabel">
-                <div class="ake-ui-section__header">
+                <header class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title" id="miscSkillPopupCharacterLabel" data-i18n="modules.misc.characterSkillPopupGenerator.character">角色</h3>
                     <span id="miscSkillPopupCharacterCount" class="ake-ui-section__meta" aria-hidden="true"></span>
-                </div>
+                </header>
                 <label class="ake-ui-directory__search">
                     <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
                     <input id="miscSkillPopupCharacterSearch" class="ake-ui-input" type="search" autocomplete="off"
@@ -80,10 +85,7 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                 </div>
             </section>
 
-            <section id="miscSkillPopupEditor" class="ake-ui-section" aria-labelledby="miscSkillPopupEditorLabel" hidden>
-                <header class="ake-ui-section__header">
-                    <h3 class="ake-ui-section__title" id="miscSkillPopupEditorLabel">自主编辑</h3>
-                </header>
+            <AkeDetails id="miscSkillPopupEditor" title="自主编辑" open hidden>
                 <p id="miscSkillPopupEditorWarning" class="ake-ui-state misc-icon-generator__status" data-density="compact" data-state="error" role="alert" hidden
                     >您正在修改游戏内原始文本，网站不对导出后信息真实性负责</p>
                 <div class="ake-ui-form-row">
@@ -92,7 +94,7 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                 </div>
                 <div class="ake-ui-form-row">
                     <label>背景图片</label>
-                    <div>
+                    <div class="ake-ui-list">
                         <button id="miscSkillPopupEditorChooseBackground" class="ake-ui-button ake-ui-button--secondary" type="button">选择背景图片</button>
                         <input id="miscSkillPopupEditorBackground" type="file" accept="image/png,image/jpeg,image/webp" hidden>
                         <button id="miscSkillPopupEditorClearBackground" class="ake-ui-button ake-ui-button--secondary" type="button">清除自定义背景</button>
@@ -106,24 +108,24 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                     <label for="miscSkillPopupEditorDescription">技能描述</label>
                     <textarea id="miscSkillPopupEditorDescription" class="ake-ui-control" rows="10" maxlength="12000"></textarea>
                 </div>
-                <div>
-                    <span>附加信息</span>
-                    <div id="miscSkillPopupEditorExtras"></div>
+                <section class="ake-ui-section">
+                    <header class="ake-ui-section__header ake-ui-section__header--nested">
+                        <h4 class="ake-ui-section__title">附加信息</h4>
+                    </header>
+                    <div id="miscSkillPopupEditorExtras" class="ake-ui-list"></div>
                     <button id="miscSkillPopupEditorAddExtra" class="ake-ui-button ake-ui-button--secondary" type="button">添加附加信息</button>
-                </div>
-            </section>
+                </section>
+            </AkeDetails>
         </div>
 
-        <section class="misc-icon-generator__preview" aria-labelledby="miscSkillPopupPreviewLabel">
-            <div class="misc-icon-generator__preview-heading">
-                <div>
-                    <span id="miscSkillPopupPreviewLabel" data-i18n="modules.misc.characterSkillPopupGenerator.preview">预览</span>
-                    <strong id="miscSkillPopupSelection"></strong>
-                </div>
+        <section class="ake-ui-section misc-icon-generator__preview" aria-labelledby="miscSkillPopupPreviewLabel">
+            <header class="ake-ui-section__header misc-icon-generator__preview-heading">
+                <h3 class="ake-ui-section__title" id="miscSkillPopupPreviewLabel" data-i18n="modules.misc.characterSkillPopupGenerator.preview">预览</h3>
                 <button id="miscSkillPopupDownload" class="ake-ui-button ake-ui-button--primary" type="button" disabled>
                     <span data-i18n="modules.misc.characterSkillPopupGenerator.downloadPng">下载 PNG</span>
                 </button>
-            </div>
+            </header>
+            <p class="misc-icon-generator__selection" id="miscSkillPopupSelection"></p>
             <div class="misc-icon-generator__canvas-stage">
                 <canvas id="miscSkillPopupCanvas" width="1428" height="1280" role="img"></canvas>
             </div>

@@ -1,5 +1,6 @@
 export default function initialize() {
     const root = document.querySelector('.ake-ui-directory[data-ake-module="akegf"]');
+    const ui = window.AKEUI;
     const t = window.akeI18n.scope('modules.akegf');
     const article = root.querySelector('[data-document]');
     const keyDirectory = root.querySelector('[data-key-directory]');
@@ -8,7 +9,7 @@ export default function initialize() {
     const input = form.querySelector('textarea');
     const importVersion = form.elements.namedItem('import-version');
     const fileInput = form.querySelector('[type=file]');
-    const result = form.querySelector('output');
+    const result = form.querySelector('[data-validation-result]');
     const downloads = root.querySelector('[data-downloads]');
     const overlay = root.querySelector('.ake-ui-directory__mobile-overlay');
     const menu = root.querySelector('.ake-ui-directory__mobile-button');
@@ -179,6 +180,25 @@ export default function initialize() {
         }
     }
 
+    function showValidationError(title, issues) {
+        const state = ui.setState(result, { state: 'error', density: 'compact', title });
+        if (issues.length === 1) {
+            state.append(ui.element('p', 'ake-ui-state__message', issues[0]));
+        } else if (issues.length) {
+            const list = ui.element('ul', 'ake-ui-list');
+            list.append(...issues.map(issue => ui.element('li', null, issue)));
+            state.append(list);
+        }
+    }
+
+    function showValidationReport(rows) {
+        const definitions = rows.map(({ label, message, tone }) => ({
+            stage: ui.badge({ label, tone }),
+            content: message
+        }));
+        result.replaceChildren(ui.progressionList({ rows: definitions }));
+    }
+
     async function validate() {
         const revision = ++inputRevision;
         const target = importVersion.value;
@@ -187,34 +207,37 @@ export default function initialize() {
         try {
             archive = JSON.parse(source);
         } catch (error) {
-            result.textContent = t('syntax') + '\n' + error.message;
+            showValidationError(t('syntax'), [error.message]);
             return;
         }
         if (hasDuplicateMembers(source)) {
-            result.textContent = t('invalid') + '\n' + t('duplicateMember');
+            showValidationError(t('invalid'), [t('duplicateMember')]);
             return;
         }
         const sourceVersion = archive?.info?.version;
         if (!supportedVersions.has(sourceVersion)) {
-            result.textContent = t('invalid') + '\n' + t('unsupportedVersion');
+            showValidationError(t('invalid'), [t('unsupportedVersion')]);
             return;
         }
         if (target && !acceptsVersion(target, sourceVersion)) {
-            result.textContent = t('importRejectedVersion', { target, source: sourceVersion });
+            showValidationReport([{
+                label: t('resultImport', null, 'Import eligibility'), tone: 'danger',
+                message: t('importRejectedVersion', { target, source: sourceVersion })
+            }]);
             return;
         }
-        result.textContent = t('checking');
+        ui.setState(result, { state: 'loading', density: 'compact', message: t('checking') });
         try {
             const check = await loadCheck(sourceVersion);
             if (revision !== inputRevision) return;
             if (!check(archive)) {
                 const issues = check.errors.filter(error => error.keyword !== 'if').slice(0, 60).map(describeIssue);
-                result.textContent = [t('invalid'), ...issues].join('\n');
+                showValidationError(t('invalid'), issues);
                 return;
             }
             const duplicate = checkIdentities(archive.endfield);
             if (duplicate) {
-                result.textContent = t('invalid') + '\n' + duplicate;
+                showValidationError(t('invalid'), [duplicate]);
                 return;
             }
             const summary = t('valid', {
@@ -222,28 +245,34 @@ export default function initialize() {
                 groups: archive.endfield.length,
                 records: archive.endfield.reduce((sum, group) => sum + group.list.length, 0)
             });
+            const rows = [{ label: t('resultFormat', null, 'Format'), message: summary, tone: 'accent' }];
+            const signatureLabel = t('resultSignature', null, 'Signature');
+            const importLabel = t('resultImport', null, 'Import eligibility');
             const provider = archive.info.export_provider;
             if (target.endsWith('.1')) {
                 const message = provider === exampleProvider ? 'exampleImportAllowed' : 'importAllowedUnsigned';
-                result.textContent = [summary, t(message, { target })].join('\n');
+                rows.push({ label: signatureLabel, message: t('signatureNotChecked', null, 'Signature verification was skipped for this import mode.'), tone: 'muted' });
+                rows.push({ label: importLabel, message: t(message, { target }), tone: 'muted' });
+                showValidationReport(rows);
                 return;
             }
             const status = await verifySignature(archive);
             if (revision === inputRevision) {
                 const verified = status === 'signatureValid';
                 const message = verified && provider === exampleProvider ? 'exampleSignatureValid' : status;
-                const messages = [summary, t(message, { provider })];
+                const tone = verified && provider !== exampleProvider ? 'accent' : 'muted';
+                rows.push({ label: signatureLabel, message: t(message, { provider }), tone });
                 if (sourceVersion.endsWith('.2') && !verified) {
-                    messages.push(t('importRejectedSignature', { target: sourceVersion }));
+                    rows.push({ label: importLabel, message: t('importRejectedSignature', { target: sourceVersion }), tone: 'danger' });
                 } else if (target && provider !== exampleProvider) {
-                    messages.push(t('importAllowed', { target }));
+                    rows.push({ label: importLabel, message: t('importAllowed', { target }), tone: 'accent' });
                 } else if (!verified) {
-                    messages.push(t('unverifiedUsage'));
+                    rows.push({ label: importLabel, message: t('unverifiedUsage'), tone: 'muted' });
                 }
-                result.textContent = messages.join('\n');
+                showValidationReport(rows);
             }
         } catch (error) {
-            if (revision === inputRevision) result.textContent = t('failed') + '\n' + error.message;
+            if (revision === inputRevision) showValidationError(t('failed'), [error.message]);
         }
     }
 
@@ -253,32 +282,35 @@ export default function initialize() {
     });
     input.addEventListener('input', () => {
         inputRevision++;
-        result.textContent = '';
+        result.replaceChildren();
     });
     importVersion.addEventListener('change', () => {
         if (input.value.trim()) validate();
     });
+    form.querySelector('[data-choose-file]').addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', async () => {
         const file = fileInput.files[0];
         if (!file) return;
         fileInput.value = '';
         const revision = ++inputRevision;
-        result.textContent = t('loading');
+        ui.setState(result, { state: 'loading', density: 'compact', message: t('loading') });
         try {
             const source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
             if (revision !== inputRevision) return;
             input.value = source;
             validate();
         } catch (error) {
-            if (revision === inputRevision) result.textContent = t('readError') + '\n' + error.message;
+            if (revision === inputRevision) showValidationError(t('readError'), [error.message]);
         }
     });
 
     function setMenu(open) {
+        if (!open) menu.focus();
         overlay.classList.toggle('is-open', open);
         overlay.setAttribute('aria-hidden', String(!open));
+        overlay.inert = !open;
         menu.setAttribute('aria-expanded', String(open));
-        (open ? closeButton : menu).focus();
+        if (open) closeButton.focus();
     }
 
     function keyUrl(provider, kid) {
@@ -397,10 +429,12 @@ export default function initialize() {
 
     root.querySelectorAll('[data-pages]').forEach(nav => {
         for (const page of pages) {
-            const item = window.AKEUI.directoryItem({
+            const title = t(page);
+            const item = ui.directoryItem({
                 element: 'a',
-                title: t(page),
-                attributes: { href: window.__akeRouter.entryUrl('akegf', page) }
+                layout: 'entity',
+                title,
+                attributes: { href: window.__akeRouter.entryUrl('akegf', page), title }
             });
             item.dataset.page = page;
             item.onclick = event => {

@@ -1,7 +1,6 @@
 export default function createController(scope) {
     'use strict';
 
-    const MODULE_ID = 'guide_image_generator';
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
     const PROFESSION_NAMES = { 0: '近卫', 2: '重装', 4: '辅助', 5: '术师', 7: '先锋', 8: '突击' };
     const ELEMENT_NAMES = { 0: '物理', 1: '灼热', 2: '寒冷', 3: '自然', 4: '电磁', 5: '物理', 39: '物理', 40: '灼热', 41: '寒冷', 42: '自然', 43: '电磁', Pulse: '电磁', Fire: '灼热', Cold: '寒冷', Natural: '自然', Physical: '物理', Cryst: '寒冷' };
@@ -30,10 +29,11 @@ export default function createController(scope) {
             team: { x: 44, y: 5486, w: 1832, h: 804, label: '队伍搭配' }
         }
     };
-    const root = document.querySelector('[data-misc-module="guide_image_generator"]');
+    const root = scope.root;
     if (!root) return;
 
     const $ = selector => root.querySelector(selector);
+    const ui = window.AKEUI;
     const canvas = $('#guideImageCanvas');
     const ctx = canvas?.getContext('2d');
     const status = $('#guideImageGeneratorStatus');
@@ -71,10 +71,8 @@ export default function createController(scope) {
         return { width: 1920, height: Math.max(6349, last.y + last.h + 59) };
     }
 
-    function setStatus(message, kind) {
-        if (!status) return;
-        status.textContent = message || '';
-        status.dataset.state = kind || '';
+    function setStatus(message, state = 'ready') {
+        ui.setState(status, { message, state, density: 'compact' });
     }
 
     function text(value, fallback) {
@@ -104,6 +102,8 @@ export default function createController(scope) {
         if (imageCache.has(url)) return imageCache.get(url);
         const request = new Promise(resolve => {
             const img = new Image();
+            // Data-domain sprites must remain readable when exporting the canvas.
+            img.crossOrigin = 'anonymous';
             img.onload = () => resolve(img);
             img.onerror = () => {
                 imageCache.delete(url);
@@ -194,11 +194,12 @@ export default function createController(scope) {
         if (selected != null) select.value = selected;
     }
 
+    let fieldSequence = 0;
     function createRow(label, control) {
-        const row = document.createElement('div');
-        row.className = 'ake-ui-form-row';
-        const title = document.createElement('label');
-        title.textContent = label;
+        const row = ui.element('div', 'ake-ui-form-row');
+        const title = ui.element('label', null, label);
+        control.id = `guideImageField${++fieldSequence}`;
+        title.htmlFor = control.id;
         row.append(title, control);
         return row;
     }
@@ -212,59 +213,65 @@ export default function createController(scope) {
     }
 
     function createAssetPicker(values, selected, label, onChange) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'guide-image-picker';
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'guide-image-picker__button';
-        button.setAttribute('aria-label', label);
-        const buttonImage = document.createElement('img');
-        buttonImage.alt = '';
-        const buttonText = document.createElement('span');
-        button.append(buttonImage, buttonText);
-        const panel = document.createElement('div');
-        panel.className = 'guide-image-picker__panel';
-        panel.hidden = true;
-        const search = createInput('', `${label}搜索`);
-        search.classList.add('guide-image-picker__search');
-        panel.append(search);
-        const grid = document.createElement('div');
-        grid.className = 'guide-image-picker__grid';
-        panel.append(grid);
-        const renderButton = value => {
-            buttonText.textContent = value ? value.label : '不显示';
-            buttonImage.hidden = !value;
-            if (value) {
-                buttonImage.src = assetUrl(`itemiconbig/${itemTable[value.value]?.iconId || value.value}.png`);
+        const disclosure = ui.element('details', 'ake-ui-details guide-image-picker');
+        const summary = ui.element('summary');
+        const selection = ui.element('span');
+        summary.append(selection, ui.icon('disclosure'));
+        const panel = ui.element('div', 'ake-ui-details__body');
+        const searchRow = ui.element('label', 'ake-ui-directory__search');
+        const searchIcon = ui.element('span', 'ake-ui-directory__search-icon');
+        searchIcon.setAttribute('aria-hidden', 'true');
+        const search = createInput('', `搜索${label}`, 'search');
+        search.className = 'ake-ui-input';
+        search.placeholder = `搜索${label}`;
+        searchRow.append(searchIcon, search);
+        const list = ui.element('div', 'ake-ui-list guide-image-picker__list');
+        panel.append(searchRow, list);
+        disclosure.append(summary, panel);
+
+        const empty = { value: '', label: '不显示' };
+        const choices = [empty, ...values];
+        const iconFor = id => id ? assetUrl(`itemiconbig/${itemTable[id]?.iconId || id}.png`) : '';
+        const showSelection = value => selection.replaceChildren(ui.materialItem({
+            name: value.label, icon: iconFor(value.value)
+        }));
+        showSelection(choices.find(value => value.value === selected) || empty);
+
+        function renderOptions() {
+            const query = search.value.trim().toLocaleLowerCase();
+            const matches = choices.filter(value => !query || window.AKEModuleSearch.matches(value.label, query));
+            if (!matches.length) {
+                ui.setState(list, { message: '没有匹配的条目', density: 'compact' });
+                return;
             }
-        };
-        const renderGrid = () => {
-            const query = search.value.trim().toLowerCase();
-            grid.replaceChildren();
-            values.filter(value => !query || window.AKEModuleSearch.matches(value.label, query)).forEach(value => {
-                const optionButton = document.createElement('button');
-                optionButton.type = 'button';
-                optionButton.className = 'guide-image-picker__option';
-                const imageElement = document.createElement('img');
-                imageElement.src = assetUrl(`itemiconbig/${itemTable[value.value]?.iconId || value.value}.png`);
-                imageElement.alt = '';
-                const name = document.createElement('span');
-                name.textContent = value.label;
-                optionButton.append(imageElement, name);
-                optionButton.addEventListener('click', () => {
-                    onChange(value.value);
-                    renderButton(value);
-                    panel.hidden = true;
+            list.replaceChildren(...matches.map(value => {
+                const src = iconFor(value.value);
+                const option = ui.directoryItem({
+                    layout: 'entity', density: 'compact', title: value.label,
+                    icon: src ? { src } : null, active: value.value === selected
                 });
-                grid.append(optionButton);
-            });
-        };
-        const selectedValue = values.find(value => value.value === selected);
-        renderButton(selectedValue);
-        button.addEventListener('click', () => { panel.hidden = !panel.hidden; if (!panel.hidden) renderGrid(); });
-        search.addEventListener('input', renderGrid);
-        wrapper.append(button, panel);
-        return wrapper;
+                option.addEventListener('click', () => {
+                    selected = value.value;
+                    onChange(selected);
+                    showSelection(value);
+                    disclosure.open = false;
+                    summary.focus({ preventScroll: true });
+                });
+                return option;
+            }));
+        }
+
+        disclosure.addEventListener('toggle', () => {
+            if (disclosure.open) renderOptions();
+        });
+        disclosure.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !disclosure.open) return;
+            event.preventDefault();
+            disclosure.open = false;
+            summary.focus({ preventScroll: true });
+        });
+        search.addEventListener('input', renderOptions);
+        return disclosure;
     }
 
     function createInput(value, label, type = 'text') {
@@ -304,37 +311,10 @@ export default function createController(scope) {
             skills.append(createRow(`${skill.label}名称`, name), createRow('等级', rank));
         });
 
-        const weaponValues = Object.entries(weaponTable).map(([id]) => ({ value: id, label: assetEntryName(id, 'weapon') }));
-        const weapons = $('#guideImageWeapons');
-        weapons.replaceChildren();
-        state.weapons.forEach((entry, index) => {
-            const picker = createAssetPicker(weaponValues, entry.id, `武器${index + 1}`, id => {
-                entry.id = id;
-                syncAutoEntry(entry, 'weapon');
-                renderDynamicControls(); render();
-            });
-            const name = createInput(entry.name || '', `武器${index + 1}名称`);
-            const note = createInput(entry.note || '', `武器${index + 1}词条`);
-            name.addEventListener('input', () => { entry.name = name.value; render(); });
-            note.addEventListener('input', () => { entry.note = note.value; render(); });
-            weapons.append(createRow(`武器${index + 1}`, picker), createRow('名称', name), createRow('词条', note));
-        });
-
-        const equipValues = Object.entries(equipTable).map(([id]) => ({ value: id, label: itemName(id) }));
-        const equips = $('#guideImageEquips');
-        equips.replaceChildren();
-        state.equips.forEach((entry, index) => {
-            const picker = createAssetPicker(equipValues, entry.id, `装备${index + 1}`, id => {
-                entry.id = id;
-                syncAutoEntry(entry, 'equip');
-                renderDynamicControls(); render();
-            });
-            const name = createInput(entry.name || '', `装备${index + 1}名称`);
-            const note = createInput(entry.note || '', `装备${index + 1}词条`);
-            name.addEventListener('input', () => { entry.name = name.value; render(); });
-            note.addEventListener('input', () => { entry.note = note.value; render(); });
-            equips.append(createRow(`装备${index + 1}`, picker), createRow('名称', name), createRow('词条', note));
-        });
+        const weaponValues = Object.keys(weaponTable).map(id => ({ value: id, label: assetEntryName(id, 'weapon') }));
+        renderAssetSlots($('#guideImageWeapons'), state.weapons, weaponValues, 'weapon', '武器');
+        const equipValues = Object.keys(equipTable).map(id => ({ value: id, label: itemName(id) }));
+        renderAssetSlots($('#guideImageEquips'), state.equips, equipValues, 'equip', '装备');
 
         const team = $('#guideImageTeam');
         team.replaceChildren();
@@ -348,14 +328,31 @@ export default function createController(scope) {
         renderLayoutFields();
     }
 
+    function renderAssetSlots(host, entries, values, kind, label) {
+        host.replaceChildren(...entries.map((entry, index) => {
+            const slotLabel = `${label} ${index + 1}`;
+            const name = createInput(entry.name || '', `${slotLabel}名称`);
+            const note = createInput(entry.note || '', `${slotLabel}词条`);
+            const picker = createAssetPicker(values, entry.id, slotLabel, id => {
+                entry.id = id;
+                syncAutoEntry(entry, kind);
+                name.value = entry.name;
+                note.value = entry.note;
+                void render();
+            });
+            name.addEventListener('input', () => { entry.name = name.value; void render(); });
+            note.addEventListener('input', () => { entry.note = note.value; void render(); });
+            const fieldset = ui.element('fieldset', 'guide-image-fieldset');
+            fieldset.append(ui.element('legend', null, slotLabel), picker, createRow('名称', name), createRow('词条', note));
+            return fieldset;
+        }));
+    }
+
     function renderLayoutFields() {
         const host = $('#guideImageLayoutFields');
         if (!host) return;
         host.replaceChildren();
-        const title = document.createElement('div');
-        title.className = 'guide-image-layout-fields-title';
-        title.textContent = '当前版式模块位置 / 大小（X、Y、宽、高）';
-        host.append(title);
+        host.append(ui.element('p', 'ake-ui-detail-subtitle', 'X、Y 为位置，宽、高为尺寸，单位为像素。'));
         layoutModulesForMode(state.mode).forEach(module => {
             const rect = layoutRect(state.mode, module.id);
             const row = document.createElement('div');
@@ -371,10 +368,9 @@ export default function createController(scope) {
                 });
                 row.append(input);
             });
-            const label = document.createElement('div');
-            label.textContent = module.label;
-            label.className = 'guide-image-layout-fields-title';
-            host.append(label, row);
+            const fieldset = ui.element('fieldset', 'guide-image-fieldset');
+            fieldset.append(ui.element('legend', null, module.label), row);
+            host.append(fieldset);
         });
     }
 
@@ -383,10 +379,14 @@ export default function createController(scope) {
     }
 
     function syncBaseControls() {
-        $('#guideImageMode').value = state.mode;
+        const mode = $('#guideImageMode');
+        mode.value = state.mode;
+        ui.refreshSelect(mode);
         $('#guideImageTitle').value = state.title;
         $('#guideImageBackground').value = state.background;
-        $('#guideImageCharacter').value = state.characterId;
+        const character = $('#guideImageCharacter');
+        character.value = state.characterId;
+        ui.refreshSelect(character);
         $('#guideImageCharacterName').value = state.characterName;
         $('#guideImageDescription').value = state.description;
         $('#guideImageBuildNote').value = state.buildNote;
@@ -399,6 +399,13 @@ export default function createController(scope) {
         $('#guideImageTeamNote').value = state.teamNote;
         $('#guideImageRatio').value = state.ratio;
         $('#guideImageDamage').value = state.damage;
+        syncLayoutMode();
+    }
+
+    function syncLayoutMode() {
+        const button = $('#guideImageLayoutToggle');
+        button.setAttribute('aria-pressed', String(state.layoutMode));
+        button.textContent = state.layoutMode ? '退出布局模式' : '布局模式';
     }
 
     function selectCharacter(id) {
@@ -688,6 +695,13 @@ export default function createController(scope) {
         return layoutModulesForMode(state.mode);
     }
 
+    function positionLayoutModule(element, rect, size) {
+        element.style.left = `${rect.x / size.width * 100}%`;
+        element.style.top = `${rect.y / size.height * 100}%`;
+        element.style.width = `${rect.w / size.width * 100}%`;
+        element.style.height = `${rect.h / size.height * 100}%`;
+    }
+
     function updateLayoutOverlay() {
         const overlay = $('#guideImageLayoutOverlay');
         if (!overlay) return;
@@ -700,10 +714,7 @@ export default function createController(scope) {
             const element = document.createElement('div');
             element.className = 'guide-image-layout-module';
             element.dataset.layoutId = module.id;
-            element.style.left = `${rect.x / size.width * 100}%`;
-            element.style.top = `${rect.y / size.height * 100}%`;
-            element.style.width = `${rect.w / size.width * 100}%`;
-            element.style.height = `${rect.h / size.height * 100}%`;
+            positionLayoutModule(element, rect, size);
             const label = document.createElement('span');
             label.className = 'guide-image-layout-label';
             label.textContent = module.label;
@@ -720,70 +731,102 @@ export default function createController(scope) {
     }
 
     let layoutDrag = null;
-    function startLayoutDrag(event, id, mode) {
-        if (!state.layoutMode) return;
+    function startLayoutDrag(event, id, operation) {
+        if (!state.layoutMode || layoutDrag || event.button !== 0) return;
+        const target = event.currentTarget;
+        const element = target.closest('.guide-image-layout-module');
+        const bounds = element.parentElement.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
         event.preventDefault();
-        const rect = layoutRect(state.mode, id);
-        layoutDrag = { id, mode, startX: event.clientX, startY: event.clientY, original: { ...rect }, size: layoutSize(state.mode) };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        const original = layoutRect(state.mode, id);
+        const size = layoutSize(state.mode);
+        layoutDrag = {
+            id, operation, target, element, original, rect: original, size,
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            scaleX: size.width / bounds.width,
+            scaleY: size.height / bounds.height,
+            userSelect: document.body.style.userSelect
+        };
+        target.setPointerCapture?.(event.pointerId);
         document.body.style.userSelect = 'none';
     }
 
     function moveLayoutDrag(event) {
-        if (!layoutDrag) return;
-        const preview = $('.guide-image-preview-wrap');
-        const bounds = preview.getBoundingClientRect();
-        const scaleX = layoutDrag.size.width / bounds.width;
-        const scaleY = layoutDrag.size.height / bounds.height;
-        const dx = (event.clientX - layoutDrag.startX) * scaleX;
-        const dy = (event.clientY - layoutDrag.startY) * scaleY;
-        const original = layoutDrag.original;
+        const drag = layoutDrag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const { original, size } = drag;
+        const dx = (event.clientX - drag.startX) * drag.scaleX;
+        const dy = (event.clientY - drag.startY) * drag.scaleY;
         let x = original.x, y = original.y, w = original.w, h = original.h;
-        if (layoutDrag.mode === 'move') {
-            x = Math.max(0, Math.min(layoutDrag.size.width - w, original.x + dx));
-            y = Math.max(0, Math.min(layoutDrag.size.height - h, original.y + dy));
+        if (drag.operation === 'move') {
+            x = Math.max(0, Math.min(size.width - w, original.x + dx));
+            y = Math.max(0, Math.min(size.height - h, original.y + dy));
         } else {
-            w = Math.max(140, Math.min(layoutDrag.size.width - original.x, original.w + dx));
-            h = Math.max(120, Math.min(layoutDrag.size.height - original.y, original.h + dy));
+            w = Math.max(140, Math.min(size.width - original.x, original.w + dx));
+            h = Math.max(120, Math.min(size.height - original.y, original.h + dy));
         }
-        if (!state.layout[state.mode]) state.layout[state.mode] = {};
-        state.layout[state.mode][layoutDrag.id] = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
-        void render();
+        drag.rect = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+        positionLayoutModule(drag.element, drag.rect, size);
     }
 
-    function finishLayoutDrag() {
-        if (!layoutDrag) return;
+    function releaseLayoutDrag() {
+        const drag = layoutDrag;
+        if (!drag) return;
         layoutDrag = null;
-        document.body.style.userSelect = '';
+        document.body.style.userSelect = drag.userSelect;
+        if (drag.target.hasPointerCapture?.(drag.pointerId)) {
+            drag.target.releasePointerCapture(drag.pointerId);
+        }
+    }
+
+    function finishLayoutDrag(event) {
+        const drag = layoutDrag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        releaseLayoutDrag();
+        if (event.type === 'pointercancel') {
+            positionLayoutModule(drag.element, drag.original, drag.size);
+            return;
+        }
+        const { rect, original } = drag;
+        if (rect.x === original.x && rect.y === original.y && rect.w === original.w && rect.h === original.h) return;
+        state.layout[state.mode] ??= {};
+        state.layout[state.mode][drag.id] = rect;
         renderLayoutFields();
-        updateLayoutOverlay();
+        void render({ quiet: true });
     }
 
     let renderToken = 0;
-    async function render() {
+    async function render({ quiet = false } = {}) {
         const token = ++renderToken;
         if (disposed || !ctx) return;
-        setStatus('正在生成预览…', 'loading');
+        if (!quiet) setStatus('正在生成预览…', 'loading');
         try {
             if (state.mode === 'vertical') await renderVertical(); else await renderHorizontal();
-            // During a pointer drag the reference project keeps the same overlay
-            // nodes alive. Replacing them here loses pointer capture and makes
-            // the module appear to stop dragging after the first frame.
+            // Keep the pointer-capturing overlay node mounted during a drag.
             if (!layoutDrag) updateLayoutOverlay();
-            if (token === renderToken) setStatus('预览已更新', '');
+            if (token === renderToken) setStatus('预览已更新');
         } catch (error) {
             if (token === renderToken) setStatus(`生成失败：${error.message}`, 'error');
         }
     }
 
     function bindBaseControls() {
-        $('#guideImageMode').addEventListener('change', event => { state.mode = event.target.value; renderDynamicControls(); render(); });
-        $('#guideImageLayoutToggle').addEventListener('click', event => {
+        $('#guideImageMode').addEventListener('change', event => {
+            releaseLayoutDrag();
+            state.mode = event.target.value;
+            renderDynamicControls();
+            void render();
+        });
+        $('#guideImageLayoutToggle').addEventListener('click', () => {
+            releaseLayoutDrag();
             state.layoutMode = !state.layoutMode;
-            event.currentTarget.textContent = state.layoutMode ? '退出布局模式' : '布局模式';
+            syncLayoutMode();
             updateLayoutOverlay();
         });
         $('#guideImageLayoutReset').addEventListener('click', () => {
+            releaseLayoutDrag();
             state.layout[state.mode] = {};
             renderLayoutFields();
             void render();
@@ -829,11 +872,12 @@ export default function createController(scope) {
     async function exportPng() {
         try {
             await render();
-            if (status.dataset.state === 'error') throw new Error(status.textContent);
+            const errorState = status.querySelector('[data-state="error"]');
+            if (errorState) throw new Error(errorState.textContent);
             const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             if (!blob) throw new Error('浏览器未生成 PNG 数据');
             downloadBlob(blob, `${safeName(state.characterName || state.title || '兔头攻略')}-${state.mode}.png`);
-            setStatus('PNG 已导出', '');
+            setStatus('PNG 已导出');
         } catch (error) {
             setStatus(`PNG 导出失败：${error.message}`, 'error');
         }
@@ -850,6 +894,7 @@ export default function createController(scope) {
         reader.onload = () => {
             try {
                 const parsed = JSON.parse(reader.result);
+                releaseLayoutDrag();
                 state = { ...state, ...parsed };
                 renderCharacterOptions();
                 renderDynamicControls();
@@ -890,7 +935,14 @@ export default function createController(scope) {
         syncBaseControls();
         await render();
         return {
-            destroy() { disposed = true; imageCache.clear(); referenceImages.clear(); canvas.width = 0; canvas.height = 0; }
+            destroy() {
+                disposed = true;
+                releaseLayoutDrag();
+                imageCache.clear();
+                referenceImages.clear();
+                canvas.width = 0;
+                canvas.height = 0;
+            }
         };
     }
 

@@ -1,10 +1,10 @@
 import { cnRange, formatCnRange } from './game-time.js';
 import { rangeState } from './misc-task-periods.js';
+import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'simulation_training_tasks';
     const t = (key, fallback) => window.akeI18n.t(`modules.misc.simulationTrainingTasks.${key}`, null, fallback);
 
 
@@ -19,17 +19,10 @@ export default function createController(context) {
             })[char]);
         }
 
-        function rootFor(root, context) {
-            const candidate = root || context?.root;
-            if (!candidate) return null;
-            if (candidate.matches?.(`[data-misc-module="${MODULE_ID}"]`)) return candidate;
-            return candidate.querySelector?.(`[data-misc-module="${MODULE_ID}"]`) || candidate;
-        }
-
         return {
             async mount(root, mountContext) {
                 const context = mountContext || initialContext || {};
-                const section = rootFor(root, context);
+                const section = root || context.root;
                 const content = section?.querySelector?.('[data-role="content"]');
                 const meta = section?.querySelector?.('[data-role="activity-meta"]');
                 const escape = context.escapeHtml || fallbackEscape;
@@ -38,10 +31,11 @@ export default function createController(context) {
                 const text = context.text || window.AKEV3?.text || ((ref, fallback) => ref?.text || fallback || '');
                 const inactive = () => disposed || context.signal?.aborted;
                 const showHidden = window.akeData?.getConfig?.().showHidden === true;
+                const ui = window.AKEUI;
 
                 if (!section || !content || !meta) return;
                 if (!table) {
-                    content.innerHTML = '<section class="ake-ui-state" role="alert"><h3>数据接口不可用</h3><p>未找到 AKEV3 TableCfg 读取接口。</p></section>';
+                    content.replaceChildren(ui.stateView({ state: 'error', title: '数据接口不可用', message: '未找到 AKEV3 TableCfg 读取接口。' }));
                     return;
                 }
 
@@ -66,26 +60,26 @@ export default function createController(context) {
                         const { open, close } = cnRange(times, id);
                         return formatCnRange(open, close);
                     };
-                    function periodRow(key, label, id) {
-                        const value = periodText(id);
-                        return value ? `<div><dt>${escape(t(key, label))}</dt><dd>${escape(value)}</dd></div>` : '';
-                    }
                     const playLimit = Number(constants?.playTimesLimit);
                     const rotation = Number(constants?.rotationInterval);
-                    meta.innerHTML = `<dl class="misc-meta-list">
-                        <div><dt>活动</dt><dd>${escape(activityName)}</dd></div>
-                        <div><dt>${escape(t('limitedStatus', '限时活动状态'))}</dt><dd>${escape(rangeState(range.open, range.close))}</dd></div>
-                        ${periodRow('limitedPeriod', '限时活动', activity?.timeId)}
-                        ${periodRow('modePeriod', '玩法开放', constants?.startTimeId)}
-                        ${periodRow('unlimitedPeriod', '无限模式开放', constants?.unlimitedModeOpenTimeId)}
-                        <div><dt>${escape(t('timeZone', '时区'))}</dt><dd>${escape(window.akeI18n.t('gameTime.zone'))}</dd></div>
-                        <div><dt>任务数量</dt><dd>${escape(Object.keys(taskMap || {}).length)} 项</dd></div>
-                        ${Number.isFinite(playLimit) ? `<div><dt>奖励演算次数</dt><dd>每日 ${escape(playLimit)} 次</dd></div>` : ''}
-                        ${Number.isFinite(rotation) ? `<div><dt>铭牌轮换间隔</dt><dd>${escape(rotation)}</dd></div>` : ''}
-                    </dl>`;
+                    meta.replaceChildren(ui.metaGrid([
+                        { label: '活动', value: activityName },
+                        { label: t('limitedStatus', '限时活动状态'), value: rangeState(range.open, range.close) },
+                        { label: t('limitedPeriod', '限时活动'), value: periodText(activity?.timeId) },
+                        { label: t('modePeriod', '玩法开放'), value: periodText(constants?.startTimeId) },
+                        { label: t('unlimitedPeriod', '无限模式开放'), value: periodText(constants?.unlimitedModeOpenTimeId) },
+                        { label: t('timeZone', '时区'), value: window.akeI18n.t('gameTime.zone') },
+                        { label: '任务数量', value: `${Object.keys(taskMap || {}).length} 项` },
+                        { label: '奖励演算次数', value: Number.isFinite(playLimit) ? `每日 ${playLimit} 次` : '' },
+                        { label: '铭牌轮换间隔', value: Number.isFinite(rotation) ? rotation : '' }
+                    ], { layout: 'auto' }));
                     if (!taskMap || !Object.keys(taskMap).length) {
                         const missing = !Object.keys(taskConfigs || {}).length;
-                        content.innerHTML = `<section class="ake-ui-state" role="${missing ? 'alert' : 'status'}"><h3>${missing ? '任务配置表不可用' : '本期没有演武集算任务'}</h3><p>${missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'}</p></section>`;
+                        content.replaceChildren(ui.stateView({
+                            state: missing ? 'error' : 'empty',
+                            title: missing ? '任务配置表不可用' : '本期没有演武集算任务',
+                            message: missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'
+                        }));
                         return;
                     }
 
@@ -96,26 +90,9 @@ export default function createController(context) {
                     if (!Object.keys(items || {}).length) warnings.push('ItemTable 不可用，奖励物品无法解析名称。');
                     if (!Object.keys(times || {}).length) warnings.push(t('missingTime', '活动时间不可用。'));
 
-                    function rewardView(rewardId) {
-                        if (!rewardId) return '<p class="misc-reward-empty">无直接奖励</p>';
-                        const reward = rewards?.[rewardId];
-                        if (!reward) return `<p class="misc-reward-empty">奖励配置不可用${showHidden ? `：<code>${escape(rewardId)}</code>` : ''}</p>`;
-                        const bundles = [
-                            ...(reward.itemBundles || []).map(bundle => ({ ...bundle, probabilistic: false })),
-                            ...(reward.probItemBundles || []).map(bundle => ({ ...bundle, probabilistic: true }))
-                        ];
-                        if (!bundles.length) return '<p class="misc-reward-empty">奖励包为空</p>';
-                        return `<ul class="misc-reward-list" aria-label="任务奖励">${bundles.map(bundle => {
-                            const item = items?.[bundle.id] || {};
-                            const name = text(item.name, showHidden ? bundle.id : '未命名物品');
-                            const icon = item.iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId)}.png` : '';
-                            return `<li>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, contentHtml: `${icon ? `<img class="misc-reward-icon" src="${escape(icon)}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span><strong>×${escape(bundle.count ?? '?')}</strong>${bundle.probabilistic ? '<small>概率奖励</small>' : ''}` })}</li>`;
-                        }).join('')}</ul>`;
-                    }
-
                     function taskPeriod(task) {
                         const value = task.unlockTimeId && periodText(task.unlockTimeId);
-                        return value ? `<p>${escape(t('taskPeriod', '任务开放'))} · ${escape(value)}</p>` : '';
+                        return value ? `${t('taskPeriod', '任务开放')} · ${value}` : '';
                     }
 
                     function conditionView(task) {
@@ -149,12 +126,31 @@ export default function createController(context) {
                         grouped.get(name).push(task);
                     });
                     const order = ['单局收益', '累计收益', '奖励演算', '自由演算', '数据溢出', '累计伤害'];
-                    content.innerHTML = `${warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : ''}${order.filter(name => grouped.has(name)).map(name => `<section class="ake-ui-section" data-section-kind="misc-task-group" aria-labelledby="simulation-${escape(name)}"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="simulation-${escape(name)}">${escape(name)} <small>${escape(grouped.get(name).length)} 项</small></h3></header><div class="ake-ui-card-grid" data-size="regular">${grouped.get(name).map(task => `<article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4></header>${taskPeriod(task)}${conditionView(task)}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${rewardView(task.rewardId)}</footer></article>`).join('')}</div></section>`).join('')}`;
+                    content.innerHTML = warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : '';
+                    const rewardContext = { rewards, items, text, showHidden };
+                    for (const name of order.filter(name => grouped.has(name))) {
+                        const tasks = grouped.get(name);
+                        const grid = ui.element('div', 'ake-ui-card-grid');
+                        grid.dataset.size = 'regular';
+                        for (const task of tasks) {
+                            grid.append(ui.card({
+                                header: {
+                                    title: ui.fragment(rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))),
+                                    subtitle: taskPeriod(task),
+                                    id: showHidden ? task.taskId : '',
+                                    badges: showHidden && task.sortId != null ? [{ label: String(task.sortId), tone: 'muted' }] : []
+                                },
+                                sections: showHidden ? [{ content: ui.fragment(conditionView(task)) }] : [],
+                                footer: renderTaskRewards(task.rewardId, rewardContext)
+                            }));
+                        }
+                        content.append(ui.section({ title: name, meta: `${tasks.length} 项`, content: grid }));
+                    }
                 } catch (error) {
                     if (inactive()) return;
                     console.error('演武集算任务加载失败', error);
                     meta.textContent = '演武集算';
-                    content.innerHTML = `<section class="ake-ui-state" role="alert"><h3>演武集算任务加载失败</h3><p>${escape(error?.message || error)}</p></section>`;
+                    content.replaceChildren(ui.stateView({ state: 'error', title: '演武集算任务加载失败', message: String(error?.message || error) }));
                 }
             },
             destroy() {

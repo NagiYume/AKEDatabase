@@ -1,10 +1,10 @@
 import { cnRange, formatCnRange } from './game-time.js';
 import { rangeState, showTaskPeriods } from './misc-task-periods.js';
+import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'racing_dungeon_tasks';
 
     return mount(context);
 
@@ -17,17 +17,10 @@ export default function createController(context) {
             })[char]);
         }
 
-        function rootFor(root, context) {
-            const candidate = root || context?.root;
-            if (!candidate) return null;
-            if (candidate.matches?.(`[data-misc-module="${MODULE_ID}"]`)) return candidate;
-            return candidate.querySelector?.(`[data-misc-module="${MODULE_ID}"]`) || candidate;
-        }
-
         return {
             async mount(root, mountContext) {
                 const context = mountContext || initialContext || {};
-                const section = rootFor(root, context);
+                const section = root || context.root;
                 const content = section?.querySelector?.('[data-role="content"]');
                 const meta = section?.querySelector?.('[data-role="activity-meta"]');
                 const escape = context.escapeHtml || fallbackEscape;
@@ -57,26 +50,8 @@ export default function createController(context) {
                     ]);
                     if (inactive()) return;
 
-                    function rewardItems(rewardId) {
-                        const reward = rewards?.[rewardId];
-                        if (!reward) return [];
-                        return [
-                            ...(reward.itemBundles || []).map(bundle => ({ ...bundle, probabilistic: false })),
-                            ...(reward.probItemBundles || []).map(bundle => ({ ...bundle, probabilistic: true }))
-                        ];
-                    }
-
-                    function rewardView(rewardId) {
-                        if (!rewardId) return '<p class="misc-reward-empty">无直接奖励</p>';
-                        const bundles = rewardItems(rewardId);
-                        if (!rewards?.[rewardId]) return `<p class="misc-reward-empty">奖励配置不可用${showHidden ? `：<code>${escape(rewardId)}</code>` : ''}</p>`;
-                        return bundles.length ? `<ul class="misc-reward-list" aria-label="奖励">${bundles.map(bundle => {
-                            const item = items?.[bundle.id] || {};
-                            const name = text(item.name, showHidden ? bundle.id : '未命名物品');
-                            const icon = item.iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId)}.png` : '';
-                            return `<li>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, contentHtml: `${icon ? `<img class="misc-reward-icon" src="${escape(icon)}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span><strong>×${escape(bundle.count ?? '?')}</strong>${bundle.probabilistic ? '<small>概率奖励</small>' : ''}` })}</li>`;
-                        }).join('')}</ul>` : '<p class="misc-reward-empty">奖励包为空</p>';
-                    }
+                    const ui = window.AKEUI;
+                    const rewardContext = { rewards, items, text, showHidden };
 
                     function conditionView(task) {
                         if (!showHidden) return '';
@@ -92,7 +67,7 @@ export default function createController(context) {
                     }
 
                     const racingById = new Map(Object.entries(racingActivities || {}).map(([key, row]) => [row?.activityId || key, row]));
-                    const interval = range => escape(formatCnRange(range.open, range.close) || window.akeI18n.t('modules.misc.taskPeriods.unknown', null, '时间未知'));
+                    const interval = range => formatCnRange(range.open, range.close) || window.akeI18n.t('modules.misc.taskPeriods.unknown', null, '时间未知');
 
                     function renderPeriod(activityId) {
                         const activity = activities?.[activityId];
@@ -100,7 +75,13 @@ export default function createController(context) {
                         const taskMap = taskConfigs?.[activityId]?.TaskConfigMap;
                         const tasks = Object.values(taskMap || {}).sort((a, b) => (a.sortId ?? 0) - (b.sortId ?? 0) || String(a.taskId).localeCompare(String(b.taskId)));
                         const activityRange = cnRange(times, activity?.timeId);
-                        meta.innerHTML = `<dl class="misc-meta-list"><div><dt>活动</dt><dd>${escape(text(activity?.name, '根脉奇境'))}</dd></div><div><dt>状态</dt><dd>${escape(rangeState(activityRange.open, activityRange.close))}</dd></div><div><dt>${escape(window.akeI18n.t('gameTime.zone'))}</dt><dd>${interval(activityRange)}</dd></div><div><dt>任务数量</dt><dd>${escape(tasks.length)} 项</dd></div>${showHidden && gameId ? `<div><dt>玩法 ID</dt><dd><code>${escape(gameId)}</code></dd></div>` : ''}</dl>`;
+                        meta.replaceChildren(ui.metaGrid([
+                            { label: '活动', value: text(activity?.name, '根脉奇境') },
+                            { label: '状态', value: rangeState(activityRange.open, activityRange.close) },
+                            { label: window.akeI18n.t('gameTime.zone'), value: interval(activityRange) },
+                            { label: '任务数量', value: `${tasks.length} 项` },
+                            { label: '玩法 ID', value: showHidden && gameId ? ui.element('code', null, gameId) : null }
+                        ]));
 
                         const warnings = [];
                         if (!activity) warnings.push('ActivityTable 中缺少活动主记录。');
@@ -129,16 +110,57 @@ export default function createController(context) {
                         function milestoneView(node) {
                             const stage = stageList[node.unlockStageId];
                             const nodeRange = cnRange(times, stage?.timeId);
-                            const stageLabel = stage?.sortId != null ? `${escape(window.akeI18n.t('modules.cc.schedule.stage', { number: stage.sortId }))} · ` : '';
-                            return `<li class="${node.isBig ? 'is-major' : ''}"><header><strong>${escape(Number(node.completeScore || 0).toLocaleString('zh-CN'))} 积分</strong></header><p class="misc-stage-time">${stageLabel}${interval(nodeRange)}</p>${showHidden ? `<p>${escape(node.unlockStageId || '未绑定阶段')}</p>` : ''}${rewardView(node.rewardId)}</li>`;
+                            const stageLabel = stage?.sortId != null
+                                ? window.akeI18n.t('modules.cc.schedule.stage', { number: stage.sortId }) : '';
+                            const badges = node.isBig ? [{ label: window.akeI18n.t('modules.misc.racingDungeonTasks.importantMilestone', null, '重要节点'), tone: 'accent' }] : [];
+                            return ui.card({
+                                density: 'compact',
+                                attributes: { 'data-card-kind': 'racing-milestone' },
+                                header: {
+                                    title: `${Number(node.completeScore || 0).toLocaleString('zh-CN')} 积分`,
+                                    subtitle: [stageLabel, interval(nodeRange)].filter(Boolean).join(' · '),
+                                    id: showHidden ? node.unlockStageId || '未绑定阶段' : undefined,
+                                    badges
+                                },
+                                footer: renderTaskRewards(node.rewardId, rewardContext)
+                            }).outerHTML;
                         }
 
-                        const milestoneHtml = milestoneRows.length ? `<section class="ake-ui-section" data-section-kind="misc-milestone" aria-labelledby="racing-milestones"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="racing-milestones">根脉历程 <small>${escape(milestoneRows.length)} 档</small></h3></header><ol class="misc-milestone-track">${milestoneRows.map(milestoneView).join('')}</ol></section>` : `<section class="ake-ui-state" role="note"><h3>根脉历程不可用</h3><p>${Object.keys(milestones || {}).length ? '本活动没有里程碑记录。' : '里程碑配置未能加载。'}</p></section>`;
+                        const milestoneHtml = milestoneRows.length ? `<section class="ake-ui-section" aria-labelledby="racing-milestones">
+                            <header class="ake-ui-section__header">
+                                <h3 class="ake-ui-section__title" id="racing-milestones">根脉历程</h3>
+                                <span class="ake-ui-section__meta">${milestoneRows.length} 档</span>
+                            </header>
+                            <div class="ake-ui-card-grid" data-size="regular">${milestoneRows.map(milestoneView).join('')}</div>
+                        </section>` : ui.stateView({
+                            density: 'compact', title: '根脉历程不可用',
+                            message: Object.keys(milestones || {}).length ? '本活动没有里程碑记录。' : '里程碑配置未能加载。'
+                        }).outerHTML;
 
                         const emptyTasks = tasks.length ? '' : Object.keys(taskConfigs || {}).length
                             ? '<section class="ake-ui-state" role="status"><h3>本期没有奇境任务</h3><p>当前活动没有可展示的任务。</p></section>'
                             : '<section class="ake-ui-state" role="alert"><h3>任务配置表不可用</h3><p>任务配置数据未能加载。</p></section>';
-                        content.innerHTML = `${warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : ''}${emptyTasks}${phases.map((phase, index) => `<section class="ake-ui-section" data-section-kind="misc-task-group" aria-labelledby="racing-phase-${index}"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="racing-phase-${index}">阶段 ${escape(phase.sortId)} <small>${escape(phase.tasks.length)} 项 · ${escape(rangeState(phase.open, phase.close))}</small></h3></header><p class="misc-stage-time">${interval(phase)}${showHidden && phase.stageId ? ` · <code>${escape(phase.stageId)}</code>` : ''}</p><div class="ake-ui-card-grid" data-size="regular">${phase.tasks.map(task => `<article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4></header>${conditionView(task)}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${rewardView(task.rewardId)}</footer></article>`).join('')}</div></section>`).join('')}${milestoneHtml}`;
+                        const phasesHtml = phases.map((phase, index) => `<section class="ake-ui-section" aria-labelledby="racing-phase-${index}">
+                            <header class="ake-ui-section__header">
+                                <h3 class="ake-ui-section__title" id="racing-phase-${index}">阶段 ${escape(phase.sortId)}</h3>
+                                <span class="ake-ui-section__meta">${phase.tasks.length} 项 · ${escape(rangeState(phase.open, phase.close))}</span>
+                            </header>
+                            <p class="misc-stage-time">${escape(interval(phase))}${showHidden && phase.stageId ? ` · <code>${escape(phase.stageId)}</code>` : ''}</p>
+                            <div class="ake-ui-card-grid" data-size="regular">${phase.tasks.map(task => `
+                                <article class="ake-ui-card" data-card-kind="misc-task">
+                                    <header class="ake-ui-card__header">
+                                        <h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4>
+                                        ${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}
+                                    </header>
+                                    ${conditionView(task)}
+                                    <footer class="ake-ui-card__footer">
+                                        ${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}
+                                        ${renderTaskRewards(task.rewardId, rewardContext).outerHTML}
+                                    </footer>
+                                </article>`).join('')}</div>
+                        </section>`).join('');
+                        const warningHtml = warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : '';
+                        content.innerHTML = warningHtml + emptyTasks + phasesHtml + milestoneHtml;
                     }
 
                     if (!showTaskPeriods(context, meta, [...racingById.keys()], activities, times, renderPeriod)) {

@@ -29,6 +29,8 @@ AKEDataTool 的「Prefab解析」与图片解析共用四步界面，可单步�
 
 ## 编辑与展示
 
+主题列表使用 AKECatalog 的实体目录。编辑工具栏、下拉和开关采用 AKEUI，资料、干员、奖章、地区和标题设置使用 [AkeDetails](../../../apps/web/src/AkeDetails.vue) 折叠栏。
+
 当前主题、头像、头像框均以各自的 itemId 读取 ItemTable.notObtainShowTimeId，未获得状态的展示时段显示在编辑器相应控件旁。通行证来源以 BattlePassSeasonTable.bussinessCardId 关联主题记录键，按协议通行证模块的赛季编号约定读取国服赛期；首期主题键与物品键不同。
 
 [初始资料](../../../apps/web/src/runtime/businesscard-profile.json) 保存示例头像、框、四个干员和十个奖章、个人信息、收藏数及赛季等字段。地区名、章节与标题默认随游戏文本语言解析。[编辑器](../../../apps/web/src/BusinesscardEditor.vue) 与[画布](../../../apps/web/src/BusinesscardPreview.vue) 使用同一草稿；修改字段后即时更新，并将相对初始值的差异保存在本浏览器 `ake.businesscard.profile.v1`。地区按游戏 ID、干员和奖章按展示槽记录。重新解包仅更新游戏资源。

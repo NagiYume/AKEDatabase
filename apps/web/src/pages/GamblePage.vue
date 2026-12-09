@@ -14,7 +14,7 @@ export default {name: 'GamblePage', setup() {
 </script>
 
 <template>
-<div class="ake-ui-directory" data-ake-module="gamble" data-misc-module="gamble">
+<div class="ake-ui-directory" data-ake-module="gamble">
     <aside class="ake-ui-directory__sidebar">
         <div class="ake-ui-directory__list" id="gambleList" data-catalog-list></div>
     </aside>
@@ -24,7 +24,10 @@ export default {name: 'GamblePage', setup() {
     <button class="ake-ui-directory__mobile-button" type="button" data-catalog-open data-i18n="common.list"></button>
     <div class="ake-ui-directory__mobile-overlay" data-catalog-overlay aria-hidden="true">
         <section class="ake-ui-directory__mobile-panel" role="dialog" aria-modal="true" data-i18n-aria-label="modules.gamble.title">
-            <header class="ake-ui-directory__mobile-header"><span data-i18n="modules.gamble.title"></span><button class="ake-ui-button" type="button" data-catalog-close data-i18n="modules.catalog.close"></button></header>
+            <header class="ake-ui-directory__mobile-header">
+                <strong data-i18n="modules.gamble.title"></strong>
+                <button class="ake-ui-icon-button" type="button" data-catalog-close data-i18n-aria-label="modules.catalog.close" aria-label="关闭目录">&times;</button>
+            </header>
             <div class="ake-ui-directory__mobile-list" data-catalog-mobile-list></div>
         </section>
     </div>

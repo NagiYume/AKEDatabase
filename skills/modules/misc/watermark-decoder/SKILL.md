@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的图片水印解析器模块（watermark_decod
 
 - 注册入口 `/?plugin=watermark_decoder`，默认位于二级菜单并需要访问权限。页面在[WatermarkDecoderPage.vue](../../../../apps/web/src/pages/WatermarkDecoderPage.vue)。
 - 相关脚本包括 [ake-watermark.js](../../../../apps/web/src/runtime/ake-watermark.js)、[misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -22,6 +22,8 @@ description: 维护 AKEDatabase 的图片水印解析器模块（watermark_decod
 | 结果 | [misc-watermark-decoder.js](../../../../apps/web/src/runtime/misc-watermark-decoder.js) · `renderMetadata` |
 
 ## 修改与排查
+
+文件选择和解析入口使用通用工具栏，读取及解析反馈通过 `AKEUI.setState` 显示，解析字段使用 `AKEUI.metaGrid`。选择新文件后旧结果隐藏，进行中的旧解析不会更新新文件的状态。异步解析先按生成器的网格搜索原始导出，逐像素搜索作为裁剪后位置偏移的后备路径。
 
 无结果先区分图片输入/解码失败、未识别出水印和元数据不全；入口函数为 selectFile 与 decodeSelectedFile，算法改动应追共享脚本。
 

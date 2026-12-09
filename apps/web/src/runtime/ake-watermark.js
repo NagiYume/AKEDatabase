@@ -484,10 +484,6 @@ export default function initialize() {
         return fastBlockSymbol(imageData, candidate.x, candidate.y) === symbol;
     }
 
-    function readBlockSymbol(imageData, candidate) {
-        return fastBlockSymbol(imageData, candidate.x, candidate.y);
-    }
-
     function tileMetrics(layout) {
         const columns = layout.width / BLOCK_SIZE;
         const rows = layout.height / BLOCK_SIZE;
@@ -559,8 +555,9 @@ export default function initialize() {
             for (let copy = 0; copy < PREAMBLE_REPETITIONS; copy += 1) {
                 for (let index = 0; index < PRECHECK_SYMBOLS_PER_COPY; index += 1) {
                     const tileIndex = copy * preambleSymbols + index;
-                    const candidate = { x: x + (tileIndex % metrics.columns) * BLOCK_SIZE, y: y + Math.floor(tileIndex / metrics.columns) * BLOCK_SIZE };
-                    const symbol = readBlockSymbol(imageData, candidate);
+                    const blockX = x + (tileIndex % metrics.columns) * BLOCK_SIZE;
+                    const blockY = y + Math.floor(tileIndex / metrics.columns) * BLOCK_SIZE;
+                    const symbol = fastBlockSymbol(imageData, blockX, blockY);
                     if (symbol < 0) return null;
                     const bitOffset = (copy * PRECHECK_SYMBOLS_PER_COPY + index) * 2;
                     quickBits[bitOffset] = (symbol >>> 1) & 1;
@@ -572,7 +569,7 @@ export default function initialize() {
         const symbols = [];
         for (let row = 0; row < metrics.rows; row += 1) {
             for (let column = 0; column < metrics.columns; column += 1) {
-                const symbol = readBlockSymbol(imageData, x + column * BLOCK_SIZE, y + row * BLOCK_SIZE);
+                const symbol = fastBlockSymbol(imageData, x + column * BLOCK_SIZE, y + row * BLOCK_SIZE);
                 if (symbol < 0) return null;
                 symbols.push(symbol);
             }
@@ -670,7 +667,8 @@ export default function initialize() {
 
     function verifyTileSymbols(imageData, candidates, symbols) {
         for (let index = 0; index < symbols.length; index += 1) {
-            if (readBlockSymbol(imageData, candidates[index]) !== symbols[index]) return false;
+            const { x, y } = candidates[index];
+            if (fastBlockSymbol(imageData, x, y) !== symbols[index]) return false;
         }
         return true;
     }
@@ -736,21 +734,24 @@ export default function initialize() {
         if (!imageData?.data || !imageData.width || !imageData.height) {
             return { ok: false, reason: 'invalid-image-data' };
         }
-        const layouts = TILE_LAYOUTS
-            .filter(layout => imageData.width >= layout.width && imageData.height >= layout.height)
-            .sort((left, right) => (right.width * right.height) - (left.width * left.height));
+        const layouts = TILE_LAYOUTS.filter(layout => imageData.width >= layout.width && imageData.height >= layout.height);
         let scanned = 0;
-        for (const layout of layouts) {
-            const maxX = imageData.width - layout.width;
-            const maxY = imageData.height - layout.height;
-            const xPositions = centerFirstPositions(maxX, maxX / 2);
-            const yPositions = centerFirstPositions(maxY, maxY / 2);
-            for (const y of yPositions) {
-                for (const x of xPositions) {
-                    const metadata = readTilePacket(imageData, x, y, layout, true);
-                    if (metadata) return { ok: true, metadata, x, y, layout };
-                    scanned += 1;
-                    if ((scanned & 255) === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        // Exports use block-aligned tiles. Cropping may shift tiles to any pixel.
+        for (const step of [BLOCK_SIZE, 1]) {
+            const scanLayouts = step === BLOCK_SIZE ? layouts : layouts.toReversed();
+            for (const layout of scanLayouts) {
+                const maxX = imageData.width - layout.width;
+                const maxY = imageData.height - layout.height;
+                const xPositions = centerFirstPositions(maxX, maxX / 2, step);
+                const yPositions = centerFirstPositions(maxY, maxY / 2, step);
+                for (const y of yPositions) {
+                    for (const x of xPositions) {
+                        if (step === 1 && x % BLOCK_SIZE === 0 && y % BLOCK_SIZE === 0) continue;
+                        const metadata = readTilePacket(imageData, x, y, layout, true);
+                        if (metadata) return { ok: true, metadata, x, y, layout };
+                        scanned += 1;
+                        if ((scanned & 255) === 0) await new Promise(resolve => setTimeout(resolve, 0));
+                    }
                 }
             }
         }
