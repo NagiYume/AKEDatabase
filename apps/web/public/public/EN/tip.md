@@ -8,6 +8,14 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.4.5
+
+- First- and second-level module lists support custom ordering and drag-and-drop. Add item shortcuts to the first-level menu, with navigation positions and read states saved separately in the browser.
+- Site search places module filters and pagination next to the search box, supports expandable results, and restores filters, page, expanded items, and scroll position when returning. The asset browser builds indexes in batches, paginates results, loads thumbnails on demand, and previews images and JSON in a separate panel.
+- Research, Industrial Tech Tree, Weapon Exchange, Spaceship, and Inn pages share more consistent layouts and interactions. Research articles support section highlights, deep links, and image previews. Tech-tree plans retain their viewing position and support consecutive search-result navigation.
+- Energy Alluvium supports combined filters for base stats, bonus stats, and skills, and links Crafting Manual materials to enemies that drop them. The two character generators share character selection, skill cards, search, options, and export controls.
+- Enabling hidden modules no longer opens a confirmation dialog. The About page has an updated sponsorship list.
+
 ### v1.4.4
 
 - Added Energy Alluvium. The overview compares 14 Severe Energy Alluvia and 31 Essence traits, with checkmarks and crosses showing which traits each location can roll. Trait headings turn vertical when the horizontal headings run out of space.

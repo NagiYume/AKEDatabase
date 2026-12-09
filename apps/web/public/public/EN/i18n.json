@@ -2,6 +2,50 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "title": "Getting started",
+            "replay": "Reread the tutorial",
+            "skip": "Skip tutorial",
+            "skipStep": "Skip this step",
+            "continue": "Continue",
+            "start": "Start browsing",
+            "next": "Next",
+            "finish": "Finish tutorial",
+            "watchDemo": "Watch demo",
+            "loading": "Waiting for the page to be ready…",
+            "welcome": "Welcome to AKEData! Choose the language you prefer. We’ll look up an operator’s stats and add a shortcut for her to the sidebar.",
+            "theme": "Choose a theme that’s comfortable to read. You can change it later in Global settings.",
+            "sidebar": "The sidebar groups data into modules. You can look up operators, enemies, and more here. Let’s start with an operator.",
+            "mobileSidebar": "The module menu at the bottom lets you look up operators, enemies, and more. Let’s start with an operator.",
+            "openModules": "Tap the module menu at the bottom to open the module list.",
+            "primaryMenu": "Switch to the primary menu to see its entries.",
+            "secondaryMenu": "Open the secondary menu to find Operators.",
+            "operator": "Select Operators to open the operator directory.",
+            "characterList": "Tap List to open the operator directory.",
+            "character": "Select Gilberta to open her profile.",
+            "growth": "You can jump between sections of Gilberta’s profile. Select Attribute Growth to see how her HP changes with level.",
+            "health": "Find the HP row and the level 89 column. Select the number where they meet to see how it’s calculated.",
+            "formula": "The raw value is {raw}. With level 89 in the formula, the page shows {displayed} HP. You can select other clickable values to see their raw data and any available formulas.",
+            "reorder": "Try moving Operators. Hold it and drag up or down within the list, then release it where you like.",
+            "transfer": "You can also move modules between menus. Drag Operators into the content area on the right and release it to see where it goes.",
+            "top": "Put Operators at the top of the primary menu. You can drag it there in one move or move it back to the primary menu first.",
+            "showOperator": "Switch menus to find the current position of Operators.",
+            "pin": "You can add frequently used entries to the sidebar. Drag Gilberta from the operator directory to any position in the primary menu.",
+            "shortcut": "Select this shortcut to jump straight to Gilberta’s profile. To remove it, drag it into the content area on the right and release it.",
+            "demoIntro": "On desktop, you can drag modules and entries. Choose Watch demo to see how each action works.",
+            "demoReorder": "To reorder a module, hold Operators and drag it up or down within its list. Release it at the insertion line.",
+            "demoTransfer": "To move Operators to the other menu, drag it into the content area on the right and release it.",
+            "demoTop": "To return Operators to the top, drag it over the menu switch, then release it above the first item in the primary list. You can also return it to the primary list first and then reorder it.",
+            "demoPin": "To pin Gilberta, drag her directory entry to any position in the primary menu. Select the shortcut to open her profile directly.",
+            "export": "Use Export long image to save or share the current page’s content as one image.",
+            "settings": "Open Global settings to see more ways to customize your browsing experience.",
+            "hidden": "Show hidden modules to see additional game parameters that can help you understand game mechanics.",
+            "newTab": "Open entries in a new tab to compare them side by side. This can quickly fill up your browser with tabs!",
+            "version": "Choose an older version of the game data here.",
+            "levels": "Choose which levels appear by default. For example, enter 80,89 in the operator levels field to compare stats at those two levels. Separate levels with commas.",
+            "enemies": "Want to choose which enemy attributes appear by default? Turn on the setting to select the attributes you want. You can also skip this step and keep your current settings.",
+            "replayStep": "To see this tutorial again, select Reread the tutorial at the bottom of Global settings. It starts with the language selection on the homepage."
+        },
         "gameTime": {
             "from": "From {time}",
             "until": "Until {time}",
@@ -316,10 +360,23 @@
             "moduleList": "Modules",
             "loadingModules": "Loading modules...",
             "selectModule": "Select module",
+            "secondaryMenu": "Secondary menu",
+            "shortcutLabel": "{module} \u00b7 {entry}",
+            "shortcutAdded": "Shortcut added to the primary menu",
+            "shortcutExists": "This shortcut is already in the primary menu",
+            "shortcutRemoveHint": "Drop in the content area to remove the shortcut. The original entry is kept.",
+            "shortcutRemoved": "Shortcut removed from the primary menu",
+            "backToModules": "Back to modules",
+            "backToPrimary": "Back to primary menu",
+            "moveToPrimary": "Move to primary menu",
+            "moveToSecondary": "Move to secondary menu",
+            "dropToPrimary": "Drop in the content area to move this module to the primary menu.",
+            "dropToSecondary": "Drop in the content area to move this module to the secondary menu.",
             "export": "Export long image",
-            "noVisibleModules": "📭 No visible modules"
+            "noSecondaryModules": "No modules in the secondary menu", "moduleUpdated": "Updated", "noVisibleModules": "📭 No visible modules"
         },
         "settings": {
+            "moduleMenu": { "title": "Module navigation", "pin": "Pin to primary menu", "reset": "Restore default layout", "updates": "Receive module update notifications" },
             "title": "Global settings",
             "heading": "Global Settings",
             "language": "Language:",
@@ -393,8 +450,7 @@
                 "duplicate": "These tokens already exist",
                 "noneSaved": "There are no saved tokens",
                 "cleared": "Cleared {count} token(s)"
-            },
-            "showHiddenConfirm": "Are you sure you want to enable hidden content? Hidden content may include in-development features and bugs. Avoid enabling or viewing it during livestreams or other public settings."
+            }
         },
         "version": {
             "loading": "Loading update information...",
@@ -517,14 +573,9 @@
                 }
             },
             "inn": {
-                "limitedSchedule": "{name} · Limited event",
-                "openSchedule": "{name} · Ongoing event",
                 "title": "Yuanyuan Villa",
                 "price": "Price",
-                "production": "Production and price",
                 "seconds": "Cooking time: {value}s",
-                "category": "Dish category",
-                "tags": "Traits",
                 "ingredients": "Ingredients",
                 "level": "Inn level {value}",
                 "stars": "{value} stars",
@@ -533,7 +584,6 @@
                 "description": "Theme description",
                 "objective": "Theme bonus objective",
                 "menu": "Menu requirements",
-                "hotInfo": "Popularity bonuses",
                 "categoryTip": "Each matching popular category grants {value}% extra tips",
                 "tagTip": "Each matching popular trait grants {value}% extra tips",
                 "rewards": "Rewards",
@@ -549,7 +599,14 @@
                 "stageNumber": "Stage {value}",
                 "calendarPeriod": "Calendar display · {value}",
                 "eventPeriod": "Availability",
-                "privateChef": "Gourmand Feast"
+                "privateChef": "Gourmand Feast",
+                "search": "Search categories or entries",
+                "kitchenGroup": "Menus and themes",
+                "managementGroup": "Management",
+                "entryCount": "{count} entries",
+                "limitedEvent": "Limited event",
+                "ongoingEvent": "Ongoing event",
+                "cookTime": "Cooking time"
             },
             "farming": {
                 "title": "Farming and ranching"
@@ -726,19 +783,21 @@
                 "keyword": "Keywords",
                 "placeholder": "Enter a name or text fragment",
                 "submit": "Search",
-                "cancel": "Cancel",
-                "resolved": "Linked to an entry",
                 "unresolved": "Entry not yet identified",
                 "start": "Enter keywords to search automatically.",
                 "loading": "Searching and identifying entries…",
                 "progress": "Resolving results: {completed} / {total}",
-                "summary": "{hits} text hits · {groups} entries · {unresolved} unlinked hits · {restricted} hidden by visibility settings",
                 "invalid": "Another {count} service records have an unsupported format.",
                 "candidateModules": "Possibly related: {modules} (entry not confirmed)",
-                "advanced": "Advanced search",
                 "moduleFilter": "Matching module",
                 "allModules": "All results",
-                "filteredSummary": "Entries in {module} ({count})",
+                "resultRange": "Showing {start}–{end} of {total} entries",
+                "entryCount": "{count} entries",
+                "textHits": "{count} text hits",
+                "unlinkedHits": "{count} unlinked hits",
+                "restrictedHits": "{count} hidden by visibility settings",
+                "moreMatches": "{count} more matches",
+                "pagination": "Search results pagination",
                 "uncategorized": "Unconfirmed module",
                 "unassigned": "Module association not yet supported",
                 "unnamed": "Unnamed entry",
@@ -872,6 +931,12 @@
                 "handbook": "Crafting Manual Farming Guide",
                 "handbookEnemy": "Enemy",
                 "handbookDrop": "Drops",
+                "filters": {
+                    "material": "Manual material",
+                    "all": { "term": "Any", "material": "All materials" },
+                    "count": "Energy Alluvium sites: {count}",
+                    "noMatchingTerms": "No Energy Alluvium sites match all selected traits."
+                },
                 "waveKillCount": "After defeating {count} enemies from wave {wave}",
                 "waveDefeated": "After clearing wave {wave}",
                 "spawnUnavailable": "The spawn configuration could not be resolved.",
@@ -934,7 +999,6 @@
                 "exchangeRate": "Exchange multiplier",
                 "item": "Item",
                 "seedExtraction": "Seed extraction",
-                "plantingFields": "Planting slots unlocked: {count}",
                 "recipes": "Recipes",
                 "levelValue": "Level {value}",
                 "noLevels": "No linked level configuration for this room",
@@ -1073,10 +1137,13 @@
                 "zoomOut": "Zoom out",
                 "fit": "Fit to view",
                 "graph": "Industrial technology graph",
+                "viewControls": "View controls",
+                "controlsHelp": "Controls help",
                 "details": "Technology details",
                 "help": "Drag to pan; scroll or pinch to zoom. Select a node for details or a phase title for unlock requirements. Arrows point from prerequisites to dependent technologies. Arrow keys pan, + / − zoom, and Home fits the graph.",
                 "nodeCount": "{count} technology nodes in this plan",
                 "matches": "{count} matches across all plans; use Next match to browse",
+                "matchPosition": "{current} of {count} · {name}",
                 "missingNode": "Prerequisite data unavailable",
                 "relatedPlans": "Prerequisites from related plans",
                 "unassigned": "Unassigned plan",
@@ -1087,17 +1154,13 @@
             },
             "spaceship": {
                 "title": "Dijiang",
+                "levelNavigation": "Jump to room level",
+                "unlockedArea": "Area",
+                "unlockedRoom": "Room",
+                "unlockedPlantingSlots": "Planting slots added",
                 "skills": {
                     "title": "Logistics Skill Filter",
-                    "effectType": "Effect type",
-                    "target": "Target",
-                    "minimum": "Minimum value",
-                    "minimumPercent": "Minimum bonus (%)",
-                    "minimumTier": "Minimum bonus tier",
-                    "sort": "Sort",
-                    "defaultSort": "Default order",
                     "descending": "Matching value: high to low",
-                    "ascending": "Matching value: low to high",
                     "tier": "Tier {value}",
                     "unknownEffect": "Unsupported effect type {value}",
                     "unknownTarget": "Unsupported target {value}",
@@ -1115,10 +1178,13 @@
                     "reset": "Reset",
                     "relatedOnly": "Hide unrelated skills when filtering",
                     "highestOnly": "Highest level per skill slot only",
+                    "filterEffects": "Filter by effect",
+                    "results": "Logistics skill results",
+                    "resultCount": "Operators: {characters} · Skills: {skills}",
+                    "sortedByTier": "Matching bonus tier: high to low",
+                    "skillAndUnlock": "Skill and unlock condition",
                     "search": "Search character, skill, effect or unlock condition",
                     "character": "Operator",
-                    "unlock": "Unlock",
-                    "skill": "Skill",
                     "effect": "Effect",
                     "unassigned": "No linked operator"
                 }
@@ -1299,6 +1365,8 @@
                 "closeContacts": "Close contacts"
             },
             "asset": {
+                "preview": { "action": "View file", "close": "Close preview", "loading": "Loading preview", "unavailable": "No preview for this file type", "empty": "This file is empty", "failed": "Preview failed: {message}", "truncated": "Showing the first {size}. Open the original for the full file." },
+                "pagination": { "title": "File list pagination", "previous": "Previous", "next": "Next", "page": "Page number", "range": "{start}–{end} of {total} items" },
                 "title": "Assets",
                 "overview": "Choose a folder to browse its assets",
                 "fileVersion": "Version {version}",
@@ -1315,7 +1383,6 @@
                 "downloadFailed": "Download failed",
                 "openOriginal": "Open original",
                 "imageFailed": "Image failed to load",
-                "loadMore": "Load more",
                 "selected": "Located from search results",
                 "loading": {
                     "index": "Loading unified index"
@@ -3894,12 +3961,11 @@
                 "title": "Research",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
-                "index": "📑 Contents",
                 "select": "Select document",
+                "closeDirectory": "Close document directory",
                 "overview": {
                     "title": "Research Overview",
-                    "description": "Data mechanics, focused analyses, and reference materials",
-                    "fallback": "Document"
+                    "description": "Data mechanics, focused analyses, and reference materials"
                 },
                 "topics": {
                     "general": "Research Topics"
@@ -3908,17 +3974,14 @@
                     "title": "Contents"
                 },
                 "document": {
+                    "imagePreview": "Image preview",
+                    "closeImage": "Close image preview",
                     "loading": "Loading document...",
                     "loadFailed": "Failed to load: {message}"
                 },
-                "notFound": {
-                    "title": "Page Not Found",
-                    "description": "The requested document does not exist"
-                },
                 "empty": {
                     "noMatches": "No matching documents",
-                    "noDocuments": "No research documents are available",
-                    "selectDocument": "Select a document"
+                    "noDocuments": "No research documents are available"
                 }
             },
             "about": {

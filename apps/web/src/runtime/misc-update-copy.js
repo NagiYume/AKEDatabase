@@ -298,11 +298,12 @@ export default function createController(context) {
                     newSelect.value = versions[0].id;
                     oldSelect.value = versions[1].id;
                     run.disabled = false;
-                    // The misc host reveals only after mount returns; do not hold it for all tables.
+                    // The version controls are ready. Generate the report in the background.
                     void generate();
                 } catch (error) {
                     if (!context.signal.aborted) status.textContent = '版本列表读取失败，请重新进入模块重试。';
                     console.warn('[update_copy]', error);
+                    return false;
                 }
             },
             destroy() { generation += 1; }

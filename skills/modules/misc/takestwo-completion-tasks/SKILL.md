@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=takestwo_completion_tasks`，杂项内。页面在[TakestwoCompletionTasksPage.vue](../../../../apps/web/src/pages/TakestwoCompletionTasksPage.vue)。
+- 注册入口 `/?plugin=takestwo_completion_tasks`，默认位于二级菜单。页面在[TakestwoCompletionTasksPage.vue](../../../../apps/web/src/pages/TakestwoCompletionTasksPage.vue)。
 - 相关脚本包括 [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 
@@ -17,7 +17,7 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 活动期数 | `ActivityTable.type = 41`，由 `showTaskPeriods` 选择活动并写入杂项子路由 |
+| 活动期数 | `ActivityTable.type = 41`，由 `showTaskPeriods` 选择活动并写入模块条目路由 |
 | 关卡与模式 | `ActivityDungeonTable[activityId].gameMap` 定义本期项目，`DungeonNormal2RaidTable` 配对普通与全功率模式 |
 | 开放阶段 | `gameUnlockStage` 与 `gameCloseStage` 关联本期 `stageList` 的 `timeId`；`gameCloseOnActivityEnd` 指向活动结束时间 |
 | 完成度目标 | `TaskConfigMap` 的 `completeConditionId` 对应任务条件，`unlockTimeId` 对应任务可用时段 |

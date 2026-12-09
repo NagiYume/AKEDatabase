@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的更新文案生成模块（update_copy）。�
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=update_copy`，需要访问权限。页面在[UpdateCopyPage.vue](../../../../apps/web/src/pages/UpdateCopyPage.vue)。
+- 注册入口 `/?plugin=update_copy`，默认位于二级菜单并需要访问权限。页面在[UpdateCopyPage.vue](../../../../apps/web/src/pages/UpdateCopyPage.vue)。
 - 相关脚本包括 [ake-asset-index.js](../../../../apps/web/src/runtime/ake-asset-index.js)、[misc-update-copy.js](../../../../apps/web/src/runtime/misc-update-copy.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

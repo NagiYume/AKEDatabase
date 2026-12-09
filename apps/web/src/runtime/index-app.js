@@ -1,5 +1,10 @@
 import { navigation } from '../navigation.js'
 import { loadPageModule, showPage } from '../pages.js'
+import { createModuleController } from './module-controller.js'
+import { createModuleMenuPreferences } from './module-menu-preferences.js'
+import { createModuleEntryShortcuts } from './module-entry-shortcuts.js'
+import { showToast } from './toast.js'
+import { createOnboarding } from './onboarding.js'
 import { loadLibrary } from '../libraries.js'
 import initModuleSearch from './ake-module-search.js'
 import Home from '../Home.vue'
@@ -19,6 +24,9 @@ export default function initialize() {
         }
     };
     const visitedPages = new Map();
+    const entrySelectors = new Map();
+    const menuPreferences = createModuleMenuPreferences(storage);
+    const entryShortcuts = createModuleEntryShortcuts(storage);
     const bootstrapVersion = window.__akeBootstrapVersion || {};
 
     let html2canvasPromise = null;
@@ -111,12 +119,25 @@ export default function initialize() {
 
     let mountedModuleId = null;
     let moduleLoadGeneration = 0;
+    let requestedModule = null;
+    let activeController = null;
+    let controllerReady = false;
+    let stopWatchingModule = null;
+    let settingsSnapshot = '';
     let tipCheckStarted = false;
     let countdownTimer = null;
+    let startupRouteResolved = false;
+    let tutorialShowsExport = false;
+    let tutorialEnabled = bootstrapVersion.tutorial !== false;
+    const tutorialReplayKey = 'akedata-replay-tutorial';
+    const tutorialSettingsAction = document.getElementById('tutorialSettingsAction');
 
-    function showHomePage(checkTip = true, preserveUrl = false) {
+    function showHomePage({ replayTutorial = false } = {}) {
+        onboarding.interrupt();
+        closeMobileMenu();
         stashMountedModule();
         moduleLoadGeneration++;
+        requestedModule = null;
         activateModuleScope(null);
         showPage(contentArea, Home, { onTip: showTip, onBrowse: openMobileMenu });
         window.akeDataSource?.rewriteDomAssets?.(contentArea);
@@ -128,13 +149,27 @@ export default function initialize() {
         navigation.active = null;
         currentTitleRoute = { plugin: '', id: '' };
         scheduleDocumentTitleRefresh();
-        if (window.__akeRouter && !preserveUrl) window.__akeRouter.clearUrl();
-        if (checkTip !== false) showUpdatedTip();
+        window.__akeRouter.clearUrl();
+        if (startupRouteResolved) offerHomeTutorial(replayTutorial);
+    }
+
+    function isHomeShown() {
+        return startupRouteResolved && !requestedModule && contentArea.firstElementChild?.classList.contains('welcome-home');
+    }
+
+    function offerHomeTutorial(replay = false) {
+        if (!isHomeShown() || !tipModal.hidden || !settingsModal.hidden || onboarding.active) return;
+        if (!tutorialEnabled) {
+            void showUpdatedTip();
+            return;
+        }
+        if (!onboarding.start(replay)) void showUpdatedTip();
     }
 
     function show404Page(isHidden) {
         stashMountedModule();
         moduleLoadGeneration++;
+        requestedModule = null;
         activateModuleScope(null);
         showPage(contentArea, NotFound, { isHidden, onHome: showHomePage });
         window.akeI18n?.translateDOM(contentArea);
@@ -273,6 +308,7 @@ export default function initialize() {
 
     function closeMobileMenu() {
         if (mobileMenuOverlay) mobileMenuOverlay.style.display = 'none';
+        navigation.mobileSecondaryOpen = false;
     }
 
     mobileMenuOverlay?.addEventListener('click', (e) => {
@@ -311,6 +347,7 @@ export default function initialize() {
 
     function hideTip() {
         if (tipModal) tipModal.hidden = true;
+        offerHomeTutorial();
     }
 
     function currentTip() {
@@ -322,7 +359,7 @@ export default function initialize() {
         };
     }
 
-    async function showTip() {
+    async function showTip({ automatic = false } = {}) {
         if (!tipModal || !tipModalBody) return;
         const { directory, hash, storageKey } = currentTip();
         const url = new URL(`/public/${directory}/tip.md`, window.location.href);
@@ -334,7 +371,9 @@ export default function initialize() {
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const markdown = await response.text();
-            tipModalBody.replaceChildren(await window.akeRenderMarkdown(markdown, url.href, 'tip-heading-'));
+            const body = await window.akeRenderMarkdown(markdown, url.href, 'tip-heading-');
+            if (onboarding.active || (automatic && (!isHomeShown() || !settingsModal.hidden || !tipModal.hidden))) return;
+            tipModalBody.replaceChildren(body);
             tipModal.hidden = false;
             closeTipModal?.focus();
             if (hash) storage.set(storageKey, hash);
@@ -349,7 +388,7 @@ export default function initialize() {
         if (!hash || storage.get(storageKey) === hash) return;
         tipCheckStarted = true;
         try {
-            await showTip();
+            await showTip({ automatic: true });
         } finally {
             if (storage.get(storageKey) !== hash) tipCheckStarted = false;
         }
@@ -372,18 +411,18 @@ export default function initialize() {
         return key ? tr(key, null, key) : '';
     }
 
-    function renderLanguageOptions() {
-        if (!modalLanguageSelect || !window.akeI18n) return;
+    function renderLanguageOptions(select = modalLanguageSelect) {
+        if (!select || !window.akeI18n) return;
         const current = config.language || window.akeI18n.getLanguage();
-        modalLanguageSelect.replaceChildren();
+        select.replaceChildren();
         window.akeI18n.getSupportedLanguages().forEach(code => {
             const option = document.createElement('option');
             option.value = code;
             option.textContent = window.akeI18n.getLanguageLabel(code);
             if (code === current) option.selected = true;
-            modalLanguageSelect.appendChild(option);
+            select.appendChild(option);
         });
-        window.AKEUI?.refreshSelect(modalLanguageSelect);
+        if (select === modalLanguageSelect) window.AKEUI?.refreshSelect(select);
     }
 
     function renderDataSourceSettings() {
@@ -445,21 +484,30 @@ export default function initialize() {
     function stashMountedModule() {
         if (!mountedModuleId) return;
         const moduleId = mountedModuleId;
-        const routeId = currentModuleRouteId(moduleId);
+        const routeId = activeController ? activeController.context.routeId : currentModuleRouteId(moduleId);
         closeRawValueTip();
         moduleViewState?.deactivate(moduleId);
         dispatchModuleLifecycle('deactivate', moduleId);
         window.AKESidebarResize?.unmountModule();
-        visitedPages.get(moduleId).routeId = routeId;
+        const visited = visitedPages.get(moduleId);
+        if (visited) visited.routeId = routeId;
+        if (visited?.cacheController && controllerReady) visited.controller = activeController;
+        else activeController?.destroy();
         mountedModuleId = null;
+        stopWatchingModule?.();
+        stopWatchingModule = null;
+        activeController = null;
+        controllerReady = false;
     }
 
     function restoreStashedModule(moduleId) {
         const state = visitedPages.get(moduleId);
         if (!state) return null;
+        mountedModuleId = moduleId;
+        activeController = state.controller || null;
+        controllerReady = Boolean(activeController);
         showPage(contentArea, state.component, { key: moduleId });
         window.AKESidebarResize?.mountModule(contentArea, moduleId);
-        mountedModuleId = moduleId;
         moduleViewState?.activate(moduleId, state.routeId);
         dispatchModuleLifecycle('activate', moduleId);
         return state;
@@ -467,7 +515,7 @@ export default function initialize() {
 
     function syncModuleNavigation(moduleId, loadResult) {
         window.__akeRouter?.updateUrl(moduleId, loadResult.restored ? loadResult.routeId : null);
-        if (!loadResult.restored) {
+        if (!loadResult.restored && !activeController) {
             if (moduleId === 'v3_archive' && loadResult.reused && window.__akeArchiveController?.showOverview) {
                 window.__akeArchiveController.showOverview();
             } else if (moduleId !== 'v3_archive') {
@@ -578,31 +626,58 @@ export default function initialize() {
         startHomeCountdown();
     }
 
-    async function loadModuleContent(module) {
+    function watchModuleUpdate(module, generation) {
+        stopWatchingModule?.();
+        stopWatchingModule = null;
+        if (!menuPreferences.hasUnread(module)) return;
+        const ready = () => {
+            if (generation !== moduleLoadGeneration || mountedModuleId !== module.id) return;
+            // Some adapters render an empty fallback after a required data request fails.
+            if (window.akeMissingData?.hasMissing()) return;
+            const pending = [...contentArea.querySelectorAll(':is(.ake-ui-state, [role="status"])[data-state="loading"]')]
+                .some(state => !state.closest('[hidden]'));
+            if (pending) return;
+            const failed = [...contentArea.querySelectorAll('[data-state="error"], .ake-ui-state[role="alert"], .misc-task-error')]
+                .some(state => !state.closest('[hidden]'));
+            if (failed) return;
+            stopWatchingModule?.();
+            stopWatchingModule = null;
+            if (canOpenModule(module) && menuPreferences.markRead(module)) {
+                renderModuleMenus();
+            }
+        };
+        const observer = new MutationObserver(ready);
+        observer.observe(contentArea, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-state', 'class'] });
+        stopWatchingModule = () => observer.disconnect();
+        ready();
+    }
+
+    function canOpenModule(module, directEntry) {
+        return module && !module.disabled && isModuleUnlocked(module)
+            && (!module.hidden || config.showHidden || Boolean(directEntry));
+    }
+
+    async function loadModuleContent(module, directEntry = null) {
         const generation = ++moduleLoadGeneration;
-        if (module?.disabled === true) {
+        requestedModule = { module, directEntry };
+        if (!canOpenModule(module, directEntry)) {
             show404Page(false);
             return false;
         }
-        if (!module || !module.page) {
-            showPage(contentArea, PageStatus, {
-                state: 'error',
-                layout: 'page',
-                message: tr('errors.moduleContentMissing')
-            });
-            return false;
+        const visited = visitedPages.get(module.id);
+        if (mountedModuleId === module.id && (!activeController || controllerReady)) {
+            return { generation, reused: true, restored: Boolean(activeController), routeId: currentModuleRouteId(module.id) };
         }
-        if (module.token && !isModuleUnlocked(module)) {
-            show404Page(false);
-            return false;
-        }
-        if (mountedModuleId === module.id) return { restored: false, reused: true };
-        if (mountedModuleId !== module.id) stashMountedModule();
-        if (visitedPages.has(module.id)) {
+
+        stashMountedModule();
+        navigation.active = null;
+        if (visited?.component && (!visited.createController || visited.controller)) {
             activateModuleScope(module.id);
-            const state = restoreStashedModule(module.id);
-            return { restored: true, routeId: state?.routeId || null };
+            restoreStashedModule(module.id);
+            return { generation, reused: true, restored: true, routeId: visited.routeId };
         }
+
+        activateModuleScope(null);
         showPage(contentArea, PageStatus, {
             state: 'loading',
             layout: 'page',
@@ -610,78 +685,274 @@ export default function initialize() {
             message: firstLoadTextTableHint()
         });
         try {
-            const { default: page } = await loadPageModule(module.page);
+            const loaded = visited || await loadPageModule(module.page);
+            const component = visited?.component || loaded.default;
+            const createController = loaded.createController;
+            const cacheController = loaded.cacheController === true;
             if (module.id !== 'search') await prepareModuleSearch();
-            // The navigation shell is independent; module adapters need a fixed data snapshot.
+            // Module adapters need a fixed data snapshot.
             await window.akeDataSource?.ready;
             if (generation !== moduleLoadGeneration) return false;
+
+            const entryId = directEntry || visited?.routeId || null;
             activateModuleScope(module.id);
             dispatchModuleLifecycle('loading', module.id);
-            showPage(contentArea, page, { key: module.id });
+            visitedPages.set(module.id, { component, createController, cacheController, routeId: entryId });
+            mountedModuleId = module.id;
+            if (!createController && directEntry) window.__deepLinkId = directEntry;
+            showPage(contentArea, component, { key: module.id }, { cache: !createController || cacheController });
             if (generation !== moduleLoadGeneration) return false;
             window.akeDataSource?.rewriteDomAssets?.(contentArea);
-            visitedPages.set(module.id, { component: page, routeId: null });
+
+            if (createController) {
+                const controller = createModuleController(createController, module, entryId, contentArea, id => {
+                    // Controllers may select a default while mounting. Publish the route on success.
+                    if (mountedModuleId === module.id && controllerReady) window.__akeRouter.updateUrl(module.id, id);
+                });
+                activeController = controller;
+                const success = await controller.mount();
+                if (generation !== moduleLoadGeneration) return false;
+                controllerReady = success;
+                window.akeI18n?.translateDOM(contentArea);
+                if (!success) {
+                    navigation.active = module.id;
+                    window.__akeRouter.updateUrl(module.id, entryId);
+                    return false;
+                }
+                visitedPages.get(module.id).routeId = controller.context.routeId;
+            }
+
+            const routeId = visitedPages.get(module.id).routeId;
             window.AKESidebarResize?.mountModule(contentArea, module.id);
-            mountedModuleId = module.id;
-            moduleViewState?.activate(module.id);
+            moduleViewState?.activate(module.id, routeId);
             dispatchModuleLifecycle('activate', module.id);
-            return { restored: false, reused: false };
-        } catch (err) {
+            return { generation, restored: Boolean(visited || createController || directEntry), routeId };
+        } catch (error) {
             if (generation !== moduleLoadGeneration) return false;
+            stashMountedModule();
+            activateModuleScope(null);
             showPage(contentArea, PageStatus, {
                 state: 'error',
                 layout: 'page',
-                message: tr('errors.moduleLoad', { message: err.message })
+                message: tr('errors.moduleLoad', { message: error.message })
             });
             return false;
         }
     }
 
-    function sortModulesByPriority(modulesArray) {
-        return modulesArray.sort((a, b) => {
-            const pa = a.priority !== undefined ? Number(a.priority) : 999;
-            const pb = b.priority !== undefined ? Number(b.priority) : 999;
-            return pa - pb;
-        });
+    function sortModulesByPriority(modules) {
+        return modules.sort((a, b) => a.priority - b.priority);
     }
 
     function filterModules(modules) {
-        let filtered = modules.filter(m => !m.special && m.id !== 'settings');
-        if (!config.showHidden) {
-            filtered = filtered.filter(m => !m.hidden);
-        }
-        filtered = filtered.filter(m => !m.token || isModuleUnlocked(m));
-        return filtered;
+        return modules.filter(module => !module.special && canOpenModule(module));
+    }
+
+    function renderModuleMenus() {
+        if (!modulesReady) return;
+        const describe = module => {
+            const pinned = menuPreferences.isPinned(module);
+            const unread = menuPreferences.hasUnread(module);
+            return {
+                ...module,
+                label: translateModuleField(module, 'title'),
+                summary: translateModuleField(module, 'description'),
+                pinned,
+                unread,
+                promoted: !pinned && unread && menuPreferences.canPromote(module)
+            };
+        };
+        const visible = sortModulesByPriority(filterModules(allModules)).map(describe);
+        navigation.configurable = visible;
+        const byId = new Map(visible.map(module => [module.id, module]));
+        const shortcuts = entryShortcuts.list().flatMap(entry => {
+            const module = byId.get(entry.moduleId);
+            if (!module?.page || module.externalUrl) return [];
+            return [{
+                id: entry.href,
+                shortcut: entry.href,
+                moduleId: entry.moduleId,
+                entryId: entry.entryId,
+                label: tr('nav.shortcutLabel', { module: module.label, entry: entry.entryLabel }),
+                navIcon: module.navIcon,
+                navIconScale: module.navIconScale,
+                icon: module.icon
+            }];
+        });
+        navigation.primary = [
+            ...menuPreferences.sort('primary', [...visible.filter(module => module.pinned), ...shortcuts]),
+            ...menuPreferences.sort('promoted', visible.filter(module => module.promoted))
+        ];
+        navigation.secondary = menuPreferences.sort('secondary', visible.filter(module => !module.pinned && !module.promoted));
+        navigation.top = sortModulesByPriority(allModules.filter(module => module.special === 'top' && canOpenModule(module))).map(describe);
+        navigation.updatesEnabled = menuPreferences.updatesEnabled;
+        navigation.ready = true;
     }
 
     function applyFilterAndRender() {
-        if (!modulesReady) return;
-        const visibleModules = filterModules(allModules);
-        const topModules = allModules.filter(m => m.special === 'top' && !m.disabled && isModuleUnlocked(m));
-        const describe = module => ({
-            ...module,
-            label: translateModuleField(module, 'title'),
-            summary: translateModuleField(module, 'description')
-        });
-        navigation.modules = sortModulesByPriority(visibleModules).map(describe);
-        navigation.top = sortModulesByPriority(topModules).map(describe);
-        navigation.ready = true;
-        if (navigation.active && ![...visibleModules, ...topModules].some(m => m.id === navigation.active)) showHomePage();
+        renderModuleMenus();
+        if (requestedModule && !canOpenModule(requestedModule.module, requestedModule.directEntry)) showHomePage();
     }
 
-    navigation.open = async (module, mobile = false) => {
-        if (mobile) closeMobileMenu();
-        const loaded = await loadModuleContent(module);
-        if (!loaded) return false;
-        navigation.active = module.id;
-        syncModuleNavigation(module.id, loaded);
-        return true;
+    navigation.setPinned = (module, pinned) => {
+        menuPreferences.setPinned(module.id, pinned);
+        renderModuleMenus();
     };
 
-    navigation.search = async (module, query) => {
+    function menuOrderWithDrop(group, id, targetId, after) {
+        const pin = group === 'primary';
+        const destination = sortModulesByPriority(allModules.filter(entry => !entry.special
+            && entry.id !== id && menuPreferences.isPinned(entry) === pin));
+        if (pin) {
+            for (const entry of entryShortcuts.list()) {
+                if (entry.href !== id) destination.push({ id: entry.href });
+            }
+        }
+        const order = menuPreferences.sort(group, destination).map(entry => entry.id);
+        const target = order.indexOf(targetId);
+        const insertion = target < 0 ? order.length : target + Number(after);
+        order.splice(insertion, 0, id);
+        return order;
+    }
+
+    navigation.moveModule = (moduleId, group, targetId, after) => {
+        if (group !== 'primary' && group !== 'secondary') return;
+        const module = navigation.configurable.find(entry => entry.id === moduleId);
+        if (!module || moduleId === targetId) return;
+
+        const tutorialPosition = onboarding.beforeModuleDrop(moduleId);
+        const orderGroup = group === 'primary' && module.promoted ? 'promoted' : group;
+        menuPreferences.move(module, orderGroup, menuOrderWithDrop(orderGroup, moduleId, targetId, after));
+        renderModuleMenus();
+        onboarding.afterModuleDrop(tutorialPosition);
+    };
+
+    navigation.resetLayout = () => {
+        menuPreferences.resetLayout();
+        renderModuleMenus();
+    };
+
+    navigation.getEntryShortcutSource = (element) => {
+        if (!(element instanceof Element) || !contentArea.contains(element)) return null;
+        const row = element.closest('[data-ake-shortcut-id]');
+        const link = entryRouteFromTarget(element);
+        const anchor = element.closest('a[href]');
+        const control = element.closest('button, input, select, textarea, [contenteditable="true"]');
+        if (row && control && control !== row && row.contains(control) && !link) return null;
+        const href = anchor instanceof HTMLAnchorElement && URL.canParse(anchor.href) ? new URL(anchor.href) : null;
+        const localLink = href?.origin === location.origin && href.pathname === location.pathname;
+        const moduleId = normalizeModuleRouteId(link?.plugin || (localLink && href.searchParams.get('plugin'))
+            || (row && mountedModuleId));
+        const id = link?.id || (localLink && href.searchParams.get('id')) || row?.dataset.akeShortcutId;
+        const label = (link?.label || row?.dataset.akeShortcutLabel
+            || row?.querySelector('.ake-ui-directory__item-title, .ake-ui-tree__item-title')?.textContent
+            || (localLink && anchor.textContent) || '').trim();
+        const module = allModules.find(entry => entry.id === moduleId);
+        return id && label && module?.page && !module.special && canOpenModule(module) ? { moduleId, id, label } : null;
+    };
+
+    navigation.addEntryShortcut = ({ moduleId, id, label }, targetId, after) => {
+        const module = allModules.find(entry => entry.id === moduleId);
+        if (!module?.page || module.special || !canOpenModule(module)) return;
+        const href = entryShortcuts.add(moduleId, id, label);
+        if (href) {
+            menuPreferences.setPrimaryOrder(menuOrderWithDrop('primary', href, targetId, after));
+            renderModuleMenus();
+            showToast(tr('nav.shortcutAdded'), 'info');
+        } else {
+            showToast(tr('nav.shortcutExists'), 'info');
+        }
+    };
+
+    navigation.moveEntryShortcut = (href, targetId, after) => {
+        if (href === targetId || !navigation.primary.some(entry => entry.shortcut === href)) return;
+        menuPreferences.setPrimaryOrder(menuOrderWithDrop('primary', href, targetId, after));
+        renderModuleMenus();
+    };
+
+    navigation.removeEntryShortcut = href => {
+        entryShortcuts.remove(href);
+        menuPreferences.removeFromPrimaryOrder(href);
+        renderModuleMenus();
+        showToast(tr('nav.shortcutRemoved'), 'info');
+    };
+
+    navigation.setUpdatesEnabled = enabled => {
+        if (!modulesReady) return;
+        menuPreferences.setUpdatesEnabled(enabled, allModules);
+        renderModuleMenus();
+    };
+
+    window.addEventListener('storage', event => {
+        if (event.storageArea !== window.localStorage) return;
+        const layoutChanged = menuPreferences.sync(event.key);
+        const shortcutsChanged = entryShortcuts.sync(event.key);
+        if (layoutChanged || shortcutsChanged) renderModuleMenus();
+    });
+
+    async function selectMountedEntry(moduleId, entryId, generation) {
+        const registered = entrySelectors.get(moduleId);
+        if (registered) await registered.ready;
+        if (generation !== moduleLoadGeneration || mountedModuleId !== moduleId) return false;
+        if (currentModuleRouteId(moduleId) === entryId) return true;
+        if (activeController?.canSelectEntry) return activeController.selectEntry(entryId);
+        if (registered) return registered.select(entryId);
+        const item = contentArea.querySelector(`button[data-ake-shortcut-id="${CSS.escape(entryId)}"]`);
+        if (!item || item.disabled) return false;
+        item.click();
+        return true;
+    }
+
+    async function openModule(module, { mobile = false, directEntry = null, onOpen } = {}) {
+        if (mobile) closeMobileMenu();
+        if (directEntry) {
+            const deepLinkGeneration = moduleLoadGeneration + 1;
+            window.__akeRouter.onDeepLinkNotFound = (notFoundId, isHidden) => {
+                if (moduleLoadGeneration === deepLinkGeneration && mountedModuleId === module.id && notFoundId === directEntry) {
+                    show404Page(isHidden);
+                }
+            };
+        }
+        const loaded = await loadModuleContent(module, directEntry);
+        if (!loaded || loaded.generation !== moduleLoadGeneration) return false;
+        navigation.active = module.id;
+        if (directEntry && loaded.reused) {
+            if (loaded.routeId !== directEntry) {
+                try {
+                    const selected = await selectMountedEntry(module.id, directEntry, loaded.generation);
+                    if (loaded.generation !== moduleLoadGeneration) return false;
+                    if (selected === false) {
+                        show404Page(false);
+                        return false;
+                    }
+                } catch (error) {
+                    if (loaded.generation === moduleLoadGeneration) showToast(tr('errors.moduleLoad', { message: error.message }), 'error');
+                    return false;
+                }
+            }
+            window.__akeRouter.updateUrl(module.id, directEntry);
+        } else {
+            syncModuleNavigation(module.id, loaded);
+        }
+        onOpen?.();
+        watchModuleUpdate(module, loaded.generation);
+        return true;
+    }
+
+    navigation.open = (module, mobile = false) => openModule(module, { mobile });
+    navigation.openEntryShortcut = (entry, mobile = false) => {
+        const module = allModules.find(item => item.id === entry.moduleId);
+        if (canOpenModule(module)) return openModule(module, { mobile, directEntry: entry.entryId });
+    };
+
+    navigation.search = async (module, query, mobile = false) => {
+        if (!query) {
+            await navigation.open(module, mobile);
+            return;
+        }
         window.__akePendingSearchQuery = query;
         try {
-            if (await navigation.open(module)) window.__akeSearchController?.search(query);
+            if (await navigation.open(module, mobile)) window.__akeSearchController?.search(query);
         } finally {
             if (window.__akePendingSearchQuery === query) delete window.__akePendingSearchQuery;
         }
@@ -880,6 +1151,7 @@ export default function initialize() {
     }
 
     function openSettings() {
+        settingsSnapshot = JSON.stringify(config);
         renderLanguageOptions();
         renderDataSourceSettings();
         if (modalLanguageSelect) modalLanguageSelect.value = config.language;
@@ -923,7 +1195,21 @@ export default function initialize() {
         settingsModal.hidden = false;
     }
 
-    function closeSettingsModal() {
+    function closeSettingsModal({ replayTutorial = false } = {}) {
+        const reload = () => {
+            if (!replayTutorial) {
+                location.reload();
+                return;
+            }
+            try {
+                sessionStorage.setItem(tutorialReplayKey, 'true');
+            } catch {
+                showHomePage({ replayTutorial: true });
+                return;
+            }
+            window.__akeRouter.stripUrl();
+            location.reload();
+        };
         const enabled = modalLevelsEnabled.checked;
         let charLevels = modalCharacterLevels.value;
         let weaponLevels = modalWeaponLevels.value;
@@ -999,7 +1285,7 @@ export default function initialize() {
                 const normalizedBase = new URL(modalDataBaseUrl.value.trim() || current.defaultBaseUrl, window.location.href).href.replace(/\/$/, '');
                 const selection = modalDataVersionSelect.value || 'latest';
                 if (normalizedBase !== current.baseUrl || selection !== current.selection) {
-                    window.akeDataSource.configure({ baseUrl: normalizedBase, selection }).then(() => location.reload());
+                    window.akeDataSource.configure({ baseUrl: normalizedBase, selection }).then(reload);
                     settingsModal.hidden = true;
                     return;
                 }
@@ -1024,14 +1310,20 @@ export default function initialize() {
             storage.set('akedata-showHidden', showHidden);
         }
 
-        window.dispatchEvent(new CustomEvent('globalConfigChanged', { detail: { config } }));
+        if (settingsSnapshot !== JSON.stringify(config)) {
+            window.dispatchEvent(new CustomEvent('globalConfigChanged', { detail: { config } }));
+        }
         settingsModal.hidden = true;
-        if (requiresReload) location.reload();
+        if (requiresReload) reload();
+        else if (replayTutorial) showHomePage({ replayTutorial: true });
     }
 
     async function loadModulesFromManifest() {
         try {
-            const response = await (window.akeFetch || fetch)('plugin/manifest.json?v=' + encodeURIComponent(bootstrapVersion.appversion || ''));
+            const path = 'plugin/manifest.json?v=' + encodeURIComponent(bootstrapVersion.appversion || '');
+            const response = import.meta.env.DEV
+                ? await fetch(path, { cache: 'no-store' })
+                : await (window.akeFetch || fetch)(path);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const manifest = await response.json();
             if (!Array.isArray(manifest)) throw new Error('Invalid module manifest');
@@ -1042,7 +1334,8 @@ export default function initialize() {
                     externalUrl: typeof m.externalUrl === 'string' && m.externalUrl.startsWith('https://')
                         ? m.externalUrl
                         : null,
-                    priority: m.priority !== undefined ? m.priority : 999,
+                    priority: Number.isFinite(Number(m.priority)) ? Number(m.priority) : 999,
+                    updateMarker: typeof m.updateMarker === 'string' ? m.updateMarker.trim() : '',
                     hidden: m.hidden === true,
                     disabled: m.disabled === true,
                     token: m.token || null
@@ -1182,25 +1475,23 @@ export default function initialize() {
 
     const ENTRY_MODULE_ALIASES = Object.freeze({
         archive: 'v3_archive', shop: 'v3_shop', mission: 'v3_mission',
-        region: 'region', misc: 'misc', baker: 'baker',
+        region: 'region', baker: 'baker',
         'season-tower': 'season_tower'
     });
     function entryUrl(plugin, id) {
-        if (plugin === 'gamble') { plugin = 'misc'; id = `gamble/${encodeURIComponent(id)}`; }
         const url = new URL(window.location.href);
         url.search = '';
         url.hash = '';
         url.searchParams.set('plugin', normalizeModuleRouteId(plugin));
-        url.searchParams.set('id', String(id));
+        if (id != null && id !== '') url.searchParams.set('id', String(id));
         return url.href;
     }
 
     function entryAttributes(plugin, id, label) {
-        if (plugin === 'gamble') { plugin = 'misc'; id = `gamble/${encodeURIComponent(id)}`; }
         const attributes = {
             href: entryUrl(plugin, id),
             'data-ake-entry-plugin': normalizeModuleRouteId(plugin),
-            'data-ake-entry-id': String(id)
+            'data-ake-entry-id': String(id ?? '')
         };
         if (label) attributes['data-ake-entry-label'] = String(label);
         return attributes;
@@ -1218,15 +1509,17 @@ export default function initialize() {
         if (nestedControl && nestedControl !== explicit && explicit.contains(nestedControl)) return null;
         return {
             plugin: normalizeModuleRouteId(explicit.dataset.akeEntryPlugin),
-            id: explicit.dataset.akeEntryId
+            id: explicit.dataset.akeEntryId,
+            label: explicit.dataset.akeEntryLabel || explicit.textContent
         };
     }
 
     window.__akeRouter = {
         updateUrl(plugin, id, options) {
             const normalizedPlugin = normalizeModuleRouteId(plugin);
+            if (mountedModuleId !== normalizedPlugin) return;
             // A document directory can already be showing its default or cached page.
-            if (!id && mountedModuleId === normalizedPlugin) {
+            if (!id) {
                 id = contentArea.querySelector('[data-ake-current-page]')?.dataset.akeCurrentPage;
             }
             currentTitleRoute = { plugin: normalizedPlugin, id: id ? String(id) : '' };
@@ -1249,13 +1542,29 @@ export default function initialize() {
             history.replaceState(null, '', window.location.pathname);
         },
         normalizeModuleId: normalizeModuleRouteId,
+        registerEntrySelector(plugin, select, ready) {
+            entrySelectors.set(normalizeModuleRouteId(plugin), { select, ready });
+        },
+        registerDirectoryEntrySelector(plugin, find, select, ready) {
+            this.registerEntrySelector(plugin, id => {
+                const entry = find(id);
+                if (!entry || (entry.hidden && !config.showHidden)) return false;
+                const selector = `[data-ake-shortcut-id="${CSS.escape(id)}"]`;
+                for (const list of contentArea.querySelectorAll('.ake-ui-directory__list, .ake-ui-directory__mobile-list')) {
+                    window.AKEUI.setDirectoryItemActive(list, list.querySelector(selector));
+                }
+                select(entry);
+                return true;
+            }, ready);
+        },
         async openItem(id, viewerTop) {
             const module = allModules.find(row => row.id === 'v3_item');
-            if (!module || !await loadModuleContent(module)) return;
-            navigation.active = module.id;
-            contentArea.querySelector('[data-ake-v3-module="item"]')?.dispatchEvent(
-                new CustomEvent('ake-select-item', { detail: { id, viewerTop } })
-            );
+            if (!module) return;
+            await openModule(module, {
+                onOpen: () => contentArea.querySelector('[data-ake-v3-module="item"]')?.dispatchEvent(
+                    new CustomEvent('ake-select-item', { detail: { id, viewerTop } })
+                )
+            });
         },
         entryUrl,
         entryAttributes
@@ -1263,9 +1572,6 @@ export default function initialize() {
 
     const MODULE_ROUTE_ALIASES = Object.freeze({
         farming: 'inn',
-        gamble: 'misc',
-        'model-viewer': 'misc',
-        businesscard: 'misc',
         weapon: 'v3_weapon',
         v2_weapon: 'v3_weapon',
         character: 'v3_character',
@@ -1289,13 +1595,16 @@ export default function initialize() {
 
     function normalizeModuleRouteId(moduleId) {
         const normalized = String(moduleId || '');
-        return MODULE_ROUTE_ALIASES[normalized] || ENTRY_MODULE_ALIASES[normalized] || normalized;
+        if (Object.hasOwn(MODULE_ROUTE_ALIASES, normalized)) return MODULE_ROUTE_ALIASES[normalized];
+        if (Object.hasOwn(ENTRY_MODULE_ALIASES, normalized)) return ENTRY_MODULE_ALIASES[normalized];
+        return normalized;
     }
 
     document.addEventListener('click', event => {
         if (!event.isTrusted || !config.openEntriesInNewTab || event.target.closest?.('[data-ake-entry-target="self"]')) return;
         const route = entryRouteFromTarget(event.target);
-        if (!route?.plugin || !route.id) return;
+        if (!route?.plugin) return;
+        if (onboarding.isTutorialEntry(route.plugin, route.id)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         const opened = window.open(entryUrl(route.plugin, route.id), '_blank', 'noopener');
@@ -1397,7 +1706,6 @@ export default function initialize() {
         rawValueAnchor = null;
         rawValueTooltip.classList.remove('visible');
         rawValueTooltip.setAttribute('aria-hidden', 'true');
-        rawValueTooltip.textContent = '';
     }
 
     function positionRawValueTip() {
@@ -1785,19 +2093,38 @@ export default function initialize() {
     function updateExportButtonVisibility() {
         const exportBtn = document.getElementById('exportButton');
         const mobileExportBtn = document.getElementById('mobileExportBtn');
-        if (exportBtn) exportBtn.style.display = config.showExportButton ? 'flex' : 'none';
-        if (mobileExportBtn) mobileExportBtn.style.display = config.showExportButton ? 'flex' : 'none';
+        const display = config.showExportButton || tutorialShowsExport ? 'flex' : 'none';
+        if (exportBtn) exportBtn.style.display = display;
+        if (mobileExportBtn) mobileExportBtn.style.display = display;
     }
+
+    const onboarding = createOnboarding({
+        storage, tr, populateLanguages: renderLanguageOptions, getTheme: () => config.theme, setTheme,
+        enabled: () => tutorialEnabled,
+        closeMobileMenu, closeRawValueTip,
+        async setLanguage(language) {
+            config.language = await window.akeI18n.setHomeLanguage(language);
+            renderLanguageOptions();
+            renderModuleMenus();
+            renderDataSourceSettings();
+            renderVersionInfo();
+            scheduleDocumentTitleRefresh();
+            void window.AKEV3.preloadTextTable().catch(() => {});
+        },
+        showExport(visible) {
+            tutorialShowsExport = visible;
+            updateExportButtonVisibility();
+        },
+        onEnd() {
+            if (isHomeShown()) void showUpdatedTip();
+        }
+    });
 
     async function initApp() {
         const urlParams = new URLSearchParams(window.location.search);
         const requestedPlugin = urlParams.get('plugin');
         const deepPlugin = normalizeModuleRouteId(requestedPlugin);
-        let deepId = urlParams.get('id');
-        if (['gamble', 'model-viewer', 'businesscard'].includes(requestedPlugin)) {
-            deepId = deepId ? `${requestedPlugin}/${encodeURIComponent(deepId)}` : requestedPlugin;
-            urlParams.set('id', deepId);
-        }
+        const deepId = urlParams.get('id');
         if (requestedPlugin && deepPlugin !== requestedPlugin) {
             urlParams.set('plugin', deepPlugin);
         }
@@ -1820,7 +2147,6 @@ export default function initialize() {
         config.language = window.akeI18n?.getLanguage?.() || 'CH';
         renderLanguageOptions();
         renderDataSourceSettings();
-        showHomePage(false, Boolean(deepPlugin));
         const preloadTextTable = () => window.AKEV3?.preloadTextTable?.().catch(error => {
             console.warn('无法预加载当前语言文本映射表，进入模块时将重试。', error);
         });
@@ -1828,7 +2154,6 @@ export default function initialize() {
         else window.addEventListener('load', preloadTextTable, { once: true });
         renderVersionInfo();
         void window.akeVersionReady.then(renderVersionInfo);
-        if (!deepPlugin) void showUpdatedTip();
         initTheme();
 
         const savedLevelSettings = storage.get('akedata-levelSettings');
@@ -1888,19 +2213,7 @@ export default function initialize() {
                     window.location.replace(module.externalUrl);
                     return;
                 } else {
-                    window.__deepLinkId = deepId || null;
-                    if (deepId) {
-                        window.__akeRouter.onDeepLinkNotFound = function(notFoundId, isHidden) {
-                            show404Page(isHidden);
-                        };
-                    }
-                    const loaded = await loadModuleContent(module);
-                    if (!loaded) return;
-                    navigation.active = deepPlugin;
-
-                    if (config.keepUrlSync) {
-                        window.__akeRouter.updateUrl(deepPlugin, deepId);
-                    }
+                    void openModule(module, { directEntry: deepId });
                 }
             } else {
                 show404Page(false);
@@ -1909,6 +2222,7 @@ export default function initialize() {
 
         settingsButton.addEventListener('click', openSettings);
         closeSettings.addEventListener('click', closeSettingsModal);
+        document.getElementById('replayTutorialBtn').addEventListener('click', () => closeSettingsModal({ replayTutorial: true }));
         window.addEventListener('click', (e) => {
             if (e.target === settingsModal) closeSettingsModal();
         });
@@ -2028,13 +2342,6 @@ export default function initialize() {
             window.akeI18n?.setLanguage(e.target.value);
         });
         modalShowHiddenCheck.addEventListener('change', (e) => {
-            if (e.target.checked) {
-                const confirmed = confirm(tr('settings.showHiddenConfirm'));
-                if (!confirmed) {
-                    e.target.checked = false;
-                    return;
-                }
-            }
             config.showHidden = e.target.checked;
             document.documentElement.classList.toggle('ake-show-hidden', config.showHidden);
             applyFilterAndRender();
@@ -2181,6 +2488,20 @@ export default function initialize() {
             updateExportButtonVisibility();
         });
 
+        await window.akeVersionReady?.catch(() => {});
+        tutorialEnabled = typeof window.akeVersion?.tutorial === 'boolean'
+            ? window.akeVersion.tutorial
+            : bootstrapVersion.tutorial !== false;
+        if (tutorialSettingsAction) tutorialSettingsAction.hidden = !tutorialEnabled;
+        startupRouteResolved = true;
+        if (!deepPlugin) {
+            let replayTutorial = false;
+            try {
+                replayTutorial = sessionStorage.getItem(tutorialReplayKey) === 'true';
+                sessionStorage.removeItem(tutorialReplayKey);
+            } catch {}
+            showHomePage({ replayTutorial });
+        }
 
     }
 
@@ -2212,7 +2533,8 @@ export default function initialize() {
         },
         getUnlockedTokens: () => [...config.unlockedTokens]
     };
-    brandHome.addEventListener('click', showHomePage);
+    navigation.home = () => showHomePage();
+    brandHome.addEventListener('click', navigation.home);
     initApp().catch(error => {
         void window.__akeRevealNavigationShell?.({ waitForImages: false });
         showPage(contentArea, PageStatus, {

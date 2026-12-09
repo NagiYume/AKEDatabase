@@ -117,10 +117,6 @@ export default function initialize() {
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
             if (!visible.has(module) || id === undefined || id === null || id === '') return;
-            if (module === 'gamble' || module === 'businesscard') {
-                id = module + '/' + encodeURIComponent(id);
-                module = 'misc';
-            }
             // Keep in sync with the explicit page scope in spaceship.js.
             if (module === 'spaceship' && !['room:0', 'room:1', 'room:2', 'room:5', 'credit', 'logistics'].includes(String(id))) return;
             const target = { module, id: String(id), title: plain(label) };
@@ -615,21 +611,6 @@ export default function initialize() {
             && (!module.hidden || window.akeData.getConfig().showHidden === true)
             && window.akeData.isTokenUnlocked(module.token)).map(module => module.id));
         const diagnostics = { received: raw.length, duplicates: 0, invalid: 0, issues: [], context: contextKey() };
-        if (visible.has('misc')) {
-            try {
-                const version = window.__akeBootstrapVersion?.appversion || '';
-                const response = await (window.akeFetch || fetch)(`/plugin/misc/manifest.json?v=${encodeURIComponent(version)}`, { signal });
-                if (!response.ok) throw new Error(`Misc manifest: HTTP ${response.status}`);
-                for (const child of await response.json()) {
-                    if (!['gamble', 'businesscard'].includes(child.id)) continue;
-                    if (!child.disabled && (!child.hidden || window.akeData.getConfig().showHidden === true)
-                        && window.akeData.isTokenUnlocked(child.token)) visible.add(child.id);
-                }
-            } catch (error) {
-                abortCheck(signal);
-                diagnostics.issues.push({ kind: 'misc-manifest-unavailable', message: error.message });
-            }
-        }
         const loads = new Map();
         const table = (name, optional = false) => {
             abortCheck(signal);

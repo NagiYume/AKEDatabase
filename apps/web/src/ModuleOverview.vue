@@ -36,7 +36,8 @@ function select(event,item) {
           :data-accent-value="rarity(item) ? item.rarity : item.outline?.replace(/^status-/, '')"
           :data-overview-variant="variant" :data-tags-layout="options.tagsLayout || undefined"
           :data-ake-entry-plugin="item.id && route || undefined" :data-ake-entry-id="route && item.id || undefined"
-          :data-ake-entry-label="route && item.id ? item.name || '' : undefined" :aria-label="item.id ? (item.name || '') + ' · ' + item.id : item.name"
+          :data-ake-entry-label="route && item.id ? item.name || '' : undefined"
+          :aria-label="options.showSummary ? undefined : item.id ? (item.name || '') + ' · ' + item.id : item.name"
           @click="select($event,item)">
           <div class="ake-ui-card__content">
             <div class="ake-ui-card__header">
@@ -53,7 +54,8 @@ function select(event,item) {
               </span>
             </div>
             <div class="ake-ui-card__id">{{ item.id }}</div>
-            <div class="ake-ui-card__badges">
+            <p v-if="options.showSummary && item.summary" class="ake-ui-card__summary">{{ item.summary }}</p>
+            <div v-if="!options.showSummary || item.isForesight || item.changeType || item.tags?.some(Boolean)" class="ake-ui-card__badges">
               <span v-if="item.isForesight" class="ake-ui-badge ake-ui-badge--change ake-ui-badge--foresight">{{ item.cornerTag || '前瞻' }}</span>
               <span v-else-if="item.changeType" class="ake-ui-badge ake-ui-badge--change" :data-tone="item.changeType">{{ t(item.changeType === 'added' ? 'versionDiff.added' : 'versionDiff.modified') }}</span>
               <span v-for="(tag,i) in (item.tags || []).filter(Boolean)" :key="i" class="ake-ui-badge">{{ tag }}</span>

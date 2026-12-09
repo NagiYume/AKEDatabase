@@ -1002,6 +1002,7 @@ export default function initialize() {
             const renderSkillItems = group => group.skills.map(item => `
                 <button type="button" class="ake-ui-tree__item${item.id === state.activeSkillId ? ' is-active' : ''}"
                     data-combatv3-action="select-skill" data-skill-id="${escapeHtml(item.id)}"
+                    data-ake-shortcut-id="${escapeHtml(item.id)}"
                     data-character-id="${escapeHtml(character.id)}" data-group-id="${escapeHtml(group.id)}"
                     aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
@@ -2383,6 +2384,7 @@ export default function initialize() {
         const height = workspace.clientHeight - handle.parentElement.offsetHeight;
         if (height <= 0) return;
         timelineResize = { pointerId: event.pointerId, y: event.clientY, share: state.graphShare, height, workspace };
+        workspace.classList.add('is-resizing-timeline');
         elements.detail.setPointerCapture(event.pointerId);
         handle.focus({ preventScroll: true });
         hideTooltip();
@@ -2399,6 +2401,7 @@ export default function initialize() {
     function stopTimelineResize(event) {
         if (!timelineResize || (event && event.pointerId !== timelineResize.pointerId)) return;
         const pointerId = timelineResize.pointerId;
+        timelineResize.workspace.classList.remove('is-resizing-timeline');
         timelineResize = null;
         if (elements.detail.hasPointerCapture(pointerId)) elements.detail.releasePointerCapture(pointerId);
     }
@@ -2828,5 +2831,5 @@ export default function initialize() {
         destroy
     };
     window.AKEV3Skill = window.__akeV3SkillController;
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectSkill(id, { updateUrl: false }), load());
 }

@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的合约任务模块（contingency_contract_tas
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=contingency_contract_tasks`，杂项内。页面在[ContingencyContractTasksPage.vue](../../../../apps/web/src/pages/ContingencyContractTasksPage.vue)。
+- 注册入口 `/?plugin=contingency_contract_tasks`，默认位于二级菜单。页面在[ContingencyContractTasksPage.vue](../../../../apps/web/src/pages/ContingencyContractTasksPage.vue)。
 - 相关脚本包括 [misc-contingency-contract-tasks.js](../../../../apps/web/src/runtime/misc-contingency-contract-tasks.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

@@ -3,6 +3,8 @@ import { weeklyShopTimeId } from './shop-rotation.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const MODULE_ID = 'v3_shop';
     const root = document.getElementById('akeShopModule');
     if (!root || !window.AKEV3) return;
@@ -601,6 +603,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
+            shortcutId: group.shopGroupId,
             subtitle: groupType(group),
             count: productCount(group),
             change: changeType ? { type: changeType, label: changeLabel } : null,
@@ -772,7 +775,12 @@ export default function initialize() {
             </div>
             ${periodSummary ? `<div class="akeshop-note">${escapeHtml(periodSummary)}</div>` : ''}
             <div class="ake-ui-card-grid" data-size="wide">${products.map(renderProduct).join('')}</div>
-            ${hasNext ? `<details class="akeshop-next-details"><summary>${escapeHtml(t('rotation.nextBatch'))}<span class="akeshop-details-chevron" aria-hidden="true"></span></summary><div class="ake-ui-card-grid" data-size="wide">${nextProducts.map(renderProduct).join('')}</div></details>` : ''}
+            ${hasNext ? `<details class="ake-ui-details akeshop-next-details">
+                <summary><span>${escapeHtml(t('rotation.nextBatch'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+                <div class="ake-ui-details__body">
+                    <div class="ake-ui-card-grid" data-size="wide">${nextProducts.map(renderProduct).join('')}</div>
+                </div>
+            </details>` : ''}
         </div>`;
     }
 
@@ -905,12 +913,14 @@ export default function initialize() {
             rows.push(`<tr class="${active ? 'is-active' : ''}"><td>${week + 1}</td><td>${dateLabel(firstDay)}</td><td>${dateLabel(firstDay + 6)}</td>${weeklyCells.join('')}${dailyCells.join('')}</tr>`);
         }
 
-        return `<div class="akeshop-rotation-full"><details class="akeshop-rotation-details"><summary>${escapeHtml(t('rotation.fullTable'))}</summary>
-            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
+        return `<details class="ake-ui-details akeshop-rotation-full">
+            <summary><span>${escapeHtml(t('rotation.fullTable'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body"><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
             <tr><th colspan="${3 + columns.length}">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th></tr>
             <tr><th>${escapeHtml(t('rotation.weekNumber'))}</th><th>${escapeHtml(t('rotation.startDate'))}</th><th>${escapeHtml(t('rotation.endDate'))}</th>
                 ${columns.map(rarity => `<th>${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('')}</tr>
-            </thead><tbody>${rows.join('')}</tbody></table></div></details></div>`;
+            </thead><tbody>${rows.join('')}</tbody></table></div></div>
+        </details>`;
     }
 
     function renderRotation(shop) {
@@ -974,14 +984,15 @@ export default function initialize() {
         const rotationProductsHtml = activeShop?.kind === 'rotation'
             ? renderRotation(activeShop)
             : '';
+        const shopPanel = shopTabs ? ' data-ake-tab-panel' : '';
         content.innerHTML = `${groupHeader.outerHTML}
         ${contextRows.length ? `<dl class="akeshop-context">${contextRows.map(row => `<div><dt>${escapeHtml(row.label)}</dt><dd>${row.route ? window.AKEUI.entryLinkHtml({ ...row.route, label: row.value, contentHtml: escapeHtml(row.value) }) : escapeHtml(row.value)}</dd></div>`).join('')}</dl>` : ''}
         ${renderUnlockRequirements(group, 'group')}
         ${renderChannelTimeline(group)}
         ${shopTabs?.outerHTML || ''}
         ${activeShop && activeShop.kind === 'rotation'
-            ? `<section class="akeshop-shop-section"><header><div><h2>${escapeHtml(activeShop.name)}</h2></div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${rotationProductsHtml}</section>`
-            : activeShop ? `<section class="akeshop-shop-section"><header><div><h2>${escapeHtml(activeShop.name)}</h2>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(activeShop.id)}</small>` : ''}</div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${renderUnlockRequirements(activeShop.raw, 'shop')}<div class="ake-ui-card-grid" data-size="wide">${activeShop.products.map(renderProduct).join('')}</div></section>` : `<div class="ake-ui-state" data-state="empty">${escapeHtml(t('noGoods'))}</div>`}`;
+            ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${escapeHtml(activeShop.name)}</h2></div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${rotationProductsHtml}</section>`
+            : activeShop ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${escapeHtml(activeShop.name)}</h2>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(activeShop.id)}</small>` : ''}</div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${renderUnlockRequirements(activeShop.raw, 'shop')}<div class="ake-ui-card-grid" data-size="wide">${activeShop.products.map(renderProduct).join('')}</div></section>` : `<div class="ake-ui-state" data-state="empty">${escapeHtml(t('noGoods'))}</div>`}`;
         if (activeShop?.kind === 'rotation') startCountdown(); else stopCountdown();
     }
 
@@ -1076,8 +1087,8 @@ export default function initialize() {
                 }
                 prepareVersionChanges();
             }
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId && !selectGroup(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
             scheduleSaleRefresh();
@@ -1142,5 +1153,5 @@ export default function initialize() {
             stopCountdown();
         }
     };
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectGroup(id, false), load());
 }

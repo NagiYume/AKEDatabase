@@ -7,34 +7,42 @@ export default function initialize() {
     if (!root) return;
     window.__akeSearchController?.destroy();
     const listeners = new AbortController();
-    const listen = (node, type, handler) => node.addEventListener(type, handler, { signal: listeners.signal });
+    const listen = (node, type, handler, options) => node.addEventListener(type, handler, { ...options, signal: listeners.signal });
     const t = (key, params) => window.akeI18n.t(`modules.search.${key}`, params);
     const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const queryInput = root.querySelector('#globalSearchQuery');
-    const advanced = root.querySelector('#searchAdvanced');
+    const filterControl = root.querySelector('#searchFilterControl');
     const moduleFilter = root.querySelector('#searchModuleFilter');
     const resultsElement = root.querySelector('#searchResults');
     const summary = root.querySelector('#searchSummary');
+    const diagnostics = root.querySelector('#searchDiagnostics');
+    const resultNavigation = root.querySelector('#searchNavigation');
     const pagination = root.querySelector('#searchPagination');
+    const scrollRoot = root.closest('.main-content');
     const pageSize = 30;
-    const storageKey = 'akedata-search-session-v3';
+    const previewMatchCount = 2;
+    const storageKey = 'akedata-search-session-v4';
     let generation = 0, request = null, timer = null, destroyed = false, inputTimer = null, composing = false;
-    const idleState = { query: '', results: [], diagnostics: null, phase: 'idle', page: 0, context: '', moduleFilter: '' };
+    const idleState = { query: '', results: [], diagnostics: null, phase: 'idle', page: 0, context: '', moduleFilter: '', expandedMatches: [] };
     let state = { ...idleState };
     let grouped = null;
     let saleTimer = null;
+    const extraMatches = new Map();
+    const disclosureIcon = window.AKEUI.icon('disclosure').outerHTML;
     const hidden = () => window.akeData.getConfig().showHidden === true;
     const modules = () => window.akeData.getModules().filter(module => !module.special && !module.disabled);
     const available = module => (!module.hidden || hidden()) && window.akeData.isTokenUnlocked(module.token);
     const moduleName = module => window.akeI18n.t(module.title, null, module.title);
     const priority = module => module.priority === undefined ? 999 : Number(module.priority);
     const accessKey = () => JSON.stringify([window.AKESearchData.contextKey(), modules().filter(available).map(module => module.id)]);
-    const stateHtml = (key, kind = 'empty') => `<div class="ake-ui-state" data-state="${kind}">${h(t(key))}</div>`;
+    const stateHtml = (key, kind = 'empty', retry = false) => `<div class="ake-ui-state" data-state="${kind}">
+        <p>${h(t(key))}</p>${retry ? `<button class="ake-ui-button" type="button" data-search-retry>${h(t('retry'))}</button>` : ''}
+    </div>`;
     function save() {
-        if (!state.query || state.phase !== 'ready') return;
+        if (!root.isConnected || !state.query || state.phase !== 'ready') return;
         try {
             const saved = { state,
-                scroll: root.isConnected ? document.querySelector('.main-content')?.scrollTop || 0 : 0, savedAt: Date.now() };
+                scroll: scrollRoot?.scrollTop || 0, savedAt: Date.now() };
             let json = JSON.stringify(saved);
             if (json.length > 1000000) {
                 saved.state = { ...state, results: [], diagnostics: null, phase: 'idle' };
@@ -44,18 +52,19 @@ export default function initialize() {
         } catch { /* Storage limits must not prevent searching or opening an entry. */ }
     }
 
-    function highlighted(text) {
+    function highlighted(text, excerpt = false) {
         const value = String(text || '');
         const needle = state.query.toLocaleLowerCase();
         const lower = value.toLocaleLowerCase();
         const first = needle ? lower.indexOf(needle) : -1;
-        const start = first > 100 ? first - 100 : 0;
-        const end = Math.min(value.length, Math.max(start + 340, first + needle.length + 100));
+        const start = excerpt && first > 100 ? first - 100 : 0;
+        const end = excerpt ? Math.min(value.length, start + 340) : value.length;
         const slice = value.slice(start, end);
+        const lowerSlice = slice.toLocaleLowerCase();
         const parts = [];
         let offset = 0;
         while (needle) {
-            const index = slice.toLocaleLowerCase().indexOf(needle, offset);
+            const index = lowerSlice.indexOf(needle, offset);
             if (index < 0) break;
             parts.push(h(slice.slice(offset, index)), `<mark>${h(slice.slice(index, index + needle.length))}</mark>`);
             offset = index + needle.length;
@@ -103,30 +112,66 @@ export default function initialize() {
         return { groups, restricted, nextClose };
     }
 
-    function renderEntry(entry) {
+    function renderMatch(result, showTechnical) {
+        const key = `fields.${result.field}`;
+        const field = t(key);
+        const label = field === `modules.search.${key}` ? t('fields.other') : field;
+        const technical = showTechnical ? `<details class="ake-ui-details ake-search__source">
+            <summary><span>${h(t('source'))}</span>${disclosureIcon}</summary>
+            <div class="ake-ui-details__body"><pre>${h(JSON.stringify({ Table: result.Table, Path: result.Path, Id: result.Id }, null, 2))}</pre></div>
+        </details>` : '';
+        return `<li class="ake-search__match">
+            <div class="ake-search__match-labels"><span class="ake-ui-badge">${h(label)}</span>
+                ${result.status !== 'resolved' ? `<span class="ake-ui-badge">${h(t(result.status))}</span>` : ''}
+            </div>
+            <p class="ake-search__excerpt">${result.text ? highlighted(result.text, true) : h(t('textUnavailable'))}</p>
+            ${technical}
+        </li>`;
+    }
+
+    function renderEntry(entry, opened, showTechnical) {
         const name = entry.name || t('unnamed');
-        const heading = entry.target ? window.AKEUI.entryLinkHtml({ plugin: entry.target.module, id: entry.target.id, label: name, contentHtml: h(name) }) : h(name);
-        const affiliation = entry.candidates?.length ? `<p>${h(t('candidateModules', { modules: entry.candidates.map(moduleName).join(' / ') }))}</p>` : '';
-        return `<article class="ake-ui-card"><div class="ake-ui-card__body"><h3>${heading}</h3>${affiliation}${entry.matches.map(result => {
-            const field = t(`fields.${result.field}`);
-            const label = field === `modules.search.fields.${result.field}` ? t('fields.other') : field;
-            const technical = hidden() ? `<details><summary>${h(t('source'))}</summary><pre>${h(JSON.stringify({ Table: result.Table, Path: result.Path, Id: result.Id }, null, 2))}</pre></details>` : '';
-            return `<div><span class="ake-ui-badge">${h(label)}</span>${result.status !== 'resolved' ? ` <span class="ake-ui-badge">${h(t(result.status))}</span>` : ''}<p>${result.text ? highlighted(result.text) : h(t('textUnavailable'))}</p>${technical}</div>`;
-        }).join('')}</div></article>`;
+        const title = highlighted(name);
+        const heading = entry.target ? window.AKEUI.entryLinkHtml({ plugin: entry.target.module, id: entry.target.id, label: name, contentHtml: title }) : title;
+        const affiliation = entry.candidates?.length ? `<p class="ake-search__affiliation">${h(t('candidateModules', { modules: entry.candidates.map(moduleName).join(' / ') }))}</p>` : '';
+        const remaining = entry.matches.length - previewMatchCount;
+        let disclosure = '';
+        if (remaining > 0 && entry.target) {
+            const key = JSON.stringify([entry.target.module, entry.target.id]);
+            extraMatches.set(key, entry.matches);
+            const open = opened.has(key);
+            const content = open ? entry.matches.slice(previewMatchCount).map(result => renderMatch(result, showTechnical)).join('') : '';
+            disclosure = `<details class="ake-ui-details" data-search-matches="${h(key)}"${open ? ' open' : ''}>
+                <summary><span>${h(t('moreMatches', { count: remaining }))}</span>${disclosureIcon}</summary>
+                <div class="ake-ui-details__body"><ul class="ake-search__matches">${content}</ul></div>
+            </details>`;
+        }
+        return `<article class="ake-ui-card" data-card-kind="search-result" data-density="regular">
+            <div class="ake-ui-card__content">
+                <h3 class="ake-ui-card__title">${heading}</h3>
+                ${affiliation}
+                <ul class="ake-search__matches">${entry.matches.slice(0, previewMatchCount).map(result => renderMatch(result, showTechnical)).join('')}</ul>
+                ${disclosure}
+            </div>
+        </article>`;
     }
 
     function render() {
         if (destroyed) return;
         clearTimeout(saleTimer);
-        root.setAttribute('aria-busy', String(state.phase === 'loading'));
+        resultsElement.setAttribute('aria-busy', String(state.phase === 'loading'));
         pagination.hidden = true;
-        advanced.hidden = true;
+        filterControl.hidden = true;
+        diagnostics.hidden = true;
+        diagnostics.replaceChildren();
+        resultNavigation.hidden = state.phase !== 'loading' && state.phase !== 'ready';
         grouped = null;
+        extraMatches.clear();
         if (state.phase === 'idle') { summary.textContent = ''; resultsElement.innerHTML = stateHtml('start'); return; }
         if (state.phase === 'loading') { resultsElement.innerHTML = stateHtml('loading', 'loading'); return; }
         if (['error', 'cancelled', 'timeout'].includes(state.phase)) {
-            summary.textContent = t(state.phase);
-            resultsElement.innerHTML = `${stateHtml(state.phase, state.phase === 'error' ? 'error' : 'empty')}<button class="ake-ui-button" type="button" data-search-retry>${h(t('retry'))}</button>`;
+            summary.textContent = '';
+            resultsElement.innerHTML = stateHtml(state.phase, state.phase === 'error' ? 'error' : 'empty', true);
             return;
         }
         grouped = groupedResults();
@@ -136,7 +181,7 @@ export default function initialize() {
         const matchedModules = grouped.groups.filter(group => group.id !== null);
         if (!matchedModules.some(group => group.id === state.moduleFilter)) state.moduleFilter = '';
         if (matchedModules.length) {
-            advanced.hidden = false;
+            filterControl.hidden = false;
             moduleFilter.replaceChildren(new Option(t('allModules'), ''), ...matchedModules.map(group => new Option(group.title, group.id)));
             moduleFilter.value = state.moduleFilter;
             window.AKEUI.refreshSelect(moduleFilter);
@@ -151,29 +196,39 @@ export default function initialize() {
         const shownGroups = selected ? [selected] : groups;
         const entryCount = shownGroups.reduce((count, group) => count + group.entries.length, 0);
         const pages = Math.max(1, Math.ceil(entryCount / pageSize));
-        state.page = Math.min(state.page, pages - 1);
-        if (selected) {
-            summary.textContent = t('filteredSummary', { module: selected.title, count: entryCount });
-        } else {
-            const unresolved = state.results.filter(result => !result.targets.length).length;
-            summary.textContent = t('summary', { hits: state.results.length, groups: entryCount, unresolved, restricted });
-        }
-        if (state.diagnostics.invalid) summary.textContent += ' ' + t('invalid', { count: state.diagnostics.invalid });
-        if (state.results.some(result => result.status === 'loadFailed')) {
-            summary.append(' ');
-            const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'ake-ui-button';
-            retry.dataset.searchRetry = ''; retry.textContent = t('retry'); summary.append(retry);
-        }
+        state.page = Math.max(0, Math.min(state.page, pages - 1));
         const start = state.page * pageSize;
-        const end = start + pageSize;
+        const end = Math.min(start + pageSize, entryCount);
+        summary.textContent = entryCount ? t('resultRange', { start: start + 1, end, total: entryCount }) : '';
+        resultNavigation.hidden = !entryCount;
+        const notes = [];
+        if (!selected && state.results.length) {
+            const unresolved = state.results.filter(result => !result.targets.length).length;
+            notes.push(t('textHits', { count: state.results.length }));
+            if (unresolved) notes.push(t('unlinkedHits', { count: unresolved }));
+            if (restricted) notes.push(t('restrictedHits', { count: restricted }));
+        }
+        if (state.diagnostics?.invalid) notes.push(t('invalid', { count: state.diagnostics.invalid }));
+        diagnostics.textContent = notes.join(' · ');
+        if (state.results.some(result => result.status === 'loadFailed')) {
+            const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'ake-ui-button';
+            retry.dataset.searchRetry = ''; retry.textContent = t('retry'); diagnostics.append(retry);
+        }
+        diagnostics.hidden = !diagnostics.textContent;
+        extraMatches.clear();
+        const opened = new Set(state.expandedMatches);
+        const showTechnical = hidden();
         let offset = 0;
         resultsElement.innerHTML = shownGroups.map(group => {
             const entries = group.entries.slice(Math.max(0, start - offset), Math.max(0, end - offset));
             offset += group.entries.length;
             if (!entries.length) return '';
             return `<section class="ake-ui-section">
-                <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${h(group.title)}</h2></header>
-                <div class="ake-ui-section__body ake-ui-card-grid" data-size="full">${entries.map(renderEntry).join('')}</div>
+                <header class="ake-ui-section__header">
+                    <h2 class="ake-ui-section__title">${h(group.title)}</h2>
+                    <span class="ake-ui-section__meta">${h(t('entryCount', { count: group.entries.length }))}</span>
+                </header>
+                <div class="ake-ui-section__body ake-ui-card-grid" data-size="full">${entries.map(entry => renderEntry(entry, opened, showTechnical)).join('')}</div>
             </section>`;
         }).join('') || stateHtml(state.results.length ? 'noFilteredResults' : 'noResults');
         pagination.hidden = pages <= 1;
@@ -205,7 +260,14 @@ export default function initialize() {
         if (!composing) inputTimer = setTimeout(() => { inputTimer = null; submit(); }, 300);
     }
 
-    async function submit(refresh = false) {
+    function restoreScroll(top) {
+        const token = generation;
+        requestAnimationFrame(() => {
+            if (token === generation && root.isConnected) scrollRoot?.scrollTo(0, top);
+        });
+    }
+
+    async function submit(refresh = false, savedScroll = null) {
         const query = queryInput.value.trim();
         if (!query) { clearSearch(); return; }
         stop();
@@ -214,7 +276,10 @@ export default function initialize() {
         const signal = request.signal;
         let timedOut = false;
         timer = setTimeout(() => { timedOut = true; request?.abort(); }, 90000);
-        state = { ...idleState, query, phase: 'loading', context: accessKey(), moduleFilter: state.query === query ? state.moduleFilter : '' };
+        const sameQuery = state.query === query;
+        state = { ...idleState, query, phase: 'loading', context: accessKey(), moduleFilter: sameQuery ? state.moduleFilter : '',
+            page: sameQuery && savedScroll !== null ? state.page : 0,
+            expandedMatches: sameQuery && savedScroll !== null ? state.expandedMatches : [] };
         summary.textContent = t('loading'); render();
         try {
             const response = await window.AKESearchData.search(query, {
@@ -228,7 +293,10 @@ export default function initialize() {
             state.phase = timedOut ? 'timeout' : signal.aborted ? 'cancelled' : 'error';
             state.diagnostics = { error: error.message };
         } finally {
-            if (token === generation && !destroyed) { clearTimeout(timer); timer = null; request = null; render(); }
+            if (token === generation && !destroyed) {
+                clearTimeout(timer); timer = null; request = null; render();
+                if (savedScroll !== null && state.phase === 'ready') restoreScroll(savedScroll);
+            }
         }
     }
     listen(root.querySelector('#searchForm'), 'submit', event => { event.preventDefault(); if (!composing) submit(); });
@@ -236,17 +304,36 @@ export default function initialize() {
     listen(queryInput, 'compositionend', () => { composing = false; scheduleSearch(); });
     listen(queryInput, 'input', scheduleSearch);
     listen(root, 'click', event => { if (event.target.closest('[data-search-retry]')) submit(true); });
+    listen(resultsElement, 'toggle', event => {
+        const disclosure = event.target;
+        const key = disclosure.dataset?.searchMatches;
+        if (!key || !extraMatches.has(key)) return;
+        const opened = new Set(state.expandedMatches);
+        if (disclosure.open) {
+            opened.add(key);
+            const list = disclosure.querySelector('.ake-search__matches');
+            if (!list.childElementCount) {
+                const showTechnical = hidden();
+                list.innerHTML = extraMatches.get(key).slice(previewMatchCount).map(result => renderMatch(result, showTechnical)).join('');
+            }
+        } else opened.delete(key);
+        state.expandedMatches = [...opened];
+    }, { capture: true });
     listen(moduleFilter, 'change', () => {
         if (!grouped) return;
         state.moduleFilter = moduleFilter.value;
         state.page = 0;
         renderResults();
-        document.querySelector('.main-content')?.scrollTo(0, 0);
+        scrollRoot?.scrollTo(0, 0);
     });
-    listen(root.querySelector('#searchPrevious'), 'click', () => { state.page--; renderResults(); resultsElement.scrollIntoView({ block: 'start' }); });
-    listen(root.querySelector('#searchNext'), 'click', () => { state.page++; renderResults(); resultsElement.scrollIntoView({ block: 'start' }); });
+    const movePage = offset => {
+        state.page += offset;
+        renderResults();
+        scrollRoot?.scrollTo(0, 0);
+    };
+    listen(root.querySelector('#searchPrevious'), 'click', () => movePage(-1));
+    listen(root.querySelector('#searchNext'), 'click', () => movePage(1));
     listen(window, 'pagehide', save);
-    listen(root, 'click', event => { if (event.target.closest('a[data-ake-entry-plugin]')) save(); });
     function configChanged() {
         if (state.query && state.context !== accessKey()) {
             submit();
@@ -256,30 +343,36 @@ export default function initialize() {
     }
     listen(window, 'globalConfigChanged', configChanged);
     listen(window, 'ake:module-deactivate', event => {
-        if (event.detail?.moduleId === 'search' && state.phase === 'loading') { stop(); state.phase = 'cancelled'; render(); }
+        if (event.detail?.moduleId !== 'search') return;
+        if (state.phase === 'loading') { stop(); state.phase = 'cancelled'; render(); }
+        else save();
     });
     listen(window, 'ake:module-activate', event => { if (event.detail?.moduleId === 'search') configChanged(); });
     window.__akeSearchController = {
         destroy() { destroyed = true; stop(); clearTimeout(saleTimer); listeners.abort(); },
         search(query) {
             if (destroyed || !root.isConnected) return;
+            if (query === state.query && state.context === accessKey() && (state.phase === 'ready' || request)) return;
             composing = false;
             queryInput.value = String(query ?? '');
             submit();
             queryInput.focus({ preventScroll: true });
-            document.querySelector('.main-content')?.scrollTo(0, 0);
+            scrollRoot?.scrollTo(0, 0);
         },
         getDiagnostics() { return structuredClone(state.diagnostics); }
     };
     window.__deepLinkId = null;
     let saved;
     try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch { /* Optional session state. */ }
-    if (typeof window.__akePendingSearchQuery !== 'string' && saved?.state?.context === accessKey() && Array.isArray(saved.state.results)) {
+    const pendingQuery = window.__akePendingSearchQuery;
+    if ((typeof pendingQuery !== 'string' || pendingQuery === saved?.state?.query) && saved?.state?.context === accessKey() && Array.isArray(saved.state.results)) {
         state = { ...idleState, ...saved.state };
         queryInput.value = state.query;
-        advanced.open = Boolean(state.moduleFilter);
-        if (saved.repeat || Date.now() - saved.savedAt >= 120000) submit();
-        else requestAnimationFrame(() => { if (root.isConnected) document.querySelector('.main-content')?.scrollTo(0, saved.scroll || 0); });
+        if (saved.repeat || Date.now() - saved.savedAt >= 120000) {
+            void submit(false, saved.scroll || 0);
+            return;
+        }
+        restoreScroll(saved.scroll || 0);
     }
     render();
 }

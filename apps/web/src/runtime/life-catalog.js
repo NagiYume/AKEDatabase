@@ -94,8 +94,7 @@ export default function initialize() {
         if (key == null || key === '') return '—';
         const row = get(c, source, key);
         const route = `${kind}:${key}`;
-        return row ? c.link(module === 'gamble' ? 'misc' : module === 'farming' ? 'inn' : module,
-            module === 'gamble' ? `gamble/${encodeURIComponent(route)}` : route, label(c, kind, key, row)) : c.h(c.t('unavailable'));
+        return row ? c.link(module === 'farming' ? 'inn' : module, route, label(c, kind, key, row)) : c.h(c.t('unavailable'));
     }
     function descriptions(c, row) {
         return textFields.filter(k => !['name', 'handTypeName', 'clientShowName'].includes(k)).map(k => {
@@ -135,10 +134,13 @@ export default function initialize() {
                 ref(c, 'inn', 'affix', 'InnAffixTable', d.affix), d.ingredient ? c.item(d.ingredient) : '—'];
         }));
     }
-    function dishLinks(c, predicate) {
-        return c.entries(c.tables.InnDishTable).filter(([, r]) => predicate(r)).map(([key, row]) =>
-            c.link('inn', `dish:${key}`, label(c, 'dish', key, row))).join(' ') || c.state();
+    const recipeCategory = (kind, row, tables) => row.category || (kind === 'drink' ? tables.InnManagementConst?.drinkCategory : undefined);
+    function recipeLinks(c, kind, predicate) {
+        const table = kind === 'drink' ? c.tables.InnDrinkTable : c.tables.InnDishTable;
+        return c.entries(table).filter(([, row]) => predicate(row)).map(([key, row]) =>
+            c.link('inn', `${kind}:${key}`, label(c, kind, key, row))).join(' ');
     }
+    const dishLinks = (c, predicate) => recipeLinks(c, 'dish', predicate) || c.state();
     function sources(c, item) {
         return [
             ...c.entries(c.tables.CropObtainWayTable).filter(([, r]) => r.itemId === item).map(([key, row]) => c.link('inn', `crop:${key}`, label(c, 'crop', key, row))),
@@ -195,7 +197,11 @@ export default function initialize() {
         } else if (e.kind === 'requirement') {
             html = requirement(c, e.key);
         } else if (e.kind === 'affix' || e.kind === 'category') {
-            html += c.section(t('dish'), dishLinks(c, d => e.kind === 'affix' ? (d.affix || []).includes(e.key) : d.category === e.key), true);
+            const matches = (kind, row) => e.kind === 'affix' ? (row.affix || []).includes(e.key) : recipeCategory(kind, row, T) === e.key;
+            const dishes = recipeLinks(c, 'dish', row => matches('dish', row));
+            const drinks = recipeLinks(c, 'drink', row => matches('drink', row));
+            if (dishes || !drinks) html += c.section(t('dish'), dishes || c.state(), true);
+            if (drinks) html += c.section(t('drink'), drinks, true);
         } else if (e.kind === 'refresh') {
             html += fields(c, r, ['totalNum']);
             html += c.table([t('group'), t('quantity')], (r.mustTag || []).map((tag, i) => {
@@ -299,5 +305,5 @@ export default function initialize() {
     }
     const renderVillage = (e, c) => (farmingKinds.has(e.kind) ? renderFarming : renderInn)(e, c);
     const tables = module => [...new Set(['ItemTable', 'RewardTable', ...definitions[module].map(([, s]) => s), ...dependencies[module]])];
-    window.AKELifeCatalog = { mount, definitions, tables, textFields, build, renderGamble, renderVillage };
+    window.AKELifeCatalog = { mount, definitions, tables, textFields, build, renderGamble, renderVillage, recipeCategory };
 }

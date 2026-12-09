@@ -5,7 +5,7 @@ defineProps({rows: Array, activeId: String, showIds: Boolean, emptyMessage: Stri
 <template>
   <div v-if="!rows.length" class="ake-ui-state" data-state="empty" data-density="compact">{{ emptyMessage }}</div>
   <button v-for="row in rows" :key="row.id" type="button" class="ake-ui-directory__item" data-layout="entity" data-density="regular"
-    :class="{'is-active': row.id === activeId}" :aria-current="row.id === activeId ? 'true' : undefined" :data-catalog-id="row.id"
+    :class="{'is-active': row.id === activeId}" :aria-current="row.id === activeId ? 'true' : undefined" :data-catalog-id="row.id" :data-ake-shortcut-id="row.id"
     :style="row.iconBackground ? {'--ake-ui-nav-accent': row.iconBackground} : undefined">
     <span v-if="row.icon" class="ake-ui-directory__item-media">
       <span v-if="row.iconBackground" class="ake-ui-icon-tile" :style="{'--ake-ui-icon-tile-bg': row.iconBackground, '--ake-spaceship-icon-filter': row.iconOriginalColors ? 'none' : undefined}">

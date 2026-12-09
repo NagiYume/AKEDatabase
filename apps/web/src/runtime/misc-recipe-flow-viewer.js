@@ -203,7 +203,7 @@ export default function createController(context) {
             const info = itemInfo(id);
             const title = showHidden() ? info.name + ' [' + id + ']' : info.name;
             return '<button class="ake-ui-tree__item" type="button" role="option" data-recipe-flow-item="' +
-                escape(id) + '" title="' + escape(title) + '">' +
+                escape(id) + '" data-ake-shortcut-id="' + escape(id) + '" title="' + escape(title) + '">' +
                 '<span class="ake-ui-tree__item-title">' + escape(label || info.name) + '</span>' +
                 '<span class="ake-ui-tree__item-subtitle">' + escape(subtitle || '') + '</span></button>';
         }
@@ -981,6 +981,7 @@ export default function createController(context) {
             const normalized = String(id || '').trim();
             if (!normalized) return;
             selectedId = normalized;
+            context.navigate?.(selectedId);
             expandedCraftKeys.clear();
             expandedRepeatedKeys.clear();
             if (search) {
@@ -1114,7 +1115,14 @@ export default function createController(context) {
         renderDetail();
 
         centerMainItem();
-        return { selectItem: id => selectItem(id, false) };
+        return {
+            selectItem: id => selectItem(id, false),
+            onRoute(id) {
+                if (!Object.hasOwn(itemTable, id)) return false;
+                selectItem(id);
+                return true;
+            }
+        };
     }
 
 }

@@ -1,6 +1,8 @@
 import { renderDropEntry } from './enemy-drop-data.js';
 
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.enemy');
         const commonT = window.akeI18n.scope('common');
         let allEnemies = [];
@@ -459,6 +461,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: enemy.name,
+                shortcutId: enemy.templateId,
                 id: enemy.templateId,
                 icon: { src: enemy.icon || '', alt: '' },
                 meta: [{ label: getEnemyTypeName(enemy), kind: 'enemy-type' }],
@@ -514,17 +517,17 @@ export default function initialize() {
                 container.appendChild(item);
             });
 
-            if (window.__deepLinkId) {
-                const deepItem = filtered.find(c => c.templateId === window.__deepLinkId);
+            if (pendingRouteId) {
+                const deepItem = filtered.find(c => c.templateId === pendingRouteId);
                 if (deepItem) {
                     activeEnemyId = deepItem.templateId;
                 } else {
-                    const existsInRaw = rawAllEnemies.some(c => c.templateId === window.__deepLinkId);
+                    const existsInRaw = rawAllEnemies.some(c => c.templateId === pendingRouteId);
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
 
             const activeExists = filtered.some(e => e.templateId === activeEnemyId);
@@ -840,6 +843,10 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_enemy', id => allEnemies.find(entry => entry.templateId === id), entry => {
+            activeEnemyId = entry.templateId;
+            closeMobileList();
+            loadEnemyDetail(entry, document.getElementById('v2enemyDetail'));
+        }, initModule());
     }
 

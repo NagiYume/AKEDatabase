@@ -1,6 +1,8 @@
 import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
 
 export default function initialize() {
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
     const t = window.akeI18n.scope('modules.seasonTower');
     const ccT = window.akeI18n.scope('modules.cc');
     const commonT = window.akeI18n.scope('common');
@@ -493,6 +495,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: season.name,
+            shortcutId: season.id,
             subtitle: `${formatDate(season.openTime).split(' ')[0]} - ${formatDate(season.closeTime).split(' ')[0]}`,
             icon: window.AKEUI.element('span', 'ake-ui-directory__item-icon is-symbol', seasonCode),
             meta: [{ label: status.label, kind: `status-${status.key}` }],
@@ -627,8 +630,8 @@ export default function initialize() {
                 });
                 return { id, name: text(row.name, t('season', { id })), weeks, openTime: weeks[0]?.openTime || '', closeTime: weeks[weeks.length - 1]?.closeTime || '', data: null };
             }).sort((a, b) => Number(a.id) - Number(b.id));
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId && !selectSeason(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!activeSeasonId) selectSeason((seasons.find(season => seasonStatus(season).key === 'active') || seasons[seasons.length - 1])?.id, false);
         } catch (error) {
@@ -708,5 +711,5 @@ export default function initialize() {
     window.__akeSeasonTowerController = {
         destroy() { destroyed = true; window.removeEventListener('globalConfigChanged', onConfigChanged); }
     };
-    load();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectSeason(id, false), load());
 }

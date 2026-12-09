@@ -19,6 +19,7 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 | 分店归属 | [v3-shop.js](../../../apps/web/src/runtime/v3-shop.js) · `shopsForGroup` |
 | 商品来源 | [v3-shop.js](../../../apps/web/src/runtime/v3-shop.js) · `rawGroupProducts` |
 | 轮换排期 | [v3-shop.js](../../../apps/web/src/runtime/v3-shop.js) · `prepareWeeklyRotations`、`rotationState`；[商品时间键](../../../apps/web/src/runtime/shop-rotation.js) |
+| 轮换折叠栏 | [v3-shop.js](../../../apps/web/src/runtime/v3-shop.js) · `renderRotationSection`、`rotation.fullTable`，复用 `ake-ui-details` |
 | 现金礼包限购 | [shop-sale-periods.js](../../../apps/web/src/runtime/shop-sale-periods.js) · `cashShopSalePeriod`、`cashShopExpired`，供组合包、推荐和搜索共用 |
 
 ## 修改与排查

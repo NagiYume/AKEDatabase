@@ -52,7 +52,14 @@ export default function initialize() {
             }
             return link('v3_item', id, name(row?.name, id)) + (count === undefined || count === null ? '' : ` × ${number(count)}`);
         };
-        const items = rows => list(rows).map(row => item(row.id ?? row.itemId ?? row.costItemId, row.count ?? row.itemCount ?? row.costItemCount)).join('<br>') || '—';
+        const items = (rows, { layout } = {}) => {
+            const entries = list(rows).map(row => item(row.id ?? row.itemId ?? row.costItemId, row.count ?? row.itemCount ?? row.costItemCount));
+            if (!entries.length) return '—';
+            if (layout === 'wrap') {
+                return `<div class="ake-ui-material__items">${entries.map(entry => `<span class="ake-ui-badge">${entry}</span>`).join('')}</div>`;
+            }
+            return entries.join('<br>');
+        };
         const reward = id => {
             if (!id) return '—';
             const row = tables.RewardTable?.[id];
@@ -129,11 +136,15 @@ export default function initialize() {
             const row = rows.find(entry => entry.id === activeId);
             if (!row) {
                 detail.innerHTML = spec.renderOverview?.(rows, ctx) || state();
-                disposeDetail = spec.mountOverview?.(detail) || null;
+                disposeDetail = spec.mountOverview?.(detail, rows, ctx) || null;
                 return;
             }
             const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
-                attributes: row.iconBackground ? { style: `--ake-ui-detail-accent: ${row.iconBackground}` } : undefined });
+                attributes: {
+                    'data-ake-shortcut-id': row.id,
+                    'data-ake-shortcut-label': row.name,
+                    style: row.iconBackground ? `--ake-ui-detail-accent: ${row.iconBackground}` : undefined
+                } });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
             disposeDetail = spec.mountDetail?.(row, ctx, detail) || null;
         }
@@ -201,7 +212,10 @@ export default function initialize() {
                 view?.status?.('loading');
                 if (window.configLoaded) await window.configLoaded;
                 const names = [...new Set(['ItemTable', 'RewardTable', ...(spec.tables || [])])];
-                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, undefined, { optional: (spec.optional || []).includes(name) })));
+                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, undefined, {
+                    optional: (spec.optional || []).includes(name),
+                    signal: abort.signal
+                })));
                 if (destroyed || token !== generation) return;
                 const tables = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
                 diagnostics.sources = Object.fromEntries(names.map(name => [name, Object.keys(tables[name]).length]));
@@ -289,6 +303,7 @@ export default function initialize() {
         const titleElement = root.querySelector('[data-catalog-title]');
         if (titleElement) titleElement.textContent = title();
         controller.ready = load();
+        window.__akeRouter?.registerEntrySelector(spec.id, select, controller.ready);
         return controller;
     }
     window.AKECatalog = { mount, iconTile, getDiagnostics: id => id ? controllers.get(id)?.diagnostics() : Object.fromEntries([...controllers].map(([id, controller]) => [id, controller.diagnostics()])) };

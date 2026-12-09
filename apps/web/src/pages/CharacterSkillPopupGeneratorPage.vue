@@ -2,10 +2,10 @@
 import { onMounted } from 'vue'
 import initAkeWatermark from '../runtime/ake-watermark.js'
 export { default as createController } from '../runtime/misc-character-skill-popup-generator.js'
+export const cacheController = true
 export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
   onMounted(() => {
     initAkeWatermark()
-
   })
 }}
 </script>
@@ -14,38 +14,46 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
 <section class="ake-ui-tool" data-ake-view="icon-generator" data-misc-module="character_skill_popup_generator" aria-labelledby="miscSkillPopupGeneratorTitle">
     <header class="misc-icon-generator__header">
         <h2 id="miscSkillPopupGeneratorTitle" data-i18n="modules.misc.characterSkillPopupGenerator.title">角色技能弹窗生成器</h2>
-        <span id="miscSkillPopupGeneratorStatus" class="misc-icon-generator__status" role="status" aria-live="polite"></span>
+        <span id="miscSkillPopupGeneratorStatus" class="ake-ui-state misc-icon-generator__status" data-density="compact" role="status" aria-live="polite"></span>
     </header>
 
     <div class="misc-icon-generator__workspace">
         <div class="misc-icon-generator__controls">
-            <section class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupCharacterLabel">
-                <div class="misc-icon-generator__section-heading">
-                    <h3 id="miscSkillPopupCharacterLabel" data-i18n="modules.misc.characterSkillPopupGenerator.character">角色</h3>
-                    <span id="miscSkillPopupCharacterCount" aria-hidden="true"></span>
+            <section class="ake-ui-section" aria-labelledby="miscSkillPopupCharacterLabel">
+                <div class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupCharacterLabel" data-i18n="modules.misc.characterSkillPopupGenerator.character">角色</h3>
+                    <span id="miscSkillPopupCharacterCount" class="ake-ui-section__meta" aria-hidden="true"></span>
                 </div>
-                <label class="misc-icon-generator__search">
-                    <input id="miscSkillPopupCharacterSearch" type="search" autocomplete="off"
+                <label class="ake-ui-directory__search">
+                    <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
+                    <input id="miscSkillPopupCharacterSearch" class="ake-ui-input" type="search" autocomplete="off"
                         data-i18n-placeholder="modules.misc.characterSkillPopupGenerator.searchPlaceholder"
                         data-i18n-aria-label="modules.misc.characterSkillPopupGenerator.searchCharacter"
                         aria-label="搜索角色"
                         placeholder="搜索角色">
                 </label>
-                <div id="miscSkillPopupCharacterList" class="misc-icon-generator__character-list" role="listbox"></div>
+                <div id="miscSkillPopupCharacterList" class="misc-icon-generator__character-list" role="listbox" aria-labelledby="miscSkillPopupCharacterLabel"></div>
             </section>
 
-            <section class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupSkillLabel">
-                <h3 id="miscSkillPopupSkillLabel" data-i18n="modules.misc.characterSkillPopupGenerator.skill">技能</h3>
-                <div id="miscSkillPopupSkillList" class="misc-icon-generator__skill-list" role="radiogroup"></div>
+            <section class="ake-ui-section" aria-labelledby="miscSkillPopupSkillLabel">
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupSkillLabel" data-i18n="modules.misc.characterSkillPopupGenerator.skill">技能</h3>
+                </header>
+                <div id="miscSkillPopupSkillList" class="misc-icon-generator__skill-list" role="radiogroup" aria-labelledby="miscSkillPopupSkillLabel"></div>
             </section>
 
-            <section class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupLevelLabel">
-                <h3 id="miscSkillPopupLevelLabel" data-i18n="modules.misc.characterSkillPopupGenerator.level">技能等级</h3>
-                <select id="miscSkillPopupLevel" class="ake-ui-control ake-ui-control--select" aria-label="技能等级"></select>
+            <section class="ake-ui-section" aria-labelledby="miscSkillPopupLevelLabel">
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupLevelLabel" data-i18n="modules.misc.characterSkillPopupGenerator.level">技能等级</h3>
+                </header>
+                <select id="miscSkillPopupLevel" class="ake-ui-control ake-ui-control--select" aria-label="技能等级"
+                    data-i18n-aria-label="modules.misc.characterSkillPopupGenerator.level"></select>
             </section>
 
-            <section id="miscSkillPopupLizhiyanConditions" class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupLizhiyanConditionsLabel" hidden>
-                <h3 id="miscSkillPopupLizhiyanConditionsLabel">诀分支条件</h3>
+            <section id="miscSkillPopupLizhiyanConditions" class="ake-ui-section" aria-labelledby="miscSkillPopupLizhiyanConditionsLabel" hidden>
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupLizhiyanConditionsLabel">诀分支条件</h3>
+                </header>
                 <div class="ake-ui-form-row">
                     <label for="miscSkillPopupLizhiyanWill">意志值</label>
                     <input id="miscSkillPopupLizhiyanWill" class="ake-ui-control" type="number" min="0" step="1" value="500">
@@ -56,23 +64,27 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                 </div>
             </section>
 
-            <section class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupOptionsLabel">
-                <h3 id="miscSkillPopupOptionsLabel">显示选项</h3>
+            <section class="ake-ui-section" aria-labelledby="miscSkillPopupOptionsLabel">
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupOptionsLabel">显示选项</h3>
+                </header>
                 <div class="misc-icon-generator__toggles">
-                    <label class="misc-icon-generator__toggle">
-                        <input id="miscSkillPopupBackgroundToggle" type="checkbox">
+                    <label class="ake-ui-form-row misc-icon-generator__toggle">
+                        <input id="miscSkillPopupBackgroundToggle" class="ake-ui-switch" type="checkbox">
                         <span>显示角色立绘背景</span>
                     </label>
-                    <label class="misc-icon-generator__toggle">
-                        <input id="miscSkillPopupEditorToggle" type="checkbox">
+                    <label class="ake-ui-form-row misc-icon-generator__toggle">
+                        <input id="miscSkillPopupEditorToggle" class="ake-ui-switch" type="checkbox">
                         <span>启用自主编辑</span>
                     </label>
                 </div>
             </section>
 
-            <section id="miscSkillPopupEditor" class="misc-icon-generator__control-section" aria-labelledby="miscSkillPopupEditorLabel" hidden>
-                <h3 id="miscSkillPopupEditorLabel">自主编辑</h3>
-                <p id="miscSkillPopupEditorWarning" class="misc-icon-generator__status" data-state="error" role="alert" hidden
+            <section id="miscSkillPopupEditor" class="ake-ui-section" aria-labelledby="miscSkillPopupEditorLabel" hidden>
+                <header class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="miscSkillPopupEditorLabel">自主编辑</h3>
+                </header>
+                <p id="miscSkillPopupEditorWarning" class="ake-ui-state misc-icon-generator__status" data-density="compact" data-state="error" role="alert" hidden
                     >您正在修改游戏内原始文本，网站不对导出后信息真实性负责</p>
                 <div class="ake-ui-form-row">
                     <label for="miscSkillPopupEditorName">技能名称</label>
@@ -92,7 +104,7 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                 </div>
                 <div class="ake-ui-form-row">
                     <label for="miscSkillPopupEditorDescription">技能描述</label>
-                    <textarea id="miscSkillPopupEditorDescription" class="ake-ui-control" style="height:220px;min-height:220px;resize:vertical;" rows="10" maxlength="12000"></textarea>
+                    <textarea id="miscSkillPopupEditorDescription" class="ake-ui-control" rows="10" maxlength="12000"></textarea>
                 </div>
                 <div>
                     <span>附加信息</span>
@@ -108,8 +120,7 @@ export default {name: 'CharacterSkillPopupGeneratorPage', setup() {
                     <span id="miscSkillPopupPreviewLabel" data-i18n="modules.misc.characterSkillPopupGenerator.preview">预览</span>
                     <strong id="miscSkillPopupSelection"></strong>
                 </div>
-                <button id="miscSkillPopupDownload" class="misc-icon-generator__download" type="button" disabled>
-                    <span aria-hidden="true">&#x2193;</span>
+                <button id="miscSkillPopupDownload" class="ake-ui-button ake-ui-button--primary" type="button" disabled>
                     <span data-i18n="modules.misc.characterSkillPopupGenerator.downloadPng">下载 PNG</span>
                 </button>
             </div>

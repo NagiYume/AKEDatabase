@@ -425,4 +425,5 @@ export default function initialize() {
     } else {
         window.AKEUI.setState(article, { state: 'error', message: window.akeI18n.t('errors.notFoundTitle') });
     }
+    window.__akeRouter.registerEntrySelector('akegf', page => pages.includes(page) ? select(page) : false);
 }

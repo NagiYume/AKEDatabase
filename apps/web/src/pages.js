@@ -11,12 +11,12 @@ export async function loadPageModule(name) {
   return page
 }
 
-export function showPage(host, component, props = {}) {
+export function showPage(host, component, props = {}, { cache = true } = {}) {
   if (!initializedHosts.has(host)) {
     host.replaceChildren()
     initializedHosts.add(host)
   }
   render(h(KeepAlive, { include: /Page$/ }, {
-    default: () => h(component, props)
+    default: () => cache ? h(component, props) : h(() => h(component, props))
   }), host)
 }

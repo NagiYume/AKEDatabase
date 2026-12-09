@@ -24,7 +24,7 @@ export default function createController(context) {
                 const text = (ref, fallback = '') => window.AKEV3?.text?.(ref, fallback) || fallback || '';
                 const t = (key, params, fallback) => window.akeI18n?.t?.(`modules.typhoeaArchery.${key}`, params, fallback) || fallback || key;
                 const showHidden = window.akeData?.getConfig?.().showHidden === true;
-                const table = window.AKEV3?.table;
+                const table = context.table || window.AKEV3?.table;
                 const loadTable = name => table?.(name, undefined, { optional: true }) || Promise.resolve({});
                 const inactive = () => disposed || context.signal?.aborted;
                 const formatNumber = value => Number.isInteger(Number(value)) ? String(Number(value)) : Number(value || 0).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');

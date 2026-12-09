@@ -2,6 +2,8 @@ import { cnRange, formatCnRange } from './game-time.js';
 
 export default function initialize() {
     'use strict';
+    let pendingRouteId = window.__deepLinkId;
+    window.__deepLinkId = null;
 
     const root = document.getElementById('missionModule');
     if (!root || root.dataset.initialized === 'true') return;
@@ -752,6 +754,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            shortcutId: row.id,
             id: row.id,
             meta: [
                 { label: row.typeDef.name, kind: 'mission-type' },
@@ -1414,8 +1417,8 @@ export default function initialize() {
             renderTypeOptions();
             installEvents();
             updateFilterSummary();
-            const deepId = window.__deepLinkId;
-            window.__deepLinkId = null;
+            const deepId = pendingRouteId;
+            pendingRouteId = null;
             if (deepId) {
                 const row = state.rows.find(item => item.id === deepId);
                 if (row) await selectMission(row.id);
@@ -1433,5 +1436,6 @@ export default function initialize() {
     }
 
     window.__akeMission = { state, dialogueData, questEntries, collectRuntimeDialogueRefs, levelScriptDialogFlow, snsTimeline, selectSnsOption };
-    initialize();
+    window.__akeRouter?.registerEntrySelector('v3_mission',
+        id => state.rows.some(row => row.id === id) ? selectMission(id) : false, initialize());
 }

@@ -1,6 +1,8 @@
 import { cnRange, cnTimestamp, formatCnRange } from './game-time.js'
 
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.activity');
         const commonT = window.akeI18n.scope('common');
         let allActivities = [];
@@ -457,6 +459,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: activityName(activity),
+                shortcutId: activity.activityId,
                 id: getCurrentShowHidden() ? activity.activityId : '',
                 background: activity.tabImg ? {
                     src: activity.tabImg,
@@ -504,17 +507,17 @@ export default function initialize() {
                 container.appendChild(item);
             });
 
-            if (window.__deepLinkId) {
-                const deepItem = filtered.find(c => c.activityId === window.__deepLinkId);
+            if (pendingRouteId) {
+                const deepItem = filtered.find(c => c.activityId === pendingRouteId);
                 if (deepItem) {
                     activeActivityId = deepItem.activityId;
                 } else {
-                    const existsInRaw = rawAllActivities.some(c => c.activityId === window.__deepLinkId);
+                    const existsInRaw = rawAllActivities.some(c => c.activityId === pendingRouteId);
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
             const activeExists = filtered.some(a => a.activityId === activeActivityId);
             if (!activeExists && filtered.length > 0) {
@@ -801,5 +804,10 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_activity', id => allActivities.find(entry => entry.activityId === id), entry => {
+            gachaMode = false;
+            activeActivityId = entry.activityId;
+            closeMobileList();
+            loadActivityDetail(entry, document.getElementById('activityDetail'));
+        }, initModule());
     }

@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的兔头攻略图生成器模块（guide_image_
 
 ## 从哪里开始
 
-- 杂项子入口 `/?plugin=misc&id=guide_image_generator`，需要访问权限。页面在[GuideImageGeneratorPage.vue](../../../../apps/web/src/pages/GuideImageGeneratorPage.vue)。
+- 注册入口 `/?plugin=guide_image_generator`，默认位于二级菜单并需要访问权限。页面在[GuideImageGeneratorPage.vue](../../../../apps/web/src/pages/GuideImageGeneratorPage.vue)。
 - 相关脚本包括 [misc-guide-reference-draw.js](../../../../apps/web/src/runtime/misc-guide-reference-draw.js)、[misc-guide-reference-template.js](../../../../apps/web/src/runtime/misc-guide-reference-template.js)、[misc-guide-image-generator.js](../../../../apps/web/src/runtime/misc-guide-image-generator.js)。
 - 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
 

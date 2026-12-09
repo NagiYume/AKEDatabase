@@ -98,7 +98,7 @@ export default function initialize() {
             const forceRefresh = Boolean(window.__akeForceRefreshTimestamp);
             const loadMessages = async directory => {
                 const response = await fetch(buildI18nUrl(directory), {
-                    cache: forceRefresh ? 'no-store' : 'force-cache',
+                    cache: forceRefresh || import.meta.env.DEV ? 'no-store' : 'force-cache',
                     headers: forceRefresh ? { 'X-AKE-Page-Cache': '1' } : undefined
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -121,6 +121,7 @@ export default function initialize() {
             }
         }
         translateDOM(document);
+        observer?.disconnect();
         observer = new MutationObserver(records => {
             observer.disconnect();
             records.forEach(record => record.addedNodes.forEach(translateDOM));
@@ -143,6 +144,12 @@ export default function initialize() {
         getLanguageInfo: () => ({ ...LANGUAGES[language] }),
         getLanguageLabel: code => LANGUAGE_LABELS[String(code || '').toUpperCase()] || String(code || '').toUpperCase(),
         getSupportedLanguages: () => Object.keys(LANGUAGES),
+        async setHomeLanguage(nextLanguage) {
+            if (!Object.hasOwn(LANGUAGES, nextLanguage) || nextLanguage === language) return language;
+            language = nextLanguage;
+            storage.set('akedata-language', language);
+            return load();
+        },
         setLanguage(nextLanguage) {
             const normalized = String(nextLanguage || '').toUpperCase();
             if (!LANGUAGES[normalized] || normalized === language) return false;

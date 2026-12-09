@@ -23,7 +23,12 @@ export default function initialize() {
         },
         render(entry, c) {
             const r = entry.raw, T = c.tables;
+            const ui = window.AKEUI;
             const section = (title, content) => `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${c.h(title)}</h3></header><div class="ake-ui-section__body">${content || c.state()}</div></section>`;
+            const meta = rows => ui.metaGrid(rows.map(([label, value]) => ({ label, value: ui.fragment(value) })), { layout: 'auto' }).outerHTML;
+            const materials = items => c.items(items, { layout: 'wrap' });
+            const links = items => items.length ? `<div class="ake-ui-material__items">${items.join('')}</div>` : c.h(c.t('none'));
+            const prerequisites = row => Array.isArray(row.preNode) ? row.preNode : [];
             // Exact composite keys are backed by each machine's declared modes,
             // not inferred by stripping arbitrary suffixes from machine identifiers.
             const machineModes = new Map(c.entries(T.FactoryMachineCrafterTable).flatMap(([buildingId, row]) =>
@@ -49,45 +54,62 @@ export default function initialize() {
             for (const condition of c.values(entry.kind === 'plan' ? T.FacSTTPackConditionTable : T.FacSTTConditionTable)) {
                 if ((entry.kind === 'plan' ? condition.groupId : condition.techId) === entry.key && !mergedConditions.some(row => row.conditionId === condition.conditionId)) mergedConditions.push(condition);
             }
-            let html = [r.desc, r.unlockDesc].map(value => c.rich(value)).filter(Boolean)
-                .map(content => `<div class="ake-ui-section ake-ui-section__body">${content}</div>`).join('');
+            const descriptions = [r.desc, r.unlockDesc].map(value => c.rich(value)).filter(Boolean);
+            let html = descriptions.length
+                ? `<section class="ake-ui-section" data-variant="surface"><div class="ake-ui-section__body">${descriptions.join('<br>')}</div></section>`
+                : '';
+            const conditions = mergedConditions.length ? section(c.t('conditions'), c.conditions(mergedConditions)) : '';
             if (entry.kind === 'plan') {
-                html += section(c.t('overview'), c.table([c.t('property'), c.t('value')], [
-                    [c.h(c.t('domain')), c.h(c.domain(r.domainId))], [c.h(c.t('researchCurrency')), c.item(r.costPointType)]
-                ]), true);
+                html += section(c.t('overview'), meta([
+                    [c.t('domain'), c.h(c.domain(r.domainId))], [c.t('researchCurrency'), c.item(r.costPointType)]
+                ]));
+                html += conditions;
                 const layers = c.entries(T.FacSTTLayerTable).filter(([, row]) => row.groupId === entry.key).sort((a, b) => a[1].order - b[1].order);
-                html += section(c.t('layers'), c.table([c.t('name'), c.t('prerequisites'), c.t('cost')], layers.map(([id, row]) => [layerLink(id), row.preLayer ? layerLink(row.preLayer) : '—', c.items(row.costItems)])), true);
+                html += section(c.t('layers'), c.table([c.t('name'), c.t('prerequisites'), c.t('cost')], layers.map(([id, row]) => [
+                    layerLink(id), row.preLayer ? layerLink(row.preLayer) : '—', materials(row.costItems)
+                ])));
             }
             if (entry.kind === 'layer') {
-                html += section(c.t('prerequisites'), r.preLayer ? layerLink(r.preLayer) : c.h(c.t('none')), true);
-                html += section(c.t('cost'), c.items(r.costItems), true);
+                html += section(c.t('prerequisites'), r.preLayer ? layerLink(r.preLayer) : c.h(c.t('none')));
+                html += conditions;
+                html += section(c.t('cost'), materials(r.costItems));
             }
             if (entry.kind !== 'node') {
                 // Enumerate the node table as well as explicit lists: new unlisted nodes remain visible.
                 const ids = new Set([...(r.techIds || []), ...c.entries(T.FacSTTNodeTable).filter(([, row]) => entry.kind === 'plan' ? row.groupId === entry.key : row.layer === entry.key).map(([id]) => id)]);
                 html += section(c.t('technologies'), c.table([c.t('name'), c.t('category'), c.t('prerequisites'), c.t('cost')], [...ids].map(id => {
                     const node = T.FacSTTNodeTable[id] || {};
-                    return [techLink(id), c.h(c.name(T.FacSTTCategoryTable[node.category]?.name, node.category)), (node.preNode || []).map(techLink).join(' ') || '—', `${c.number(node.costPointCount)} ${c.h(c.t('researchPoints'))}<br>${c.items(node.costItems)}`];
-                })), true);
+                    const points = `${c.number(node.costPointCount)} ${c.h(c.t('researchPoints'))}`;
+                    const costs = c.list(node.costItems);
+                    return [techLink(id), c.h(c.name(T.FacSTTCategoryTable[node.category]?.name, node.category)),
+                        links(prerequisites(node).map(techLink)), costs.length ? points + materials(costs) : points];
+                })));
             } else {
                 const plan = T.FacSTTGroupTable[r.groupId];
-                html += section(c.t('overview'), c.table([c.t('property'), c.t('value')], [
-                    [c.h(c.t('plan')), c.link('tech_tree', `plan:${r.groupId}`, c.name(plan?.groupName, r.groupId))],
-                    [c.h(c.t('layer')), r.layer ? layerLink(r.layer) : '—'],
-                    [c.h(c.t('category')), c.h(c.name(T.FacSTTCategoryTable[r.category]?.name, r.category))],
-                    [c.h(c.t('initiallyUnlocked')), c.h(c.t(r.alreadyUnlock ? 'yes' : 'no'))]
-                ]), true);
-                html += section(c.t('prerequisites'), (r.preNode || []).map(techLink).join(' ') || c.h(c.t('none')), true);
+                html += section(c.t('overview'), meta([
+                    [c.t('plan'), c.link('tech_tree', `plan:${r.groupId}`, c.name(plan?.groupName, r.groupId))],
+                    [c.t('layer'), r.layer ? layerLink(r.layer) : '—'],
+                    [c.t('category'), c.h(c.name(T.FacSTTCategoryTable[r.category]?.name, r.category))],
+                    [c.t('initiallyUnlocked'), c.h(c.t(r.alreadyUnlock ? 'yes' : 'no'))]
+                ]));
+                html += section(c.t('prerequisites'), links(prerequisites(r).map(techLink)));
+                html += conditions;
                 const layer = T.FacSTTLayerTable[r.layer];
-                if (layer) html += section(c.t('layers'), layerLink(r.layer) + c.table([c.t('prerequisites'), c.t('cost')], [
-                    [layer.preLayer ? layerLink(layer.preLayer) : c.h(c.t('none')), c.items(layer.costItems)]
-                ]), true);
-                const successors = c.entries(T.FacSTTNodeTable).filter(([, row]) => (row.preNode || []).includes(entry.key));
-                html += section(c.t('nextTechnologies'), successors.map(([id]) => techLink(id)).join(' '));
-                html += section(c.t('cost'), `${plan?.costPointType ? c.item(plan.costPointType, r.costPointCount) : c.number(r.costPointCount)}<br>${c.items(r.costItems)}`, true);
-                html += section(c.t('unlocks'), c.items(r.unlockReward), true);
+                if (layer) html += section(c.t('layers'), meta([
+                    [c.t('layer'), layerLink(r.layer)],
+                    [c.t('prerequisites'), layer.preLayer ? layerLink(layer.preLayer) : c.h(c.t('none'))],
+                    [c.t('cost'), materials(layer.costItems)]
+                ]));
+                const costs = c.list(r.costItems);
+                const cost = plan?.costPointType
+                    ? materials([{ id: plan.costPointType, count: r.costPointCount }, ...costs])
+                    : c.number(r.costPointCount) + (costs.length ? materials(costs) : '');
+                html += section(c.t('cost'), cost);
+                html += section(c.t('unlocks'), materials(r.unlockReward));
+                const successors = c.entries(T.FacSTTNodeTable).filter(([, row]) => prerequisites(row).includes(entry.key));
+                html += section(c.t('nextTechnologies'), links(successors.map(([id]) => techLink(id))));
                 const machines = c.entries(T.MachineId2MachineTechIdTable).filter(([, row]) => row.techId === entry.key);
-                if (machines.length) html += section(c.t('buildings'), machines.map(([id]) => buildingLink(id)).join(' '));
+                if (machines.length) html += section(c.t('buildings'), links(machines.map(([id]) => buildingLink(id))));
                 const limits = c.values(T.FacSTTBuildingDomainLimitTechTable).flatMap(row => (row.stepTechIds || []).flatMap((id, index) => id === entry.key ? [[c.h(c.domain(row.domainId)), buildingLink(row.buildingId), c.number(row.baseLimit), c.number(row.stepLimits?.[index])]] : []));
                 if (limits.length) html += section(c.t('buildingLimits'), c.table([c.t('domain'), c.t('name'), c.t('baseLimit'), c.t('limit')], limits));
                 if (r.action && !c.text(r.unlockDesc) && !r.unlockReward?.length) {
@@ -95,8 +117,7 @@ export default function initialize() {
                     html += section(c.t('effect'), c.h(c.t('actionType', { value: r.action.actionType })));
                 }
             }
-            html += section(c.t('conditions'), c.conditions(mergedConditions));
-            if (r.blackboxIds?.length) html += section(c.t('blackboxes'), r.blackboxIds.map(c.dungeon).join(' '));
+            if (r.blackboxIds?.length) html += section(c.t('blackboxes'), links(r.blackboxIds.map(c.dungeon)));
             if (r.adventurebookRewardId) html += section(c.t('rewards'), c.reward(r.adventurebookRewardId));
             return html;
         }

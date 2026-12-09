@@ -1,6 +1,8 @@
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
+        let pendingRouteId = window.__deepLinkId;
+        window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.achievement');
         let allCategories = [];
         let rawAllCategories = [];
@@ -18,6 +20,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: category.name,
+                shortcutId: category.categoryId,
                 id: category.categoryId,
                 icon: { src: category.icon || '', alt: '' },
                 meta: [{
@@ -135,17 +138,17 @@ export default function initialize() {
                 container.appendChild(item);
             });
 
-            if (window.__deepLinkId) {
-                const deepItem = filtered.find(c => c.categoryId === window.__deepLinkId);
+            if (pendingRouteId) {
+                const deepItem = filtered.find(c => c.categoryId === pendingRouteId);
                 if (deepItem) {
                     activeCategoryId = deepItem.categoryId;
                 } else {
-                    const existsInRaw = rawAllCategories.some(c => c.categoryId === window.__deepLinkId);
+                    const existsInRaw = rawAllCategories.some(c => c.categoryId === pendingRouteId);
                     if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(window.__deepLinkId, existsInRaw);
+                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
                     }
                 }
-                window.__deepLinkId = null;
+                pendingRouteId = null;
             }
             const activeExists = filtered.some(c => c.categoryId === activeCategoryId);
             if (!activeExists && filtered.length > 0) {
@@ -367,5 +370,9 @@ export default function initialize() {
             await refreshModule();
         }
 
-        initModule();
+        window.__akeRouter?.registerDirectoryEntrySelector('v3_achievement', id => allCategories.find(entry => entry.categoryId === id), entry => {
+            activeCategoryId = entry.categoryId;
+            closeMobileList();
+            loadCategoryDetail(entry, document.getElementById('achievementDetail'));
+        }, initModule());
     }

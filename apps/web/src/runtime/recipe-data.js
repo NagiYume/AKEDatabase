@@ -53,6 +53,23 @@ export function formatNumber(value) {
         : numeric.toLocaleString(undefined, { maximumFractionDigits: 3 });
 }
 
+export function spaceshipRecipeItems(row, kind) {
+    const items = (id, count = 1) => id ? [{ id: String(id), count: number(count, 1) }] : [];
+    if (kind === 'grow') {
+        return {
+            inputs: items(row.seedItemId, row.seedItemCount),
+            outputs: items(row.outcomeItemId, row.outcomeItemCount)
+        };
+    }
+    if (kind === 'seed') {
+        return {
+            inputs: items(row.materialItemId, row.materialItemCount),
+            outputs: items(row.outcomeseedItemId, row.outcomeseedItemCount)
+        };
+    }
+    return { inputs: [], outputs: items(row.outcomeItemId) };
+}
+
 export function normalizeRecipes(tables, environmentTextTable) {
     const [
         itemTable,
@@ -193,8 +210,7 @@ export function normalizeRecipes(tables, environmentTextTable) {
             kindOrder: 70,
             inputOrder: 80,
             name: tableText(row.name, ''),
-            inputs: row.seedItemId ? [{ id: String(row.seedItemId), count: number(row.seedItemCount, 1) }] : [],
-            outputs: row.outcomeItemId ? [{ id: String(row.outcomeItemId), count: number(row.outcomeItemCount, 1) }] : [],
+            ...spaceshipRecipeItems(row, 'grow'),
             meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : '',
             durationMs: number(row.totalProgress, 0)
         });
@@ -207,8 +223,7 @@ export function normalizeRecipes(tables, environmentTextTable) {
             kindOrder: 71,
             inputOrder: 81,
             name: tableText(row.name, ''),
-            inputs: row.materialItemId ? [{ id: String(row.materialItemId), count: number(row.materialItemCount, 1) }] : [],
-            outputs: row.outcomeseedItemId ? [{ id: String(row.outcomeseedItemId), count: number(row.outcomeseedItemCount, 1) }] : [],
+            ...spaceshipRecipeItems(row, 'seed'),
             meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : ''
         });
     });
@@ -220,8 +235,7 @@ export function normalizeRecipes(tables, environmentTextTable) {
             kindOrder: 72,
             inputOrder: 82,
             name: tableText(row.name, ''),
-            inputs: [],
-            outputs: row.outcomeItemId ? [{ id: String(row.outcomeItemId), count: 1 }] : [],
+            ...spaceshipRecipeItems(row, 'manufacture'),
             meta: row.level ? t('facilityLevel', { level: row.level }, 'Level ' + row.level) : '',
             durationMs: number(row.totalProgress, 0)
         });

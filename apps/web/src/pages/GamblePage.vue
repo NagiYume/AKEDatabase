@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 import initAkeCatalog from '../runtime/ake-catalog.js'
 import initLifeCatalog from '../runtime/life-catalog.js'
 export { default as createController } from '../runtime/gamble.js'
+export const cacheController = true
 export default {name: 'GamblePage', setup() {
   onMounted(() => {
     initAkeCatalog()

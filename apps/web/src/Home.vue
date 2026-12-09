@@ -3,6 +3,17 @@ defineEmits(['tip','browse'])
 </script>
 <template>
 <div class="welcome-home">
+    <div class="welcome-home__preferences" id="homeTutorialPreferences" hidden>
+        <div id="homeTutorialLanguageField" hidden>
+            <label for="homeTutorialLanguage" data-i18n="settings.language">Language</label>
+            <select class="ake-ui-control" id="homeTutorialLanguage"></select>
+        </div>
+        <div id="homeTutorialThemes" role="group" data-i18n-aria-label="settings.theme" hidden>
+            <button v-for="theme in ['light', 'yellow', 'dark']" :key="theme" type="button"
+                class="ake-ui-button ake-ui-button--secondary" :data-home-theme="theme"
+                :data-i18n="'settings.themes.' + theme"></button>
+        </div>
+    </div>
     <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton" @click="$emit('tip')"  type="button" data-i18n="home.announcement">Announcement</button>
     <img src="/public/images/index/main.webp"
          alt="home.heroImageAlt"

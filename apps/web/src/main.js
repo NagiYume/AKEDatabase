@@ -68,7 +68,7 @@ function bootstrap() {
 
     const moduleList = document.getElementById('moduleListContainer');
     const navigationIsReady = () => Boolean(moduleList?.querySelector(
-        '.module-item, .ake-ui-state[data-state="empty"], .ake-ui-state[data-state="error"]'
+        '.module-item[data-id], .ake-ui-state[data-state="error"]'
     ));
     shellObserver = new MutationObserver(() => {
         if (navigationIsReady()) void revealNavigationShell();
@@ -97,6 +97,7 @@ function bootstrap() {
                 const { updatedAt, updatedBy, totime, desc } = metadata;
                 window.akeVersion = Object.freeze({
                     ...version,
+                    tutorial: typeof metadata.tutorial === 'boolean' ? metadata.tutorial : version.tutorial,
                     updatedAt: updatedAt ?? version.updatedAt,
                     updatedBy: updatedBy ?? version.updatedBy,
                     totime: totime ?? version.totime,

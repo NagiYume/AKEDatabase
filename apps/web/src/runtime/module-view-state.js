@@ -44,8 +44,7 @@ export default function initialize() {
         baker: 'bakerConversation',
         season_tower: 'seasonTowerDetail',
         v3_mission: 'missionDetail',
-        v3_archive: 'akeArchiveContent',
-        misc: 'miscContent'
+        v3_archive: 'akeArchiveContent'
     });
     const MODULE_SCROLL_ROOT_IDS = Object.freeze({
         inn: 'innList',
@@ -69,8 +68,7 @@ export default function initialize() {
         baker: 'bakerContactList',
         season_tower: 'seasonTowerList',
         v3_mission: 'missionList',
-        v3_archive: 'akeArchiveDirectory',
-        misc: 'miscModuleList'
+        v3_archive: 'akeArchiveDirectory'
     });
 
     function normalizeRouteId(routeId) {

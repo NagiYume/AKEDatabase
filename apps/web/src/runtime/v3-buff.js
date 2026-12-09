@@ -423,6 +423,7 @@ export default function initialize() {
             const items = ownerOpen ? owner.items.map(item => `
                 <button type="button" class="ake-ui-tree__item${item.id === state.activeBuffId ? ' is-active' : ''}"
                     data-buffv3-action="select-buff" data-buff-id="${escapeHtml(item.id)}"
+                    data-ake-shortcut-id="${escapeHtml(item.id)}"
                     aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
                     <span class="ake-ui-tree__item-subtitle">BuffData</span>
@@ -1383,5 +1384,5 @@ export default function initialize() {
         }
     };
 
-    initialize();
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectBuff(id, { updateUrl: false }), initialize());
 }

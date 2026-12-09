@@ -18,12 +18,16 @@ description: 维护 AKEDatabase 的资产模块（asset）。资产页从统一�
 | --- | --- |
 | 版本维度 | [asset.js](../../../apps/web/src/runtime/asset.js) · `parseAssetVersion` |
 | 文件记录与标记 | [asset.js](../../../apps/web/src/runtime/asset.js) · `makeTree` |
-| 停止旧列表 | [asset.js](../../../apps/web/src/runtime/asset.js) · `stopProgressiveRender` |
+| 列表分页和缩略图 | [asset.js](../../../apps/web/src/runtime/asset.js) · `renderPages`、`observeThumbnails` |
+| 文件按需预览 | [asset.js](../../../apps/web/src/runtime/asset.js) · `openPreview`、`readTextPreview` |
+| 目录展开与收起 | [asset.js](../../../apps/web/src/runtime/asset.js) · `bindDirectoryToggle`，使用 `AKEUI.animateTreeToggle` 保留重绘后的焦点 |
 
 ## 修改与排查
 
 文件找不到时先核实索引记录的 root、相对路径与大小写，再查 assetFileGroups、makeTree 和目录或搜索筛选。新增标记检查 parseAssetVersion 及所选游戏大版本或 Hotfix 基线。
 
-选择文件夹后采用渐进渲染，切换目录要停止旧任务。索引 revision 与单个文件 version 意义不同，后者不能直接拼成历史文件下载路径。
+目录计数从叶节点向上汇总，文件版本按唯一版本值缓存判定。资产索引按解析得到的源地址与刷新时间戳复用请求，索引校验、目录树构建和搜索分批让出主线程。新查询和目录切换作废旧搜索结果。索引 revision 与单个文件 version 意义不同，后者不能直接拼成历史文件下载路径。
+
+右侧列表每页最多 48 项，搜索选中的文件会自动定位到所在页。小图靠近视口才加载缩略图，超过 512 KiB 的图片只在查看文件时加载原图。JSON 预览读取最多 128 KiB 并保留原文，支持 Range 的服务可直接返回该范围。关闭预览后中止文本请求并清理预览内容。完整路径、MD5、下载和打开原文件位于预览面板。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)
