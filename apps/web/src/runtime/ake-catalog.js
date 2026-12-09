@@ -19,7 +19,10 @@ export default function initialize() {
     const list = value => Array.isArray(value) ? value : values(value);
     const number = value => value === undefined || value === null ? '—' : window.renderRawValueTip?.(h(value), value) || h(value);
     const state = message => `<div class="ake-ui-state" data-state="empty" data-density="compact">${h(message || t('empty'))}</div>`;
-    const section = (title, content, open = false) => `<details class="ake-ui-section"${open ? ' open' : ''}><summary class="ake-ui-section__title">${h(title)}</summary>${content || state()}</details>`;
+    const section = (title, content, open = false) => `<details class="ake-ui-details"${open ? ' open' : ''}>
+        <summary><span>${h(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+        <div class="ake-ui-details__body">${content || state()}</div>
+    </details>`;
     const table = (headings, rows) => rows.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr>${headings.map(label => `<th scope="col">${h(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : state();
     const link = (plugin, id, label) => id === undefined || id === null || id === '' ? h(label || t('unavailable')) : window.AKEUI.entryLinkHtml({ plugin, id: String(id), label, contentHtml: h(label), className: 'ake-ui-badge' });
     const raw = row => hidden() ? section(t('source'), `<pre>${h(JSON.stringify(row, null, 2))}</pre>`) : '';

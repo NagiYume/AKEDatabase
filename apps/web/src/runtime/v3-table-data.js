@@ -1314,15 +1314,25 @@ export default function initialize() {
             const runtime = await sceneRuntimeCache.get(row.sceneId);
             const isHighDifficulty = row.dungeonCategory === 'dungeon_highdifficulty';
             const stage = isHighDifficulty ? highDifficultyBattle(row, runtime) : null;
+            const expectedEnemyIds = new Set(row.enemyIds || []);
+            const expectedTemplates = new Set([...expectedEnemyIds].map(enemyId => enemies[enemyId]?.templateId || enemyId));
+            Object.entries(enemies).forEach(([enemyId, enemy]) => {
+                if (expectedTemplates.has(enemy.templateId)) expectedEnemyIds.add(enemyId);
+            });
             const scriptEnemies = isHighDifficulty
                 ? runtime.scriptEnemies.filter(enemy => stage && enemy.scriptId === stage.scriptId)
                 : runtime.scriptEnemies;
             row.stageSpawnerConfigIds = isHighDifficulty ? battleSpawnerConfigIds(row, stage, runtime) : null;
+            const entityLevelData = isHighDifficulty && runtime.battleLevelData
+                ? runtime.battleLevelData
+                : mainLevelData;
+            row.LevelDataEnemies = window.AKECombatData?.extractLevelDataEnemies(entityLevelData, stage, expectedEnemyIds) || [];
             Object.values(runtime.spawners).forEach(config =>
                 (config.enemyLibrary || []).forEach(enemy => enemyIds.add(enemy.enemyId)));
             spawnerByDungeon[dungeonId] = runtime.spawners;
             scriptBuffsByDungeon[dungeonId] = runtime.scriptBuffs;
             scriptEnemiesByDungeon[dungeonId] = scriptEnemies;
+            row.LevelDataEnemies.forEach(enemy => enemyIds.add(enemy.enemyId));
             scriptEnemies.forEach(enemy => enemyIds.add(enemy.enemyId));
         }));
         const rewardRows = pick(rewards, Array.from(rewardIds));

@@ -1,10 +1,8 @@
 import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
     'use strict';
-
-    const MODULE_ID = 'typhoea_archery';
-
 
     return mount(context);
 
@@ -14,9 +12,7 @@ export default function createController(context) {
         return {
             async mount(root, mountContext) {
                 const context = mountContext || initialContext || {};
-                const section = root?.matches?.(`[data-misc-module="${MODULE_ID}"]`)
-                    ? root
-                    : root?.querySelector?.(`[data-misc-module="${MODULE_ID}"]`);
+                const section = root || context.root;
                 const content = section?.querySelector?.('[data-role="content"]');
                 const meta = section?.querySelector?.('[data-role="meta"]');
                 const escape = context.escapeHtml || (value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]));
@@ -32,42 +28,25 @@ export default function createController(context) {
                     const iconId = items?.[id]?.iconId || (showHidden ? id : '');
                     return iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(iconId)}.png` : '';
                 };
-                const itemName = (id, items) => text(items?.[id]?.name, showHidden ? id : t('unnamedItem', null, '未命名物品'));
+                const ui = window.AKEUI;
 
                 if (!section || !content || !meta) return;
                 if (!table) {
-                    content.innerHTML = `<div class="ake-ui-state" data-state="error" role="alert">${escape(t('apiMissing', null, '未找到 AKEV3 TableCfg 读取接口。'))}</div>`;
+                    content.replaceChildren(ui.stateView({ state: 'error', message: t('apiMissing', null, '未找到 AKEV3 TableCfg 读取接口。') }));
                     return;
                 }
 
-                function rewardItems(rewardId, rewards) {
-                    const reward = rewards?.[rewardId] || {};
-                    return [...(reward.itemBundles || []), ...(reward.probItemBundles || [])];
-                }
-
-                function rewardView(rewardId, rewards, items) {
-                    if (!rewardId) return '-';
-                    const reward = rewards?.[rewardId];
-                    if (!reward) return showHidden ? `<code>${escape(rewardId)}</code>` : t('rewardUnavailable', null, '奖励配置不可用');
-                    const bundles = rewardItems(rewardId, rewards);
-                    if (!bundles.length) return '-';
-                    return `<ul class="misc-reward-list" aria-label="${escape(t('rewards', null, '奖励'))}">${bundles.map(bundle => {
-                        const count = bundle.count == null ? '?' : formatNumber(bundle.count);
-                        const icon = itemIcon(bundle.id, items);
-                        const name = itemName(bundle.id, items);
-                        return `<li>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, contentHtml: `${icon ? `<img class="misc-reward-icon" src="${escape(icon)}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span><strong>×${escape(count)}</strong>` })}</li>`;
-                    }).join('')}</ul>`;
-                }
-
                 function chipView(ids, chips, items) {
-                    if (!ids?.length) return '-';
-                    return ids.map(id => {
+                    if (!ids?.length) return null;
+                    const list = ui.element('div', 'ake-ui-material__items');
+                    for (const id of ids) {
                         const chip = chips?.[id] || {};
                         const itemId = chip.portableDeviceId || '';
                         const name = text(chip.chipName, showHidden ? id : t('unnamedChip', null, '未命名芯片'));
-                        const contentHtml = `${itemId ? `<img class="misc-reward-icon" src="${escape(itemIcon(itemId, items))}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span>`;
-                        return itemId ? window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, className: 'misc-reward', contentHtml }) : `<span class="misc-reward">${contentHtml}</span>`;
-                    }).join(' ');
+                        const item = ui.materialItem({ name, icon: itemId ? itemIcon(itemId, items) : '' });
+                        list.append(ui.entryLink({ plugin: 'v3_item', id: itemId, label: name, content: item }) || item);
+                    }
+                    return list;
                 }
 
                 try {
@@ -103,10 +82,10 @@ export default function createController(context) {
                     const affixRows = Object.values(affixes || {}).sort((a, b) => String(a.affixId).localeCompare(String(b.affixId)));
                     const combinationRows = Object.values(combinations || {}).sort((a, b) => String(a.affixCombinationId).localeCompare(String(b.affixCombinationId)));
 
-                    const domainLink = domainId ? window.AKEUI.entryLinkHtml({ plugin: 'region', id: domainId, label: domainName, contentHtml: escape(domainName) }) : escape(domainName);
-                    const limitedId = constants.shootingRangeLimitedActivityId;
-                    const limited = activities[limitedId];
-                    const schedule = Object.entries(activities)
+                    const domainLink = ui.entryLink({ plugin: 'region', id: domainId, label: domainName }) || domainName;
+                    const limitedId = constants?.shootingRangeLimitedActivityId;
+                    const limited = activities?.[limitedId];
+                    const schedule = Object.entries(activities || {})
                         .filter(([id, activity]) => id === limitedId || (limited?.panelId && limited.detailJumpId
                             && activity.panelId === limited.panelId && activity.detailJumpId === limited.detailJumpId))
                         .map(([id, activity]) => ({ id, activity, ...cnRange(times, activity.timeId) }))
@@ -115,10 +94,14 @@ export default function createController(context) {
                         .map(row => {
                             const label = t(row.id === limitedId ? 'limitedTasks' : row.close ? 'eventWindow' : 'permanentRange');
                             const date = formatCnRange(row.open, row.close);
-                            const link = window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: row.id, label: date, contentHtml: escape(date) });
-                            return `<div><dt>${escape(label)}</dt><dd>${link}</dd></div>`;
-                        }).join('');
-                    meta.innerHTML = `<dl class="misc-meta-list"><div><dt>${escape(t('region'))}</dt><dd>${domainLink}</dd></div>${schedule}${showHidden ? `<div><dt>${escape(t('mapLevel'))}</dt><dd><code>${escape(constants?.shootingRangeLevelId || '-')}</code></dd></div>` : ''}<div><dt>${escape(t('levelCount'))}</dt><dd>${escape(t('levelsCount', { count: levelRows.length }))}</dd></div></dl>`;
+                            return { label, value: ui.entryLink({ plugin: 'v3_activity', id: row.id, label: date }) };
+                        });
+                    meta.replaceChildren(ui.metaGrid([
+                        { label: t('region'), value: domainLink },
+                        ...schedule,
+                        { label: t('mapLevel'), value: showHidden ? ui.element('code', null, constants?.shootingRangeLevelId || '-') : '' },
+                        { label: t('levelCount'), value: t('levelsCount', { count: levelRows.length }) }
+                    ], { layout: 'auto' }));
 
                     const warnings = [];
                     if (!domainId) warnings.push(showHidden ? t('missingConst') : t('missingConstPublic', null, '靶场所属地区配置不可用。'));
@@ -126,30 +109,70 @@ export default function createController(context) {
                     if (!Object.keys(rewards || {}).length) warnings.push(t('missingRewards'));
                     if (!Object.keys(items || {}).length) warnings.push(t('missingItems'));
 
-                    const levelHtml = levelRows.map(row => `<tr><th scope="row">Lv.${escape(formatNumber(row.level))}</th><td>${rich(text(row.levelTitle, '-'))}</td><td>${rich(text(row.upgradeLevelDesc, '-'))}<br>${rich(text(row.upgradeQuestDesc, showHidden ? row.upgradeQuestId || '-' : t('unlockConditionUnavailable', null, '解锁条件不可用')))}</td></tr>`).join('');
-                    const dailyHtml = dailyRows.map(row => `<tr>${showHidden ? `<th scope="row">${escape(row.id)}</th>` : ''}<td>${escape(row.name || t('unnamedTraining', null, '未命名训练'))}</td><td>${row.unlockLevel == null ? '-' : `Lv.${escape(row.unlockLevel)}`}</td>${showHidden ? `<td>${escape(row.rankId || '-')}</td>` : ''}</tr>`).join('');
-                    const simulationHtml = simulationRows.map(row => {
+                    const richText = value => ui.fragment(rich(value));
+                    const idColumn = showHidden ? [t('id')] : [];
+                    const technicalId = id => showHidden ? [id] : [];
+                    const tableSection = (key, columns, rows) => ui.section({
+                        title: t(key),
+                        content: rows.length ? ui.dataTable({ columns, rows }) : ui.stateView({ message: t('empty') })
+                    });
+                    const rewardContext = { rewards, items, text, showHidden };
+                    const simulationGrid = ui.element('div', 'ake-ui-card-grid');
+                    simulationGrid.dataset.size = 'wide';
+                    for (const row of simulationRows) {
                         const groupName = text(simulationGroups[row.simLevelGroupId]?.simLevelGroupName, showHidden ? row.simLevelGroupId || '' : '');
                         const simulationName = text(row.levelName, showHidden ? row.simLevelId || row.gameId || '-' : t('unnamedSimulation', null, '未命名训练'));
                         const simulationMeta = [groupName, row.unlockLevel == null ? '' : `Lv.${row.unlockLevel}`].filter(Boolean).join(' · ');
-                        return `<article class="ake-ui-card" data-card-kind="misc-event"><header class="ake-ui-card__header"><div><h4 class="ake-ui-card__title">${escape(simulationName)}</h4>${simulationMeta ? `<div class="ake-ui-card__id">${escape(simulationMeta)}</div>` : ''}</div></header><p>${rich(text(row.levelDesc, '-'))}</p><p>${rich(text(row.levelTargetDesc, '-'))}</p><div class="ake-ui-card__badges">${chipView(row.Lockedchips, chips, items)}</div><footer class="ake-ui-card__footer">${rewardView(row.levelReward, rewards, items)}</footer></article>`;
-                    }).join('');
-                    const chipHtml = Object.values(chips || {}).sort((a, b) => String(a.chipId).localeCompare(String(b.chipId))).map(row => `<tr>${showHidden ? `<th scope="row">${escape(row.chipId)}</th>` : ''}<td>${escape(text(row.chipName, showHidden ? row.chipId : t('unnamedChip', null, '未命名芯片')))}</td><td>${rich(text(row.chipDesc, '-'))}</td></tr>`).join('');
-                    const affixHtml = affixRows.map(row => `<tr>${showHidden ? `<th scope="row">${escape(row.affixId)}</th>` : ''}<td>${rich(text(row.affixDesc, showHidden ? row.affixId : t('unknownAffix', null, '词缀说明不可用')))}</td></tr>`).join('');
-                    const combinationHtml = combinationRows.map(row => `<tr>${showHidden ? `<th scope="row">${escape(row.affixCombinationId)}</th>` : ''}<td>${(row.affixIds || []).map(id => `<div>${showHidden ? `${escape(id)}：` : ''}${rich(text(affixes?.[id]?.affixDesc, showHidden ? id : t('unknownAffix', null, '词缀说明不可用')))}</div>`).join('')}</td></tr>`).join('');
+                        const description = ui.element('div', 'ake-ui-list');
+                        description.append(
+                            ui.element('div', null, richText(text(row.levelDesc, '-'))),
+                            ui.element('div', null, richText(text(row.levelTargetDesc, '-')))
+                        );
+                        const lockedChips = chipView(row.Lockedchips, chips, items);
+                        if (lockedChips) description.append(lockedChips);
+                        simulationGrid.append(ui.card({
+                            header: { title: simulationName, subtitle: simulationMeta },
+                            sections: [{ content: description }],
+                            footer: renderTaskRewards(row.levelReward, rewardContext)
+                        }));
+                    }
 
-                    content.innerHTML = `${warnings.length ? `<aside class="misc-data-warning" role="note"><h3>${escape(t('warningTitle'))}</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : ''}
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcheryLevels"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcheryLevels">${escape(t('levelEffects'))}</h3></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr><th>${escape(t('level'))}</th><th>${escape(t('effect'))}</th><th>${escape(t('unlockCondition'))}</th></tr></thead><tbody>${levelHtml || `<tr><td colspan="3">${escape(t('empty'))}</td></tr>`}</tbody></table></div></section>
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcheryDaily"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcheryDaily">${escape(t('daily'))}</h3></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr>${showHidden ? `<th>${escape(t('id'))}</th>` : ''}<th>${escape(t('training'))}</th><th>${escape(t('unlockLevel'))}</th>${showHidden ? `<th>${escape(t('rank'))}</th>` : ''}</tr></thead><tbody>${dailyHtml || `<tr><td colspan="${showHidden ? 4 : 2}">${escape(t('empty'))}</td></tr>`}</tbody></table></div></section>
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcherySimulation"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcherySimulation">${escape(t('simulation'))}</h3></header><div class="ake-ui-card-grid" data-size="regular">${simulationHtml || `<div class="ake-ui-state" data-state="empty">${escape(t('emptySimulation'))}</div>`}</div></section>
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcheryChips"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcheryChips">${escape(t('chips'))}</h3></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr>${showHidden ? `<th>${escape(t('id'))}</th>` : ''}<th>${escape(t('name'))}</th><th>${escape(t('description'))}</th></tr></thead><tbody>${chipHtml || `<tr><td colspan="${showHidden ? 3 : 2}">${escape(t('empty'))}</td></tr>`}</tbody></table></div></section>
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcheryAffixes"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcheryAffixes">${escape(t('affix'))}</h3></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr>${showHidden ? `<th>${escape(t('id'))}</th>` : ''}<th>${escape(t('description'))}</th></tr></thead><tbody>${affixHtml || `<tr><td colspan="${showHidden ? 2 : 1}">${escape(t('empty'))}</td></tr>`}</tbody></table></div></section>
-                        <section class="ake-ui-section" aria-labelledby="typhoeaArcheryCombinations"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="typhoeaArcheryCombinations">${escape(t('combinations'))}</h3></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr>${showHidden ? `<th>${escape(t('id'))}</th>` : ''}<th>${escape(t('affixes'))}</th></tr></thead><tbody>${combinationHtml || `<tr><td colspan="${showHidden ? 2 : 1}">${escape(t('empty'))}</td></tr>`}</tbody></table></div></section>`;
+                    const chipRows = Object.values(chips || {}).sort((a, b) => String(a.chipId).localeCompare(String(b.chipId)));
+                    content.innerHTML = warnings.length ? `<aside class="misc-data-warning" role="note"><h3>${escape(t('warningTitle'))}</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : '';
+                    content.append(
+                        tableSection('levelEffects', [t('level'), t('effect'), t('unlockCondition')], levelRows.map(row => [
+                            `Lv.${formatNumber(row.level)}`, richText(text(row.levelTitle, '-')),
+                            ui.fragment(`${rich(text(row.upgradeLevelDesc, '-'))}<br>${rich(text(row.upgradeQuestDesc, showHidden ? row.upgradeQuestId || '-' : t('unlockConditionUnavailable', null, '解锁条件不可用')))}`)
+                        ])),
+                        tableSection('daily', [...idColumn, t('training'), t('unlockLevel'), ...(showHidden ? [t('rank')] : [])], dailyRows.map(row => [
+                            ...technicalId(row.id), row.name, row.unlockLevel == null ? '-' : `Lv.${row.unlockLevel}`,
+                            ...(showHidden ? [row.rankId || '-'] : [])
+                        ])),
+                        ui.section({
+                            title: t('simulation'),
+                            content: simulationRows.length ? simulationGrid : ui.stateView({ message: t('emptySimulation') })
+                        }),
+                        tableSection('chips', [...idColumn, t('name'), t('description')], chipRows.map(row => [
+                            ...technicalId(row.chipId), text(row.chipName, showHidden ? row.chipId : t('unnamedChip', null, '未命名芯片')),
+                            richText(text(row.chipDesc, '-'))
+                        ])),
+                        tableSection('affix', [...idColumn, t('description')], affixRows.map(row => [
+                            ...technicalId(row.affixId), richText(text(row.affixDesc, showHidden ? row.affixId : t('unknownAffix', null, '词缀说明不可用')))
+                        ])),
+                        tableSection('combinations', [...idColumn, t('affixes')], combinationRows.map(row => {
+                            const affixesCell = ui.element('div');
+                            for (const id of row.affixIds || []) {
+                                const description = text(affixes?.[id]?.affixDesc, showHidden ? id : t('unknownAffix', null, '词缀说明不可用'));
+                                affixesCell.append(ui.element('div', null, ui.fragment(`${showHidden ? `${escape(id)}：` : ''}${rich(description)}`)));
+                            }
+                            return [...technicalId(row.affixCombinationId), affixesCell];
+                        }))
+                    );
                 } catch (error) {
                     if (inactive()) return;
                     console.error('提弗洛斯的靶场数据加载失败', error);
                     meta.textContent = t('title');
-                    content.innerHTML = `<div class="ake-ui-state" data-state="error" role="alert">${escape(t('loadFailed', { message: error?.message || error }))}</div>`;
+                    content.replaceChildren(ui.stateView({ state: 'error', message: t('loadFailed', { message: error?.message || error }) }));
                 }
             },
             destroy() {

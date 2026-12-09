@@ -11,6 +11,23 @@ export function rangeState(open, close) {
     return t('active', '进行中')
 }
 
+export function mountTaskPeriodPicker(context, meta, options, selectedId, onSelect, title = t('edition', '活动期数')) {
+    if (options.length < 2) return
+    const ui = window.AKEUI
+    const toolbar = ui.element('div', 'ake-ui-toolbar misc-task-period-toolbar')
+    const label = ui.element('label')
+    const select = ui.element('select', 'ake-ui-control ake-ui-control--select')
+    select.setAttribute('aria-label', title)
+    options.forEach(({ id, label }) => select.add(new Option(label, id)))
+    select.value = selectedId
+    label.append(ui.element('span', null, title), select)
+    toolbar.append(label)
+    meta.before(toolbar)
+    ui.refreshSelect(select)
+    context.on(select, 'change', () => onSelect(select.value))
+    context.addCleanup?.(() => toolbar.remove())
+}
+
 export function showTaskPeriods(context, meta, ids, activities, times, render) {
     const periods = [...new Set(ids)].map(id => {
         const activity = activities?.[id]
@@ -25,24 +42,11 @@ export function showTaskPeriods(context, meta, ids, activities, times, render) {
     const selected = periods.find(row => row.id === context.routeId)
         || periods.findLast(row => row.start <= now && (!Number.isFinite(row.end) || now < row.end))
         || periods.find(row => row.start > now) || periods.at(-1)
-    if (periods.length > 1) {
-        const label = document.createElement('label')
-        label.textContent = t('edition', '活动期数')
-        const select = document.createElement('select')
-        periods.forEach(({ id, activity }) => {
-            const option = document.createElement('option')
-            option.value = id
-            option.textContent = context.text(activity?.name) || t('untitled', '未命名活动')
-            select.append(option)
-        })
-        select.value = selected.id
-        label.append(select)
-        meta.before(label)
-        context.on(select, 'change', () => {
-            context.navigate(select.value)
-            render(select.value)
-        })
-    }
+    const options = periods.map(({ id, activity }) => ({ id, label: context.text(activity?.name) || t('untitled', '未命名活动') }))
+    mountTaskPeriodPicker(context, meta, options, selected.id, id => {
+        context.navigate(id)
+        render(id)
+    })
     render(selected.id)
     return true
 }

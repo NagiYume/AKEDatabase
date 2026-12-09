@@ -637,7 +637,7 @@ export default function initialize() {
             const pending = [...contentArea.querySelectorAll(':is(.ake-ui-state, [role="status"])[data-state="loading"]')]
                 .some(state => !state.closest('[hidden]'));
             if (pending) return;
-            const failed = [...contentArea.querySelectorAll('[data-state="error"], .ake-ui-state[role="alert"], .misc-task-error')]
+            const failed = [...contentArea.querySelectorAll('[data-state="error"], .ake-ui-state[role="alert"]')]
                 .some(state => !state.closest('[hidden]'));
             if (failed) return;
             stopWatchingModule?.();

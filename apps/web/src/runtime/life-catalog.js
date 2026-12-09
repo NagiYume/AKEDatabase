@@ -261,7 +261,16 @@ export default function initialize() {
             if (r.enemyIdList?.length !== r.enemyCountList?.length || r.enemyIdList?.length !== r.enemyLevel?.length) c.issue('parallel-array-mismatch', e.source, e.key);
             html += c.table([t('enemy'), t('quantity'), t('level')], (r.enemyIdList || []).map((id, i) => {
                 const enemy = get(c, 'EnemyTable', id), display = enemy && get(c, 'EnemyTemplateDisplayInfoTable', enemy.templateId);
-                return [display ? c.link('v3_enemy', enemy.templateId, c.name(display.name, id)) : c.h(c.t('unavailable')), c.number(r.enemyCountList?.[i]), c.number(r.enemyLevel?.[i])];
+                const ui = window.AKEUI;
+                const name = display ? c.name(display.name, id) : c.t('unavailable');
+                const entry = display ? ui.entryLink({
+                    plugin: 'v3_enemy', id: enemy.templateId, label: name,
+                    content: ui.materialItem({
+                        name, icon: `${sprites}monstericonbig/${encodeURIComponent(enemy.templateId)}.png`,
+                        className: 'gamble-illustration'
+                    })
+                }) : null;
+                return [entry?.outerHTML || c.h(name), c.number(r.enemyCountList?.[i]), c.number(r.enemyLevel?.[i])];
             }));
             html += c.section(t('pool'), c.entries(T.GambleBattleCardPoolTable).filter(([, p]) => (p.list || []).some(v => v.enemyGroupId === e.key)).map(([key]) => ref(c, 'gamble', 'pool', 'GambleBattleCardPoolTable', key)).join(' '));
         } else if (e.kind === 'pool') {

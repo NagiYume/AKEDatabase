@@ -24,6 +24,8 @@ monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameI
 
 期次或排序不对时查活动阶段的 `timeId` 及活动结束时间。条件参数中的关卡用 HighDifficultyGameIdToSeriesIdTable 或 DungeonTable.dungeonSeriesId 映射。专题按 HighDifficultySeriesTable.hdId 合并系列，取字典序首个系列为目录 ID，其余系列 ID 仍能深链；普通副本保持原始系列。可选的 HighDifficultyBossGroupTable.openTimeId 和 HighDifficultyBossGameTable.gameList 决定详情内各 Boss 的开放时间和关卡顺序。关卡、奖励、怪物卡或横幅则查 v2-dungeon.js 中的丰碑分支。
 
+丰碑复用副本的高难关卡关联。没有刷怪器出怪记录时，以唯一战斗脚本的 `refWorldEntityIdList` 关联 `LevelData.enemies[].levelLogicId`，让属性卡采用实际场景实体、等级和出生 Buff；脚本或实体关联缺失时回退入口表。
+
 站位图也复用副本控制器的 `renderSpawnMap`。要排查网格或标记的位置，查看[副本模块的站位换算](../v3-dungeon/SKILL.md#修改与排查)。
 
 独立专题与普通副本同时展示对应关卡，这是创建模块时的需求。维护专题过滤、深链与布局时保留普通副本入口。

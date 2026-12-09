@@ -1,10 +1,10 @@
 import { cnRange, formatCnRange } from './game-time.js';
 import { rangeState, showTaskPeriods } from './misc-task-periods.js';
+import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'takestwo_completion_tasks';
     return mount(context);
 
     async function mount(initialContext) {
@@ -16,17 +16,10 @@ export default function createController(context) {
             })[char]);
         }
 
-        function rootFor(root, context) {
-            const candidate = root || context?.root;
-            if (!candidate) return null;
-            if (candidate.matches?.(`[data-misc-module="${MODULE_ID}"]`)) return candidate;
-            return candidate.querySelector?.(`[data-misc-module="${MODULE_ID}"]`) || candidate;
-        }
-
         return {
             async mount(root, mountContext) {
                 const context = mountContext || initialContext || {};
-                const section = rootFor(root, context);
+                const section = root || context.root;
                 const content = section?.querySelector?.('[data-role="content"]');
                 const meta = section?.querySelector?.('[data-role="activity-meta"]');
                 const escape = context.escapeHtml || fallbackEscape;
@@ -59,24 +52,10 @@ export default function createController(context) {
                     if (inactive()) return;
 
                     const label = (key, fallback, params) => window.akeI18n.t(`modules.misc.takestwoCompletionTasks.${key}`, params, fallback);
-                    const interval = range => escape(formatCnRange(range.open, range.close));
+                    const ui = window.AKEUI;
+                    const rewardContext = { rewards, items, text, showHidden };
+                    const interval = range => formatCnRange(range.open, range.close);
                     const periodIds = Object.values(activities || {}).filter(activity => activity.type === 41).map(activity => activity.id);
-
-                    function rewardView(rewardId) {
-                        if (!rewardId) return '<p class="misc-reward-empty">无直接奖励</p>';
-                        const reward = rewards?.[rewardId];
-                        if (!reward) return `<p class="misc-reward-empty">奖励配置不可用${showHidden ? `：<code>${escape(rewardId)}</code>` : ''}</p>`;
-                        const bundles = [
-                            ...(reward.itemBundles || []).map(bundle => ({ ...bundle, probabilistic: false })),
-                            ...(reward.probItemBundles || []).map(bundle => ({ ...bundle, probabilistic: true }))
-                        ];
-                        return bundles.length ? `<ul class="misc-reward-list" aria-label="任务奖励">${bundles.map(bundle => {
-                            const item = items?.[bundle.id] || {};
-                            const name = text(item.name, showHidden ? bundle.id : '未命名物品');
-                            const icon = item.iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId)}.png` : '';
-                            return `<li>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, contentHtml: `${icon ? `<img class="misc-reward-icon" src="${escape(icon)}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span><strong>×${escape(bundle.count ?? '?')}</strong>${bundle.probabilistic ? '<small>概率奖励</small>' : ''}` })}</li>`;
-                        }).join('')}</ul>` : '<p class="misc-reward-empty">奖励包为空</p>';
-                    }
 
                     function renderPeriod(periodId) {
                         const activity = activities[periodId];
@@ -102,8 +81,13 @@ export default function createController(context) {
                         const normalDungeonIds = [...activeDungeons].filter(id => !hardIds.has(id));
 
                         const stageName = stage => text(stage?.phaseName) || text(stage?.name) || label('stageNumber', '阶段 {number}', { number: stage.sortId });
-                        const field = (title, html) => html ? `<div><dt>${escape(title)}</dt><dd>${html}</dd></div>` : '';
-                        meta.innerHTML = `<dl class="misc-meta-list">${field(label('activity', '活动'), escape(text(activity.name)))}${field(label('state', '状态'), escape(rangeState(activityRange.open, activityRange.close)))}${field(label('activityTime', '活动时间（国服）'), interval(activityRange))}${field(label('tasks', '任务数量'), String(taskRows.length))}</dl>`;
+                        const field = (key, fallback, value) => ({ label: label(key, fallback), value });
+                        meta.replaceChildren(ui.metaGrid([
+                            field('activity', '活动', text(activity.name)),
+                            field('state', '状态', rangeState(activityRange.open, activityRange.close)),
+                            field('activityTime', '活动时间（国服）', interval(activityRange)),
+                            field('tasks', '任务数量', taskRows.length)
+                        ]));
 
                         function dungeonAvailability(id) {
                             const game = gameMap[id];
@@ -126,24 +110,61 @@ export default function createController(context) {
                             const hard = activeDungeons.has(hardId) ? dungeonAvailability(hardId) : null;
                             const normalTime = interval(normal);
                             const hardTime = hard ? interval(hard) : '';
-                            const hardText = hard ? escape(label('available', '有')) : escape(label('none', '无'));
-                            return `<li><article class="ake-ui-card" data-card-kind="misc-event"><header class="ake-ui-card__header"><span class="misc-task-order">${index + 1}</span><div><h4 class="ake-ui-card__title">${escape(dungeonName(id, index))}</h4>${showHidden ? `<code>${escape(id)}</code>` : ''}</div></header><dl>
-                                ${field(label('openingStage', '开放阶段'), normal.stage ? escape(stageName(normal.stage)) : '')}
-                                ${field(label('state', '状态'), normalTime && escape(rangeState(normal.open, normal.close)))}
-                                ${field(label('eventTime', '赛事时间（国服）'), normalTime)}
-                                ${field(label('hard', '全功率模式'), hardText)}
-                                ${field(label('hardTime', '全功率时间（国服）'), hardTime !== normalTime && hardTime)}
-                            </dl></article></li>`;
+                            return ui.card({
+                                density: 'compact',
+                                attributes: { 'data-card-kind': 'tournament-event' },
+                                header: { title: dungeonName(id, index), id: showHidden ? id : undefined },
+                                metaOptions: { columns: 1 },
+                                meta: [
+                                    field('openingStage', '开放阶段', normal.stage ? stageName(normal.stage) : ''),
+                                    field('state', '状态', normalTime ? rangeState(normal.open, normal.close) : ''),
+                                    field('eventTime', '赛事时间（国服）', normalTime),
+                                    field('hard', '全功率模式', hard ? label('available', '有') : label('none', '无')),
+                                    field('hardTime', '全功率时间（国服）', hardTime !== normalTime ? hardTime : '')
+                                ]
+                            }).outerHTML;
                         }).join('');
 
-                        const thresholdHtml = completionTasks.length ? `<section class="ake-ui-section" data-section-kind="misc-completion" aria-labelledby="takestwo-thresholds"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="takestwo-thresholds">完成度奖励节点</h3></header><ol class="misc-completion-track">${completionTasks.map(task => `<li><article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<div><h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4>${showHidden ? `<p>${task.target ? `完成 ${escape(task.target)} / ${escape(normalDungeonIds.length)} 个普通关卡` : '完成目标未能解析'}</p>` : ''}</div></header>${showHidden ? (task.condition ? `<ul class="misc-condition-list"><li><span>不同普通关卡完成数</span><strong>目标 ${escape(task.target)}</strong><small>条件类型 ${escape(task.condition.conditionType)}</small></li></ul>` : `<p class="misc-condition-missing">条件配置不可用：${(task.completeConditionId || []).map(id => `<code>${escape(id)}</code>`).join('、')}</p>`) : ''}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${task.time ? `<p>${escape(label('taskTime', '任务时间（国服）'))} ${task.time}</p>` : ''}${rewardView(task.rewardId)}</footer></article></li>`).join('')}</ol></section>` : '<section class="ake-ui-state" role="status"><h3>没有完成度奖励节点</h3><p>活动任务配置为空。</p></section>';
+                        const thresholdCards = completionTasks.map(task => {
+                            const diagnostics = showHidden ? [
+                                { label: '普通关卡完成数', value: task.target == null ? '未能解析' : `${task.target} / ${normalDungeonIds.length}` },
+                                task.condition
+                                    ? { label: '条件类型', value: task.condition.conditionType }
+                                    : { label: '条件配置不可用', value: (task.completeConditionId || []).join('、') }
+                            ] : [];
+                            return ui.card({
+                                density: 'compact',
+                                header: {
+                                    title: ui.fragment(rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))),
+                                    subtitle: task.time ? `${label('taskTime', '任务时间（国服）')} · ${task.time}` : '',
+                                    id: showHidden ? task.taskId : undefined,
+                                    badges: showHidden && task.sortId != null ? [{ label: String(task.sortId) }] : []
+                                },
+                                meta: diagnostics,
+                                metaOptions: { columns: 1 },
+                                footer: renderTaskRewards(task.rewardId, rewardContext)
+                            }).outerHTML;
+                        }).join('');
+                        const thresholdHtml = completionTasks.length ? `
+                            <section class="ake-ui-section" aria-labelledby="takestwo-thresholds">
+                                <header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="takestwo-thresholds">完成度奖励节点</h3></header>
+                                <div class="ake-ui-card-grid" data-size="regular">${thresholdCards}</div>
+                            </section>` : ui.stateView({ density: 'compact', title: '没有完成度奖励节点', message: '活动任务配置为空。' }).outerHTML;
 
-                        const stagesHtml = stageDetails.length ? `<section class="misc-event-section"><h3>${escape(label('stages', '开放阶段'))}</h3><ol>${stageDetails.map(stage => {
+                        const stagesHtml = stageDetails.length ? `<section class="ake-ui-section" aria-labelledby="takestwo-stages">
+                            <header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="takestwo-stages">${escape(label('stages', '开放阶段'))}</h3></header>
+                            <ol class="ake-ui-list">${stageDetails.map(stage => {
                             const range = cnRange(times, stage.timeId);
                             const description = text(stage.phaseDesc) || text(stage.desc);
-                            return `<li><strong>${escape(stageName(stage))}</strong> ${interval(range)}${description ? `<p>${rich(description)}</p>` : ''}${showHidden ? ` <code>${escape(stage.stageId)}</code>` : ''}</li>`;
+                            return `<li><strong>${escape(stageName(stage))}</strong> ${escape(interval(range))}${description ? `<p>${rich(description)}</p>` : ''}${showHidden ? ` <code>${escape(stage.stageId)}</code>` : ''}</li>`;
                         }).join('')}</ol></section>` : '';
-                        content.innerHTML = `${stagesHtml}<section class="misc-event-section" aria-labelledby="takestwo-events"><h3 id="takestwo-events">${escape(label('events', '赛事项目'))} <small>${normalDungeonIds.length}</small></h3><ol class="misc-event-grid">${eventGrid}</ol></section>${thresholdHtml}`;
+                        content.innerHTML = `${stagesHtml}<section class="ake-ui-section" aria-labelledby="takestwo-events">
+                            <header class="ake-ui-section__header">
+                                <h3 class="ake-ui-section__title" id="takestwo-events">${escape(label('events', '赛事项目'))}</h3>
+                                <span class="ake-ui-section__meta">${normalDungeonIds.length}</span>
+                            </header>
+                            <div class="ake-ui-card-grid" data-size="regular">${eventGrid}</div>
+                        </section>${thresholdHtml}`;
                     }
 
                     if (!showTaskPeriods(context, meta, periodIds, activities, times, renderPeriod)) content.replaceChildren();

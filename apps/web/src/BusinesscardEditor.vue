@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onUpdated, ref } from 'vue'
+import AkeDetails from './AkeDetails.vue'
 import BusinesscardPreview from './BusinesscardPreview.vue'
 import { tr, chapterFields, chapters as chapterRecords } from './runtime/businesscard-assets.js'
 import { cnRange, formatCnRange } from './runtime/game-time.js'
@@ -10,6 +11,10 @@ const p = props.profile
 const t = c.tables
 const expanded = ref(!!props.row.expanded)
 const compare = ref(false)
+const editor = ref(null)
+onUpdated(() => {
+    editor.value?.querySelectorAll('select.ake-ui-select__native').forEach(window.AKEUI.refreshSelect)
+})
 const itemOptions = table => Object.entries(table)
     .sort(([,a], [,b]) => a.sort - b.sort)
     .map(([id, row]) => ({ id, label: c.name(t.ItemTable[row.itemId]?.name, id) }))
@@ -62,70 +67,65 @@ function changeMedal(slot) {
 </script>
 
 <template>
-    <div class="businesscard-editor">
-        <div class="businesscard-editor__toolbar">
-            <button class="ake-ui-button" type="button" :disabled="compare" @click="expanded = !expanded">{{ tr(expanded ? 'collapse' : 'expand') }}</button>
-            <label><input type="checkbox" v-model="compare"> {{ tr('compare') }}</label>
-            <span v-if="themePeriod" class="ake-ui-card__meta">{{ tr('themeUnownedVisible') }} · {{ themePeriod }}</span>
-            <span v-for="season in row.passSeasons" :key="season.id" class="ake-ui-card__meta">{{ tr('passSeason') }} · {{ season.name }}<template v-if="season.time"> · {{ season.time }}</template></span>
+    <div ref="editor" class="businesscard-editor">
+        <div class="ake-ui-toolbar businesscard-editor__toolbar">
+            <button class="ake-ui-button ake-ui-button--secondary" type="button" :disabled="compare" :aria-expanded="expanded" @click="expanded = !expanded">{{ tr(expanded ? 'collapse' : 'expand') }}</button>
+            <label><input class="ake-ui-switch" type="checkbox" v-model="compare"> {{ tr('compare') }}</label>
+            <span v-if="themePeriod" class="ake-ui-badge">{{ tr('themeUnownedVisible') }} · {{ themePeriod }}</span>
+            <span v-for="season in row.passSeasons" :key="season.id" class="ake-ui-badge">{{ tr('passSeason') }} · {{ season.name }}<template v-if="season.time"> · {{ season.time }}</template></span>
         </div>
         <div class="businesscard-preview">
             <BusinesscardPreview v-for="open in (compare ? [true, false] : [expanded])" :key="compare ? String(open) : 'preview'"
                 :row="row" :context="context" :profile="p" :expanded="open" :caption="compare"
                 :season="seasonText" :rank="rankText" @toggle="expanded = !expanded" />
         </div>
-        <details class="ake-ui-section" open>
-            <summary class="ake-ui-section__title">{{ tr('profile') }}</summary>
+        <AkeDetails :title="tr('profile')" open>
             <div class="businesscard-editor__fields">
-                <label>{{ tr('avatar') }}<select v-model="p.avatar" class="ake-ui-input"><option v-for="o in avatars" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="avatarPeriod">{{ tr('unownedVisible') }} · {{ avatarPeriod }}</small></label>
-                <label>{{ tr('frame') }}<select v-model="p.frame" class="ake-ui-input"><option value="">{{ tr('none') }}</option><option v-for="o in frames" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="framePeriod">{{ tr('unownedVisible') }} · {{ framePeriod }}</small></label>
+                <label>{{ tr('avatar') }}<select :aria-label="tr('avatar')" v-model="p.avatar" class="ake-ui-control ake-ui-control--select"><option v-for="o in avatars" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="avatarPeriod">{{ tr('unownedVisible') }} · {{ avatarPeriod }}</small></label>
+                <label>{{ tr('frame') }}<select :aria-label="tr('frame')" v-model="p.frame" class="ake-ui-control ake-ui-control--select"><option value="">{{ tr('none') }}</option><option v-for="o in frames" :key="o.id" :value="o.id">{{ o.label }}</option></select><small v-if="framePeriod">{{ tr('unownedVisible') }} · {{ framePeriod }}</small></label>
                 <label v-for="key in ['nickname','shortId','remark','psName','uid','birthday','joining','authority','exploration','chapter','progress','agents','weapons','docs','signature']" :key="key">
-                    {{ tr(key) }}<input class="ake-ui-input" v-model="p[key]">
+                    {{ tr(key) }}<input class="ake-ui-control" v-model="p[key]">
                 </label>
-                <label>{{ tr('chapterPreset') }}<select class="ake-ui-input" :value="p.chapterId" @change="Object.assign(p, chapters.find(ch => ch.chapterId === $event.target.value))">
+                <label>{{ tr('chapterPreset') }}<select :aria-label="tr('chapterPreset')" class="ake-ui-control ake-ui-control--select" :value="p.chapterId" @change="Object.assign(p, chapters.find(ch => ch.chapterId === $event.target.value))">
                     <option v-for="ch in chapters" :key="ch.chapterId" :value="ch.chapterId">{{ ch.progress }} · {{ ch.chapter }}</option>
                 </select></label>
-                <label><span>{{ tr('dateDisplay') }}</span><select class="ake-ui-input" v-model="p.birthdayVisible"><option :value="true">{{ tr('birthday') }}</option><option :value="false">{{ tr('joining') }}</option></select></label>
+                <label><span>{{ tr('dateDisplay') }}</span><select class="ake-ui-control ake-ui-control--select" :aria-label="tr('dateDisplay')" v-model="p.birthdayVisible"><option :value="true">{{ tr('birthday') }}</option><option :value="false">{{ tr('joining') }}</option></select></label>
             </div>
-        </details>
-        <details class="ake-ui-section">
-            <summary class="ake-ui-section__title">{{ tr('operators') }}</summary>
+        </AkeDetails>
+        <AkeDetails :title="tr('operators')">
             <fieldset v-for="(slot, i) in p.operators" :key="i" class="businesscard-editor__fields">
                 <legend>{{ tr('slot') }} {{ i + 1 }}</legend>
-                <label>{{ tr('operator') }}<select class="ake-ui-input" :value="slot.id" @change="chooseOperator(i, $event.target.value)"><option value="">{{ tr('none') }}</option><option v-for="o in characters" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('level') }}<select class="ake-ui-input" v-model="slot.level" :disabled="!slot.id"><option v-for="level in levels" :key="level" :value="level">{{ level }}</option></select></label>
-                <label>{{ tr('potential') }}<select class="ake-ui-input" v-model="slot.potential" :disabled="!slot.id"><option v-for="n in potentials" :key="n" :value="n">{{ n }}</option></select></label>
+                <label>{{ tr('operator') }}<select :aria-label="tr('operator')" class="ake-ui-control ake-ui-control--select" :value="slot.id" @change="chooseOperator(i, $event.target.value)"><option value="">{{ tr('none') }}</option><option v-for="o in characters" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('level') }}<select :aria-label="tr('level')" class="ake-ui-control ake-ui-control--select" v-model="slot.level" :disabled="!slot.id"><option v-for="level in levels" :key="level" :value="level">{{ level }}</option></select></label>
+                <label>{{ tr('potential') }}<select :aria-label="tr('potential')" class="ake-ui-control ake-ui-control--select" v-model="slot.potential" :disabled="!slot.id"><option v-for="n in potentials" :key="n" :value="n">{{ n }}</option></select></label>
             </fieldset>
-        </details>
-        <details class="ake-ui-section">
-            <summary class="ake-ui-section__title">{{ tr('medals') }}</summary>
+        </AkeDetails>
+        <AkeDetails :title="tr('medals')">
             <fieldset v-for="(slot,i) in p.medals" :key="i" class="businesscard-editor__fields">
                 <legend>{{ tr('slot') }} {{ i+1 }}</legend>
-                <label>{{ tr('medal') }}<select class="ake-ui-input" v-model="slot.id" @change="changeMedal(slot)"><option value="">{{ tr('none') }}</option><option v-for="o in achievements" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('level') }}<select class="ake-ui-input" v-model="slot.level" :disabled="!slot.id"><option v-for="(_,level) in t.AchievementTable[slot.id]?.levelInfos" :key="level" :value="Number(level)">{{ level }}</option></select></label>
-                <label><span>{{ tr('plated') }}</span><input type="checkbox" v-model="slot.plated" :disabled="!t.AchievementTable[slot.id]?.canBePlated"></label>
+                <label>{{ tr('medal') }}<select :aria-label="tr('medal')" class="ake-ui-control ake-ui-control--select" v-model="slot.id" @change="changeMedal(slot)"><option value="">{{ tr('none') }}</option><option v-for="o in achievements" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('level') }}<select :aria-label="tr('level')" class="ake-ui-control ake-ui-control--select" v-model="slot.level" :disabled="!slot.id"><option v-for="(_,level) in t.AchievementTable[slot.id]?.levelInfos" :key="level" :value="Number(level)">{{ level }}</option></select></label>
+                <label><span>{{ tr('plated') }}</span><input class="ake-ui-switch" type="checkbox" v-model="slot.plated" :disabled="!t.AchievementTable[slot.id]?.canBePlated"></label>
             </fieldset>
-        </details>
-        <details class="ake-ui-section">
-            <summary class="ake-ui-section__title">{{ tr('regions') }} · {{ tr('tower') }}</summary>
+        </AkeDetails>
+        <AkeDetails :title="`${tr('regions')} · ${tr('tower')}`">
             <fieldset v-for="region in p.regions" :key="region.id" class="businesscard-editor__fields">
                 <legend>{{ c.name(t.DomainDataTable[region.id].domainName, region.id) }}</legend>
-                <label>{{ tr('region') }}<input class="ake-ui-input" v-model="region.name"></label>
-                <label>{{ tr('level') }}<input class="ake-ui-input" v-model="region.level"></label>
-                <label><span>{{ tr('visible') }}</span><input type="checkbox" v-model="region.visible"></label>
+                <label>{{ tr('region') }}<input class="ake-ui-control" v-model="region.name"></label>
+                <label>{{ tr('level') }}<input class="ake-ui-control" v-model="region.level"></label>
+                <label><span>{{ tr('visible') }}</span><input class="ake-ui-switch" type="checkbox" v-model="region.visible"></label>
             </fieldset>
             <div class="businesscard-editor__fields">
-                <label>{{ tr('season') }}<select class="ake-ui-input" v-model="p.seasonId" @change="p.season = null"><option value="">{{ tr('none') }}</option><option v-for="o in seasons" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('rank') }}<select class="ake-ui-input" v-model="p.rankId" @change="p.rank = null"><option v-for="o in ranks" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('seasonText') }}<input class="ake-ui-input" v-model="seasonText"></label>
-                <label>{{ tr('contract') }}<select class="ake-ui-input" v-model="p.contractId"><option value="">{{ tr('none') }}</option><option v-for="o in contracts" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
-                <label>{{ tr('contractScore') }}<input class="ake-ui-input" v-model="p.contractScore" :disabled="!p.contractId"></label>
-                <label>{{ tr('rankText') }}<input class="ake-ui-input" v-model="rankText"></label>
+                <label>{{ tr('season') }}<select :aria-label="tr('season')" class="ake-ui-control ake-ui-control--select" v-model="p.seasonId" @change="p.season = null"><option value="">{{ tr('none') }}</option><option v-for="o in seasons" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('rank') }}<select :aria-label="tr('rank')" class="ake-ui-control ake-ui-control--select" v-model="p.rankId" @change="p.rank = null"><option v-for="o in ranks" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('seasonText') }}<input class="ake-ui-control" v-model="seasonText"></label>
+                <label>{{ tr('contract') }}<select :aria-label="tr('contract')" class="ake-ui-control ake-ui-control--select" v-model="p.contractId"><option value="">{{ tr('none') }}</option><option v-for="o in contracts" :key="o.id" :value="o.id">{{ o.label }}</option></select></label>
+                <label>{{ tr('contractScore') }}<input class="ake-ui-control" v-model="p.contractScore" :disabled="!p.contractId"></label>
+                <label>{{ tr('rankText') }}<input class="ake-ui-control" v-model="rankText"></label>
             </div>
-        </details>
-        <details class="ake-ui-section">
-            <summary class="ake-ui-section__title">{{ tr('captions') }}</summary>
-            <div class="businesscard-editor__fields"><label v-for="(_,key) in p.labels" :key="key">{{ tr(key) }}<input class="ake-ui-input" v-model="p.labels[key]"></label></div>
-        </details>
+        </AkeDetails>
+        <AkeDetails :title="tr('captions')">
+            <div class="businesscard-editor__fields"><label v-for="(_,key) in p.labels" :key="key">{{ tr(key) }}<input class="ake-ui-control" v-model="p.labels[key]"></label></div>
+        </AkeDetails>
     </div>
 </template>

@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 - 注册入口 `/?plugin=takestwo_completion_tasks`，默认位于二级菜单。页面在[TakestwoCompletionTasksPage.vue](../../../../apps/web/src/pages/TakestwoCompletionTasksPage.vue)。
 - 相关脚本包括 [misc-takestwo-completion-tasks.js](../../../../apps/web/src/runtime/misc-takestwo-completion-tasks.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -25,5 +25,7 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 ## 修改与排查
 
 每期分别读取活动、各阶段和每项任务的国服时段。阶段名称优先使用 `phaseName`，关卡卡片显示各自可用时间，全功率模式时间不同时单独展示。缺少关卡入口配置时，可从完成度任务或阶段条件的副本引用补全当期项目。
+
+期次使用 AKEUI 下拉，赛事项目和完成度奖励节点使用通用紧凑卡片。奖励与奇境任务共用 [renderTaskRewards](../../../../apps/web/src/runtime/misc-task-rewards.js)，保留概率奖励标签和百科跳转。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

@@ -3,7 +3,6 @@ import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.j
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'weekly_tasks';
     const ACTIVITY_ID = 'activity_weekly_task_1';
     const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -11,6 +10,7 @@ export default function createController(context) {
 
     async function mount(context) {
         const root = context.root;
+        const ui = window.AKEUI;
         const t = (key, params, fallback) => window.akeI18n?.t(`modules.misc.weeklyTasks.${key}`, params, fallback) || fallback || key;
         const status = root.querySelector('#miscWeeklyStatus');
         const select = root.querySelector('#miscWeeklySelect');
@@ -20,6 +20,8 @@ export default function createController(context) {
         const milestonesRoot = root.querySelector('#miscWeeklyMilestones');
         const tasksRoot = root.querySelector('#miscWeeklyTasks');
         const countRoot = root.querySelector('#miscWeeklyCount');
+        previous.replaceChildren(window.AKEUI.icon('chevron-right'));
+        next.replaceChildren(window.AKEUI.icon('chevron-right'));
         let selectedWeek = 1;
         let maximumWeek = 1;
         let openedAt = NaN;
@@ -61,13 +63,27 @@ export default function createController(context) {
 
         function renderReward(rewardId) {
             const bundles = rewardBundles(rewardId);
-            if (!bundles.length) return `<span class="misc-task-chip">${escape(showHidden() && rewardId ? rewardId : t(rewardId ? 'rewardUnavailable' : 'noReward', null, rewardId ? '奖励配置不可用' : '无奖励'))}</span>`;
-            return bundles.map(bundle => {
+            if (!bundles.length) {
+                const label = showHidden() && rewardId ? rewardId : t(rewardId ? 'rewardUnavailable' : 'noReward', null, rewardId ? '奖励配置不可用' : '无奖励');
+                return ui.badge(label);
+            }
+            const list = ui.element('div', 'ake-ui-material__items ake-ui-material__items--stacked');
+            for (const bundle of bundles) {
                 const item = items[bundle.id] || {};
-                const name = text(item.name, showHidden() ? bundle.id : t('unnamedItem', null, '未命名物品'));
+                const name = text(item.name, showHidden() && bundle.id ? bundle.id : t('unnamedItem', null, '未命名物品'));
                 const icon = item.iconId || (showHidden() ? bundle.id : '');
-                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, className: 'misc-reward', title: showHidden() ? bundle.id : '', contentHtml: `${icon ? `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escape(icon)}.png" alt="">` : ''}<span>${escape(name)}</span><b>x${Number(bundle.count || 0).toLocaleString()}</b>` });
-            }).join('');
+                const content = ui.materialItem({
+                    name,
+                    icon: icon ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(icon)}.png` : '',
+                    count: Number(bundle.count || 0).toLocaleString()
+                });
+                list.append(ui.entryLink({ plugin: 'v3_item', id: bundle.id, label: name, title: showHidden() ? bundle.id : '', content }) || content);
+            }
+            return list;
+        }
+
+        function pointsLabel(score) {
+            return t('points', { count: score }, `${score} 分`);
         }
 
         function displayTarget(task) {
@@ -78,12 +94,7 @@ export default function createController(context) {
         function taskDescription(task) {
             const target = displayTarget(task);
             const raw = text(task.desc, showHidden() ? task.taskId : t('unnamedTask', null, '任务描述不可用'));
-            let used = false;
-            const formatted = raw.replace(/%[-+0-9.]*[dfs]/g, () => {
-                if (used) return target;
-                used = true;
-                return target;
-            });
+            const formatted = raw.replace(/%[-+0-9.]*[dfs]/g, () => target);
             return context.parseText(formatted || (showHidden() ? task.taskId : t('unnamedTask', null, '任务描述不可用')));
         }
 
@@ -116,11 +127,16 @@ export default function createController(context) {
 
         function renderMilestones() {
             const entries = Object.entries(milestoneRow.mileStones || {}).sort((a, b) => Number(a[1].score || 0) - Number(b[1].score || 0));
-            milestonesRoot.innerHTML = entries.length ? entries.map(([id, milestone]) => `
-                <article class="misc-milestone"${showHidden() ? ` title="${escape(id)}"` : ''}>
-                    <span class="misc-milestone__score">${escape(t('points', { count: milestone.score }, `${milestone.score} 分`))}</span>
-                    <div class="misc-task-rewards">${renderReward(milestone.rewardId)}</div>
-                </article>`).join('') : `<div class="misc-task-empty">${escape(t('noMilestones', null, '没有里程碑配置'))}</div>`;
+            if (!entries.length) {
+                milestonesRoot.replaceChildren(ui.stateView({ density: 'compact', message: t('noMilestones', null, '没有里程碑配置') }));
+                return;
+            }
+            milestonesRoot.replaceChildren(...entries.map(([id, milestone]) => ui.card({
+                density: 'compact',
+                attributes: { title: showHidden() ? id : undefined },
+                header: { title: pointsLabel(milestone.score) },
+                sections: [{ element: 'div', content: renderReward(milestone.rewardId) }]
+            })));
         }
 
         function renderTasks() {
@@ -133,13 +149,13 @@ export default function createController(context) {
                 countRoot.textContent += ` · ${selectedRange}`;
             }
             if (!rows.length) {
-                tasksRoot.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escape(t('noTasks', null, '该周没有任务配置'))}</div>`;
+                ui.setState(tasksRoot, { density: 'compact', message: t('noTasks', null, '该周没有任务配置') });
                 return;
             }
             tasksRoot.innerHTML = rows.map(task => `
-                <article class="ake-ui-card ${Number(task.score || 0) >= 5 ? 'is-featured' : ''}" data-card-kind="misc-task"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
+                <article class="ake-ui-card" data-card-kind="misc-task"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
                     <div class="ake-ui-card__badges">
-                        <span class="ake-ui-badge">${escape(t('points', { count: task.score }, `${task.score} 分`))}</span>
+                        ${ui.badge({ label: pointsLabel(task.score), tone: Number(task.score || 0) >= 5 ? 'accent' : undefined }).outerHTML}
                         ${showHidden() ? `<span>${escape(task.taskId)}</span>` : ''}
                     </div>
                     <div class="ake-ui-card__body">${taskDescription(task)}</div>
@@ -153,6 +169,7 @@ export default function createController(context) {
         function setSelectedWeek(week, navigate) {
             selectedWeek = Math.min(maximumWeek, Math.max(1, Number(week) || 1));
             select.value = String(selectedWeek);
+            window.AKEUI.refreshSelect(select);
             previous.disabled = selectedWeek <= 1;
             next.disabled = selectedWeek >= maximumWeek;
             renderTasks();
@@ -179,6 +196,7 @@ export default function createController(context) {
             openedAt = cnTimestamp(range.open);
             closedAt = cnTimestamp(range.close);
             select.innerHTML = Array.from({ length: maximumWeek }, (_, index) => `<option value="${index + 1}">${escape(t('weekOption', { week: index + 1 }, `第 ${index + 1} 周`))}</option>`).join('');
+            select.disabled = false;
             const deepLinkWeek = Number((String(context.routeId || '').match(/^week(\d+)$/) || [])[1]);
             setSelectedWeek(deepLinkWeek || weekAt(Date.now()), false);
             renderMilestones();
@@ -189,7 +207,13 @@ export default function createController(context) {
             context.on(next, 'click', () => setSelectedWeek(selectedWeek + 1, true));
             context.on(current, 'click', () => setSelectedWeek(weekAt(Date.now()), true));
         } catch (error) {
-            if (!context.signal.aborted) tasksRoot.innerHTML = `<div class="misc-task-error">${escape(t('loadFailed', { message: error.message }, `读取失败：${error.message}`))}</div>`;
+            if (!context.signal.aborted) {
+                ui.setState(tasksRoot, {
+                    state: 'error',
+                    density: 'compact',
+                    message: t('loadFailed', { message: error.message }, `读取失败：${error.message}`)
+                });
+            }
         }
 
         return {};

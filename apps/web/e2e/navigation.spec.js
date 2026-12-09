@@ -90,7 +90,7 @@ test('places and reorders a shortcut in the primary menu and removes only the sh
 test('uses one sidebar to switch menus without leaving the current page', async ({page}) => {
   await page.goto('/?plugin=weekly_tasks')
   const root = page.locator('#contentArea')
-  await expect(root.locator('[data-misc-module="weekly_tasks"]')).toBeVisible()
+  await expect(root.locator(':scope > [data-ake-module="weekly_tasks"]')).toBeVisible()
   const menu = page.locator('#moduleListContainer')
   const activeMenu = menu.locator('.module-menu-slide:not([inert])')
   const switchMenu = page.locator('[data-module-menu-switch]')
@@ -101,7 +101,7 @@ test('uses one sidebar to switch menus without leaving the current page', async 
   await expect(activeMenu.locator('[data-id="about"]')).toHaveCount(0)
   await expect(page).toHaveURL(/plugin=weekly_tasks/)
   await protocolPass.click()
-  await expect(root.locator('[data-misc-module="protocol_pass_tasks"]')).toBeVisible()
+  await expect(root.locator(':scope > [data-ake-module="protocol_pass_tasks"]')).toBeVisible()
   await expect(menu).toHaveAttribute('data-module-menu', 'secondary')
 
   await switchMenu.click()

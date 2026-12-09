@@ -104,6 +104,11 @@ export default function initialize(standalone) {
         loadButton.disabled = false;
         category.replaceChildren(new Option(t('allAnimations', null, '全部动画'), ''));
         animation.replaceChildren(new Option(t('defaultPose', null, '默认姿态'), ''));
+        category.disabled = animation.disabled = true;
+        play.disabled = pause.disabled = timeline.disabled = true;
+        scrubbing = false;
+        timeline.value = '0';
+        timeOutput.textContent = '0.00 / 0.00';
         updateStates();
         if (!fixedCharacterId) showStatus('loading', t('selectCharacter', null, '请选择角色'),
             t('selectCharacterHint', null, '从列表中选择一个角色，然后点击加载。'));
@@ -264,6 +269,7 @@ export default function initialize(standalone) {
             character.disabled = false;
         }
         loadButton.disabled = false;
+        category.disabled = animation.disabled = clips.length === 0;
         category.replaceChildren(new Option(t('allAnimations', null, '全部动画'), ''),
             ...['battle', 'interaction', 'dialogue', 'ui', 'locomotion', 'expression', 'cinematic', 'uncategorized']
                 .filter(value => clips.some(clip => (clip.category || 'uncategorized') === value))

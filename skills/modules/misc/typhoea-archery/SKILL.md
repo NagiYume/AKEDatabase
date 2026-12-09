@@ -11,7 +11,7 @@ TyphoeaArcheryLevelTable、每日训练、模拟训练组与关卡等表组织�
 
 - 注册入口 `/?plugin=typhoea_archery`，默认位于二级菜单。页面在[TyphoeaArcheryPage.vue](../../../../apps/web/src/pages/TyphoeaArcheryPage.vue)。
 - 相关脚本包括 [misc-typhoea-archery.js](../../../../apps/web/src/runtime/misc-typhoea-archery.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -22,6 +22,8 @@ TyphoeaArcheryLevelTable、每日训练、模拟训练组与关卡等表组织�
 | 地区入口 | [region.js](../../../../apps/web/src/runtime/region.js) · `buildArcheryData` |
 
 ## 修改与排查
+
+页首沿用 `ake-ui-detail-header`。时间及地区链接放在 `AKEUI.metaGrid`，等级、日训、芯片和词缀对照使用 `AKEUI.section` 和 `AKEUI.dataTable`，模拟训练用 `AKEUI.card`。训练内芯片使用 `AKEUI.materialItem`，奖励复用 [misc-task-rewards.js](../../../../apps/web/src/runtime/misc-task-rewards.js)。
 
 页首通过 shootingRangeLimitedActivityId 读取限时试炼任务，同一 panelId 和 detailJumpId 的后续活动提供常驻靶场时段。时间使用 TimeRangeTable 的国服记录，链接跳转至对应活动。
 

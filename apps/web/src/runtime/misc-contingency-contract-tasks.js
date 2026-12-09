@@ -1,9 +1,10 @@
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
+import { mountTaskPeriodPicker } from './misc-task-periods.js';
+import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
     'use strict';
 
-    const MODULE_ID = 'contingency_contract_tasks';
     const tr = window.akeI18n.scope('modules.cc.schedule');
 
     return mount(context);
@@ -15,13 +16,6 @@ export default function createController(context) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
             })[char]);
-        }
-
-        function rootFor(root, context) {
-            const candidate = root || context?.root;
-            if (!candidate) return null;
-            if (candidate.matches?.(`[data-misc-module="${MODULE_ID}"]`)) return candidate;
-            return candidate.querySelector?.(`[data-misc-module="${MODULE_ID}"]`) || candidate;
         }
 
         function rangeState(range) {
@@ -36,7 +30,7 @@ export default function createController(context) {
         return {
             async mount(root, mountContext) {
                 const context = mountContext || initialContext || {};
-                const section = rootFor(root, context);
+                const section = root || context.root;
                 const content = section?.querySelector?.('[data-role="content"]');
                 const meta = section?.querySelector?.('[data-role="activity-meta"]');
                 const escape = context.escapeHtml || fallbackEscape;
@@ -45,10 +39,11 @@ export default function createController(context) {
                 const text = context.text || window.AKEV3?.text || ((ref, fallback) => ref?.text || fallback || '');
                 const inactive = () => disposed || context.signal?.aborted;
                 const showHidden = window.akeData?.getConfig?.().showHidden === true;
+                const ui = window.AKEUI;
 
                 if (!section || !content || !meta) return;
                 if (!table) {
-                    content.innerHTML = '<section class="ake-ui-state" role="alert"><h3>数据接口不可用</h3><p>未找到 AKEV3 TableCfg 读取接口。</p></section>';
+                    content.replaceChildren(ui.stateView({ state: 'error', title: '数据接口不可用', message: '未找到 AKEV3 TableCfg 读取接口。' }));
                     return;
                 }
 
@@ -72,7 +67,7 @@ export default function createController(context) {
                     periods.sort((a, b) => (periodStart(b) || 0) - (periodStart(a) || 0));
                     if (!periods.length) {
                         meta.textContent = '危机合约';
-                        content.innerHTML = `<p class="ake-ui-state">${escape(tr('noPeriods'))}</p>`;
+                        content.replaceChildren(ui.stateView({ message: tr('noPeriods') }));
                         return;
                     }
 
@@ -82,7 +77,11 @@ export default function createController(context) {
                         const taskMap = taskConfigs?.[activityId]?.TaskConfigMap;
                         if (!taskMap || !Object.keys(taskMap).length) {
                             const missing = !Object.keys(taskConfigs || {}).length;
-                            content.innerHTML = `<section class="ake-ui-state" role="${missing ? 'alert' : 'status'}"><h3>${missing ? '任务配置表不可用' : '本期没有合约任务'}</h3><p>${missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'}</p></section>`;
+                            content.replaceChildren(ui.stateView({
+                                state: missing ? 'error' : 'empty',
+                                title: missing ? '任务配置表不可用' : '本期没有合约任务',
+                                message: missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'
+                            }));
                             meta.textContent = activity ? text(activity.name, '危机合约') : '危机合约';
                             return;
                         }
@@ -91,8 +90,16 @@ export default function createController(context) {
                         const activityRange = cnRange(times, activity?.timeId);
                         const endStage = stageConfigs?.[activityId]?.stageList?.[activityContract.gameplayEndStageId];
                         const challenge = { open: activityRange.open, close: cnRange(times, endStage?.timeId).open };
-                        const interval = range => escape(formatCnRange(range.open, range.close) || tr('unavailable'));
-                        meta.innerHTML = `<dl class="misc-meta-list"><div><dt>活动</dt><dd>${escape(text(activity?.name, '危机合约'))}</dd></div><div><dt>${escape(tr('challengeStatus'))}</dt><dd>${escape(rangeState(challenge))}</dd></div><div><dt>${escape(tr('challengePeriod'))}</dt><dd>${interval(challenge)}</dd></div><div><dt>活动入口</dt><dd>${escape(rangeState(activityRange))}</dd></div><div><dt>入口开放期</dt><dd>${interval(activityRange)}</dd></div><div><dt>任务数量</dt><dd>${escape(tasks.length)} 项</dd></div>${showHidden ? `<div><dt>玩法 ID</dt><dd><code>${escape(gameId)}</code></dd></div>` : ''}</dl>`;
+                        const interval = range => formatCnRange(range.open, range.close) || tr('unavailable');
+                        meta.replaceChildren(ui.metaGrid([
+                            { label: '活动', value: text(activity?.name, '危机合约') },
+                            { label: tr('challengeStatus'), value: rangeState(challenge) },
+                            { label: tr('challengePeriod'), value: interval(challenge) },
+                            { label: '活动入口', value: rangeState(activityRange) },
+                            { label: '入口开放期', value: interval(activityRange) },
+                            { label: '任务数量', value: `${tasks.length} 项` },
+                            { label: '玩法 ID', value: showHidden && gameId ? ui.element('code', null, gameId) : '' }
+                        ], { layout: 'auto' }));
 
                         const warnings = [];
                         if (!activity) warnings.push('ActivityTable 中缺少活动主记录。');
@@ -103,22 +110,6 @@ export default function createController(context) {
                         if (!Object.keys(items || {}).length) warnings.push('物品表不可用，奖励物品无法解析名称。');
                         if (!Object.keys(times || {}).length) warnings.push('时间表不可用，无法显示周期任务释出时间。');
                         if (!contracts?.[gameId]) warnings.push('合约指标表不可用，任务描述仍可正常展示。');
-
-                        function rewardView(rewardId) {
-                            if (!rewardId) return '<p class="misc-reward-empty">无直接奖励</p>';
-                            const reward = rewards?.[rewardId];
-                            if (!reward) return `<p class="misc-reward-empty">奖励配置不可用${showHidden ? `：<code>${escape(rewardId)}</code>` : ''}</p>`;
-                            const bundles = [
-                                ...(reward.itemBundles || []).map(bundle => ({ ...bundle, probabilistic: false })),
-                                ...(reward.probItemBundles || []).map(bundle => ({ ...bundle, probabilistic: true }))
-                            ];
-                            return bundles.length ? `<ul class="misc-reward-list" aria-label="任务奖励">${bundles.map(bundle => {
-                                const item = items?.[bundle.id] || {};
-                                const name = text(item.name, showHidden ? bundle.id : '未命名物品');
-                                const icon = item.iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId)}.png` : '';
-                                return `<li>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, contentHtml: `${icon ? `<img class="misc-reward-icon" src="${escape(icon)}" alt="" loading="lazy">` : ''}<span>${escape(name)}</span><strong>×${escape(bundle.count ?? '?')}</strong>${bundle.probabilistic ? '<small>概率奖励</small>' : ''}` })}</li>`;
-                            }).join('')}</ul>` : '<p class="misc-reward-empty">奖励包为空</p>';
-                        }
 
                         function conditionView(task) {
                             if (!showHidden) return '';
@@ -134,11 +125,11 @@ export default function createController(context) {
                         function releaseView(task) {
                             if (!task.unlockTimeId) {
                                 const time = formatCnTime(activityRange.open);
-                                return `<span class="misc-release-state">${escape(time ? tr('unlock', { time }) : tr('unavailable'))}</span>`;
+                                return time ? tr('unlock', { time }) : tr('unavailable');
                             }
                             const range = cnRange(times, task.unlockTimeId);
-                            if (!range.open && !range.close) return `<span class="misc-release-state">释出时间不可用${showHidden && task.unlockTimeId ? ` <code>${escape(task.unlockTimeId)}</code>` : ''}</span>`;
-                            return `<span class="misc-release-state">${escape(rangeState(range))} · ${interval(range)}</span>`;
+                            if (!range.open && !range.close) return showHidden ? `释出时间不可用 · ${task.unlockTimeId}` : '释出时间不可用';
+                            return `${rangeState(range)} · ${interval(range)}`;
                         }
 
                         const groupIds = Array.from(new Set(tasks.map(task => task.taskGroupId || 'ungrouped')));
@@ -155,38 +146,43 @@ export default function createController(context) {
                             };
                         }).sort((a, b) => a.sortId - b.sortId);
 
-                        content.innerHTML = `${warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : ''}${groups.map((group, groupIndex) => `<section class="ake-ui-section" data-section-kind="misc-task-group" aria-labelledby="contract-group-${groupIndex}"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title" id="contract-group-${groupIndex}">${escape(group.name)} <small>${escape(group.tasks.length)} 项${group.canUpdate ? ' · 分批释出' : ''}</small></h3></header><div class="ake-ui-card-grid" data-size="regular">${group.tasks.map(task => `<article class="ake-ui-card" data-card-kind="misc-task"><header class="ake-ui-card__header">${showHidden ? `<span class="misc-task-order">${escape(task.sortId ?? '')}</span>` : ''}<div><h4 class="ake-ui-card__title">${rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))}</h4>${releaseView(task)}</div></header>${conditionView(task)}<footer class="ake-ui-card__footer">${showHidden ? `<code>${escape(task.taskId)}</code>` : ''}${rewardView(task.rewardId)}</footer></article>`).join('')}</div></section>`).join('')}`;
+                        content.innerHTML = warnings.length ? `<aside class="misc-data-warning" role="note"><h3>部分数据不可用</h3><ul>${warnings.map(warning => `<li>${escape(warning)}</li>`).join('')}</ul></aside>` : '';
+                        const rewardContext = { rewards, items, text, showHidden };
+                        for (const group of groups) {
+                            const grid = ui.element('div', 'ake-ui-card-grid');
+                            grid.dataset.size = 'regular';
+                            for (const task of group.tasks) {
+                                grid.append(ui.card({
+                                    header: {
+                                        title: ui.fragment(rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))),
+                                        subtitle: releaseView(task),
+                                        id: showHidden ? task.taskId : '',
+                                        badges: showHidden && task.sortId != null ? [{ label: String(task.sortId), tone: 'muted' }] : []
+                                    },
+                                    sections: showHidden ? [{ content: ui.fragment(conditionView(task)) }] : [],
+                                    footer: renderTaskRewards(task.rewardId, rewardContext)
+                                }));
+                            }
+                            const groupInfo = `${group.tasks.length} 项${group.canUpdate ? ' · 分批释出' : ''}`;
+                            content.append(ui.section({ title: group.name, meta: groupInfo, content: grid }));
+                        }
                     }
 
                     const initial = periods.find(row => row.activityId === context.routeId || row.gameId === context.routeId)
                         || periods.find(row => periodStart(row) <= Date.now()) || periods[periods.length - 1];
-                    if (periods.length > 1) {
-                        const picker = document.createElement('label');
-                        picker.className = 'ake-ui-field';
-                        picker.textContent = tr('period');
-                        const select = document.createElement('select');
-                        select.className = 'ake-ui-select';
-                        for (const period of periods) {
-                            select.add(new Option(text(activities?.[period.activityId]?.name, '危机合约'), period.activityId));
-                        }
-                        select.value = initial.activityId;
-                        picker.append(select);
-                        meta.before(picker);
-                        const change = () => {
-                            const selected = periods.find(row => row.activityId === select.value);
-                            if (!selected || inactive()) return;
-                            context.navigate?.(selected.activityId);
-                            renderPeriod(selected);
-                        };
-                        select.addEventListener('change', change);
-                        context.addCleanup?.(() => { select.removeEventListener('change', change); picker.remove(); });
-                    }
+                    const options = periods.map(({ activityId }) => ({ id: activityId, label: text(activities?.[activityId]?.name, '危机合约') }));
+                    mountTaskPeriodPicker(context, meta, options, initial.activityId, id => {
+                        const selected = periods.find(row => row.activityId === id);
+                        if (!selected || inactive()) return;
+                        context.navigate?.(id);
+                        renderPeriod(selected);
+                    }, tr('period'));
                     renderPeriod(initial);
                 } catch (error) {
                     if (inactive()) return;
                     console.error('合约任务加载失败', error);
                     meta.textContent = '危机合约';
-                    content.innerHTML = `<section class="ake-ui-state" role="alert"><h3>合约任务加载失败</h3><p>${escape(error?.message || error)}</p></section>`;
+                    content.replaceChildren(ui.stateView({ state: 'error', title: '合约任务加载失败', message: String(error?.message || error) }));
                 }
             },
             destroy() {

@@ -6,6 +6,7 @@
 - 详情页通用章节标题的色带居中于内容区。`--ake-ui-section-header-padding-end` 同时控制标题的下内边距和色带定位，一级与二级标题各自设定。
 - 主导航图标保留 22 px 图标位。`plugin/manifest.json` 的 `navIconScale` 按素材透明边距校准，让可见图形的长边约为 16 px。
 - 通用过渡为 160 ms ease。原生 `details` 及筛选面板复用主题 CSS 的展开和收起过渡，目录树重绘复用 `AKEUI.animateTreeToggle`。切换内容使用 `role="tabpanel"` 或 `data-ake-tab-panel` 淡入。支持减少动态效果设置，缺少 CSS 动画能力的浏览器继续使用原生显隐。
+- 有折叠区的页面由实际承担纵向滚动的容器预留滚动条槽位。普通页面由 `.main-content` 预留，目录页由 `.ake-ui-directory__content` 预留，避免两层重复预留。
 - 优先复用已有 `ake-ui-*` 组件。为适配新功能，可以自行新增或调整 CSS，保持页面整体风格一致。结构和共享组件规则写入 `apps/web/public/theme/light.css`，不得在模块 HTML、内联 `<style>` 或独立样式表中添加规则。每次样式改动同步审阅 light、dark、yellow 三份公共主题文件。light 维护共享结构，dark 和 yellow 维护各自的作用域变量。公共主题资源使用单一的 `appversion`，见[版本规则](versions.md)。维护模块挂载/销毁、事件和异步请求生命周期。
 - 界面文案遵循现有 i18n 结构、占位符和键名，默认补齐简体中文与英文，其他语言不擅自推测翻译。游戏文本从文本表本地化，缺失时保留 ID 或明确缺失状态。
 - Vite 开发预览加载界面语言包时绕过浏览器缓存，便于在同一网站版本核对新文案。正式构建继续按网站版本加载语言包。

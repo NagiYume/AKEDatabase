@@ -24,8 +24,8 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 - 目录外壳使用 `ake-ui-directory`，保留 `__sidebar`、`__search`、`__list`、`__content` 的层次。列表项优先用 `AKEUI.directoryItem`，选择态用 `setDirectoryItemActive`；业务 ID 用于选择与路由，不直接作为可见标题。
 - 详情优先用 `AKEUI.detailHeader` 组织名称、图标、副标题和必要元信息。普通小图标与 `showcase` 大图布局按内容选择，不照搬角色立绘比例给所有实体。
-- 普通分节使用 `ake-ui-section`，其内部为 `ake-ui-section__header`（含 `h3.ake-ui-section__title`）和 `ake-ui-section__body`。在 `ake-ui-detail` 内，这一结构提供强调色竖线、分隔线和标题层级；仅加 title 类不会得到同一效果。
-- 嵌套分节需要次级标题时用已有 `ake-ui-section__header--nested`。可折叠内容可参考 `AKECatalog` 的 `details.ake-ui-section > summary.ake-ui-section__title`，不要强行将普通 header 与 summary 两套结构混用。
+- 普通分节使用 `AKEUI.section` 或同结构的 `ake-ui-section`，其内部为 `ake-ui-section__header`（含 `h3.ake-ui-section__title` 和可选 `ake-ui-section__meta`）和 `ake-ui-section__body`。在 `ake-ui-detail` 内，这一结构提供强调色竖线、分隔线和标题层级。
+- 嵌套分节需要次级标题时用已有 `ake-ui-section__header--nested`。可折叠内容使用 `details.ake-ui-details`、含 `AKEUI.icon('disclosure')` 的 `summary` 和 `ake-ui-details__body`，目录页可沿用 `AKECatalog` 的 `section` 渲染。
 - 使用 `ake-ui-meta-grid` 展示短属性，`ake-ui-table-shell > table.ake-ui-table` 展示行列关系，`ake-ui-card` 展示独立条目。避免给每段文字都套卡片；是否需要 surface 分节取决于信息分组。
 - 详情操作放在相应标题／操作区域。展开入口复用 `AKEUI.disclosureButton`，同步 expanded 状态；只有接入既有高级链接功能时才沿用其 `v2e-toggle-btn` 等绑定约定，不把业务类名变成所有新按钮的要求。
 - 先检查容器已有 padding 和滚动责任，再组合详情与目录。当前目录 content 和 detail 都有内边距，不为追求局部紧凑而随意叠加或内联抵消；参考实际相近模块的完整结构。

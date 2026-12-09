@@ -1,23 +1,28 @@
 <script>
+import AkeDetails from '../AkeDetails.vue'
 export { default as createController } from '../runtime/misc-character-icon-generator.js'
 export const cacheController = true
-export default {name: 'CharacterIconGeneratorPage'}
+export default { name: 'CharacterIconGeneratorPage', components: { AkeDetails } }
 </script>
 
 <template>
-<section class="ake-ui-tool" data-ake-view="icon-generator" data-misc-module="character_icon_generator" aria-labelledby="miscIconGeneratorTitle">
-    <header class="misc-icon-generator__header">
-        <h2 id="miscIconGeneratorTitle" data-i18n="modules.misc.characterIconGenerator.title">角色图标生成器</h2>
+<section class="ake-ui-tool ake-ui-page ake-ui-detail" data-ake-view="icon-generator" data-ake-module="character_icon_generator" aria-labelledby="miscIconGeneratorTitle">
+    <header class="ake-ui-detail-header misc-icon-generator__header">
+        <div class="ake-ui-detail-copy">
+            <div class="ake-ui-detail-title-row">
+                <h2 class="ake-ui-detail-title" id="miscIconGeneratorTitle" data-i18n="modules.misc.characterIconGenerator.title">角色图标生成器</h2>
+            </div>
+        </div>
         <span id="miscIconGeneratorStatus" class="ake-ui-state misc-icon-generator__status" data-density="compact" role="status" aria-live="polite"></span>
     </header>
 
     <div class="misc-icon-generator__workspace">
         <div class="misc-icon-generator__controls">
             <section class="ake-ui-section" aria-labelledby="miscIconCharacterLabel">
-                <div class="ake-ui-section__header">
+                <header class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title" id="miscIconCharacterLabel" data-i18n="modules.misc.characterIconGenerator.character">角色</h3>
                     <span id="miscIconCharacterCount" class="ake-ui-section__meta" aria-hidden="true"></span>
-                </div>
+                </header>
                 <label class="ake-ui-directory__search">
                     <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
                     <input id="miscIconCharacterSearch" class="ake-ui-input" type="search" autocomplete="off"
@@ -86,8 +91,7 @@ export default {name: 'CharacterIconGeneratorPage'}
                     <input id="miscIconTransparent" class="ake-ui-switch" type="checkbox">
                     <span data-i18n="modules.misc.characterIconGenerator.transparentBackground">透明背景</span>
                 </label>
-                <div id="miscIconSkillLayerOptions" class="misc-icon-generator__toggles" hidden>
-                    <span data-i18n="modules.misc.characterIconGenerator.skillLayers">图层</span>
+                <AkeDetails id="miscIconSkillLayerOptions" title="图层" title-key="modules.misc.characterIconGenerator.skillLayers" open hidden>
                     <label class="ake-ui-form-row misc-icon-generator__toggle">
                         <input class="ake-ui-switch" type="checkbox" data-skill-layer="skill" checked>
                         <span data-i18n="modules.misc.characterIconGenerator.skillLayer">技能主视觉</span>
@@ -120,20 +124,18 @@ export default {name: 'CharacterIconGeneratorPage'}
                         <input class="ake-ui-switch" type="checkbox" data-skill-layer="decoration" checked>
                         <span data-i18n="modules.misc.characterIconGenerator.decorationLayer">装饰元素</span>
                     </label>
-                </div>
+                </AkeDetails>
             </div>
         </div>
 
-        <section class="misc-icon-generator__preview" aria-labelledby="miscIconPreviewLabel">
-            <div class="misc-icon-generator__preview-heading">
-                <div>
-                    <span id="miscIconPreviewLabel" data-i18n="modules.misc.characterIconGenerator.preview">预览</span>
-                    <strong id="miscIconSelection"></strong>
-                </div>
+        <section class="ake-ui-section misc-icon-generator__preview" aria-labelledby="miscIconPreviewLabel">
+            <header class="ake-ui-section__header misc-icon-generator__preview-heading">
+                <h3 class="ake-ui-section__title" id="miscIconPreviewLabel" data-i18n="modules.misc.characterIconGenerator.preview">预览</h3>
                 <button id="miscIconDownload" class="ake-ui-button ake-ui-button--primary" type="button" disabled>
                     <span data-i18n="modules.misc.characterIconGenerator.downloadPng">下载 PNG</span>
                 </button>
-            </div>
+            </header>
+            <p class="misc-icon-generator__selection" id="miscIconSelection"></p>
             <div class="misc-icon-generator__canvas-stage">
                 <canvas id="miscIconCanvas" width="512" height="512" role="img"></canvas>
             </div>

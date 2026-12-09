@@ -11,7 +11,7 @@ description: 维护 AKEDatabase 的演武集算任务模块（simulation_trainin
 
 - 注册入口 `/?plugin=simulation_training_tasks`，默认位于二级菜单。页面在[SimulationTrainingTasksPage.vue](../../../../apps/web/src/pages/SimulationTrainingTasksPage.vue)。
 - 相关脚本包括 [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js)。
-- 子页面由[杂项控制器](../../../modules/misc/SKILL.md)挂载。条目子路由由父模块传给 `context.routeId`。
+- 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位
 
@@ -22,6 +22,8 @@ description: 维护 AKEDatabase 的演武集算任务模块（simulation_trainin
 | 任务分类 | [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js) · `category` |
 
 ## 修改与排查
+
+页首活动信息使用 `AKEUI.metaGrid`，分类和任务使用 `AKEUI.section`、`AKEUI.card`。奖励由 [misc-task-rewards.js](../../../../apps/web/src/runtime/misc-task-rewards.js) 统一生成物品链接和数量。任务 ID、排序和原始条件仍由隐藏内容设置控制。
 
 遇到‘描述正确、分类错误’先读 category(task)：当前分类含本地化描述的文字判断。条件类型和 progressToCompare 则来自结构字段；在其他语言或新类型上需分别核实。
 

@@ -279,7 +279,7 @@ window.AKESearchIndex = {
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "protocol_pass_tasks": {
-    "tables": ["BattlePassSeasonTable", "BattlePassTaskLabelTable", "BattlePassTaskLabelMapTable", "BattlePassTaskSubLabelMapTable", "BattlePassTaskGroupTable", "BattlePassTaskTable", "BattlePassConditionTable", "BattlePassLevelTable", "BattlePassOverrideLevelTable", "BattlePassTrackTable", "TimeRangeTable", "RewardTable", "ItemTable"],
+    "tables": ["BattlePassSeasonTable", "BattlePassTaskLabelTable", "BattlePassTaskSubLabelMapTable", "BattlePassTaskGroupTable", "BattlePassTaskTable", "BattlePassConditionTable", "BattlePassLevelTable", "BattlePassOverrideLevelTable", "BattlePassTrackTable", "TimeRangeTable", "RewardTable", "ItemTable"],
     "sources": ["apps/web/src/pages/ProtocolPassTasksPage.vue", "apps/web/src/runtime/misc-protocol-pass-tasks.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },

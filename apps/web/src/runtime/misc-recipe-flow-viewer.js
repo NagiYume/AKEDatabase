@@ -14,6 +14,7 @@ export default function createController(context) {
 
     async function mount(context) {
         const root = context.root;
+        const ui = window.AKEUI;
         const t = (key, params, fallback) => window.akeI18n?.t(
             'modules.misc.recipeFlowViewer.' + key, params, fallback
         ) || fallback || key;
@@ -24,6 +25,8 @@ export default function createController(context) {
         const showHidden = () => window.akeData?.getConfig?.().showHidden === true;
         const search = root.querySelector('#recipeFlowViewerSearch');
         const resultsRoot = root.querySelector('#recipeFlowViewerResults');
+        const optionsRoot = root.querySelector('#recipeFlowViewerOptions');
+        const resultCount = root.querySelector('#recipeFlowViewerResultCount');
         const selectedRoot = root.querySelector('#recipeFlowViewerSelected');
         const upstreamRoot = root.querySelector('#recipeFlowViewerUpstream');
         const panel = selectedRoot.closest('.recipe-flow-panel');
@@ -31,6 +34,8 @@ export default function createController(context) {
         const statusRoot = root.querySelector('#recipeFlowViewerStatus');
         const fullscreenButton = root.querySelector('#recipeFlowViewerFullscreen');
         const exportButton = root.querySelector('#recipeFlowViewerExport');
+        fullscreenButton.append(ui.icon('fullscreen'));
+        exportButton.append(ui.icon('download'));
 
         let itemTable = {};
         let allItems = [];
@@ -153,7 +158,7 @@ export default function createController(context) {
             const title = showHidden() ? info.name + ' [' + entry.id + ']' : info.name;
             return window.AKEUI.materialItem({
                 element: 'button',
-                className: 'recipe-flow-material',
+                className: 'ake-ui-button ake-ui-button--secondary recipe-flow-material',
                 icon: itemIconSrc(info.iconId),
                 name: info.name,
                 count: formatNumber(entry.count),
@@ -199,45 +204,68 @@ export default function createController(context) {
             });
         }
 
-        function itemButton(id, label, subtitle) {
-            const info = itemInfo(id);
-            const title = showHidden() ? info.name + ' [' + id + ']' : info.name;
-            return '<button class="ake-ui-tree__item" type="button" role="option" data-recipe-flow-item="' +
-                escape(id) + '" data-ake-shortcut-id="' + escape(id) + '" title="' + escape(title) + '">' +
-                '<span class="ake-ui-tree__item-title">' + escape(label || info.name) + '</span>' +
-                '<span class="ake-ui-tree__item-subtitle">' + escape(subtitle || '') + '</span></button>';
+        function closePicker() {
+            if (!resultsRoot) return;
+            resultsRoot.hidden = true;
+            search.setAttribute('aria-expanded', 'false');
+            search.removeAttribute('aria-activedescendant');
+            optionsRoot.replaceChildren();
+        }
+
+        function itemButton(item, index) {
+            const button = ui.element('button', 'ake-ui-tree__item');
+            button.type = 'button';
+            button.tabIndex = -1;
+            button.id = 'recipeFlowViewerOption' + index;
+            button.dataset.recipeFlowItem = item.id;
+            button.dataset.akeShortcutId = item.id;
+            button.title = showHidden() ? item.name + ' [' + item.id + ']' : item.name;
+            button.setAttribute('role', 'option');
+            button.setAttribute('aria-selected', 'false');
+            button.append(ui.element('span', 'ake-ui-tree__item-title', item.name));
+            if (showHidden()) button.append(ui.element('span', 'ake-ui-tree__item-subtitle', item.id));
+            return button;
         }
 
         function renderPickerResults() {
             const query = search.value.trim().toLocaleLowerCase();
             if (!query) {
-                resultsRoot.hidden = true;
-                resultsRoot.replaceChildren();
+                closePicker();
                 return;
             }
             const matches = allItems.filter(item =>
                 window.AKEModuleSearch.matches(item.name, query) || window.AKEModuleSearch.matches(item.id, query)
             ).slice(0, 80);
             resultsRoot.hidden = false;
-            if (!matches.length) {
-                resultsRoot.innerHTML = '<div class="ake-ui-state" data-density="compact"><p>' +
-                    escape(t('noMatches', null, 'No matching items')) + '</p></div>';
-                return;
-            }
-            resultsRoot.innerHTML = '<div class="ake-ui-tree__section-header"><span>' +
-                escape(t('searchResults', null, 'Search results')) + '</span><span>' +
-                escape(formatNumber(matches.length)) + '</span></div>' +
-                matches.map(item => itemButton(item.id, item.name, showHidden() ? item.id : '')).join('');
+            search.setAttribute('aria-expanded', 'true');
+            search.removeAttribute('aria-activedescendant');
+            resultCount.textContent = formatNumber(matches.length);
+            optionsRoot.replaceChildren(...matches.map(itemButton));
+            const empty = resultsRoot.querySelector('.ake-ui-state');
+            empty?.remove();
+            if (!matches.length) resultsRoot.append(ui.stateView({ density: 'compact', message: t('noMatches', null, 'No matching items') }));
+        }
+
+        function movePickerOption(direction) {
+            if (resultsRoot.hidden) renderPickerResults();
+            const options = [...optionsRoot.children];
+            if (!options.length) return;
+            const currentIndex = options.findIndex(option => option.id === search.getAttribute('aria-activedescendant'));
+            const nextIndex = currentIndex < 0 ? (direction > 0 ? 0 : options.length - 1)
+                : Math.min(options.length - 1, Math.max(0, currentIndex + direction));
+            options[currentIndex]?.setAttribute('aria-selected', 'false');
+            const option = options[nextIndex];
+            option.setAttribute('aria-selected', 'true');
+            search.setAttribute('aria-activedescendant', option.id);
+            option.scrollIntoView({ block: 'nearest' });
         }
 
         function setStatus(message) {
-            statusRoot.innerHTML = message
-                ? '<span class="ake-ui-badge">' + escape(message) + '</span>'
-                : '';
+            statusRoot.replaceChildren(...(message ? [ui.badge({ label: message, tone: 'muted' })] : []));
         }
 
         function emptyState(message) {
-            return '<div class="ake-ui-state" data-density="compact"><p>' + escape(message) + '</p></div>';
+            return ui.stateView({ density: 'compact', message }).outerHTML;
         }
 
         function rarityColor(itemId) {
@@ -276,10 +304,10 @@ export default function createController(context) {
             const jump = jumpTable[itemId];
             if (showHidden() && jump?.blackboxId) {
                 const series = entries(dungeonSeries).find(([, row]) => list(row.includeDungeonIds).includes(jump.blackboxId));
-                if (series) actions.push('<a class="flow-tutorial" href="/?plugin=v3_dungeon&amp;id=' +
+                if (series) actions.push('<a class="ake-ui-button ake-ui-button--secondary flow-tutorial" href="/?plugin=v3_dungeon&amp;id=' +
                     encodeURIComponent(series[0]) + '">' + escape(actionText('相关教学', 'Related tutorial')) + '</a>');
             }
-            if (info) actions.push('<a class="flow-wiki" href="/?plugin=v3_item&amp;id=' + encodeURIComponent(itemId) +
+            if (info) actions.push('<a class="ake-ui-button ake-ui-button--secondary flow-wiki" href="/?plugin=v3_item&amp;id=' + encodeURIComponent(itemId) +
                 '">' + escape(actionText('查看百科', 'View encyclopedia')) + '</a>');
             const iconSrc = itemIconSrc(info?.iconId);
             const icon = info
@@ -296,8 +324,8 @@ export default function createController(context) {
             return '<div class="ake-ui-card__header" data-layout="split">' +
                 '<div class="ake-ui-card__header-start"><div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
                 escape(t('inputs', null, 'Inputs')) + '</div>' + materialList(recipe.inputs, 'noMaterials') +
-                '</div></div><div class="ake-ui-card__header-end"><span class="ake-ui-badge" aria-hidden="true">' +
-                '&rarr;</span><div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
+                '</div></div><div class="ake-ui-card__header-end">' + ui.icon('arrow-right').outerHTML +
+                '<div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
                 escape(t('outputs', null, 'Outputs')) + '</div>' + materialList(recipe.outputs, 'noOutputs') +
                 '</div></div></div>';
         }
@@ -677,19 +705,14 @@ export default function createController(context) {
                 canvas.style.width = active ? '100vw' : '';
                 canvas.style.maxWidth = active ? '100vw' : '';
             }
-            if (fullscreenButton) {
-                const label = active
-                    ? actionText('退出全屏', 'Exit full screen')
-                    : actionText('全屏显示', 'Full screen');
-                fullscreenButton.title = label;
-                fullscreenButton.setAttribute('aria-label', label);
-                fullscreenButton.innerHTML = '<span aria-hidden="true">' + (active ? '&#x2715;' : '&#x26F6;') + '</span>';
-            }
-            if (exportButton) {
-                const label = actionText('导出 PNG', 'Export PNG');
-                exportButton.title = label;
-                exportButton.setAttribute('aria-label', label);
-            }
+            const key = active ? 'exitFullscreen' : 'fullscreen';
+            const label = t(key, null, active ? 'Exit full screen' : 'Full screen');
+            fullscreenButton.dataset.i18nAriaLabel = 'modules.misc.recipeFlowViewer.' + key;
+            fullscreenButton.title = label;
+            fullscreenButton.setAttribute('aria-label', label);
+            fullscreenButton.replaceChildren(ui.icon(active ? 'exit-fullscreen' : 'fullscreen'));
+            fullscreenButton.disabled = !canvas;
+            exportButton.disabled = !canvas || exportButton.hasAttribute('aria-busy');
         }
 
         async function exportGraphPng() {
@@ -736,8 +759,8 @@ export default function createController(context) {
                     setStatus(actionText('PNG 导出失败：' + error.message, 'PNG export failed: ' + error.message));
                 }
             } finally {
-                exportButton.disabled = false;
                 exportButton.removeAttribute('aria-busy');
+                exportButton.disabled = !currentGraphCanvas();
             }
         }
 
@@ -984,11 +1007,8 @@ export default function createController(context) {
             context.navigate?.(selectedId);
             expandedCraftKeys.clear();
             expandedRepeatedKeys.clear();
-            if (search) {
-                search.value = itemInfo(selectedId).name;
-                resultsRoot.hidden = true;
-                resultsRoot.replaceChildren();
-            }
+            if (search) search.value = itemInfo(selectedId).name;
+            closePicker();
             renderDetail();
             if (center) centerMainItem();
         }
@@ -996,6 +1016,11 @@ export default function createController(context) {
         function resolveSearch() {
             const value = search.value.trim();
             if (!value) return;
+            const option = optionsRoot.querySelector('[aria-selected="true"]');
+            if (option) {
+                selectItem(option.dataset.recipeFlowItem);
+                return;
+            }
             const lowered = value.toLocaleLowerCase();
             const exact = allItems.find(item =>
                 item.id.toLocaleLowerCase() === lowered || item.name.toLocaleLowerCase() === lowered
@@ -1025,11 +1050,23 @@ export default function createController(context) {
             if (button && inspected) showInspector(button, inspected);
         });
         if (search) {
+            search.disabled = false;
             context.on(search, 'input', renderPickerResults);
             context.on(search, 'keydown', event => {
+                if (event.isComposing) return;
                 if (event.key === 'Enter') resolveSearch();
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    movePickerOption(event.key === 'ArrowDown' ? 1 : -1);
+                }
+                if (event.key === 'Tab') closePicker();
+            });
+            const picker = search.closest('.recipe-flow-picker');
+            context.on(document, 'click', event => {
+                if (!picker.contains(event.target)) closePicker();
             });
         }
+        exportButton.title = t('exportPng', null, 'Export PNG');
         context.on(fullscreenButton, 'click', async () => {
             const canvas = currentGraphCanvas();
             if (!canvas) return;
@@ -1101,8 +1138,10 @@ export default function createController(context) {
         });
         context.on(root, 'keydown', event => {
             if (event.key === 'Escape') {
-                closeInspector();
-                if (resultsRoot) resultsRoot.hidden = true;
+                if (resultsRoot && !resultsRoot.hidden) {
+                    event.preventDefault();
+                    closePicker();
+                } else closeInspector();
             }
         });
         context.signal.addEventListener('abort', () => clearTimeout(zoomTimer), { once: true });
