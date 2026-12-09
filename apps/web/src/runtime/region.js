@@ -380,7 +380,7 @@ export default function initialize() {
             const growth = Number(level.growth) < 0 ? t('maxLevel', null, '满级') : formatNumber(level.growth);
             return `<tr><th scope="row">${level.level}${levelTime(domain.tables, level.row.timeId)}</th><td>${growth}</td><td>${production}</td><td>${descriptions}</td><td>${rewards}</td></tr>`;
         }).join('');
-        return renderCollapsibleSection(t('levelOutput'), `<div class="ake-ui-table-wrap"><table class="ake-ui-table region-level-table"><thead><tr><th>${commonT('level')}</th><th>${t('growth')}</th><th>${t('output')}</th><th>${t('levelDescription', null, '等级说明')}</th><th>${t('levelRewards', null, '等级奖励')}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+        return renderCollapsibleSection(t('levelOutput'), `<div class="ake-ui-table-shell" data-variant="embedded"><table class="ake-ui-table region-level-table"><thead><tr><th>${commonT('level')}</th><th>${t('growth')}</th><th>${t('output')}</th><th>${t('levelDescription', null, '等级说明')}</th><th>${t('levelRewards', null, '等级奖励')}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
     }
 
     function renderMineDetails(domain) {

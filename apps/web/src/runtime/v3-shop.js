@@ -915,7 +915,7 @@ export default function initialize() {
 
         return `<details class="ake-ui-details akeshop-rotation-full">
             <summary><span>${escapeHtml(t('rotation.fullTable'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
-            <div class="ake-ui-details__body"><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead>
+            <div class="ake-ui-details__body"><div class="ake-ui-table-shell" data-variant="embedded"><table class="ake-ui-table"><thead>
             <tr><th colspan="${3 + columns.length}">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th></tr>
             <tr><th>${escapeHtml(t('rotation.weekNumber'))}</th><th>${escapeHtml(t('rotation.startDate'))}</th><th>${escapeHtml(t('rotation.endDate'))}</th>
                 ${columns.map(rarity => `<th>${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('')}</tr>

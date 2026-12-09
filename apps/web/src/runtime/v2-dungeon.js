@@ -328,7 +328,7 @@ export default function initialize() {
                 </div>`;
             }
             if (hunterFixedRewards || hunterRandomRewards) {
-                rewardsHtml += `<div class="v2d-rewards v2d-hunter-rewards">
+                rewardsHtml += `<div class="v2d-rewards">
                     <div class="v2d-rewards-heading">
                         <span class="v2d-rewards-mode">${t('rewards.hunterMode')}</span>
                         ${hunterModeCostStamina > 0 ? `<span class="v2d-rewards-cost">${t('meta.staminaCost')} ${hunterModeCostStamina}</span>` : ''}

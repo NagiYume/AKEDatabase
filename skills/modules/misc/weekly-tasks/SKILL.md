@@ -27,7 +27,7 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 
 周次使用 AKEUI 下拉与前后切换按钮。所有入口共用 `setSelectedWeek`，程序设置原生选项后刷新通用下拉，同步选中周次与按钮禁用状态。
 
-里程碑按分数排序，用 `AKEUI.card` 的紧凑布局展示，奖励由 `AKEUI.materialItem` 和 `AKEUI.entryLink` 组合，保留兑换物品的名称、数量和百科跳转。单条任务得分独立显示，5 分及以上使用 `AKEUI.badge` 的 `accent` 色调。跨周切换和定时刷新使用父模块 context，以免离开页面后继续更新旧视图。
+里程碑按分数排序，用 `AKEUI.card` 的紧凑布局展示，组内共用外框和分隔线。奖励由 `AKEUI.materialItem` 和 `AKEUI.entryLink` 组合，保留兑换物品的名称、数量和百科跳转。单条任务使用独立卡片，5 分及以上使用 `AKEUI.badge` 的 `accent` 色调。跨周切换和定时刷新使用父模块 context，以免离开页面后继续更新旧视图。
 
 `ActivityTable.timeId` 关联国服活动时段，`weekRange` 从活动开始逐周计算所选任务周的起止时间。有活动结束时间时，以该时间为最后边界。当前周状态每分钟重新计算。
 

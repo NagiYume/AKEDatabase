@@ -30,6 +30,8 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 `renderDungeonCard` 与影拓丰碑共用。[关卡渲染器](../../../apps/web/src/runtime/dungeon-stage.js) 还为淤积点提供波次、出怪、奖励和敌人详情。危机合约在自己的控制器按 gameId 筛关，不要在共享 dungeonDetail 裁掉同系列其他关卡。
 
+副本与影拓丰碑的关卡规则和目标在正文区用留白和分隔线区分。同一模式内的奖励共用一个外框，各类奖励在框内分组。
+
 关卡开放信息由 `dungeonSchedules` 汇总。活动副本用 `ActivityDungeonTable.gameMap` 的解锁、关闭阶段关联活动阶段时段；设置活动结束时关闭的关卡受活动截止限制。仅在 `ActivityDungeonState` 中关联阶段的关卡显示解锁时间。丰碑 Boss 用 `HighDifficultyBossGroupTable.openTimeId` 与 `HighDifficultyBossGameTable.gameList` 关联。解密用 `ActivityGameEntranceGameTable.gameList[].timeOffset` 显示相对系列开放的小时数。
 
 普通副本详情顶部可复用 `monumentPeriodData` 显示丰碑系列的奖励活动时段，与关卡开放条件分别展示。

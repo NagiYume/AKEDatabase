@@ -29,6 +29,8 @@ renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负�
 
 建设等级按 DomainDataTable.domainDevelopmentLevel[].timeId，对应据点等级与交易条目分别使用 settlementLevelMap[].timeId 与 settlementTradeItemMap[].timeId，物资调度按 channelLevelMap[].timeId。交易条目和等级共用同一时段时在等级行展示一次。靶场通过 TyphoeaArcheryConst.shootingRangeLimitedActivityId 找限时活动，设施等级与常驻挑战独立展示。
 
+地区等级产量使用嵌入式表格外壳，由折叠栏提供外框，窄窗口仍在表格内横向滚动。
+
 ## 基建区域
 
 - 从 `DomainDataTable.levelGroup` 枚举场景，用 `FactoryMainRegionTable[场景].list[].{id,index}` 关联 `FactoryPanelStoreTable.{regionId,regionIndex}`，按 `sortId` 展示。商品的 `currencyType` 和 `cost` 决定花费。场景名称用 `LevelDescTable.showName`，已有的据点名称按 `SettlementBasicDataTable.{domainId,domainLevelId,facRegionIndex}` 挂到对应卡片。

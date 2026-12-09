@@ -327,7 +327,6 @@ export default function initialize() {
             const selected = select.selectedOptions[0];
             renderSelectOptionContent(trigger.querySelector('.ake-ui-select__value'), selected);
             trigger.disabled = select.disabled;
-            shell.classList.toggle('is-disabled', select.disabled);
             instance.items.forEach(item => {
                 const selectedItem = item.dataset.value === select.value;
                 item.classList.toggle('is-selected', selectedItem);
