@@ -26,6 +26,8 @@ TableCfg 保存物品、角色、商店、任务、文本等结构化配置表�
 
 查询已发布版本的完整表文件列表时，使用资产索引的 `tableCfgData.versions[版本ID]`，并核对其 `root` 与根清单的 `tableCfgPath` 一致。资产索引与根清单分别更新。选版本以根清单为准，缺少对应索引记录时仍可通过 `tableCfgPath` 读取已知表名；需要文件清单时可以重新验证两个入口。
 
+`manifest.json` 不包含各版本的逐表文件列表，因此需要枚举或查找具体 TableCfg 表时，应读取 `asset-sync-index.json` 的 `tableCfgData.versions[版本ID].files`。其中 `files` 的键是相对 `root` 的表文件路径，可据此拼接下载地址；不要依赖目录遍历或猜测文件名。
+
 ## 通过 asset-sync-index.json 查找文件
 
 TableCfg 使用 `tableCfgData.versions`，Json 和图片分别位于 `datasets.json` 与 `datasets.images`。
@@ -92,6 +94,7 @@ console.log({ itemTableUrl, itemTableMd5, npcUrl, imageUrl });
 
 使用时请注意：
 
+- **User-Agent 标识**：调用数据时建议为 HTTP 请求设置能识别项目或用途的 User-Agent，例如 `MyProject/1.0 (contact: name@example.com)`，避免只使用 `python-urllib`、`python-httpx/0.28.1` 等通用默认值，便于统计和追踪不同类型的数据需求。请勿在 User-Agent 中放入访问令牌等敏感信息。
 - **文本 ID 精度**：配置表里的文本 ID 可能是有符号 64 位整数。JavaScript 的 `response.json()` / `JSON.parse()` 可能丢失精度；处理游戏配置正文时，应先读取响应文本，再使用支持无损整数的解析器，或在 Python 等支持大整数的环境中解析。不要在精度丢失后才转为字符串。
 - **本地化文本**：名称和描述常以 `{ id, text }` 保存。`text` 为空时，需要通过精确保留的 `id` 查询同版本的 `I18nTextTable_CN` 等语言表，不能直接认定为无文本。
 - **版本范围**：`manifest` 的版本选择针对 TableCfg；Json 与图片由共享资产索引管理。选择历史 TableCfg 不会自动获得同版本 Json、图片，跨来源组合时应检查资源记录并处理字段差异。

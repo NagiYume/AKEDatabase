@@ -44,6 +44,7 @@ Windows 本地预览可双击根目录 `start-preview.cmd`，由 Vite 监听回�
 
 # AKEDatabase 项目记忆
 
+- **1.4.5 本地发版准备（2026-12-09，beta）**　以 1.4.4 的 cb8ad844 为基线，汇总至 161cf5c2 的非工具改动。将 version.json 的 appversion 设为 1.4.5，同步 README 和中英文更新日志，保留「特别说明」原文，并维持 tutorial 为 false。仅完成本地发版文件准备，未提交或部署；未运行构建、测试或浏览器验证。[README](../README.md) · [中文更新日志](../apps/web/public/public/CH/tip.md) · [发版规则](akedatabase-development/references/versions.md)
 - **1.4.4 本地发版（2026-12-06，main 工作区）**　将 `1.4.3-pre4` 定为 `1.4.4`。同步 README 和中英文更新日志，涵盖淤积点、简制手册、掉落双向链接、研究、关于及多语言补齐，补记已提交的 `1.4.3-1` 活动时间轴修订。中英文「特别说明」恢复原文。发版规则记录该段由用户手动维护，明确要求时才编辑。按要求保留工作区改动，未提交。[中文更新日志](../apps/web/public/public/CH/tip.md) · [发版规则](akedatabase-development/references/versions.md)
 
 - **淤积点简制手册和敌人掉落（1.4.3-pre4，2026-12-06，main 工作区）**　世界等级选择与推荐等级、消耗理智同排。基质词条总览下方新增每个重度淤积点一行的简制手册表。各档 `enemyIds` 汇总到敌人列，经 `WikiEnemyDropTable` 和 `FactoryManualCraftFormulaUnlockTable` 确认 37 种手册材料并在掉落物列去重。敌人与物品详情共用掉落关系生成双向链接，敌人来源由 `SystemJumpTable` 地图标记定位到淤积点并用各档敌人配置补齐遗漏。当前两个有掉落记录的敌人缺展示模板，仅保留占位信息。已静态核对本地表和源码。[淤积点](modules/energy-point/SKILL.md) · [敌人](modules/v3-enemy/SKILL.md) · [物品](modules/v3-item/SKILL.md)

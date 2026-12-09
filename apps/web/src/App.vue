@@ -75,7 +75,7 @@ async function setMobileSecondary(open) {
                     :data-i18n-title="desktopMenuLabel" :data-i18n-aria-label="desktopMenuLabel"
                     @click="desktopMenu = desktopMenu === 'primary' ? 'secondary' : 'primary'">
                     <span class="module-title">
-                        <img class="module-nav-icon" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_battlepass.png" alt="" data-no-image-fallback>
+                        <img class="module-nav-icon" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_contingency_contract_point.png" alt="" data-no-image-fallback>
                         <span class="module-name" :data-i18n="desktopMenuLabel">{{ tr(desktopMenuLabel) }}</span>
                     </span>
                 </button>
