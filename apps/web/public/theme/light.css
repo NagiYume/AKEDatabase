@@ -275,7 +275,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: 1fr auto auto;
     grid-template-areas:
-        ". ."
+        "wordmark wordmark"
         "precision countdown"
         "footer footer";
     gap: 18px 24px;
@@ -8980,6 +8980,133 @@ body[data-ake-module="v3_mission"] .ake-ui-directory__item[data-layout="entity"]
 .not-found-home-btn:hover { background: var(--hover-bg); }
 .welcome-home__announcement { position: absolute; top: 20px; right: 24px; z-index: 2; }
 .home-image { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.welcome-home__wordmark {
+    --wordmark-land-duration: 1s;
+    position: relative;
+    z-index: 1;
+    grid-area: wordmark;
+    justify-self: start;
+    align-self: start;
+    display: flex;
+    align-items: end;
+    gap: .16em;
+    margin: clamp(48px, calc(75dvh - 1em - 2.5vw), 64rem) 0 .11em;
+    font-size: clamp(54px, 7.4vw, 110px);
+    line-height: 1;
+    pointer-events: none;
+}
+.home-wordmark__letters {
+    display: flex;
+    gap: .065em;
+}
+.home-wordmark__glyph { position: relative; }
+.home-wordmark__letter {
+    display: block;
+    block-size: 1em;
+    inline-size: .84em;
+    filter: drop-shadow(0 .04em .035em rgba(16, 12, 18, .48));
+}
+.home-wordmark__letter::before,
+.home-wordmark__face,
+.home-wordmark__face::before {
+    position: absolute;
+    inset: 0;
+    clip-path: var(--wordmark-glyph);
+}
+.home-wordmark__letter::before {
+    transform: translate(.065em, .04em);
+    background: linear-gradient(155deg, #fa9475 0 25%, #a83b32 55%, #492b31 100%);
+    content: "";
+}
+.home-wordmark__face {
+    background: linear-gradient(145deg, #f1e3d8, #b89282 40%, #e48a69 70%, #794941);
+}
+.home-wordmark__face::before {
+    inset: .023em;
+    background: linear-gradient(150deg, #58505a, #353039 52%, #211d27);
+    content: "";
+}
+.home-wordmark__letter--a {
+    --wordmark-glyph: polygon(evenodd, 0 100%, 37% 0, 73% 0, 100% 100%, 74% 100%, 68% 78%, 32% 78%, 24% 100%, 0 100%, 40% 58%, 62% 58%, 54% 23%, 40% 58%, 0 100%);
+}
+.home-wordmark__letter--k {
+    --wordmark-glyph: polygon(10% 0, 35% 0, 31% 39%, 69% 0, 98% 0, 57% 45%, 100% 100%, 69% 100%, 39% 64%, 27% 78%, 25% 100%, 0 100%);
+}
+.home-wordmark__letter--e {
+    --wordmark-glyph: polygon(11% 0, 92% 0, 100% 9%, 98% 23%, 34% 23%, 32% 40%, 85% 40%, 83% 61%, 29% 61%, 27% 78%, 95% 78%, 93% 91%, 82% 100%, 0 100%);
+    inline-size: .78em;
+}
+.home-wordmark__data {
+    display: flex;
+    gap: .035em;
+    margin-block-end: -.05em;
+    color: #ffb78f;
+    font-size: .39em;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: -.055em;
+    text-shadow: 0 1px #9a503c, 2px 3px #39262e, 0 3px 7px rgba(20, 10, 17, .76);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .home-wordmark__glyph {
+        isolation: isolate;
+        animation: akeHomeWordmarkLand var(--wordmark-land-duration) linear var(--wordmark-delay, 0ms) backwards;
+    }
+    .home-wordmark__glyph::after {
+        position: absolute;
+        z-index: -1;
+        top: 50%;
+        right: 50%;
+        width: 1em;
+        height: .16em;
+        border-radius: 50%;
+        background:
+            radial-gradient(ellipse at 83% 50%, #defaff, #7addff 16%, transparent 53%),
+            linear-gradient(90deg, transparent, #278aff85 36%, #197bf9 80%);
+        filter: drop-shadow(0 0 .055em #358dff);
+        opacity: var(--wordmark-trail-opacity, 0);
+        transform-origin: right center;
+        transform: translateY(calc(var(--wordmark-trail-anchor, 0em) - 50%))
+            rotate(var(--wordmark-trail-angle, 90deg)) scaleX(var(--wordmark-trail-scale, 1));
+        transition: opacity 160ms ease;
+        animation: akeHomeWordmarkLandTrail var(--wordmark-land-duration) ease-out var(--wordmark-delay, 0ms) backwards;
+        pointer-events: none;
+        content: "";
+    }
+    .home-wordmark__letter--k { --wordmark-delay: 75ms; }
+    .home-wordmark__letter--e { --wordmark-delay: 150ms; }
+    .home-wordmark__data > span:nth-child(1) { --wordmark-delay: 225ms; }
+    .home-wordmark__data > span:nth-child(2) { --wordmark-delay: 300ms; }
+    .home-wordmark__data > span:nth-child(3) { --wordmark-delay: 375ms; }
+    .home-wordmark__data > span:nth-child(4) { --wordmark-delay: 450ms; }
+}
+@media (min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .welcome-home > .welcome-home__wordmark { z-index: 2; }
+    .welcome-home > .welcome-home__announcement,
+    .welcome-home > .welcome-home__footer { z-index: 3; }
+    .welcome-home__footer { pointer-events: none; }
+    .welcome-home__footer a { pointer-events: auto; }
+    .home-wordmark__glyph { cursor: grab; pointer-events: auto; user-select: none; }
+    .home-wordmark__glyph.is-grabbed { cursor: grabbing; }
+}
+@keyframes akeHomeWordmarkLand {
+    0% {
+        opacity: 0;
+        transform: translate(-.38em, -1.22em) rotate(-10deg);
+        animation-timing-function: cubic-bezier(.16, .68, .22, 1);
+    }
+    35% { opacity: 1; transform: translate(.018em, -.29em) rotate(4deg); animation-timing-function: ease-in-out; }
+    48% { transform: translateY(-.26em) rotate(-1.4deg); animation-timing-function: ease-in-out; }
+    100% { transform: none; }
+}
+@keyframes akeHomeWordmarkLandTrail {
+    0% { opacity: 0; transform: translateY(-50%) rotate(67deg) scaleX(.731); }
+    12% { opacity: 1; transform: translateY(-50%) rotate(72deg) scaleX(1.075); }
+    40% { opacity: 0; transform: translateY(-50%) rotate(90deg) scaleX(.2752); }
+    48% { opacity: 0; transform: translateY(calc(.46em - 50%)) rotate(-90deg) scaleX(.172); }
+    57% { opacity: 1; transform: translateY(calc(.46em - 50%)) rotate(-90deg) scaleX(.7224); }
+    100% { opacity: 0; transform: translateY(calc(.46em - 50%)) rotate(-90deg) scaleX(.172); }
+}
 .welcome-home__countdown,
 .welcome-home__precision,
 .welcome-home__footer { position: relative; z-index: 1; min-width: 0; }
@@ -9907,6 +10034,11 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
 @media (max-width: 1100px) {
     .welcome-home { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 64px; background: var(--ake-shell-main); }
     .welcome-home::after { display: none; }
+    .welcome-home__wordmark {
+        align-self: center;
+        margin: 0 0 .08em;
+        font-size: clamp(38px, 13vw, 70px);
+    }
     .home-image { position: static; width: min(100%, 640px); height: auto; border-radius: var(--ake-ui-radius); box-shadow: 0 14px 40px rgba(36, 55, 89, .14); }
     .welcome-home__countdown,
     .welcome-home__precision { width: min(100%, 640px); max-width: none; margin: 0; text-align: center; }

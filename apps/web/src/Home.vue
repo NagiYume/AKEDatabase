@@ -1,4 +1,6 @@
 <script setup>
+import HomeWordmark from './HomeWordmark.vue'
+
 defineEmits(['tip','browse'])
 </script>
 <template>
@@ -15,6 +17,7 @@ defineEmits(['tip','browse'])
         </div>
     </div>
     <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton" @click="$emit('tip')"  type="button" data-i18n="home.announcement">Announcement</button>
+    <HomeWordmark />
     <img src="/public/images/index/main.webp"
          alt="home.heroImageAlt"
          data-i18n-alt="home.heroImageAlt"
