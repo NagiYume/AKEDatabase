@@ -493,13 +493,20 @@ export function createDungeonCombatRenderer() {
                 enemiesHtml += '</div>';
             }
         } else {
-            const enemyIds = dungeon.enemyIds || [];
-            const enemyLevels = dungeon.enemyLevels || [];
-            if (enemyIds.length > 0) {
+            const levelDataEnemies = dungeon.LevelDataEnemies || [];
+            const enemies = levelDataEnemies.length
+                ? levelDataEnemies
+                : (dungeon.enemyIds || []).map((enemyId, index) => ({
+                    enemyId,
+                    level: dungeon.enemyLevels?.[index] || recommendLv
+                }));
+            if (enemies.length > 0) {
                 enemiesHtml = `<h4 class="v2d-enemies-title">${t('enemyDetails')}</h4><div class="v2d-enemy-list">`;
-                enemyIds.forEach((eid, idx) => {
-                    const eLevel = enemyLevels[idx] || recommendLv;
-                    enemiesHtml += renderEnemyCard(eid, eLevel, dungeon, [], []);
+                const uniqueEnemies = new Map(enemies.map(enemy =>
+                    [`${enemy.enemyId}:${enemy.level}`, enemy]
+                ));
+                uniqueEnemies.forEach(enemy => {
+                    enemiesHtml += renderEnemyCard(enemy.enemyId, enemy.level, dungeon, enemy.buffs || [], []);
                 });
                 enemiesHtml += '</div>';
             }

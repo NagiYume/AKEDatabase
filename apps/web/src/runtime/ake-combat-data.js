@@ -130,6 +130,22 @@ export default function initialize() {
         })).filter(enemy => enemy.enemyId);
     }
 
+    function extractLevelDataEnemies(levelData, stage, allowedEnemyIds = []) {
+        const scriptRefs = stage?.refWorldEntityIdList
+            || Object.values(levelData?.levelScriptBriefDataDict || {}).flatMap(script => script.refWorldEntityIdList || []);
+        const worldEntityIds = new Set(scriptRefs.map(String));
+        const allowed = new Set(allowedEnemyIds);
+        return (levelData?.enemies || []).filter(enemy =>
+            enemy.entityDataIdKey && worldEntityIds.has(String(enemy.levelLogicId)) &&
+            (!allowed.size || allowed.has(enemy.entityDataIdKey))
+        )
+            .map(enemy => ({
+                enemyId: enemy.entityDataIdKey,
+                level: enemy.level,
+                buffs: enemy.buffs || []
+            }));
+    }
+
     function battleStartScripts(scripts) {
         const byDungeon = new Map();
         for (const script of scripts) {
@@ -163,7 +179,8 @@ export default function initialize() {
     function collectScriptBuffIds(dungeon) {
         return [
             ...Object.values(dungeon?.ScriptBuffsBySpawner || {}).flatMap(rows => rows.map(row => row.buffId)),
-            ...(dungeon?.LevelScriptEnemies || []).flatMap(enemy => (enemy.buffs || []).map(row => row.buffId))
+            ...(dungeon?.LevelScriptEnemies || []).flatMap(enemy => (enemy.buffs || []).map(row => row.buffId)),
+            ...(dungeon?.LevelDataEnemies || []).flatMap(enemy => (enemy.buffs || []).map(row => row.buffId))
         ];
     }
 
@@ -211,5 +228,5 @@ export default function initialize() {
         return detail;
     }
 
-    window.AKECombatData = { blackboardValue, collectScriptBuffIds, configId, enrichDungeonScripts, extractScriptBuffs, extractScriptEnemies, indexScriptBuffs, loadSceneBattleStartScripts, loadSceneScriptBuffs, loadSceneScriptEnemies, spawnMapProjection, staticEnemyBuffs };
+    window.AKECombatData = { blackboardValue, collectScriptBuffIds, configId, enrichDungeonScripts, extractLevelDataEnemies, extractScriptBuffs, extractScriptEnemies, indexScriptBuffs, loadSceneBattleStartScripts, loadSceneScriptBuffs, loadSceneScriptEnemies, spawnMapProjection, staticEnemyBuffs };
 }
