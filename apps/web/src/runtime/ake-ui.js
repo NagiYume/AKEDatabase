@@ -11,6 +11,7 @@ export default function initialize() {
     const hasItems = value => Array.isArray(value) && value.length > 0;
     const selectInstances = new WeakMap();
     const filterPanelInstances = new WeakMap();
+    const artworkViewport = window.matchMedia('(max-width: 800px)');
     let openSelectInstance = null;
     let selectSequence = 0;
     let filterPanelSequence = 0;
@@ -1012,6 +1013,124 @@ export default function initialize() {
         return header.childElementCount ? header : null;
     }
 
+    function artworkPreview({ src, name = '' } = {}) {
+        if (!src) return null;
+        const t = window.akeI18n.scope('common');
+        const preview = element('details', 'ake-ui-details ake-ui-artwork');
+        preview.dataset.artworkNarrow = String(artworkViewport.matches);
+        preview.open = !artworkViewport.matches;
+        const summary = element('summary', null, element('span', null, t('artwork')));
+        summary.appendChild(icon('disclosure'));
+        const image = element('img', 'ake-ui-artwork__image');
+        image.src = src;
+        image.alt = name;
+        image.loading = 'lazy';
+        const fullscreen = element('button', 'ake-ui-icon-button ake-ui-artwork__fullscreen', icon('fullscreen'));
+        fullscreen.type = 'button';
+        fullscreen.title = t('fullscreenArtwork');
+        fullscreen.setAttribute('aria-label', fullscreen.title);
+        fullscreen.setAttribute('aria-haspopup', 'dialog');
+        const frame = element('div', 'ake-ui-artwork__frame', image);
+        frame.appendChild(fullscreen);
+        preview.append(summary, frame);
+        return preview;
+    }
+
+    function detailChapters(title, sections) {
+        const entries = sections.filter(([content]) => content);
+        if (entries.length < 2) return null;
+        const nav = element('nav', 'ake-ui-detail-chapters');
+        nav.dataset.variant = 'mobile';
+        applyAttributes(nav, { 'aria-label': title });
+        for (const [, id, label] of entries) {
+            const link = element('a', null, label);
+            link.href = '#' + id;
+            nav.appendChild(link);
+        }
+        return nav;
+    }
+
+    function updateDetailChapters(container) {
+        const nav = container?.querySelector('.ake-ui-detail-chapters');
+        if (!nav?.offsetHeight) return;
+        const links = Array.from(nav.querySelectorAll('a'));
+        const activationLine = container.getBoundingClientRect().top + nav.offsetHeight + 24;
+        let active = links[0];
+        for (const link of links) {
+            const target = container.querySelector(link.hash);
+            if (target && target.getBoundingClientRect().top <= activationLine) active = link;
+        }
+        if (container.scrollTop > 0 && container.scrollTop + container.clientHeight >= container.scrollHeight - 2) {
+            active = links.at(-1);
+        }
+        if (!active || active.getAttribute('aria-current') === 'location') return;
+        links.forEach(link => {
+            if (link === active) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
+        const visible = nav.getBoundingClientRect();
+        const selected = active.getBoundingClientRect();
+        if (selected.left < visible.left) nav.scrollBy({ left: selected.left - visible.left });
+        else if (selected.right > visible.right) nav.scrollBy({ left: selected.right - visible.right });
+    }
+
+    function trackDetailChapters(container) {
+        let frame = 0;
+        container?.addEventListener('scroll', () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                updateDetailChapters(container);
+            });
+        }, { passive: true });
+    }
+
+    function syncArtworkLayout(root) {
+        const previews = root.matches('.ake-ui-artwork') ? [root] : root.querySelectorAll('.ake-ui-artwork');
+        const narrow = String(artworkViewport.matches);
+        for (const preview of previews) {
+            if (preview.dataset.artworkNarrow === narrow) continue;
+            preview.dataset.artworkNarrow = narrow;
+            preview.open = !artworkViewport.matches;
+        }
+    }
+
+    function openPreviewDialog({ anchor, content, label, closeLabel, className, returnFocus }) {
+        const dialog = element('dialog', className);
+        dialog.setAttribute('aria-label', label);
+        const form = element('form', 'ake-ui-preview-dialog__actions');
+        form.method = 'dialog';
+        const close = element('button', 'ake-ui-icon-button', icon('close'));
+        close.type = 'submit';
+        close.dataset.variant = 'quiet';
+        close.setAttribute('aria-label', closeLabel);
+        close.autofocus = true;
+        form.appendChild(close);
+        dialog.append(content, form);
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            const returnTarget = returnFocus();
+            if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+        }, { once: true });
+        anchor.after(dialog);
+        dialog.showModal();
+    }
+
+    function openArtworkPreview(trigger) {
+        const preview = trigger.closest('.ake-ui-artwork');
+        const artwork = preview?.querySelector('.ake-ui-artwork__image');
+        if (!artwork) return;
+        const t = window.akeI18n.scope('common');
+        const image = element('img', 'ake-ui-artwork-dialog__image');
+        image.src = artwork.currentSrc || artwork.src;
+        image.alt = artwork.alt;
+        openPreviewDialog({
+            anchor: preview, content: image, label: artwork.alt || t('fullscreenArtwork'),
+            closeLabel: t('closeArtwork'), className: 'ake-ui-artwork-dialog',
+            returnFocus: () => preview.open ? trigger : preview.querySelector('summary')
+        });
+    }
+
     function directory(options = {}) {
         const root = element(options.element || 'div', 'ake-ui-directory');
         if (options.moduleId) root.dataset.akeModule = options.moduleId;
@@ -1338,12 +1457,18 @@ export default function initialize() {
         const anchor = event.target.closest?.('.ake-ui-popover-anchor, [data-ake-popover-anchor]');
         if (anchor) scheduleAnchoredPopover(anchor);
     }, true);
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest?.('.ake-ui-artwork__fullscreen');
+        if (trigger) openArtworkPreview(trigger);
+    });
+    artworkViewport.addEventListener('change', () => syncArtworkLayout(document.documentElement));
     new MutationObserver(records => {
         records.forEach(record => {
             record.addedNodes.forEach(node => {
                 if (node instanceof Element && node.isConnected) {
                     enhanceSelects(node);
                     enhanceStates(node);
+                    if (node.matches('.ake-ui-directory, .ake-ui-detail, .ake-ui-artwork')) syncArtworkLayout(node);
                 }
             });
             record.removedNodes.forEach(node => {
@@ -1458,6 +1583,11 @@ export default function initialize() {
         setDirectoryItemActive,
         animateTreeToggle,
         detailHeader,
+        artworkPreview,
+        openPreviewDialog,
+        detailChapters,
+        updateDetailChapters,
+        trackDetailChapters,
         disclosureButton,
         setDisclosureButtonExpanded,
         directory,

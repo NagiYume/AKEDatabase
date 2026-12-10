@@ -12,7 +12,6 @@ export default function initialize() {
         let manifestRequestGeneration = 0;
         let detailRequestGeneration = 0;
         let enemyLevelsToShow = null;
-        let variantExpandStates = {};
         let searchTerm = '';
         const selectedRarities = new Set();
         const selectedFactions = new Set();
@@ -466,7 +465,7 @@ export default function initialize() {
             return `<div class="v2e-diff"><strong>${t('variantDifference')}</strong>${items.join('')}</div>`;
         }
 
-        function renderVariantTooltip(variant) {
+        function renderVariantTooltip(variant, showHidden) {
             const fa = variant.fullAttrs;
             if (!fa) return '';
             const fields = META_FIELDS.filter(key => fa[key] !== undefined && fa[key] !== null);
@@ -485,10 +484,10 @@ export default function initialize() {
             });
 
             return window.AKEUI.popover({
-                label: variant.attrTemplateId,
+                label: showHidden ? variant.attrTemplateId : t('sections.combatStats', null, 'Combat Parameters'),
                 placement: 'top',
                 className: 'v2e-variant-template',
-                triggerClassName: 'ake-ui-badge ake-ui-badge--technical v2e-tag-id',
+                triggerClassName: showHidden ? 'ake-ui-badge ake-ui-badge--technical v2e-tag-id' : 'ake-ui-badge v2e-tag-id',
                 panelClassName: 'v2e-tooltip',
                 content: grid
             })?.outerHTML || '';
@@ -521,7 +520,10 @@ export default function initialize() {
             window.AKEModuleOverview.render(container, {
                 title: t('overview.title'), description: t('overview.description'),
                 group: item => ({ id: String(item.displayType ?? 'unknown'), name: getEnemyTypeName(item), order: -(item.rarity || 1) }),
-                onReset: () => { activeEnemyId = null; },
+                onReset: () => {
+                    activeEnemyId = null;
+                    detailRequestGeneration++;
+                },
                 onSelect: item => { activeEnemyId = item.templateId; renderEnemyList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-enemy-id="${CSS.escape(item.templateId)}"]`,
                 items: items.slice().sort((a, b) => (b.rarity || 1) - (a.rarity || 1) || (a.priority || 999) - (b.priority || 999)).map(item => ({ ...item, id: item.templateId, image: item.icon, fallback: t('overview.fallback'),
@@ -538,6 +540,7 @@ export default function initialize() {
             container.innerHTML = '';
 
             if (!filtered.length) {
+                detailRequestGeneration++;
                 container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
                 if (detailContainer) window.AKEUI.setState(detailContainer, { message: t('noMatches') });
                 if (activeEnemyId) window.__akeRouter?.updateUrl('v3_enemy');
@@ -578,6 +581,7 @@ export default function initialize() {
             if (!activeExists && filtered.length > 0) {
                 if (window.AKEModuleOverview?.isActive('enemy')) {
                     activeEnemyId = null;
+                    detailRequestGeneration++;
                     renderEnemyOverview(filtered, detailContainer);
                     return;
                 }
@@ -590,7 +594,7 @@ export default function initialize() {
                 const activeEnemy = filtered.find(e => e.templateId === activeEnemyId);
                 if (activeEnemy) {
                     if (window.__akeRouter) window.__akeRouter.updateUrl('v2_enemy', activeEnemyId);
-                    const activeItem = container.querySelector(`.ake-ui-directory__item[data-enemy-id="${activeEnemyId}"]`);
+                    const activeItem = container.querySelector(`.ake-ui-directory__item[data-enemy-id="${CSS.escape(activeEnemyId)}"]`);
                     if (activeItem) window.AKEUI.setDirectoryItemActive(container, activeItem);
                     loadEnemyDetail(activeEnemy, detailContainer);
                 }
@@ -598,6 +602,7 @@ export default function initialize() {
         }
 
         async function loadEnemyDetail(enemy, container) {
+            if (!container) return;
             const generation = ++detailRequestGeneration;
             const isCurrent = () => generation === detailRequestGeneration && container.isConnected
                 && activeEnemyId === enemy.templateId;
@@ -609,27 +614,21 @@ export default function initialize() {
                 if (rawData.__versionDiff?.baseline) await loadEnemyBuffData(rawData.__versionDiff.baseline);
                 if (!isCurrent()) return;
                 const data = normalizeV2ToLegacy(enemy, rawData);
-
-                variantExpandStates = {};
-                data.variants.forEach((_, idx) => { variantExpandStates[idx] = false; });
-
-                container.innerHTML = renderDetail(data);
                 const baselineData = rawData.__versionDiff?.baseline
                     ? normalizeV2ToLegacy(enemy, rawData.__versionDiff.baseline)
                     : null;
+                container.innerHTML = renderDetail(data);
                 window.AKEModuleOverview?.renderVersionDiff(container, rawData, baselineData ? renderDetail(baselineData) : '');
 
-                container.querySelectorAll('.v2e-toggle-btn[data-variant]').forEach(btn => {
-                    btn.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        const vi = parseInt(btn.dataset.variant, 10);
-                        if (isNaN(vi)) return;
-                        variantExpandStates[vi] = !variantExpandStates[vi];
-                        updateVariantTable(data.variants[vi], vi);
-                        window.AKEUI.setDisclosureButtonExpanded(btn, variantExpandStates[vi]);
+                container.querySelectorAll('[data-enemy-level-toggle]').forEach(button => {
+                    button.addEventListener('click', () => {
+                        const card = button.closest('[data-card-kind="enemy-variant"]');
+                        const expanded = card.dataset.enemyLevelExpanded !== 'true';
+                        card.dataset.enemyLevelExpanded = String(expanded);
+                        window.AKEUI.setDisclosureButtonExpanded(button, expanded);
                     });
                 });
-
+                window.AKEUI.updateDetailChapters(container);
             } catch (err) {
                 if (!isCurrent()) return;
                 container.textContent = '';
@@ -641,7 +640,7 @@ export default function initialize() {
             }
         }
 
-        function buildVariantRows(variant) {
+        function buildVariantRows(variant, preferredLevels) {
             const count = variant.levels.length;
             let allRows = '';
             for (let i = 0; i < count; i++) {
@@ -655,45 +654,10 @@ export default function initialize() {
                 const hpHtml = window.renderRawValueTip ? window.renderRawValueTip(hp, variant.hpDetails?.[i] || hpRaw) : hp;
                 const atkHtml = window.renderRawValueTip ? window.renderRawValueTip(atk, variant.atkDetails?.[i] || atkRaw) : atk;
                 const defHtml = window.renderRawValueTip ? window.renderRawValueTip(def, variant.defDetails?.[i] || defRaw) : def;
-                allRows += `<tr data-level="${variant.levels[i]}"><td>${lvHtml}</td><td>${hpHtml}</td><td>${atkHtml}</td><td>${defHtml}</td></tr>`;
+                const extra = preferredLevels.has(Number(variant.levels[i])) ? '' : ' data-enemy-extra-level';
+                allRows += `<tr${extra}><th scope="row">${lvHtml}</th><td>${hpHtml}</td><td>${atkHtml}</td><td>${defHtml}</td></tr>`;
             }
             return allRows;
-        }
-
-        function filterRows(allRows) {
-            const showAll = false;
-            let rowsToRender = allRows;
-            if (enemyLevelsToShow) {
-                const levelSet = new Set(enemyLevelsToShow);
-                const rowArray = allRows.split('</tr>').filter(r => r.trim());
-                const filteredRows = rowArray.filter(row => {
-                    const match = row.match(/data-level="(\d+)"/);
-                    return match && levelSet.has(parseInt(match[1], 10));
-                });
-                rowsToRender = filteredRows.join('</tr>') + (filteredRows.length ? '</tr>' : '');
-            }
-            if (!rowsToRender && enemyLevelsToShow && enemyLevelsToShow.length > 0) {
-                const maxLevel = Math.max(...enemyLevelsToShow);
-                const found = allRows.split('</tr>').find(r => r.includes(`data-level="${maxLevel}"`));
-                rowsToRender = found ? found + '</tr>' : '';
-            }
-            return rowsToRender;
-        }
-
-        function updateVariantTable(variant, idx) {
-            const container = document.querySelector(`[data-card-kind="enemy-variant"][data-variant-index="${idx}"] .ake-ui-table-shell`);
-            if (!container) return;
-
-            const allRows = buildVariantRows(variant);
-            const showAll = variantExpandStates[idx] || false;
-            const rowsToRender = showAll ? allRows : filterRows(allRows);
-
-            container.innerHTML = `
-                <table class="ake-ui-table">
-                    <thead><tr><th>${commonT('level')}</th><th>${t('columns.maxHp')}</th><th>${commonT('attack')}</th><th>${t('columns.defense')}</th></tr></thead>
-                    <tbody>${rowsToRender}</tbody>
-                </table>
-            `;
         }
 
         function renderVariants(variants, baseSnapshot) {
@@ -701,9 +665,9 @@ export default function initialize() {
             return variants.map((variant, idx) => {
                 if (!variant.levels.length) return '';
 
-                const titleExtra = !variant.isBase ? renderVariantTooltip(variant) : '';
-                const modifierHtml = renderModifierSummary(variant.attrModifiersStr);
                 const showHidden = getCurrentShowHidden();
+                const titleExtra = !variant.isBase ? renderVariantTooltip(variant, showHidden) : '';
+                const modifierHtml = renderModifierSummary(variant.attrModifiersStr);
                 const buffHtml = showHidden
                     ? (variant.bornBuffs.length > 0 ? `<div class="v2e-buffs">${variant.bornBuffs.map(b => window.AKEUI.entryLinkHtml({ plugin: 'v3_buff', id: b, label: b, className: 'ake-ui-badge ake-ui-badge--technical' })).join('')}</div>` : '')
                     : renderModifierSummary(variant.buffModifiersStr, t('modifierLabels.buffBonus', null, 'Buff Bonus'));
@@ -716,32 +680,34 @@ export default function initialize() {
 
                 const diffHtml = !variant.isBase ? renderVariantDiff(variant, baseSnapshot) : '';
 
-                const allRows = buildVariantRows(variant);
-                const showAll = variantExpandStates[idx] || false;
-                const rowsToRender = showAll ? allRows : filterRows(allRows);
+                const levels = variant.levels.map(Number);
+                const configured = Boolean(enemyLevelsToShow?.length);
+                const lastLevel = levels.at(-1);
+                const preferredLevels = new Set(configured ? enemyLevelsToShow : [levels[0], 20, 40, 60, 80, lastLevel]);
+                if (!levels.some(level => preferredLevels.has(level))) preferredLevels.add(lastLevel);
+                const hasExtraLevels = levels.some(level => !preferredLevels.has(level));
 
                 const variantId = showHidden && variant.enemyId
                     ? variant.enemyId
                     : t('variantFallback', { number: idx + 1 });
-                const toggle = enemyLevelsToShow ? window.AKEUI.disclosureButton({
-                    className: 'v2e-toggle-btn',
-                    expanded: showAll,
+                const toggle = hasExtraLevels ? window.AKEUI.disclosureButton({
                     expandLabel: commonT('expandAllLevels'),
                     collapseLabel: commonT('collapseExtraLevels'),
-                    attributes: { 'data-variant': idx }
+                    attributes: { 'data-enemy-level-toggle': '' }
                 }) : null;
                 const toggleButton = toggle?.outerHTML || '';
 
                 return `
-                    <div class="ake-ui-card" data-card-kind="enemy-variant" data-density="regular" data-variant-index="${idx}">
+                    <div class="ake-ui-card" data-card-kind="enemy-variant" data-density="regular"
+                        data-enemy-level-mode="${configured ? 'configured' : 'mobile'}" data-enemy-level-expanded="false">
                         <div class="ake-ui-card__header v2e-variant-header">
-                            <div class="ake-ui-card__title">${variantId}${titleExtra}</div>
+                            <div class="ake-ui-card__title" id="enemy-variant-${idx}">${variantId}${titleExtra}</div>
                             <div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html(variant.bornBuffs.map(id => ({ plugin: 'v3_buff', id })))}${toggleButton}</div>
                         </div>
-                        <div class="ake-ui-card__body">${modifierHtml}${buffHtml}${flagsHtml}${diffHtml}<div class="ake-ui-table-shell">
-                            <table class="ake-ui-table">
-                                <thead><tr><th>${commonT('level')}</th><th>${t('columns.maxHp')}</th><th>${commonT('attack')}</th><th>${t('columns.defense')}</th></tr></thead>
-                                <tbody>${rowsToRender}</tbody>
+                        <div class="ake-ui-card__body">${modifierHtml}${buffHtml}${flagsHtml}${diffHtml}<div class="ake-ui-table-shell" role="region" tabindex="0" aria-labelledby="enemy-variant-${idx}">
+                            <table class="ake-ui-table enemy-variant-table">
+                                <thead><tr><th scope="col">${commonT('level')}</th><th scope="col">${t('columns.maxHp')}</th><th scope="col">${commonT('attack')}</th><th scope="col">${t('columns.defense')}</th></tr></thead>
+                                <tbody>${buildVariantRows(variant, preferredLevels)}</tbody>
                             </table>
                         </div></div>
                     </div>
@@ -750,63 +716,77 @@ export default function initialize() {
         }
 
         function renderDetail(data) {
+            const ui = window.AKEUI;
             const skillDescriptionsHtml = renderSkillDesc(data.skillDescriptions);
-            const headerContent = window.AKEUI.fragment(`
+            const distribution = renderDistributionTags(data);
+            const headerContent = ui.fragment(`
+                ${data.enemyTag || data.factionLabels.length || distribution ? `
                 <div class="ake-ui-detail-badges">
                     ${data.enemyTag ? `<span class="ake-ui-badge">${data.enemyTag}</span>` : ''}
-                    ${data.factionLabels.map(label => window.AKEUI.badge({ label }).outerHTML).join('')}
-                    ${renderDistributionTags(data)}
-                </div>
-                ${data.description ? `<div class="ake-ui-detail-summary v2e-desc"><div>${parseText(data.description)}</div></div>` : ''}
-                ${skillDescriptionsHtml ? `<section class="v2e-hero-traits">
-                    <h3 class="v2e-hero-traits__title">${t('sections.enemyTraits', null, 'Enemy Traits')}</h3>
-                    ${skillDescriptionsHtml}
-                </section>` : ''}
+                    ${data.factionLabels.map(label => ui.badge({ label }).outerHTML).join('')}
+                    ${distribution}
+                </div>` : ''}
+                ${data.description ? `<div class="ake-ui-detail-summary"><div>${parseText(data.description)}</div></div>` : ''}
             `);
-            const detailHeader = window.AKEUI.detailHeader({
+            const detailHeader = ui.detailHeader({
                 layout: 'showcase',
                 className: 'enemy-detail-hero',
                 title: data.name,
+                icon: { src: data.icon || '' },
                 content: headerContent,
                 visual: {
-                    src: data.iconbig || data.icon || '',
+                    content: ui.artworkPreview({ src: data.iconbig || data.icon, name: data.name }),
                     className: 'enemy-detail-visual'
                 }
             });
+            const traitsHtml = ui.section({
+                title: t('sections.enemyTraits', null, 'Enemy Traits'),
+                content: skillDescriptionsHtml ? ui.fragment(skillDescriptionsHtml) : null
+            });
+            if (traitsHtml) traitsHtml.id = 'enemy-traits';
             const metaHtml = renderMeta(data);
 
             const showHidden = getCurrentShowHidden();
             const poiseBuffHtml = data.poiseKnotBuffList.length > 0 ? `
-                <div class="ake-ui-section">
+                <section class="ake-ui-section" id="enemy-poise-buffs">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.poiseBreakBuffs')}</h3><div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html(data.poiseKnotBuffList.map(id => ({ plugin: 'v3_buff', id })))}</div></div>
                     ${showHidden ? `<div class="v2e-buffs">${data.poiseKnotBuffList.map(b => window.AKEUI.entryLinkHtml({ plugin: 'v3_buff', id: b, label: b, className: 'ake-ui-badge ake-ui-badge--technical' })).join('')}</div>` : renderModifierSummary(data.poiseKnotBuffModifiersStr, t('modifierLabels.buffBonus', null, 'Buff Bonus'))}
-                </div>
+                </section>
             ` : (!showHidden && data.poiseKnotBuffModifiersStr ? `
-                <div class="ake-ui-section">
+                <section class="ake-ui-section" id="enemy-poise-buffs">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.poiseBreakBuffs')}</h3></div>
                     ${renderModifierSummary(data.poiseKnotBuffModifiersStr, t('modifierLabels.buffBonus', null, 'Buff Bonus'))}
-                </div>
+                </section>
             ` : '');
 
             const variantsHtml = renderVariants(data.variants, data.baseSnapshot);
-            const dropsHtml = data.dropIds.length ? `<section class="ake-ui-section">
+            const dropsHtml = data.dropIds.length ? `<section class="ake-ui-section enemy-drops" id="enemy-drops">
                 <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.drops')}</h3></div>
                 <div class="ake-ui-material__items">${data.dropIds.map(id =>
                     renderDropEntry('v3_item', id, data.dropItems[id], showHidden)).join('')}</div>
             </section>` : '';
 
+            const navigation = ui.detailChapters(data.name, [
+                [traitsHtml, 'enemy-traits', t('sections.enemyTraits', null, 'Enemy Traits')],
+                [dropsHtml, 'enemy-drops', t('sections.drops')],
+                [metaHtml, 'enemy-combat-stats', t('sections.combatStats', null, 'Combat Parameters')],
+                [poiseBuffHtml, 'enemy-poise-buffs', t('sections.poiseBreakBuffs')],
+                [variantsHtml, 'enemy-variants', t('sections.variantAttributes')]
+            ]);
             return `<article class="ake-ui-detail" data-detail-kind="enemy">
                 ${detailHeader?.outerHTML || ''}
+                ${navigation?.outerHTML || ''}
+                ${traitsHtml?.outerHTML || ''}
                 ${dropsHtml}
-                ${metaHtml ? `<section class="ake-ui-section v2e-meta">
+                ${metaHtml ? `<section class="ake-ui-section v2e-meta" id="enemy-combat-stats">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.combatStats', null, 'Combat Parameters')}</h3></div>
                     <div class="v2e-meta-groups">${metaHtml}</div>
                 </section>` : ''}
                 ${poiseBuffHtml}
-                <div class="ake-ui-section">
+                <section class="ake-ui-section" id="enemy-variants">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.variantAttributes')}</h3></div>
                     ${variantsHtml}
-                </div>
+                </section>
                 </article>
             `;
         }
@@ -850,17 +830,11 @@ export default function initialize() {
                 enemyLevelsToShow = parseLevelInput(settings.enemyLevels, 100);
             }
 
-
-            document.addEventListener('click', () => {
-                document.querySelectorAll('.v2e-tooltip.pinned').forEach(t => t.classList.remove('pinned'));
-            }, listenerOptions);
-
             window.addEventListener('globalConfigChanged', () => {
                 resetDirectoryFilters();
                 renderEnemyFilters();
                 const s = window.akeData?.getLevelSettings?.() || {};
                 enemyLevelsToShow = s.enabled ? parseLevelInput(s.enemyLevels, 100) : null;
-                variantExpandStates = {};
                 refreshModule();
             }, listenerOptions);
 
@@ -869,6 +843,7 @@ export default function initialize() {
                 renderEnemyList();
             }, listenerOptions);
 
+            window.AKEUI.trackDetailChapters(document.getElementById('v2enemyDetail'));
             await refreshModule();
         }
 

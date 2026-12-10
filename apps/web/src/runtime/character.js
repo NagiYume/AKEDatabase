@@ -1568,7 +1568,7 @@ export default function initialize() {
                 visual: !data.isForesight ? {
                     element: 'figure',
                     className: 'character-detail-art',
-                    src: data.pic || ''
+                    content: window.AKEUI.artworkPreview({ src: data.pic, name: data.name })
                 } : null
             });
             const basicHtml = detailHeader?.outerHTML || '';
@@ -1576,7 +1576,7 @@ export default function initialize() {
             if (data.isForesight) return renderForesightCharacterDetail(data, basicHtml);
 
             const detailNavHtml = `
-                <nav class="character-detail-nav" aria-label="${escapeAttribute(data.name)}">
+                <nav class="ake-ui-detail-chapters character-detail-nav" aria-label="${escapeAttribute(data.name)}">
                     <a href="#character-growth">${t('sections.attributeGrowth')}</a>
                     <a href="#character-progression">${t('sections.potentials')}</a>
                     <a href="#character-skills">${t('sections.skills')}</a>

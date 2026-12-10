@@ -6,6 +6,7 @@ export default function initialize() {
     window.__deepLinkId = null;
     const t = window.akeI18n.scope('modules.weapon');
     const commonT = window.akeI18n.scope('common');
+    const narrowLayout = window.matchMedia('(max-width: 800px)');
     let allWeapons = [];
     let rawAllWeapons = [];
     let activeWeaponId = null;
@@ -13,10 +14,9 @@ export default function initialize() {
     let weaponLevelsToShow = null;
     let showAllWeaponLevels = false;
     let searchTerm = '';
-    let currentWeaponData = null;
-    let currentWeapon = null;
-    let selectedRarities = new Set();
-    let selectedTypes = new Set();
+    let detailRequest = 0;
+    const selectedRarities = new Set();
+    const selectedTypes = new Set();
     const selectedTagDimensions = [new Set(), new Set(), new Set()];
 
     const IMAGE_BASE_PATH = '/public/images/';
@@ -176,7 +176,10 @@ export default function initialize() {
         window.AKEModuleOverview.render(container, {
             title: t('overview.title'), description: t('overview.description'),
             group: item => ({ id: String(item.weaponType), name: getWeaponTypeName(item.weaponType, 'unknownType'), order: Number(item.weaponType) }),
-            onReset: () => { activeWeaponId = null; },
+            onReset: () => {
+                activeWeaponId = null;
+                detailRequest++;
+            },
             onSelect: item => { activeWeaponId = item.weaponId; renderWeaponList(); },
             sidebarSelector: item => `.ake-ui-directory__item[data-weapon-id="${CSS.escape(item.weaponId)}"]`,
             items: items.map(item => ({ ...item, id: item.weaponId, image: item.icon, fallback: t('overview.fallback'), cornerTag: item.isForesight ? t('foresight.badge') : '' }))
@@ -191,6 +194,7 @@ export default function initialize() {
         const filtered = filterWeapons(allWeapons);
         container.innerHTML = '';
         if (filtered.length === 0) {
+            detailRequest++;
             container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
             if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
             activeWeaponId = null;
@@ -229,6 +233,7 @@ export default function initialize() {
         if (!activeExists && filtered.length > 0) {
             if (window.AKEModuleOverview?.isActive('weapon')) {
                 activeWeaponId = null;
+                detailRequest++;
                 renderWeaponOverview(filtered, detailContainer);
                 return;
             }
@@ -240,7 +245,7 @@ export default function initialize() {
         } else if (activeExists) {
             const aw = filtered.find(w => w.weaponId === activeWeaponId);
             if (aw) {
-                const ad = container.querySelector(`.ake-ui-directory__item[data-weapon-id="${activeWeaponId}"]`);
+            const ad = container.querySelector(`.ake-ui-directory__item[data-weapon-id="${CSS.escape(activeWeaponId)}"]`);
                 if (ad) window.AKEUI.setDirectoryItemActive(container, ad);
                 if (window.__akeRouter) window.__akeRouter.updateUrl('v2_weapon', activeWeaponId);
                 loadWeaponDetail(aw, detailContainer);
@@ -327,17 +332,35 @@ export default function initialize() {
             </tr>
         `).join('');
 
-        return `
-            <section class="ake-ui-section weapon-skill-section">
-                <div class="ake-ui-section__header">
-                    <h3 class="ake-ui-section__title">${t('sections.skillData')}</h3>
+        const ui = window.AKEUI;
+        const advancedLabel = commonT('viewAdvancedData');
+        const shortLabel = window.akeI18n.t('modules.character.advancedDataShort');
+        const skillHeaders = skills.map(skill => {
+            const label = document.createDocumentFragment();
+            label.append(
+                ui.element('span', 'weapon-advanced-label--full', advancedLabel),
+                ui.element('span', 'weapon-advanced-label--short', shortLabel)
+            );
+            const link = { plugin: 'v3_skill', id: skill.id };
+            return `<th scope="col">
+                <div class="ake-ui-card__header">
+                    ${ui.entryLinkHtml({ ...link, label: skill.name, className: 'weapon-skill-name' })}
+                    <div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html([link], label)}</div>
                 </div>
-                <div class="ake-ui-table-shell weapon-skill-table-shell">
+            </th>`;
+        }).join('');
+
+        return `
+            <section class="ake-ui-section weapon-skill-section" id="weapon-skills">
+                <div class="ake-ui-section__header">
+                    <h3 class="ake-ui-section__title" id="weapon-skills-title">${t('sections.skillData')}</h3>
+                </div>
+                <div class="ake-ui-table-shell weapon-skill-table-shell" role="region" tabindex="0" aria-labelledby="weapon-skills-title">
                     <table class="ake-ui-table weapon-skill-table">
                         <thead>
                             <tr>
-                                <th scope="col">Rank</th>
-                                ${skills.map(skill => `<th scope="col"><div class="ake-ui-card__header">${window.AKEUI.entryLinkHtml({ plugin: 'v3_skill', id: skill.id, label: skill.name })}<div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html([{ plugin: 'v3_skill', id: skill.id }])}</div></div></th>`).join('')}
+                                <th scope="col">${commonT('level')}</th>
+                                ${skillHeaders}
                             </tr>
                         </thead>
                         <tbody>${rankRows}</tbody>
@@ -347,23 +370,22 @@ export default function initialize() {
         `;
     }
 
-        function weaponMaterialItem(item, itemTable, overrides = {}) {
-            const itemData = itemTable[item.id] || {};
-            const name = overrides.name || itemData.name?.text || item.id;
-            return {
-                variant: 'compact',
-                rarity: itemData.rarity,
-                icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${itemData.iconId || item.id}.png`,
-                name,
-                count: overrides.count ?? item.count,
-                description: itemData.desc?.text || '',
-                element: 'a',
-                attributes: window.__akeRouter?.entryAttributes?.('v3_item', item.id, name)
-            };
-        }
+    function weaponMaterialItem(item, itemTable, overrides = {}) {
+        const itemData = itemTable[item.id] || {};
+        const name = overrides.name || itemData.name?.text || item.id;
+        return {
+            variant: 'compact',
+            rarity: itemData.rarity,
+            icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${itemData.iconId || item.id}.png`,
+            name,
+            count: overrides.count ?? item.count,
+            description: itemData.desc?.text || '',
+            element: 'a',
+            attributes: window.__akeRouter?.entryAttributes?.('v3_item', item.id, name)
+        };
+    }
 
-    function weaponMaterialPopover(costs, itemTable) {
-        const items = costs.map(cost => weaponMaterialItem(cost, itemTable, cost.overrides));
+    function weaponMaterialPopover(items) {
         const icons = [...new Map(items.map(({ variant, icon, rarity }) => [icon, { variant, icon, rarity }])).values()];
         return window.AKEUI.materialPopover({
             label: t('sections.breakthroughMaterials'),
@@ -401,7 +423,7 @@ export default function initialize() {
             }).join('');
             return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${escapeHtml(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
         }).join('');
-        return `<section class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escapeHtml(sectionTitle)}</h3></div>${stageHtml}</section>`;
+        return `<section class="ake-ui-section" id="weapon-training"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escapeHtml(sectionTitle)}</h3></div>${stageHtml}</section>`;
     }
 
     function renderBreakthrough(data, itemTable) {
@@ -442,7 +464,7 @@ export default function initialize() {
                 title: lv === 0 ? t('initial') : t('breakthroughLevel', { level: lv }),
                 levelRange: `${startLevel}-${endLevel}`,
                 bounds,
-                material: weaponMaterialPopover(costs, itemTable)
+                materials: costs.map(cost => weaponMaterialItem(cost, itemTable, cost.overrides))
             };
         });
         const skillCount = Math.max(0, ...stages.map(stage => stage.bounds.length));
@@ -456,12 +478,19 @@ export default function initialize() {
             </tr>
         `).join('');
 
+        const stageCosts = stages.filter(stage => stage.materials.length).map(stage => `
+            <details class="ake-ui-details">
+                <summary><span>${escapeHtml(stage.title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+                <div class="ake-ui-details__body">${window.AKEUI.materialItems(stage.materials).outerHTML}</div>
+            </details>
+        `).join('');
+
         return `
-            <section class="ake-ui-section weapon-breakthrough-section">
+            <section class="ake-ui-section weapon-breakthrough-section" id="weapon-breakthrough">
                 <div class="ake-ui-section__header">
-                    <h3 class="ake-ui-section__title">${t('sections.breakthroughMaterials')}</h3>
+                    <h3 class="ake-ui-section__title" id="weapon-breakthrough-title">${t('sections.breakthroughMaterials')}</h3>
                 </div>
-                <div class="ake-ui-table-shell weapon-breakthrough-table-shell">
+                <div class="ake-ui-table-shell weapon-breakthrough-table-shell" role="region" tabindex="0" aria-labelledby="weapon-breakthrough-title">
                     <table class="ake-ui-table weapon-breakthrough-table" style="--weapon-stage-count: ${stages.length}">
                         <thead>
                             <tr>
@@ -477,11 +506,17 @@ export default function initialize() {
                             ${skillRows}
                             <tr class="weapon-breakthrough-material-row">
                                 <th scope="row">${t('sections.breakthroughMaterials')}</th>
-                                ${stages.map(stage => `<td>${stage.material?.outerHTML || '-'}</td>`).join('')}
+                                ${stages.map(stage => `<td>${weaponMaterialPopover(stage.materials)?.outerHTML || '-'}</td>`).join('')}
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                ${stageCosts ? `<section class="ake-ui-section weapon-breakthrough-costs">
+                    <div class="ake-ui-section__header ake-ui-section__header--nested">
+                        <h4 class="ake-ui-section__title">${escapeHtml(t('sections.breakthroughMaterials'))}</h4>
+                    </div>
+                    ${stageCosts}
+                </section>` : ''}
             </section>
         `;
     }
@@ -493,27 +528,21 @@ export default function initialize() {
         const upgradeData = upgradeTable[templateId];
         if (!upgradeData || !upgradeData.list) return '';
 
-        const allRows = upgradeData.list.map(entry => {
+        const levels = upgradeData.list;
+        if (!levels.length) return '';
+        const configured = Boolean(weaponLevelsToShow?.length);
+        const lastLevel = Number(levels.at(-1).weaponLv);
+        const preferredLevels = new Set(configured ? weaponLevelsToShow : [1, 20, 40, 60, 80, lastLevel]);
+        if (!levels.some(entry => preferredLevels.has(Number(entry.weaponLv)))) preferredLevels.add(lastLevel);
+        const hasExtraLevels = levels.some(entry => !preferredLevels.has(Number(entry.weaponLv)));
+        const rows = levels.map(entry => {
             const level = window.renderRawValueTip ? window.renderRawValueTip(entry.weaponLv, entry.weaponLv) : entry.weaponLv;
             const atk = window.renderRawValueTip ? window.renderRawValueTip(entry.baseAtk, entry.baseAtk) : entry.baseAtk;
-            return `<tr data-level="${entry.weaponLv}"><td>${level}</td><td>${atk}</td></tr>`;
-        });
+            const extra = preferredLevels.has(Number(entry.weaponLv)) ? '' : ' data-weapon-extra-level';
+            return `<tr${extra}><td>${level}</td><td>${atk}</td></tr>`;
+        }).join('');
 
-        let rowsToRender = allRows;
-        if (weaponLevelsToShow && !showAllWeaponLevels) {
-            const levelSet = new Set(weaponLevelsToShow);
-            rowsToRender = allRows.filter(row => {
-                const match = row.match(/data-level="(\d+)"/);
-                return match && levelSet.has(parseInt(match[1], 10));
-            });
-            if (rowsToRender.length === 0 && weaponLevelsToShow.length > 0) {
-                const maxLevel = Math.max(...weaponLevelsToShow);
-                const found = allRows.find(r => r.includes(`data-level="${maxLevel}"`));
-                if (found) rowsToRender = [found];
-            }
-        }
-
-        const toggle = weaponLevelsToShow ? window.AKEUI.disclosureButton({
+        const toggle = hasExtraLevels ? window.AKEUI.disclosureButton({
             className: 'toggle-weapon-levels-btn',
             expanded: showAllWeaponLevels,
             expandLabel: commonT('expandAllLevels'),
@@ -521,18 +550,20 @@ export default function initialize() {
         }) : null;
 
         return `
-            <div class="ake-ui-section detail-atk">
+            <section class="ake-ui-section detail-atk" id="weapon-growth"
+                data-weapon-level-mode="${configured ? 'configured' : 'mobile'}"
+                data-weapon-level-expanded="${showAllWeaponLevels}">
                 <div class="ake-ui-section__header">
-                    <h3 class="ake-ui-section__title">${t('baseAttackRange', { max: upgradeData.list.length })}</h3>
+                    <h3 class="ake-ui-section__title">${t('baseAttackRange', { max: lastLevel })}</h3>
                     ${toggle?.outerHTML || ''}
                 </div>
                 <div class="ake-ui-table-shell">
                     <table class="ake-ui-table">
                         <thead><tr><th>${commonT('level')}</th><th>${commonT('attack')}</th></tr></thead>
-                        <tbody>${rowsToRender.join('')}</tbody>
+                        <tbody>${rows}</tbody>
                     </table>
                 </div>
-            </div>
+            </section>
         `;
     }
 
@@ -552,26 +583,41 @@ export default function initialize() {
         const breakHtml = renderBreakthrough(data, itemTable);
         const trainingHtml = trainingMaterialsHtml(data.trainingmaterials, itemTable, t('sections.trainingMaterials'));
         const storyHtml = weaponDesc ? `
-            <section class="ake-ui-section weapon-story-section">
+            <section class="ake-ui-section weapon-story-section" id="weapon-story">
                 <div class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title">${t('sections.story')}</h3>
                 </div>
                 <div class="weapon-desc">${parseText(weaponDesc)}</div>
             </section>
         ` : '';
+        const ui = window.AKEUI;
+        const navigation = ui.detailChapters(name, [
+            [atkHtml, 'weapon-growth', commonT('attack')],
+            [skillHtml, 'weapon-skills', t('sections.skillData')],
+            [breakHtml, 'weapon-breakthrough', weaponBreakthroughLabel()],
+            [trainingHtml, 'weapon-training', t('sections.trainingMaterials')],
+            [storyHtml, 'weapon-story', t('sections.story')]
+        ])?.outerHTML || '';
         const periods = (data.weaponPeriods || []).map(period => {
             const label = period.kind === 'exchange' ? t('exchangePeriod') : t('featuredPeriod');
             const name = period.name ? ` · ${escapeHtml(period.name)}` : '';
             return `<div><dt>${escapeHtml(label)}${name}</dt><dd>${escapeHtml(formatCnRange(period.open, period.close))}</dd></div>`;
         }).join('');
-        const headerContent = (desc || decoDesc || periods) ? window.AKEUI.fragment(`
+        const summary = (desc || decoDesc) ? `
             <div class="ake-ui-detail-summary">
                 ${desc ? `<div>${escapeHtml(desc)}</div>` : ''}
                 ${decoDesc ? `<div>${escapeHtml(decoDesc)}</div>` : ''}
             </div>
+        ` : '';
+        const headerContent = (summary || periods) ? ui.element('div', 'weapon-detail-intro', ui.fragment(`
+            ${summary}
             ${periods ? `<dl class="character-detail-facts">${periods}</dl>` : ''}
-        `) : null;
-        const detailHeader = window.AKEUI.detailHeader({
+        `)) : null;
+        const artwork = ui.artworkPreview({
+            src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/gachaweapon/${iconId}.png`,
+            name
+        });
+        const detailHeader = ui.detailHeader({
             layout: 'showcase',
             className: 'weapon-detail-hero',
             icon: {
@@ -579,12 +625,10 @@ export default function initialize() {
             },
             title: name,
             content: headerContent,
-            mainAfter: window.AKEUI.fragment(atkHtml),
-            visual: {
-                src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/gachaweapon/${iconId}.png`,
-                frame: true
-            }
+            mainAfter: ui.fragment(navigation + atkHtml),
+            visual: { content: artwork }
         });
+        layoutWeaponIntro(detailHeader);
 
         return `
             <article class="ake-ui-detail" data-detail-kind="weapon">
@@ -598,56 +642,74 @@ export default function initialize() {
     }
 
     function renderForesightWeaponDetail(data, weapon) {
-        const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const ui = window.AKEUI;
         const row = data.foresightweapontable || {};
-        const itemTable = data.itemtable || {};
         const wishlist = data.foresightweaponwishlisttable || {};
-        const stages = trainingMaterialsHtml(data.trainingmaterials, itemTable, t('foresight.materials'));
-        const gemLabels = Object.values(data.foresightgemtable || {}).map(gem => gem.tagName?.text || gem.tagName || gem.tagId).filter(Boolean);
-        const skillLabels = row.skNames || wishlist.skNames || wishlist.skillNames || [];
-        const facts = [
-            `<div><dt>${commonT('rarity')}</dt><dd>${commonT('rarityStars', { rarity: weapon.rarity })}</dd></div>`,
-            gemLabels.length ? `<div><dt>${t('foresight.gemTags')}</dt><dd>${gemLabels.map(escape).join(' / ')}</dd></div>` : '',
-            skillLabels.length ? `<div><dt>${t('foresight.skillNames')}</dt><dd>${skillLabels.map(skill => escape(skill?.text || skill)).join(' / ')}</dd></div>` : ''
-        ].filter(Boolean).join('');
-        const header = window.AKEUI.detailHeader({
-            layout: 'showcase', className: 'weapon-detail-hero',
-            icon: { src: weapon.icon || '' }, title: weapon.name,
-            content: window.AKEUI.fragment(`<dl class="character-detail-facts">${facts}</dl>`),
-            visual: weapon.isForesight ? null : { src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/gachaweapon/${weapon.weaponId}.png`, frame: true }
+        const header = ui.detailHeader({
+            className: 'weapon-preview-header',
+            icon: { src: weapon.icon || '' },
+            title: weapon.name
         });
-        return `<article class="ake-ui-detail" data-detail-kind="weapon">${header?.outerHTML || ''}${gemLabels.length ? `<section class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('foresight.gemTags')}</h3></div><div class="ake-ui-card__badges">${gemLabels.map(label => `<span class="ake-ui-badge">${escape(label)}</span>`).join('')}</div></section>` : ''}${stages}</article>`;
+
+        const gemLabels = Object.values(data.foresightgemtable || {})
+            .map(gem => gem.tagName?.text || gem.tagName || gem.tagId).filter(Boolean);
+        const gemBadges = ui.element('div', 'ake-ui-card__badges');
+        gemLabels.forEach(label => {
+            const badge = ui.badge(label);
+            if (badge) gemBadges.appendChild(badge);
+        });
+        const gems = ui.section({
+            title: t('foresight.gemTags'),
+            content: gemBadges.childElementCount ? gemBadges : null
+        });
+
+        const skillLabels = row.skNames || wishlist.skNames || wishlist.skillNames || [];
+        const skills = ui.section({
+            title: t('foresight.skillNames'),
+            content: skillLabels.map(skill => skill?.text || skill).filter(Boolean).join(' / ')
+        });
+        const stages = trainingMaterialsHtml(data.trainingmaterials, data.itemtable || {}, t('foresight.materials'));
+        return `<article class="ake-ui-detail" data-detail-kind="weapon">${header.outerHTML}${gems?.outerHTML || ''}${skills?.outerHTML || ''}${stages}</article>`;
     }
 
     function bindWeaponLevelToggle(container) {
-        const toggle = container.querySelector('.toggle-weapon-levels-btn');
+        const growth = container.querySelector('#weapon-growth');
+        const toggle = growth?.querySelector('.toggle-weapon-levels-btn');
         if (!toggle) return;
-        toggle.addEventListener('click', event => {
-            event.preventDefault();
-            if (!currentWeaponData || !currentWeapon) return;
+        toggle.addEventListener('click', () => {
             showAllWeaponLevels = !showAllWeaponLevels;
-            container.innerHTML = renderDetail(currentWeaponData, currentWeapon);
-            window.AKEModuleOverview?.renderVersionDiff(
-                container,
-                currentWeaponData,
-                currentWeaponData.__versionDiff?.baseline
-                    ? renderDetail(currentWeaponData.__versionDiff.baseline, currentWeapon)
-                    : ''
-            );
-            bindWeaponLevelToggle(container);
+            growth.dataset.weaponLevelExpanded = String(showAllWeaponLevels);
+            window.AKEUI.setDisclosureButtonExpanded(toggle, showAllWeaponLevels);
         });
     }
 
+    function layoutWeaponIntro(header) {
+        if (!header) return;
+        const intro = header.querySelector('.weapon-detail-intro');
+        const visual = header.querySelector('.ake-ui-detail-visual');
+        if (narrowLayout.matches) {
+            const lead = header.querySelector('.ake-ui-detail-chapters') || header.querySelector('.ake-ui-detail-identity');
+            if (intro) lead.after(intro);
+            (intro || lead).after(visual);
+        } else {
+            if (intro) header.querySelector('.ake-ui-detail-copy').appendChild(intro);
+            header.appendChild(visual);
+        }
+    }
+
     async function loadWeaponDetail(weapon, container) {
+        if (!container) return;
+        const request = ++detailRequest;
         container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
         try {
             const data = await window.AKEV3.detail('weapon', weapon.weaponId);
-            currentWeaponData = data;
-            currentWeapon = weapon;
+            if (request !== detailRequest || !container.isConnected) return;
             container.innerHTML = renderDetail(data, weapon);
             window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, weapon) : '');
             bindWeaponLevelToggle(container);
+            window.AKEUI.updateDetailChapters(container);
         } catch (err) {
+            if (request !== detailRequest || !container.isConnected) return;
             const error = document.createElement('div');
             error.className = 'ake-ui-state';
             error.dataset.state = 'error';
@@ -697,12 +759,23 @@ export default function initialize() {
             renderWeaponList();
         });
 
+        const detail = document.getElementById('v2wpnDetail');
+        narrowLayout.addEventListener('change', () => {
+            if (!detail) return;
+            layoutWeaponIntro(detail.querySelector('.weapon-detail-hero'));
+            window.AKEUI.updateDetailChapters(detail);
+        });
+        window.AKEUI.trackDetailChapters(detail);
+
         await refreshModule();
     }
 
     window.__akeRouter?.registerDirectoryEntrySelector('v3_weapon', id => allWeapons.find(entry => entry.weaponId === id), entry => {
         activeWeaponId = entry.weaponId;
-        closeDirectoryDrawer(document.getElementById('v2wpnList'));
+        const list = document.getElementById('v2wpnListItems');
+        closeDirectoryDrawer(list);
+        const item = list?.querySelector(`[data-weapon-id="${CSS.escape(entry.weaponId)}"]`);
+        if (item) window.AKEUI.setDirectoryItemActive(list, item);
         loadWeaponDetail(entry, document.getElementById('v2wpnDetail'));
     }, initModule());
 }

@@ -1096,7 +1096,7 @@ a.module-item:focus-visible {
     align-self: start;
     justify-self: center;
 }
-.ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-visual-frame {
+.ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-artwork__frame {
     width: 100%;
     height: clamp(320px, 38vw, 440px);
     min-height: 0;
@@ -1105,7 +1105,7 @@ a.module-item:focus-visible {
     border-radius: 0;
     background: transparent;
 }
-.ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-visual-frame img {
+.ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-artwork__image {
     width: auto;
     height: auto;
     max-width: 100%;
@@ -1113,12 +1113,26 @@ a.module-item:focus-visible {
     padding: 0;
     object-fit: contain;
 }
-/* 攻击力表格容器 */
 .detail-atk {
     min-height: 0;
     display: flex;
     flex-direction: column;
-}/* 技能列表 */
+}
+.weapon-breakthrough-costs { display: none; }
+.weapon-advanced-label--short { display: none; }
+@media (max-width: 999px) {
+    #v2wpnList :is(.ake-ui-filter__toggle, .ake-ui-filter__button, .ake-ui-directory__item) {
+        min-height: 44px;
+    }
+}
+.detail-atk[data-weapon-level-mode="configured"][data-weapon-level-expanded="false"] [data-weapon-extra-level] {
+    display: none;
+}
+@media (min-width: 801px) {
+    .detail-atk[data-weapon-level-mode="mobile"] .toggle-weapon-levels-btn { display: none; }
+}
+
+/* 技能列表 */
 .weapon-skill-table {
     width: 100%;
     min-width: 0;
@@ -1203,33 +1217,134 @@ a.module-item:focus-visible {
     justify-content: center;
 }
 
-/* 响应式 */
 @media (max-width: 800px) {
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table :is(th, td):nth-child(2),
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table :is(th, td):nth-child(3) {
-        width: auto;
-    }
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table thead :is(th:nth-child(2), th:nth-child(3)) {
-        white-space: normal;
+    .ake-ui-directory__content:has(> .ake-ui-detail[data-detail-kind="weapon"]) { padding: 0; }
+    .ake-ui-detail[data-detail-kind="weapon"] { padding: var(--ake-ui-space-4); }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(#weapon-growth, #weapon-skills, #weapon-breakthrough, #weapon-training, #weapon-story) {
+        scroll-margin-top: 68px;
     }
     .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
+        display: contents;
+    }
+    .weapon-detail-hero .ake-ui-detail-main { display: contents; }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-identity {
+        align-items: center;
+        gap: var(--ake-ui-space-3);
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-icon img {
+        display: block;
+        width: 56px;
+        height: 56px;
+        transform: none;
+    }
+    .weapon-detail-hero .ake-ui-detail-title-row {
+        margin: 0;
     }
     .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-visual {
-        max-width: 280px;
+        width: 100%;
+        max-width: none;
+        margin-top: var(--ake-ui-space-3);
     }
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-visual-frame {
-        height: 260px;
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-artwork__frame { height: 140px; }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-artwork__image { max-height: 140px; }
+    .weapon-detail-hero .weapon-detail-intro { overflow-wrap: anywhere; }
+    .weapon-detail-hero .ake-ui-detail-identity + .weapon-detail-intro { margin-top: var(--ake-ui-space-3); }
+    .weapon-detail-hero .ake-ui-detail-summary { margin-top: 0; }
+    .weapon-detail-hero .character-detail-facts > div {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
     }
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-visual-frame img {
-        max-height: 260px;
+    .weapon-preview-header { align-items: center; }
+    .weapon-preview-header .ake-ui-detail-media {
+        width: 64px;
+        height: 64px;
+        flex-basis: 64px;
     }
-}
-@media (max-width: 560px) {
-    .ake-ui-detail[data-detail-kind="weapon"] .weapon-detail-hero .ake-ui-detail-icon img {
-        width: 76px;
-        height: 76px;
+    .weapon-preview-header .ake-ui-detail-title-row { margin: 0; }
+    .detail-atk[data-weapon-level-mode="mobile"][data-weapon-level-expanded="false"] [data-weapon-extra-level] {
+        display: none;
+    }
+    .detail-atk .ake-ui-table-shell { max-height: none; }
+    .detail-atk .ake-ui-section__header { flex-wrap: wrap; }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(.weapon-skill-table-shell, .weapon-breakthrough-table-shell) {
+        min-width: 0;
+        max-height: none;
+        overflow: auto;
+        overscroll-behavior-inline: contain;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table {
+        width: auto;
+        min-width: 100%;
+        max-width: none;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(.weapon-skill-table, .weapon-breakthrough-table) {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(.weapon-skill-table, .weapon-breakthrough-table) :is(th, td) {
+        padding: var(--ake-ui-space-2);
+        vertical-align: middle;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: normal;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table :is(th, td):not(:first-child) {
+        width: auto;
+        min-width: 9rem;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(.weapon-skill-table, .weapon-breakthrough-table) th:first-child {
+        position: sticky;
+        inset-inline-start: 0;
+        top: auto;
+        z-index: 2;
+        border-inline-end: var(--ake-ui-border);
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] :is(.weapon-skill-table, .weapon-breakthrough-table) tbody th:first-child {
+        background: var(--ake-ui-surface);
+        border-bottom: var(--ake-ui-border);
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table th:first-child {
+        width: 3rem;
+        min-width: 3rem;
+    }
+    .weapon-breakthrough-table { min-width: calc(96px + var(--weapon-stage-count) * 126px); }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-breakthrough-table th:first-child {
+        width: 6rem;
+        min-width: 6rem;
+    }
+    .ake-ui-detail[data-detail-kind="weapon"] .weapon-skill-table thead th:not(:first-child) {
+        white-space: nowrap;
+    }
+    .weapon-skill-table thead .ake-ui-card__header {
+        display: flex;
+        width: max-content;
+        margin-inline: auto;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: var(--ake-ui-space-2);
+    }
+    .weapon-skill-table .weapon-skill-name { white-space: nowrap; }
+    .weapon-skill-table .ake-ui-card__header-actions { flex: none; margin-inline-start: 0; }
+    .weapon-advanced-label--full { display: none; }
+    .weapon-advanced-label--short { display: inline; }
+    .weapon-breakthrough-material-row { display: none; }
+    .weapon-breakthrough-costs {
+        display: block;
+        margin-top: var(--ake-ui-space-3);
+    }
+    .weapon-breakthrough-costs summary { min-height: 44px; box-sizing: border-box; }
+    .weapon-breakthrough-costs .ake-ui-material__item { min-height: 44px; white-space: normal; }
+    .ake-ui-detail[data-detail-kind="weapon"] .ake-ui-disclosure-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding-inline: var(--ake-ui-space-2);
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 }
 }
@@ -1272,6 +1387,8 @@ a.module-item:focus-visible {
     margin-bottom: 20px;
 }.ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero .ake-ui-detail-identity {
     display: block;
+}.enemy-detail-hero .ake-ui-detail-icon {
+    display: none;
 }.ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero .ake-ui-detail-title-row {
     margin-bottom: 8px;
 }.ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero .ake-ui-detail-badges {
@@ -1281,7 +1398,7 @@ a.module-item:focus-visible {
     max-width: 320px;
     align-self: center;
     justify-self: center;
-}.ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-visual > img {
+}.ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-visual .ake-ui-artwork__image {
     width: 100%;
     min-height: 0;
     max-height: 320px;
@@ -1306,6 +1423,7 @@ a.module-item:focus-visible {
     line-height: 1.4;
 }.v2e-meta-group .v2e-meta-grid {
     --ake-ui-meta-columns: 3;
+    grid-template-columns: repeat(var(--ake-ui-meta-columns), minmax(0, 1fr));
     gap: 0 18px;
 }.v2e-meta-grid .ake-ui-meta-grid__item {
     min-height: 38px;
@@ -1315,17 +1433,7 @@ a.module-item:focus-visible {
     border-radius: 0;
     background: transparent;
 }/* ===== 描述 / 技能描述 ===== */
-.v2e-desc {
-    margin-top: 14px;
-}.v2e-hero-traits {
-    margin-top: 24px;
-}.v2e-hero-traits__title {
-    margin: 0 0 6px;
-    color: var(--text-color);
-    font-size: .82rem;
-    font-weight: 700;
-    line-height: 1.4;
-}.v2e-trait-list {
+.v2e-trait-list {
     display: grid;
     gap: 0;
 }.v2e-trait-item {
@@ -1420,25 +1528,123 @@ a.module-item:focus-visible {
     font-size: 0.76rem;
     line-height: 1.45;
 }.v2e-diff > strong { display: block; margin-bottom: 2px; }.v2e-diff-item { display: flex; gap: 5px; align-items: baseline; padding: 1px 0; }.v2e-diff-label { font-weight: 600; color: var(--text-color, #1e2b3c); white-space: nowrap; }.v2e-diff-val { color: var(--accent-color, #1e6f9f); }.v2e-diff-val.neg { color: #b00020; }
+
+[data-enemy-level-mode="configured"][data-enemy-level-expanded="false"] [data-enemy-extra-level] { display: none; }
+.enemy-variant-table tbody th {
+    position: static;
+    background: var(--ake-ui-surface);
+    font-weight: 650;
+}
+.enemy-variant-table :is(th, td) {
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+}
+@media (width > 800px) {
+    [data-enemy-level-mode="mobile"] [data-enemy-level-toggle] { display: none; }
+}
+@media (max-width: 999px) {
+    #v2enemyList .ake-ui-directory__item { min-height: 44px; }
+}
 @media (max-width: 800px) {
+    .ake-ui-directory__content:has(> .ake-ui-detail[data-detail-kind="enemy"]) { padding: 0; }
+    .ake-ui-detail[data-detail-kind="enemy"] {
+        padding: var(--ake-ui-space-4);
+    }
+    .ake-ui-detail[data-detail-kind="enemy"] > .ake-ui-section[id] { scroll-margin-top: 68px; }
     .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero {
         grid-template-columns: minmax(0, 1fr);
-        gap: 18px;
+        gap: var(--ake-ui-space-3);
+        margin-bottom: var(--ake-ui-space-3);
+    }
+    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero .ake-ui-detail-identity {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--ake-ui-space-2) var(--ake-ui-space-3);
+        align-items: center;
+    }
+    .enemy-detail-hero .ake-ui-detail-copy { display: contents; }
+    .enemy-detail-hero .ake-ui-detail-icon {
+        display: block;
+        grid-area: 1 / 1;
+    }
+    .enemy-detail-hero .ake-ui-detail-icon img { display: block; width: 56px; height: 56px; }
+    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero .ake-ui-detail-title-row {
+        grid-area: 1 / 1 / 2 / -1;
+        margin: 0;
+    }
+    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero:has(.ake-ui-detail-icon) .ake-ui-detail-title-row {
+        grid-column-start: 2;
+    }
+    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-hero :is(.ake-ui-detail-summary, .ake-ui-detail-badges) {
+        grid-column: 1 / -1;
+        margin: 0;
+        overflow-wrap: anywhere;
     }
     .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-visual {
-        width: min(100%, 280px);
+        width: 100%;
+        max-width: none;
     }
-    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-visual > img {
-        max-height: 260px;
+    .ake-ui-detail[data-detail-kind="enemy"] .enemy-detail-visual .ake-ui-artwork__image {
+        max-height: 180px;
     }
     .v2e-meta-group .v2e-meta-grid {
         --ake-ui-meta-columns: 2;
+        gap: 0 var(--ake-ui-space-3);
     }
-}
-
-@media (max-width: 560px) {
-    .v2e-meta-group .v2e-meta-grid {
-        --ake-ui-meta-columns: 1;
+    .v2e-meta-grid .ake-ui-meta-grid__item {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: var(--ake-ui-space-2);
+        min-height: 32px;
+        padding-block: var(--ake-ui-space-1);
+    }
+    .v2e-meta-grid .ake-ui-meta-grid__item dt {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+    .v2e-meta-grid .ake-ui-meta-grid__item dd { text-align: end; }
+    .ake-ui-card[data-card-kind="enemy-variant"] {
+        min-width: 0;
+        padding: var(--ake-ui-space-3);
+        margin-bottom: var(--ake-ui-space-3);
+    }
+    .v2e-variant-header { flex-wrap: wrap; }
+    .v2e-variant-header .ake-ui-card__title { min-width: 0; overflow-wrap: anywhere; }
+    .v2e-variant-header .ake-ui-card__header-actions { margin-inline-start: 0; }
+    .v2e-tooltip { min-width: 0; max-width: min(24rem, calc(100vw - 44px)); }
+    .v2e-tooltip-grid { grid-template-columns: minmax(0, 1fr); }
+    .v2e-tooltip-label { white-space: normal; overflow-wrap: anywhere; }
+    .v2e-diff-item { flex-wrap: wrap; }
+    .v2e-diff-label { white-space: normal; }
+    .ake-ui-detail[data-detail-kind="enemy"] .ake-ui-disclosure-button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        white-space: normal;
+    }
+    [data-enemy-level-mode="mobile"][data-enemy-level-expanded="false"] [data-enemy-extra-level] { display: none; }
+    .enemy-variant-table {
+        min-width: 14rem;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    .enemy-variant-table :is(th, td) { padding-inline: var(--ake-ui-space-2); }
+    .enemy-variant-table tr > th:first-child {
+        position: sticky;
+        inset-inline-start: 0;
+        border-inline-end: var(--ake-ui-border);
+        z-index: 1;
+    }
+    .enemy-variant-table thead tr > th:first-child { z-index: 2; }
+    .enemy-variant-table tbody tr > th:first-child {
+        top: auto;
+        border-bottom: var(--ake-ui-border);
+    }
+    .enemy-drops .ake-ui-material__items > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        max-width: 100%;
     }
 }
 }
@@ -1695,8 +1901,6 @@ a.module-item:focus-visible {
 }.v2eq-blackboard-item {
     min-width: 0;
     overflow-wrap: anywhere;
-}.v2eq-material-row--default .ake-ui-material__row-label {
-    color: var(--accent-color, #2878c8);
 }.v2eq-guarantee-tip {
     min-width: 200px;
 }.v2eq-enhance-progression {
@@ -1711,17 +1915,107 @@ a.module-item:focus-visible {
     align-items: center;
     gap: 8px;
 }
-@media (max-width: 560px) {
+@media (max-width: 999px) {
+    .ake-ui-directory[data-ake-module="equip"] :is(.ake-ui-directory__item, .ake-ui-filter__toggle, .ake-ui-filter__button) {
+        min-height: 44px;
+    }
+}
+@media (max-width: 800px) {
+    .ake-ui-directory__content:has(> .ake-ui-detail[data-detail-kind="equipment-filter"]) { padding: 0; }
+    .ake-ui-detail[data-detail-kind="equipment-filter"] { padding: var(--ake-ui-space-4); }
     .ake-ui-detail[data-detail-kind="equipment"] .equipment-detail-hero {
-        align-items: flex-start;
+        gap: var(--ake-ui-space-3);
+        padding-bottom: var(--ake-ui-space-3);
     }
     .ake-ui-detail[data-detail-kind="equipment"] .equipment-detail-hero .ake-ui-detail-media {
-        width: 76px;
-        height: 76px;
-        flex-basis: 76px;
+        width: 56px;
+        height: 56px;
+        flex-basis: 56px;
     }
     .ake-ui-detail[data-detail-kind="equipment"] > .v2eq-section {
         margin-top: 22px;
+        scroll-margin-top: 68px;
+    }
+    [data-equip-filter-suit] { scroll-margin-top: var(--ake-ui-space-3); }
+    .ake-ui-card[data-card-kind="equipment"] .ake-ui-card__header-actions > .ake-ui-popover-anchor > .ake-ui-popover__panel {
+        display: none;
+    }
+    .ake-ui-card[data-card-kind="equipment"] .ake-ui-card__header-actions .ake-ui-material__icons {
+        display: none;
+    }
+    .ake-ui-card[data-card-kind="equipment"] .ake-ui-card__header-actions .ake-ui-popover__trigger,
+    .v2eq-skill-list .ake-ui-disclosure-button {
+        min-height: 36px;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .v2eq-skill-desc { overflow-wrap: anywhere; }
+}
+.v2eq-action-dialog {
+    width: min(640px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    box-sizing: border-box;
+    padding: var(--ake-ui-space-4);
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius-lg);
+    color: var(--text-color);
+    background: var(--ake-ui-surface);
+}
+.v2eq-action-dialog::backdrop { background: rgba(0, 0, 0, .52); }
+.v2eq-action-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--ake-ui-space-3);
+}
+.v2eq-action-dialog__content { display: contents; }
+.v2eq-action-dialog__content > h3 {
+    grid-area: 1 / 1;
+    align-self: center;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.v2eq-action-dialog__content > div {
+    grid-area: 2 / 1 / 3 / -1;
+    min-width: 0;
+    min-height: 0;
+    width: auto;
+    max-width: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+.v2eq-action-dialog .ake-ui-preview-dialog__actions { grid-area: 1 / 2; }
+.v2eq-action-dialog .ake-ui-table { min-width: 12rem; }
+@media (max-width: 560px) {
+    .ake-ui-detail:is([data-detail-kind="equipment"], [data-detail-kind="equipment-filter"]) .ake-ui-card-grid[data-size="wide"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ake-ui-card[data-card-kind="equipment"] {
+        padding: var(--ake-ui-space-3);
+    }
+    .ake-ui-card[data-card-kind="equipment"] .ake-ui-card__header {
+        gap: var(--ake-ui-space-2);
+    }
+    .v2eq-substat-values:has(> .v2eq-substat-stage:nth-child(4)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--ake-ui-space-1);
+    }
+    .v2eq-substat-stage { padding-inline: var(--ake-ui-space-1); }
+    .v2eq-action-dialog .v2eq-recommend-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .v2eq-action-dialog .v2eq-recommend-row > b { grid-column: 1 / -1; }
+    .v2eq-action-dialog .industry-equation {
+        grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+        gap: var(--ake-ui-space-1);
+    }
+    .v2eq-action-dialog .industry-connector { width: 26px; }
+    .v2eq-action-dialog .industry-equation .ake-ui-material__item[data-variant="square"] {
+        width: 54px;
     }
 }
 }
@@ -7035,6 +7329,44 @@ fieldset.businesscard-editor__fields { border: var(--ake-ui-border); border-radi
         }
     }
 }
+.ake-ui-detail-chapters {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+}
+.ake-ui-detail-chapters::-webkit-scrollbar { display: none; }
+.ake-ui-detail-chapters[data-variant="mobile"] { display: none; }
+@media (max-width: 800px) {
+    .ake-ui-detail-chapters[data-variant="mobile"] {
+        position: sticky;
+        top: 0;
+        z-index: 12;
+        display: flex;
+        gap: var(--ake-ui-space-2);
+        margin-block: var(--ake-ui-space-3);
+        border-top: 3px solid var(--accent-color);
+        border-bottom: var(--ake-ui-border);
+        background: var(--ake-ui-surface);
+    }
+    .ake-ui-detail-chapters[data-variant="mobile"] a {
+        display: grid;
+        flex: 1 0 auto;
+        place-items: center;
+        min-height: 44px;
+        padding: 0 var(--ake-ui-space-2);
+        box-sizing: border-box;
+        border-bottom: 2px solid transparent;
+        color: var(--desc-color);
+        font-size: .76rem;
+        font-weight: 650;
+        text-decoration: none;
+        transition: color var(--ake-ui-motion), border-color var(--ake-ui-motion);
+    }
+    .ake-ui-detail-chapters[data-variant="mobile"] a:is(:hover, :focus-visible, [aria-current="location"]) {
+        color: var(--text-color);
+        border-bottom-color: var(--accent-color);
+    }
+}
 .ake-ui-detail-header { min-width: 0; display: flex; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
 .ake-ui-detail-header[data-layout="showcase"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 30%); }
 .ake-ui-detail-main { min-width: 0; display: flex; flex-direction: column; gap: var(--ake-ui-space-4); }
@@ -7043,6 +7375,55 @@ fieldset.businesscard-editor__fields { border: var(--ake-ui-border); border-radi
 .ake-ui-detail-visual > img,
 .ake-ui-detail-visual-frame { width: 100%; min-height: 180px; display: grid; place-items: center; overflow: hidden; border: var(--ake-ui-border); border-radius: var(--ake-ui-radius); background: var(--icon-bg); box-sizing: border-box; }
 .ake-ui-detail-visual :is(img, .ake-ui-detail-visual-frame img) { display: block; width: 100%; height: auto; max-height: 360px; padding: 8px; object-fit: contain; box-sizing: border-box; }
+.ake-ui-artwork { width: 100%; box-sizing: border-box; }
+.ake-ui-artwork__frame { position: relative; display: grid; place-items: center; }
+.ake-ui-artwork__fullscreen {
+    position: absolute;
+    inset-block-end: var(--ake-ui-space-1);
+    inset-inline-end: var(--ake-ui-space-1);
+}
+.ake-ui-artwork-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    box-sizing: border-box;
+    margin: 0;
+    padding: max(52px, calc(env(safe-area-inset-top) + 44px)) max(var(--ake-ui-space-4), env(safe-area-inset-right))
+        max(var(--ake-ui-space-4), env(safe-area-inset-bottom)) max(var(--ake-ui-space-4), env(safe-area-inset-left));
+    border: 0;
+    color: var(--text-color);
+    background: var(--ake-ui-surface);
+}
+.ake-ui-artwork-dialog[open] {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+}
+.ake-ui-artwork-dialog > img.ake-ui-artwork-dialog__image {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    object-fit: contain;
+}
+.ake-ui-artwork-dialog .ake-ui-preview-dialog__actions {
+    position: absolute;
+    inset-block-start: max(4px, env(safe-area-inset-top));
+    inset-inline-end: max(4px, env(safe-area-inset-right));
+}
+.ake-ui-preview-dialog__actions .ake-ui-icon-button { width: 44px; height: 44px; }
+@media (width > 800px) {
+    .ake-ui-artwork { border: 0; background: transparent; }
+    .ake-ui-artwork > summary { display: none; }
+}
+@media (max-width: 800px) {
+    .ake-ui-artwork > summary { min-height: 44px; box-sizing: border-box; }
+    .ake-ui-artwork__fullscreen { width: 44px; height: 44px; }
+}
 .ake-ui-detail-icon { flex: 0 0 auto; }
 .ake-ui-detail-icon.is-symbol { width: 56px; height: 56px; display: grid; place-items: center; border: var(--ake-ui-border); border-radius: var(--ake-ui-radius); background: var(--icon-bg); font-size: 2rem; }
 .ake-ui-detail-aside { min-width: 0; padding: var(--ake-ui-space-3); border: var(--ake-ui-border); border-radius: var(--ake-ui-radius); background: var(--ake-ui-surface-muted); }
@@ -7328,6 +7709,44 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     --ake-overview-card-min: 136px;
     --ake-overview-card-max: 142px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ake-overview-card-min)), var(--ake-overview-card-max)));
+}
+@scope (.ake-ui-directory:is([data-ake-module="weapon"], [data-ake-module="enemy"], [data-ake-module="equip"])) {
+@media (max-width: 560px) {
+    .ake-ui-page[data-overview-variant="icon"] { padding: var(--ake-ui-space-3) var(--ake-ui-space-2) var(--ake-ui-space-4); }
+    .ake-ui-card-grid[data-overview-variant="icon"] {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--ake-ui-space-2) 6px;
+    }
+    .ake-ui-card[data-overview-variant="icon"] .ake-ui-card__header { grid-template-rows: auto 2.375rem; }
+    .ake-ui-card[data-overview-variant="icon"] .ake-ui-card__heading { padding: 3px 6px; }
+    .ake-ui-card[data-overview-variant="icon"] .ake-ui-card__title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: .8rem;
+        line-height: 1.2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ake-ui-card[data-card-kind="overview"][data-overview-variant="icon"] .ake-ui-badge--change {
+        max-width: calc(100% - 8px);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ake-ui-card[data-overview-variant="icon"][data-tags-layout="overlay"] .ake-ui-card__title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ake-ui-card[data-overview-variant="icon"][data-tags-layout="overlay"] .ake-ui-card__badges > .ake-ui-badge:not(.ake-ui-badge--change) {
+        top: auto;
+        bottom: calc(2.375rem + 4px);
+        left: 4px;
+        max-width: calc(100% - 8px);
+    }
+}
 }
 .ake-ui-card-grid[data-overview-variant="landscape"] {
     --ake-overview-card-min: 248px;
@@ -7849,7 +8268,7 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     align-self: end;
     margin: 0;
 }
-.ake-ui-detail[data-detail-kind="character"] .character-detail-art > img {
+.ake-ui-detail[data-detail-kind="character"] .character-detail-art .ake-ui-artwork__image {
     width: 100%;
     min-height: 0;
     max-height: 340px;
@@ -7869,7 +8288,6 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     gap: 18px;
     margin: 0 0 22px;
     padding: 10px 2px 8px;
-    overflow-x: auto;
     border-top: 3px solid var(--ake-ui-detail-accent, var(--accent-color));
     border-bottom: var(--ake-ui-border);
     background: var(--ake-ui-surface);
@@ -8410,11 +8828,11 @@ body[data-ake-module="v3_buff"] .ake-ui-tree__group-icon { background: #344454; 
         gap: 18px;
     }
     .ake-ui-detail[data-detail-kind="character"] .character-detail-art {
-        width: min(100%, 280px);
+        width: 100%;
         justify-self: center;
     }
     .ake-ui-detail[data-detail-kind="character"] .character-detail-hero .ake-ui-detail-identity { padding-top: 0; }
-    .ake-ui-detail[data-detail-kind="character"] .character-detail-art > img { max-height: 300px; }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-art .ake-ui-artwork__image { max-height: 300px; }
     .ake-ui-detail[data-detail-kind="character"] .character-progression-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 20px;
@@ -8480,7 +8898,7 @@ body[data-ake-module="v3_buff"] .ake-ui-tree__group-icon { background: #344454; 
         grid-column: 1 / -1;
         grid-row: 3;
     }
-    .ake-ui-detail[data-detail-kind="character"] .character-detail-art > img { max-height: 170px; }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-art .ake-ui-artwork__image { max-height: 170px; }
     .character-detail-hero :is(.character-detail-facts, .ake-ui-detail-summary) {
         grid-column: 1 / -1;
         margin: 0;

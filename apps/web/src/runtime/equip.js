@@ -24,7 +24,7 @@ export default function initialize() {
         const IMAGE_BASE_PATH = '/public/images/';
 
         const PART_TYPE_KEYS = { 0: 'parts.armor', 1: 'parts.gloves', 2: 'parts.accessory' };
-        const PART_ICON_MAP = { 0: 'body', 1: 'hand', 2: 'edc' };
+        const narrowLayout = window.matchMedia('(max-width: 800px)');
 
 
         function parseText(text) {
@@ -201,7 +201,20 @@ export default function initialize() {
 
             const filtered = filterSuits(allSuits);
             if (hasEquipmentTermFilter()) {
-                container.innerHTML = filtered.map(suit => createEquipDirectoryItem(suit, { active: false, onSelect: () => {} }).outerHTML).join('');
+                detailRequestGeneration++;
+                container.replaceChildren();
+                filtered.forEach(suit => {
+                    const item = createEquipDirectoryItem(suit, {
+                        onSelect: () => {
+                            closeDirectoryDrawer(container);
+                            window.AKEUI.setDirectoryItemActive(container, item);
+                            const result = detailContainer.querySelector(`[data-equip-filter-suit="${CSS.escape(suit.suitID)}"]`);
+                            result?.scrollIntoView({ block: 'start' });
+                        }
+                    });
+                    container.appendChild(item);
+                });
+                if (!filtered.length) window.AKEUI.setState(container, { state: 'empty', title: t('noMatches') });
                 detailContainer.innerHTML = renderFilteredEquipment(filtered);
                 return;
             }
@@ -259,7 +272,7 @@ export default function initialize() {
                 if (window.__akeRouter) window.__akeRouter.updateUrl('v2_equip', activeSuitId);
                 const ai = filtered.find(s => s.suitID === activeSuitId);
                 if (ai) {
-                    const ad = container.querySelector(`.ake-ui-directory__item[data-suit-id="${activeSuitId}"]`);
+                    const ad = container.querySelector(`.ake-ui-directory__item[data-suit-id="${CSS.escape(activeSuitId)}"]`);
                     if (ad) window.AKEUI.setDirectoryItemActive(container, ad);
                     loadSuitDetail(ai, detailContainer);
                 }
@@ -267,15 +280,30 @@ export default function initialize() {
         }
 
         function renderFilteredEquipment(suits) {
-            const itemRows = suits.flatMap(suit => (suit.equipmentIndex || []).map(item => ({ ...item, suitName: suit.name })));
-            const cards = itemRows.filter(equipmentMatchesTerms);
-            const html = cards.map(item => renderEquipCard(item.itemId, { ...item, displayAttrModifiers: item.displayAttrModifiers || [] }, { name: { text: item.name }, rarity: item.rarity, iconId: item.itemId }, '', {}, null, Object.fromEntries(itemRows.map(row => [row.itemId, { name: { text: row.name }, rarity: row.rarity, iconId: row.itemId }])) , null, false, itemRows)).join('');
-            return `<article class="ake-ui-detail" data-detail-kind="equipment-filter"><section class="ake-ui-section"><div class="ake-ui-section__header"><h2 class="ake-ui-section__title">${t('attributeFilter')}</h2></div><div class="ake-ui-card-grid" data-size="wide">${html || `<p>${t('none')}</p>`}</div></section></article>`;
+            const ui = window.AKEUI;
+            const itemRows = suits.flatMap(suit => suit.equipmentIndex || []);
+            const itemTable = Object.fromEntries(itemRows.map(item => [
+                item.itemId, { name: { text: item.name }, rarity: item.rarity }
+            ]));
+            const groups = suits.map(suit => {
+                const previews = (suit.equipmentIndex || []).filter(equipmentMatchesTerms).map(item =>
+                    renderEquipCard(item.itemId, item, itemTable[item.itemId], '', {}, null, itemTable, null, false, itemRows)
+                ).join('');
+                if (!previews) return '';
+                const group = ui.section({
+                    title: suit.name,
+                    content: ui.fragment(`<div class="ake-ui-card-grid" data-size="wide">${previews}</div>`)
+                });
+                group.dataset.equipFilterSuit = suit.suitID;
+                return group.outerHTML;
+            }).join('');
+            const header = ui.detailHeader({ title: t('attributeFilter') });
+            return `<article class="ake-ui-detail" data-detail-kind="equipment-filter">${header.outerHTML}${groups || `<p>${t('none')}</p>`}</article>`;
         }
 
         function renderSubStatList(displayAttrModifiers) {
             const showHidden = getCurrentShowHidden();
-            const subStats = displayAttrModifiers.filter(m => m.attrIndex > 0);
+            const subStats = (displayAttrModifiers || []).filter(m => m.attrIndex > 0);
             if (subStats.length === 0) return '';
 
             const hasEnhance = subStats.some(m => m.enhancedAttrValues && m.enhancedAttrValues.length > 0);
@@ -336,7 +364,7 @@ export default function initialize() {
             if (!variants.length) return '';
             const chainList = chains[formula.level].chainList;
             const defaultIndex = Math.max(0, chainList.findIndex(chain => chain.isDefault));
-            const icons = variants[defaultIndex].inputs.map(entry => equipMaterialItem(entry.id, entry.count, itemTable)).filter(Boolean);
+            const icons = (variants[defaultIndex] || variants[0]).inputs.map(entry => equipMaterialItem(entry.id, entry.count, itemTable)).filter(Boolean);
             const flowT = window.akeI18n.scope('modules.misc.recipeFlowViewer');
             const recipes = variants.map(variant => renderRecipeRow({
                 ...variant,
@@ -347,7 +375,7 @@ export default function initialize() {
             return window.AKEUI.popover({
                 label: t('craftingCost'),
                 placement: 'bottom',
-                className: 'ake-ui-material v2eq-material-popover',
+                className: 'ake-ui-material',
                 triggerClassName: 'ake-ui-material__trigger',
                 afterTrigger: window.AKEUI.materialItems(icons.map(({ variant, icon, rarity }) => ({ variant, icon, rarity })), 'ake-ui-material__icons'),
                 panelElement: 'div',
@@ -385,7 +413,6 @@ export default function initialize() {
             return window.AKEUI.popover({
                 label: t('enhancementGuarantee'),
                 placement: 'bottom',
-                className: 'v2eq-guarantee-popover',
                 panelClassName: 'v2eq-guarantee-tip',
                 panelElement: 'div',
                 content: window.AKEUI.fragment(tipHtml)
@@ -429,7 +456,7 @@ export default function initialize() {
         function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool) {
             const name = itemData?.name?.text || itemId;
             const iconId = itemData?.iconId || '';
-            const iconSrc = getEquipIconSrc(itemId, iconId);
+            const iconSrc = equipData.icon || getEquipIconSrc(itemId, iconId);
             const partType = equipData.partType;
             const partName = PART_TYPE_KEYS[partType] ? t(PART_TYPE_KEYS[partType]) : t('partFallback', { type: partType });
             const minWearLv = equipData.minWearLv;
@@ -506,7 +533,7 @@ export default function initialize() {
             if (!skillTable || Object.keys(skillTable).length === 0) return '';
 
             const showHidden = getCurrentShowHidden();
-            let html = `<section class="ake-ui-section v2eq-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.setSkills')}</h3></div><div class="v2eq-skill-list">`;
+            let html = `<section class="ake-ui-section v2eq-section" id="equipment-skills"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.setSkills')}</h3></div><div class="v2eq-skill-list">`;
             for (const [skillId, skillData] of Object.entries(skillTable)) {
                 const bundle = skillData.SkillPatchDataBundle;
                 if (!bundle) continue;
@@ -624,7 +651,7 @@ export default function initialize() {
             });
 
             return `
-                <section class="ake-ui-section v2eq-section">
+                <section class="ake-ui-section v2eq-section" id="equipment-pieces">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.setPieces')}</h3></div>
                     <div class="ake-ui-card-grid" data-size="wide">${cardsHtml}</div>
                 </section>
@@ -635,7 +662,7 @@ export default function initialize() {
             const techConst = data.equiptechconst;
             if (!techConst) return '';
 
-            let html = `<section class="ake-ui-section v2eq-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.enhancementInfo')}</h3></div>`;
+            let html = `<section class="ake-ui-section v2eq-section" id="equipment-enhancement"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.enhancementInfo')}</h3></div>`;
             html += `<div class="v2eq-enhance-info">`;
             if (techConst.equipProduceMaxCount !== undefined) {
                 html += `<div class="v2eq-enhance-item">
@@ -689,6 +716,7 @@ export default function initialize() {
         }
 
         async function loadSuitDetail(suit, container) {
+            if (!container) return;
             const generation = ++detailRequestGeneration;
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loadingSet')}</div>`;
             try {
@@ -696,6 +724,7 @@ export default function initialize() {
                 if (generation !== detailRequestGeneration || activeSuitId !== suit.suitID) return;
                 container.innerHTML = renderDetail(data, suit);
                 window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, suit) : '');
+                window.AKEUI.updateDetailChapters(container);
             } catch (err) {
                 if (generation !== detailRequestGeneration || activeSuitId !== suit.suitID) return;
                 container.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: err.message })}</div>`;
@@ -713,16 +742,19 @@ export default function initialize() {
                 badges: equipmentCount ? [t('overview.equipmentCount', { count: equipmentCount })] : []
             });
 
-            let html = `
-                <article class="ake-ui-detail" data-detail-kind="equipment">
-                    ${detailHeader?.outerHTML || ''}
-            `;
-
-            html += renderSkillSection(data);
-            html += renderItemsSection(data);
-            html += renderEnhanceConstSection(data);
-            html += '</article>';
-            return html;
+            const skills = renderSkillSection(data);
+            const pieces = renderItemsSection(data);
+            const enhancement = renderEnhanceConstSection(data);
+            const navigation = window.AKEUI.detailChapters(suitName, [
+                [skills, 'equipment-skills', t('sections.setSkills')],
+                [pieces, 'equipment-pieces', t('sections.setPieces')],
+                [enhancement, 'equipment-enhancement', t('sections.enhancementInfo')]
+            ]);
+            return `<article class="ake-ui-detail" data-detail-kind="equipment">
+                ${detailHeader?.outerHTML || ''}
+                ${navigation?.outerHTML || ''}
+                ${skills}${pieces}${enhancement}
+            </article>`;
         }
 
         async function refreshModule() {
@@ -760,13 +792,35 @@ export default function initialize() {
             }
         }
 
+        function openNarrowEquipAction(event) {
+            if (!narrowLayout.matches || !event.target.closest) return;
+            const trigger = event.target.closest('[data-ake-popover-trigger]');
+            const anchor = trigger?.closest('[data-card-kind="equipment"] .ake-ui-card__header-actions > .ake-ui-popover-anchor');
+            const panel = anchor?.querySelector(':scope > .ake-ui-popover__panel');
+            if (!panel) return;
+            event.stopPropagation();
+            const ui = window.AKEUI;
+            const label = trigger.textContent.trim();
+            const content = ui.element('div', 'v2eq-action-dialog__content', ui.element('h3', null, label));
+            const body = ui.element('div', panel.className.replace(/\bake-ui-popover(?:__panel)?\b/g, '').trim());
+            body.append(...Array.from(panel.childNodes, node => node.cloneNode(true)));
+            content.appendChild(body);
+            ui.openPreviewDialog({
+                anchor, content, label, closeLabel: commonT('close'), className: 'v2eq-action-dialog',
+                returnFocus: () => trigger
+            });
+        }
+
         async function initModule() {
             if (isInitialized) return;
             isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
             await loadMaps();
 
-            document.getElementById('v2equipDetail')?.addEventListener('click', handleDetailClick);
+            const detail = document.getElementById('v2equipDetail');
+            detail?.addEventListener('click', openNarrowEquipAction, true);
+            detail?.addEventListener('click', handleDetailClick);
+            window.AKEUI.trackDetailChapters(detail);
 
             window.addEventListener('globalConfigChanged', () => {
                 searchTerm = '';

@@ -33,7 +33,7 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 技能或语音重复时区分角色技能组、后勤 skillIndex 与特殊情境语音。模型按钮使用 ake-character-model-viewer.js 按需加载，修改详情时保留这个加载时机。
 
-560 px 及以下的详情头在 `light.css` 排列头像、名称、标签和立绘，资料与简介通栏。前瞻条目没有立绘时无需占位。天赋、潜能、属性节点和技能通过 `characterCardActions` 复用进阶链接和养成消耗浮层。窄屏在标题或属性右侧使用短标签，保留完整无障碍名称，材料图标和用量在浮层内显示。成长和技能数值表由 `character-matrix-scroll` 承担横向滚动和键盘焦点，窄屏固定首列的长字段可换行，数值相对各等级列居中。修改吸顶章节导航时一并核对目标的滚动间距。
+560 px 及以下的详情头在 `light.css` 排列头像、名称、标签和立绘，资料与简介通栏。正式立绘与武器共用 `AKEUI.artworkPreview`，窄屏默认折叠，展开后右下角可全屏。前瞻条目没有立绘时无需占位。天赋、潜能、属性节点和技能通过 `characterCardActions` 复用进阶链接和养成消耗浮层。窄屏在标题或属性右侧使用短标签，保留完整无障碍名称，材料图标和用量在浮层内显示。成长和技能数值表由 `character-matrix-scroll` 承担横向滚动和键盘焦点，窄屏固定首列的长字段可换行，数值相对各等级列居中。修改吸顶章节导航时一并核对目标的滚动间距。
 
 干员试用时间通过 ActivityCharTrial.dungeonId → DungeonTable.relatedCharId 找到干员，再按试用活动的 ActivityTable.timeId 读取国服开放时间。另从 GachaCharPoolTable.upCharIds 关联正式干员与概率提升寻访，其 trialActivityJumpId → SystemJumpTable.phaseArgs.activityId 补足副本角色 ID 与正式 ID 不同的试用。每个干员按活动去重；试用时段只标作试用。干员赠送由 ActivityCharacterGiftConfigTable.characterId、activityId 指向正式干员与赠送活动。
 
