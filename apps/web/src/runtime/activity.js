@@ -559,9 +559,11 @@ export default function initialize() {
             rewardList.forEach(reward => {
                 const name = reward.name || (getCurrentShowHidden() ? reward.id : t('unnamedItem'));
                 const item = window.AKEUI.materialItem({
+                    variant: 'compact',
                     className: 'ake-ui-item',
                     element: reward.id ? 'a' : 'span',
                     icon: reward.picpath || '',
+                    rarity: reward.rarity,
                     name,
                     count: reward.count,
                     attributes: reward.id ? window.__akeRouter?.entryAttributes?.('v3_item', reward.id, name)

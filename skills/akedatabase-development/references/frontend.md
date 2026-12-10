@@ -2,7 +2,9 @@
 
 - 优先复用 `AKEV3.table`、`akeDataLoader`、`akeFetch`、`AKEUI`、`parseText`、`renderRawValueTip`、`AKEVoicePlayer` 和 `__akeRouter`，先查看现有调用方式。
 - 相同业务转换共用实现；页面只组织展示。避免另建取数、语音播放、配方解析或富文本管线。
-- `AKEUI.materialItem` 的 `variant: 'square'` 提供方形物品图块。装备弹层与物品页的配方行可传图标、名称、数量和 `rarityColor`，配方树省略名称与数量，并通过 `iconPlaceholder` 处理缺图。调用方通过 `element` 与 `attributes` 提供链接或按钮行为。
+- `AKEUI.materialItem` 的 `variant: 'square'` 提供方形物品图块，可传图标、名称、数量及 `rarity`。配方树省略名称与数量，通过 `iconPlaceholder` 处理缺图。调用方通过 `element` 与 `attributes` 提供链接或按钮行为。
+- `variant: 'compact'` 复用方形图标底板，名称与数量横排。组件按 `ItemTable.rarity` 映射到当前主题的 `--ake-rarity-1` 至 `--ake-rarity-6`。缺少有效档位时使用中性底板。
+- 紧凑物品底板用于奖励、掉落和养成消耗，调用方保留物品路由、数量及概率标签。`renderTaskRewards` 服务复用任务奖励的模块，敌人掉落通过 `renderDropEntry` 为物品链接传入稀有度。
 - 详情页通用章节标题的色带居中于内容区。`--ake-ui-section-header-padding-end` 同时控制标题的下内边距和色带定位，一级与二级标题各自设定。
 - 主导航图标保留 22 px 图标位。`plugin/manifest.json` 的 `navIconScale` 按素材透明边距校准，让可见图形的长边约为 16 px。
 - 通用过渡为 160 ms ease。原生 `details` 及筛选面板复用主题 CSS 的展开和收起过渡，目录树重绘复用 `AKEUI.animateTreeToggle`。切换内容使用 `role="tabpanel"` 或 `data-ake-tab-panel` 淡入。支持减少动态效果设置，缺少 CSS 动画能力的浏览器继续使用原生显隐。

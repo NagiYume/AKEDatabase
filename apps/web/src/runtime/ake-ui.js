@@ -1,3 +1,5 @@
+import { itemRarityColor } from './item-rarity.js';
+
 export default function initialize() {
     if (window.AKEUI) return;
 
@@ -1062,6 +1064,7 @@ export default function initialize() {
 
     function materialItem(data = {}) {
         const square = data?.variant === 'square';
+        const compact = data?.variant === 'compact';
         const placeholder = square && isNode(data.iconPlaceholder) ? data.iconPlaceholder : null;
         if (!data || (!isPresent(data.name) && !isPresent(data.icon) && !placeholder)) return null;
         const classes = ['ake-ui-material__item'];
@@ -1069,10 +1072,12 @@ export default function initialize() {
         const item = element(data.element || 'span', classes.join(' '));
         applyAttributes(item, data.attributes);
         if (isPresent(data.description)) item.title = String(data.description);
-        const media = square ? element('span', 'ake-ui-material__square') : item;
-        if (square) {
-            item.dataset.variant = 'square';
-            if (isPresent(data.rarityColor)) item.style.setProperty('--ake-ui-material-rarity', data.rarityColor);
+        const framed = square || (compact && isPresent(data.icon));
+        const media = framed ? element('span', 'ake-ui-material__square') : item;
+        if (framed) {
+            item.dataset.variant = data.variant;
+            const rarityColor = itemRarityColor(data.rarity);
+            if (rarityColor) item.style.setProperty('--ake-ui-material-rarity', rarityColor);
             item.appendChild(media);
         }
         if (isPresent(data.icon)) {
@@ -1092,7 +1097,7 @@ export default function initialize() {
                 count.classList.add('ake-ui-badge');
                 count.dataset.density = 'compact';
             }
-            media.appendChild(count);
+            (square ? media : item).appendChild(count);
         }
         return item;
     }

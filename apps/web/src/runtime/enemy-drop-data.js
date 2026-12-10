@@ -16,6 +16,7 @@ export function renderDropEntry(plugin, id, row, showId = false) {
     const icon = row && (plugin === 'v3_enemy'
         ? `${sprites}/monstericonbig/${encodeURIComponent(id)}.png`
         : `${sprites}/itemiconbig/${encodeURIComponent(row.iconId || id)}.png`);
-    const content = window.AKEUI.materialItem({ name, icon }).outerHTML;
+    const itemStyle = plugin === 'v3_item' ? { variant: 'compact', rarity: row?.rarity } : {};
+    const content = window.AKEUI.materialItem({ name, icon, ...itemStyle }).outerHTML;
     return row ? window.AKEUI.entryLinkHtml({ plugin, id, label: name, contentHtml: content }) : content;
 }

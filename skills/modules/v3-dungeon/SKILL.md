@@ -32,6 +32,8 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 副本与影拓丰碑的关卡规则和目标在正文区用留白和分隔线区分。同一模式内的奖励共用一个外框，各类奖励在框内分组。
 
+副本、影拓丰碑和淤积点的关卡奖励共用 `dungeon-stage.js` 的紧凑物品底板，组件根据物品稀有度使用当前主题取色。
+
 关卡开放信息由 `dungeonSchedules` 汇总。活动副本用 `ActivityDungeonTable.gameMap` 的解锁、关闭阶段关联活动阶段时段；设置活动结束时关闭的关卡受活动截止限制。仅在 `ActivityDungeonState` 中关联阶段的关卡显示解锁时间。丰碑 Boss 用 `HighDifficultyBossGroupTable.openTimeId` 与 `HighDifficultyBossGameTable.gameList` 关联。解密用 `ActivityGameEntranceGameTable.gameList[].timeOffset` 显示相对系列开放的小时数。
 
 普通副本详情顶部可复用 `monumentPeriodData` 显示丰碑系列的奖励活动时段，与关卡开放条件分别展示。

@@ -237,23 +237,18 @@ export function createDungeonCombatRenderer() {
         bundles.forEach(bundle => {
             const item = itemTable?.[bundle.id];
             const name = item?.name?.text || (getCurrentShowHidden() ? bundle.id : commonT('unknown'));
-            const rarity = item?.rarity || 0;
             const iconId = item?.iconId || bundle.id;
             const rewardItem = window.AKEUI.materialItem({
+                variant: 'compact',
                 className: 'v2d-reward-item',
                 icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png`,
+                rarity: item?.rarity,
                 name,
                 count: bundle.count > 0 ? bundle.count : null,
                 element: 'a',
-                attributes: { ...(rarity > 0 ? { 'data-rarity': rarity } : {}), ...window.__akeRouter?.entryAttributes?.('v3_item', bundle.id, name) }
+                attributes: window.__akeRouter?.entryAttributes?.('v3_item', bundle.id, name)
             });
-            if (!rewardItem) return;
-            if (rarity > 0) {
-                const rarityDot = window.AKEUI.element('span', `v2d-reward-rarity r-${rarity}`);
-                const nameNode = rewardItem.querySelector('.ake-ui-material__item-name');
-                rewardItem.insertBefore(rarityDot, nameNode || null);
-            }
-            list.appendChild(rewardItem);
+            if (rewardItem) list.appendChild(rewardItem);
         });
         return list.childElementCount ? list.outerHTML : '';
     }

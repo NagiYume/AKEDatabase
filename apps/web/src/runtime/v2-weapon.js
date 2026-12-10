@@ -375,6 +375,8 @@ export default function initialize() {
             const itemData = itemTable[item.id] || {};
             const name = overrides.name || itemData.name?.text || item.id;
             return {
+                variant: 'compact',
+                rarity: itemData.rarity,
                 icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${itemData.iconId || item.id}.png`,
                 name,
                 count: overrides.count ?? item.count,
@@ -386,7 +388,7 @@ export default function initialize() {
 
     function weaponMaterialPopover(costs, itemTable) {
         const items = costs.map(cost => weaponMaterialItem(cost, itemTable, cost.overrides));
-        const icons = [...new Set(items.map(item => item.icon))].map(icon => ({ icon }));
+        const icons = [...new Map(items.map(({ variant, icon, rarity }) => [icon, { variant, icon, rarity }])).values()];
         return window.AKEUI.materialPopover({
             label: t('sections.breakthroughMaterials'),
             placement: 'top',
@@ -416,7 +418,10 @@ export default function initialize() {
                 const info = itemTable[item.id] || {};
                 const name = info.name?.text || info.name || t('foresight.unknownMaterial');
                 const iconId = info.iconId || item.id;
-                return `<span class="ake-ui-material__item"><img class="ake-ui-material__item-icon" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(iconId)}.png" alt="" loading="lazy" decoding="async"><span class="ake-ui-material__item-name">${escapeHtml(name)}</span><strong class="ake-ui-material__item-count">×${escapeHtml(String(item.count))}</strong></span>`;
+                return window.AKEUI.materialItem({
+                    variant: 'compact', rarity: info.rarity, name, count: item.count,
+                    icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(iconId)}.png`
+                })?.outerHTML || '';
             }).join('');
             return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${escapeHtml(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
         }).join('');

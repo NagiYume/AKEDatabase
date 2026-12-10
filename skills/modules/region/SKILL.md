@@ -27,6 +27,8 @@ buildDomain 以地区为单位聚合建设等级、据点、设施、矿点和�
 
 renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负责不同数据。日期或矿点版本问题先核对所选数据基线，再改显示。
 
+`renderItemLink` 使用紧凑物品底板展示产量、矿物、据点交易和建设奖励。产量保留每分钟单位，奖励数量沿用原来的格式。
+
 建设等级按 DomainDataTable.domainDevelopmentLevel[].timeId，对应据点等级与交易条目分别使用 settlementLevelMap[].timeId 与 settlementTradeItemMap[].timeId，物资调度按 channelLevelMap[].timeId。交易条目和等级共用同一时段时在等级行展示一次。靶场通过 TyphoeaArcheryConst.shootingRangeLimitedActivityId 找限时活动，设施等级与常驻挑战独立展示。
 
 地区等级产量使用嵌入式表格外壳，由折叠栏提供外框，窄窗口仍在表格内横向滚动。

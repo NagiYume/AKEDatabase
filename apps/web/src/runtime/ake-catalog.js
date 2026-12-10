@@ -47,11 +47,13 @@ export default function initialize() {
             if (spec.itemIcons) {
                 const label = name(row?.name, id);
                 const content = window.AKEUI.materialItem({
+                    variant: 'compact',
+                    rarity: row?.rarity,
                     name: label,
-                    icon: row ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${row.iconId || id}.png` : undefined
+                    icon: row ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${row.iconId || id}.png` : undefined,
+                    count: count === undefined || count === null ? undefined : number(count)
                 });
-                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: String(id), label, contentHtml: content.outerHTML })
-                    + (count === undefined || count === null ? '' : ` × ${number(count)}`);
+                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: String(id), label, content });
             }
             return link('v3_item', id, name(row?.name, id)) + (count === undefined || count === null ? '' : ` × ${number(count)}`);
         };

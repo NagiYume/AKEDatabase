@@ -98,7 +98,6 @@ window.AKESearchIndex = {
     "tables": [
       "CharacterTable",
       "ItemTable",
-      "RarityColorTable",
       "RewardTable",
       "SpaceshipCharSkillTable",
       "SpaceshipClueDataIndex2IdTable",
@@ -538,7 +537,6 @@ window.AKESearchIndex = {
       "FactoryItemTable",
       "FactoryBuildingItemTable",
       "FactoryBuildingItemReverseTable",
-      "RarityColorTable",
       "FactoryEnvDisplayTable",
       "FactoryHubCraftTable",
       "FactoryMachineCraftGroupTable",
@@ -733,7 +731,6 @@ window.AKESearchIndex = {
       "EquipTable",
       "EquipTechConst",
       "ItemTable",
-      "RarityColorTable",
       "RewardTable",
       "ShopChannelDevelopmentTable",
       "ShopGoodsTable",

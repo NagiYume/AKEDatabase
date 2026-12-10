@@ -1,4 +1,5 @@
 import { RECIPE_TABLES, normalizeRecipes, entries, list, number, formatNumber } from './recipe-data.js';
+import { itemRarityColor } from './item-rarity.js';
 
 export default function createController(context) {
     'use strict';
@@ -7,7 +8,7 @@ export default function createController(context) {
     const MAX_DEPTH = 10;
     const TABLE_NAMES = [
         ...RECIPE_TABLES,
-        'WikiDefaultCraftTable', 'WikiEntryDataReverseTable', 'WikiCraftJumpTable', 'DungeonSeriesTable', 'FactoryBuildingItemReverseTable', 'RarityColorTable'
+        'WikiDefaultCraftTable', 'WikiEntryDataReverseTable', 'WikiCraftJumpTable', 'DungeonSeriesTable', 'FactoryBuildingItemReverseTable'
     ];
 
     return mount(context);
@@ -42,7 +43,7 @@ export default function createController(context) {
         let byOutput = new Map();
         let byInput = new Map();
         let defaultCraftTable = {};
-        let wikiEntries, jumpTable, dungeonSeries, buildingItems, rarityColors;
+        let wikiEntries, jumpTable, dungeonSeries, buildingItems;
         let inspected = null;
         let visibleRecipes = new Map();
         const preferencePrefix = 'ake.recipeFlow.default.';
@@ -157,6 +158,8 @@ export default function createController(context) {
             const info = itemInfo(entry.id);
             const title = showHidden() ? info.name + ' [' + entry.id + ']' : info.name;
             return window.AKEUI.materialItem({
+                variant: 'compact',
+                rarity: itemTable[entry.id]?.rarity,
                 element: 'button',
                 className: 'ake-ui-button ake-ui-button--secondary recipe-flow-material',
                 icon: itemIconSrc(info.iconId),
@@ -181,13 +184,12 @@ export default function createController(context) {
         }
 
         function indexRecipes(tableData, environmentTextTable) {
-            const [defaults, entriesByItem, jumps, series, buildingItemRows, colors] = tableData.slice(RECIPE_TABLES.length);
+            const [defaults, entriesByItem, jumps, series, buildingItemRows] = tableData.slice(RECIPE_TABLES.length);
             itemTable = tableData[0] || {};
             wikiEntries = entriesByItem || {};
             jumpTable = jumps || {};
             dungeonSeries = series || {};
             buildingItems = buildingItemRows || {};
-            rarityColors = colors || {};
             const recipes = normalizeRecipes(tableData, environmentTextTable);
             defaultCraftTable = defaults || {};
             byOutput = new Map();
@@ -268,11 +270,6 @@ export default function createController(context) {
             return ui.stateView({ density: 'compact', message }).outerHTML;
         }
 
-        function rarityColor(itemId) {
-            const value = rarityColors[itemTable[itemId]?.rarity]?.color;
-            return /^[0-9a-f]{6}$/i.test(value) ? '#' + value : '#999';
-        }
-
         function closeInspector() {
             inspected = null;
             selectedRoot.hidden = true;
@@ -313,7 +310,7 @@ export default function createController(context) {
             const icon = info
                 ? (iconSrc ? '<img src="' + escape(iconSrc) + '" alt="" loading="lazy" decoding="async">' : '')
                 : facilityIcon(recipe);
-            selectedRoot.style.setProperty('--flow-rarity', rarityColor(itemId));
+            selectedRoot.style.setProperty('--flow-rarity', itemRarityColor(itemTable[itemId]?.rarity) ?? '#999');
             selectedRoot.innerHTML = icon +
                 '<div class="flow-description"><h3>' + escape(title) + '</h3><div class="flow-description-text">' + desc +
                 '</div></div><nav class="flow-inspector-actions">' + actions.join('') + '</nav>';
@@ -424,7 +421,7 @@ export default function createController(context) {
                 icon,
                 iconPlaceholder: icon ? null : window.AKEUI.element('span', 'recipe-flow-node__icon-placeholder'),
                 description: [title, subtitle].filter(Boolean).join(' · '),
-                rarityColor: rarityColor(itemId),
+                rarity: itemTable[itemId]?.rarity,
                 attributes: {
                     type: 'button',
                     'aria-pressed': 'false',

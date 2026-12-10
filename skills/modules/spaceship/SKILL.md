@@ -24,7 +24,7 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 
 舱室详情查 spaceship.js 的 AKECatalog.mount。效果筛选和强度排序查 spaceship-skills.js；按参数容器、作用对象与单位比较，线索概率提升档位不能直接当最终概率。
 
-等级内的升级材料、配方和奖励使用通用次级标题。配方按 `unlockRecipe` 查培育、采种和制造记录，投入与产出由 `recipe-data.js` 的 `spaceshipRecipeItems` 统一转换。培育记录通过 `seedFormulaId` 在同一卡片里显示关联采种。展示复用 `recipe-row.js` 的 SVG 连线和方形物品图块，制造产物单独显示，物品链接使用站内路由。`RarityColorTable` 只用于图块颜色，缺失时使用组件默认色。
+等级内的升级材料、配方和奖励使用通用次级标题。配方按 `unlockRecipe` 查培育、采种和制造记录，投入与产出由 `recipe-data.js` 的 `spaceshipRecipeItems` 统一转换。培育记录通过 `seedFormulaId` 在同一卡片里显示关联采种。展示复用 `recipe-row.js` 的 SVG 连线和方形物品图块，制造产物单独显示，物品链接使用站内路由。图块颜色按物品稀有度取当前主题色，缺失时使用组件默认色。
 
 舱室等级的消耗用 AKECatalog.items 的换行横排，属性采用 AKEUI.metaGrid，并保留零值和原始数值提示。属性区复用分节线和格子分隔线，宽屏最多占 74 rem。两组在详情宽度足够时并排。舱室技能表采用 AKEUI.dataTable，干员链接和每条解锁条件在单元格内分别对齐。
 

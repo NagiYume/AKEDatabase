@@ -25,10 +25,10 @@ export default function initialize() {
         itemIcons: true,
         tables: ['SpaceshipRoomTypeTable', 'SpaceshipRoomLvTable', 'SpaceshipRoomLvHelperTable', ...levelTables,
             'SpaceshipCreditTable', 'SpaceshipDomainMoneyExchangeRateDataTable',
-            'SpaceshipGrowCabinFormulaTable', 'SpaceshipGrowCabinSeedFormulaTable', 'SpaceshipManufactureFormulaTable', 'RarityColorTable',
+            'SpaceshipGrowCabinFormulaTable', 'SpaceshipGrowCabinSeedFormulaTable', 'SpaceshipManufactureFormulaTable',
             'SpaceshipSkillTable', 'SpaceshipCharSkillTable', 'CharacterTable', 'SpaceshipRoomAttrTypeTable',
             'SpaceshipGrowCabinFormulaShowingTypeTable', 'SpaceshipClueDataIndex2IdTable'],
-        optional: ['SpaceshipCommandCenterLvTable', 'RarityColorTable'],
+        optional: ['SpaceshipCommandCenterLvTable'],
         primary: ['SpaceshipRoomTypeTable', 'SpaceshipRoomLvTable', 'SpaceshipCharSkillTable', 'SpaceshipSkillTable', ...levelTables],
         build(c) {
             const T = c.tables;
@@ -135,7 +135,7 @@ export default function initialize() {
                 for (const item of [...recipe.inputs, ...recipe.outputs]) {
                     if (!T.ItemTable[item.id]) c.issue('missing-reference', 'ItemTable', item.id);
                 }
-                return renderRecipeEquation(recipe, T.ItemTable, T.RarityColorTable, {
+                return renderRecipeEquation(recipe, T.ItemTable, {
                     showConnector: recipe.inputs.length > 0,
                     entryLinks: true
                 });

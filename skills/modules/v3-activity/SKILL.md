@@ -33,4 +33,6 @@ activityManifest 组织目录与时间轴；activityDetail 选中活动后再取
 
 活动总奖励、关卡奖励和子任务奖励的粒度不同。若卡片有活动而详情缺奖励，先对照条件与归属，再检查 renderRewardGroups；避免把详情表前移到起始页加载。
 
+总奖励、关卡及分组奖励共用 `renderRewards` 的紧凑物品底板。`activityRewardItem` 提供物品稀有度，组件使用当前主题取色。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -80,12 +80,23 @@ export default function initialize() {
         return [...(reward.itemBundles || []), ...(reward.probItemBundles || [])];
     }
 
+    function renderItemLink(id, itemTable, { count, suffix = '', className } = {}) {
+        const ui = window.AKEUI;
+        const name = itemName(id, itemTable);
+        return ui.entryLinkHtml({
+            plugin: 'v3_item', id, label: name, className,
+            content: ui.materialItem({
+                variant: 'compact', icon: itemIcon(id, itemTable), rarity: itemTable?.[id]?.rarity,
+                name: name + suffix, count
+            })
+        });
+    }
+
     function renderItems(items, itemTable, empty = '-', displayNumber = formatNumber) {
         if (!items?.length) return empty;
-        return items.map(item => {
-            const name = itemName(item.id, itemTable);
-            return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: item.id, label: name, className: 'ake-ui-badge', contentHtml: `<img class="ake-ui-inline-icon" src="${itemIcon(item.id, itemTable)}" alt="">${escapeHtml(name)}${item.count == null ? '' : ` × ${displayNumber(item.count)}`}` });
-        }).join(' ');
+        return items.map(item => renderItemLink(item.id, itemTable, {
+            count: item.count == null ? null : displayNumber(item.count), className: 'ake-ui-badge'
+        })).join(' ');
     }
 
     function renderItemLines(items, itemTable, empty = '-') {
@@ -371,7 +382,7 @@ export default function initialize() {
 
     function renderLevelOutput(domain) {
         const rows = domain.levels.map(level => {
-            const production = level.outputs.length ? `<div class="region-cell-list">${level.outputs.map(item => `<div>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: item.id, label: itemName(item.id, domain.itemTable), className: 'ake-ui-badge', contentHtml: `<img class="ake-ui-inline-icon" src="${itemIcon(item.id, domain.itemTable)}" alt="">${escapeHtml(itemName(item.id, domain.itemTable))} ${formatNumber(item.output)}/min` })}</div>`).join('')}</div>` : '-';
+            const production = level.outputs.length ? `<div class="region-cell-list">${level.outputs.map(item => `<div>${renderItemLink(item.id, domain.itemTable, { className: 'ake-ui-badge', suffix: ` ${formatNumber(item.output)}/min` })}</div>`).join('')}</div>` : '-';
             const general = level.effects.general.map(description => `<div class="region-level-effects__key">${escapeHtml(description)}</div>`).join('');
             const facilities = level.effects.facilities;
             const facilityDetails = facilities.length ? `<details class="region-level-effects"><summary>${escapeHtml(t('facilityChanges', { count: facilities.length }))}<span class="region-level-effects__chevron" aria-hidden="true"></span></summary><div class="region-level-effects__list">${facilities.map(facility => `<div class="region-level-effects__facility"><strong>${escapeHtml(facility.name)}</strong><ul>${facility.changes.map(change => `<li>${escapeHtml(change)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
@@ -400,8 +411,7 @@ export default function initialize() {
                 configurations.get(key).count++;
             });
             const rows = Array.from(configurations.values()).map(({ mine, stages, count }) => {
-                const mineralName = itemName(mine.itemId, domain.itemTable);
-                const mineral = window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: mine.itemId, label: mineralName, contentHtml: `<img class="ake-ui-inline-icon" src="${itemIcon(mine.itemId, domain.itemTable)}" alt="">${escapeHtml(mineralName)}` });
+                const mineral = renderItemLink(mine.itemId, domain.itemTable);
                 const intervals = stages.length ? `<div class="region-mine-intervals">${stages.map((stage, index) => `<div class="region-mine-interval"><span>${escapeHtml(stageRangeText(stages, index))}</span><strong>${formatNumber(outputPerMinute(stage.purity, mine.itemId, domain.tables))}/min</strong><span>${formatNumber(stage.purity)}%</span></div>`).join('')}</div>` : '-';
                 const oemUrl = showIds ? window.AKEV3?.pointShareUrl?.(mine.logicMineDataId) || '' : '';
                 const oemLink = oemUrl ? `<a class="v2eq-oem-link" href="${escapeHtml(oemUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(equipT('acquisition.oemMapLink', null, '在 OEM 查看'))}</a>` : '';
@@ -424,9 +434,9 @@ export default function initialize() {
             const levels = Object.entries(settlement.settlementLevelMap || {}).sort(([a], [b]) => Number(a) - Number(b)).map(([levelKey, level]) => {
                 const trades = Object.values(level.settlementTradeItemMap || {});
                 const tradeLines = trades.length ? `<div class="region-cell-list">${trades.map(item => {
-                    const name = itemName(item.itemId, domain.itemTable);
                     const tradeTime = item.timeId !== level.timeId ? levelTime(domain.tables, item.timeId) : '';
-                    return `<div>${window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: item.itemId, label: name, className: 'ake-ui-badge', contentHtml: `<img class="ake-ui-inline-icon" src="${itemIcon(item.itemId, domain.itemTable)}" alt="">${escapeHtml(name)} → ${formatNumber(item.rewardMoneyCount)} ${t('dispatchCoupon', null, '调度券')} / ${formatNumber(item.stmExp)} ${t('developmentValue', null, '发展值')}` })}${tradeTime}</div>`;
+                    const suffix = ` → ${formatNumber(item.rewardMoneyCount)} ${t('dispatchCoupon', null, '调度券')} / ${formatNumber(item.stmExp)} ${t('developmentValue', null, '发展值')}`;
+                    return `<div>${renderItemLink(item.itemId, domain.itemTable, { className: 'ake-ui-badge', suffix })}${tradeTime}</div>`;
                 }).join('')}</div>` : '-';
                 const capacity = Number.isFinite(level.bandwidth) ? factoryNumber(level.bandwidth) : '–';
                 return `<tr><th scope="row">Lv.${escapeHtml(levelKey)}${levelTime(domain.tables, level.timeId)}</th><td>${level.isFinalMaxLevel || Number(level.levelUpExp) <= 0 ? t('maxLevel', null, '满级') : formatNumber(level.levelUpExp)}</td><td>${capacity}</td><td>${tradeLines}</td><td>${escapeHtml(level.desc?.text || '-')}</td></tr>`;

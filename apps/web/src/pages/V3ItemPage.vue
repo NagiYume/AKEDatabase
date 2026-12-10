@@ -102,12 +102,9 @@ function openItemFromViewer({ detail: { id, viewerTop } }) {
 }
 
 function followRecipe(event) {
-  const filterBadge = event.target.closest('[data-item-filter]')
+  const filterBadge = event.target.closest('[data-item-category-filter]')
   if (filterBadge) {
-    event.preventDefault()
-    const value = filterBadge.dataset.filterValue
-    if (filterBadge.dataset.itemFilter === 'rarity') toggle(selectedRarities, Number(value))
-    else toggle(selectedCategories, 'type:' + value)
+    toggle(selectedCategories, 'type:' + filterBadge.dataset.itemCategoryFilter)
     expanded.value = true
     detail.value.closest('main')?.scrollTo({top:0,behavior:'smooth'})
     return

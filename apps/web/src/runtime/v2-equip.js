@@ -348,6 +348,8 @@ export default function initialize() {
             const item = itemTable[itemId] || {};
             const name = item.name?.text || itemId;
             return {
+                variant: 'compact',
+                rarity: item.rarity,
                 icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${item.iconId || itemId}.png`,
                 name,
                 count: Number(count || 0).toLocaleString(),
@@ -357,7 +359,7 @@ export default function initialize() {
             };
         }
 
-        function renderFormulaBtn(formulaId, formula, chains, itemTable, rarityColors) {
+        function renderFormulaBtn(formulaId, formula, chains, itemTable) {
             if (!formula) return '';
             const variants = window.AKEV3.equipmentRecipeVariants(formulaId, formula, chains);
             if (!variants.length) return '';
@@ -370,13 +372,13 @@ export default function initialize() {
                 kind: flowT('kinds.equipment'),
                 name: variants.length > 1 || getCurrentShowHidden() ? flowT('equipmentChain', { chain: variant.chainId }) : '',
                 meta: flowT('equipmentLevel', { level: formula.level })
-            }, itemTable, rarityColors));
+            }, itemTable));
             return window.AKEUI.popover({
                 label: t('craftingCost'),
                 placement: 'bottom',
                 className: 'ake-ui-material v2eq-material-popover',
                 triggerClassName: 'ake-ui-material__trigger',
-                afterTrigger: window.AKEUI.materialItems(icons.map(({icon}) => ({icon})), 'ake-ui-material__icons'),
+                afterTrigger: window.AKEUI.materialItems(icons.map(({ variant, icon, rarity }) => ({ variant, icon, rarity })), 'ake-ui-material__icons'),
                 panelElement: 'div',
                 panelClassName: 'industry-recipe-popover',
                 content: window.AKEUI.fragment(recipes.join(''))
@@ -646,7 +648,7 @@ export default function initialize() {
                 const iData = itemTable[itemId] || null;
                 const formulaId = reverseFormulaTable[itemId] || '';
                 const fData = formulaId ? formulaTable[formulaId] : null;
-                const formulaBtnHtml = renderFormulaBtn(formulaId, fData, formulaChainTable, itemTable, data.craftRarityColors);
+                const formulaBtnHtml = renderFormulaBtn(formulaId, fData, formulaChainTable, itemTable);
                 cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], addedEquipIds.has(itemId), recommendationPool);
             });
 

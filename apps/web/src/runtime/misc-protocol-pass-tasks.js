@@ -96,6 +96,8 @@ export default function createController(context) {
                 const name = text(item.name, showHidden() && bundle.id ? bundle.id : t('unnamedItem', null, '未命名物品'));
                 const icon = item.iconId || (showHidden() ? bundle.id : '');
                 const content = ui.materialItem({
+                    variant: 'compact',
+                    rarity: item.rarity,
                     name,
                     icon: icon ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(icon)}.png` : '',
                     count: Number(bundle.count || 0).toLocaleString()

@@ -692,6 +692,8 @@ export default function initialize() {
 
     function rewardMaterialItem(item) {
         return {
+            variant: 'compact',
+            rarity: item.rarity,
             icon: item.iconId
                 ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${item.iconId}.png`
                 : '',
@@ -789,7 +791,10 @@ export default function initialize() {
                                 <tbody>
                                 ${goods.map(g => {
                                     const rewardItems = resolveRewardItems(g.rewardId, data.rewardtable || {}, itemTable);
-                                    const itemIcon = rewardItems.length ? rewardItems[0].iconId : '';
+                                    const firstItem = rewardItems[0];
+                                    const itemIcon = firstItem?.iconId
+                                        ? window.AKEUI.materialItem({ variant: 'compact', rarity: firstItem.rarity, icon: rewardMaterialItem(firstItem).icon })
+                                        : null;
                                     const itemName = rewardItems.length
                                         ? rewardItems.map(r => window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: r.id, label: r.name, contentHtml: escapeHtml(r.name) + (r.count > 1 ? `<span class="v2cc-item-qty">×${r.count}</span>` : '') })).join(' + ')
                                         : `<span class="v2cc-goods-fallback">${escapeHtml(getCurrentShowHidden() ? (g.goodsTagId || g.goodsId) : commonT('unknown'))}</span>`;
@@ -801,7 +806,7 @@ export default function initialize() {
 
                                     return `
                                         <tr>
-                                            <td class="col-icon">${itemIcon ? `<img class="v2cc-goods-icon" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${itemIcon}.png" alt="">` : ''}</td>
+                                            <td class="col-icon">${itemIcon?.outerHTML || ''}</td>
                                             <td class="col-name">${itemName}</td>
                                             <td class="col-price">${hasDiscount ? `<span class="v2cc-price-original">${g.price}</span> ` : ''}${actualPrice} ${currencyName}${hasDiscount ? ` <span class="v2cc-goods-discount">-${Math.round((1 - g.cnDiscount) * 100)}%</span>` : ''}</td>
                                             <td class="col-limit">${limitText}</td>

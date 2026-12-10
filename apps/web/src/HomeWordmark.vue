@@ -421,12 +421,15 @@ onBeforeUnmount(() => {
         @dblclick="resetLetter"
     >
         <span class="home-wordmark__letters" aria-hidden="true">
-            <span class="home-wordmark__glyph home-wordmark__letter home-wordmark__letter--a"><span class="home-wordmark__face"></span></span>
-            <span class="home-wordmark__glyph home-wordmark__letter home-wordmark__letter--k"><span class="home-wordmark__face"></span></span>
-            <span class="home-wordmark__glyph home-wordmark__letter home-wordmark__letter--e"><span class="home-wordmark__face"></span></span>
+            <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__glyph home-wordmark__letter" :class="`home-wordmark__letter--${letter}`">
+                <span class="home-wordmark__face"></span>
+                <span class="home-wordmark__grab-area"></span>
+            </span>
         </span>
         <span class="home-wordmark__data" aria-hidden="true">
-            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__glyph">{{ letter }}</span>
+            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__glyph">
+                {{ letter }}<span class="home-wordmark__grab-area"></span>
+            </span>
         </span>
     </h1>
 </template>

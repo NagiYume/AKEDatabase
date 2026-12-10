@@ -79,7 +79,6 @@ export default function initialize() {
             if (!groups.has(rarity)) groups.set(rarity, []);
             groups.get(rarity).push(entry);
         });
-        Array.from(groups.keys()).sort((a, b) => b - a);
         const rarityNames = { 6: '六星', 5: '五星', 4: '四星', 3: '三星' };
         let html = `<div class="akeshop-pool-content"><b>${escapeHtml(gameText(pool?.name, showIds() ? pool?.id : t('weaponClaim')))}</b>`;
         const entries = Array.from(groups.entries()).sort((a, b) => b[0] - a[0]);
@@ -378,11 +377,7 @@ export default function initialize() {
         const candidates = (state.tables.shops[shopId]?.shopGoodsIds || []).map(normalProduct).filter(product =>
             product?.rewards?.some(reward => reward.id === weaponId));
         candidates.sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType));
-        const product = candidates[0] || null;
-        if (product) {
-            product.rarity = state.tables.weapons[weaponId]?.rarity || 0;
-        }
-        return product;
+        return candidates[0] || null;
     }
 
     function prepareWeeklyRotations() {
@@ -624,20 +619,28 @@ export default function initialize() {
         mobileGroups.replaceChildren(...visible.map(groupDirectoryItem));
     }
 
-    function rewardRows(items, className) {
+    function rewardRows(items) {
         if (!items.length) return '';
         const rows = items.map(entry => linkedMaterial(entry.id, entry.item, entry.count, 'akeshop-reward'));
-        return `<div class="ake-ui-material__items akeshop-rewards ${className || ''}">${rows.join('')}</div>`;
+        return `<div class="ake-ui-material__items akeshop-rewards">${rows.join('')}</div>`;
+    }
+
+    function materialAppearance(iconId, rarity) {
+        return {
+            icon: iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(iconId)}.png` : '',
+            rarity
+        };
     }
 
     function linkedMaterial(id, item, count, className) {
         const name = gameText(item.name, showIds() ? id : t('unknown'));
         const link = window.AKEUI.entryLink({ plugin: 'v3_item', id, label: name });
         const node = window.AKEUI.materialItem({
+            variant: 'compact',
             element: link ? 'a' : 'span',
             className,
             attributes: Object.fromEntries(Array.from(link?.attributes || [], attr => [attr.name, attr.value])),
-            icon: item.iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${item.iconId}.png` : '',
+            ...materialAppearance(item.iconId, item.rarity),
             name,
             count: formatNumber(count),
             description: name
@@ -664,8 +667,9 @@ export default function initialize() {
             current = Math.ceil(current * discount);
         }
         const currencyName = gameText(product.currency.name, showIds() ? goods.moneyId : t('unknown'));
+        const currencyIcon = window.AKEUI.materialItem({ variant: 'compact', ...materialAppearance(product.currency.iconId, product.currency.rarity) });
         return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: goods.moneyId, label: currencyName, className: 'akeshop-price', contentHtml: `
-            ${product.currency.iconId ? `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(product.currency.iconId)}.png" alt="">` : ''}
+            ${currencyIcon?.outerHTML || ''}
             ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${formatNumber(current)}</strong><span>${escapeHtml(currencyName)}</span>
             ${discount < 1 ? `<em>-${Math.round((1 - discount) * 100)}%</em>` : ''}
         ` });
@@ -694,14 +698,13 @@ export default function initialize() {
             });
             if (bestWeaponId) {
                 const item = state.tables.items[bestWeaponId];
-                const iconId = item?.iconId || bestWeaponId;
-                return `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png`;
+                return materialAppearance(item?.iconId || bestWeaponId, item?.rarity ?? state.tables.weapons[bestWeaponId]?.rarity);
             }
         }
-        const rewardIcon = product.rewards[0]?.item?.iconId;
-        if (rewardIcon) return `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${rewardIcon}.png`;
-        if (product.weapon?.iconId) return `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${product.weapon.iconId}.png`;
-        return '';
+        const rewardItem = product.rewards[0]?.item;
+        return rewardItem?.iconId
+            ? materialAppearance(rewardItem.iconId, rewardItem.rarity)
+            : materialAppearance(product.weapon?.iconId, product.weapon?.rarity);
     }
 
     function limitLabel(product) {
@@ -718,7 +721,7 @@ export default function initialize() {
     }
 
     function renderProduct(product) {
-        const icon = productIcon(product);
+        const media = window.AKEUI.materialItem({ variant: 'square', ...productIcon(product) });
         const singleReward = product.kind === 'normal' && product.rewards.length === 1;
         const badges = [];
         if (product.tagName) badges.push(product.tagName);
@@ -735,9 +738,8 @@ export default function initialize() {
         const targetPlugin = targetId && state.tables.weapons[targetId] ? 'v3_weapon' : 'v3_item';
         const card = window.AKEUI.card({
             density: 'regular',
-            ...(icon ? { media: { src: icon } } : {}),
+            media,
             header: { title: product.name, id: showIds() ? product.id : '', badges },
-            ...(product.rarity ? { accent: { type: 'rarity', value: product.rarity } } : {}),
             attributes: { 'data-card-kind': 'shop-product' }
         });
         if (product.hidden) card.classList.add('is-hidden');
@@ -751,8 +753,8 @@ export default function initialize() {
             ${product.kind === 'cash' ? cashPrice(product) : normalPrice(product)}
             ${singleReward ? '' : rewardRows(product.rewards)}
             ${!product.rewards.length && !product.pool ? `<div class="akeshop-note">${escapeHtml(t('rewardUnlisted'))}</div>` : ''}
-            ${product.bonusRewards.length ? `<div class="akeshop-subtitle">${escapeHtml(t('bonusReward'))}</div>${rewardRows(product.bonusRewards, 'is-bonus')}` : ''}
-            ${product.monthlyRewards.length ? `<div class="akeshop-subtitle">${escapeHtml(t('monthlyReward'))}</div>${rewardRows(product.monthlyRewards, 'is-monthly')}` : ''}
+            ${product.bonusRewards.length ? `<div class="akeshop-subtitle">${escapeHtml(t('bonusReward'))}</div>${rewardRows(product.bonusRewards)}` : ''}
+            ${product.monthlyRewards.length ? `<div class="akeshop-subtitle">${escapeHtml(t('monthlyReward'))}</div>${rewardRows(product.monthlyRewards)}` : ''}
             ${product.pool ? renderPoolContent(product.pool, product.poolContent) : ''}
             ${product.hint ? `<div class="akeshop-note">${parseGameText(product.hint)}</div>` : ''}
             ${saleRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.sale', { range: saleRange }))}</div>` : ''}
@@ -876,10 +878,14 @@ export default function initialize() {
         const name = gameText(item?.name, showIds() ? weaponId : t('unknown'));
         const iconId = item?.iconId || weaponId;
         const title = range ? [name, t('schedule.weaponSale', { range }), window.akeI18n.t('gameTime.zone')].join('\n') : name;
+        const tile = window.AKEUI.materialItem({
+            variant: 'compact',
+            ...materialAppearance(iconId, item?.rarity ?? state.tables.weapons[weaponId]?.rarity)
+        });
         return window.AKEUI.entryLinkHtml({
             plugin: 'v3_weapon', id: weaponId, label: name, className: 'akeshop-rot-weapon', title,
             attributes: { 'aria-label': title },
-            contentHtml: `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(iconId)}.png" alt="${escapeHtml(name)}">`
+            content: tile
         });
     }
 

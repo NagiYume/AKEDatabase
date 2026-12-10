@@ -390,7 +390,11 @@ export default function initialize() {
     function itemReward(bundle, items) {
         const item = items[bundle.id] || {};
         const name = text(item.name, bundle.id);
-        return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, className: 'st-reward', contentHtml: `<img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${escapeHtml(item.iconId || bundle.id)}.png" alt=""><span>${escapeHtml(name)}</span><b>×${Number(bundle.count || 0).toLocaleString()}</b>` });
+        const content = window.AKEUI.materialItem({
+            variant: 'compact', rarity: item.rarity, name, count: Number(bundle.count || 0).toLocaleString(),
+            icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId || bundle.id)}.png`
+        });
+        return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: bundle.id, label: name, className: 'st-reward', content });
     }
 
     function renderRanks(data) {

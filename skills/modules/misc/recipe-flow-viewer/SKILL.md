@@ -42,7 +42,7 @@ PNG 导出由 exportGraphPng 按需加载 html-to-image，读取实际绘制的�
 
 物品节点用 `AKEUI.materialItem` 的方形变体产生按钮与图标底板，配方树覆盖底板尺寸和渐变。主物品标记、选中、重复分支及点击事件由查看器维护。
 
-按全解锁、关卡外、无置顶处理。producerList 按物品读取本浏览器的手动默认配方，失效时回到 WikiDefaultCraftTable 及游戏的非手工优先规则。展开其他配方后可直接设置默认。物品切换依据 WikiEntryDataReverseTable，设施通过 FactoryBuildingItemReverseTable 反查物品。WikiCraftJumpTable 的黑盒关联通过 DungeonSeriesTable 匹配站内副本，相关教学仅在 showHidden 开启且有对应教学时显示。底栏显示物品图、名称、RarityColorTable 色条、描述及查看百科；切换制造链路放在选中节点下方，其他配方展开后在设施节点上方设置默认。
+按全解锁、关卡外、无置顶处理。producerList 按物品读取本浏览器的手动默认配方，失效时回到 WikiDefaultCraftTable 及游戏的非手工优先规则。展开其他配方后可直接设置默认。物品切换依据 WikiEntryDataReverseTable，设施通过 FactoryBuildingItemReverseTable 反查物品。WikiCraftJumpTable 的黑盒关联通过 DungeonSeriesTable 匹配站内副本，相关教学仅在 showHidden 开启且有对应教学时显示。底栏显示物品图、名称、主题稀有度色带、描述及查看百科，配方的投入和产出用紧凑底板；切换制造链路放在选中节点下方，其他配方展开后在设施节点上方设置默认。
 
 维护资源时使用 ake-data-tool 的 `prefabs --prepared-vfs --scope wiki-crafting-tree`，覆盖主面板、两个组件、Wiki 场景与相机灯光。该命令完成本地解析与发布；远端 Prefab 同步使用相同正则的 plan_asset_sync 与 sync_assets。
 

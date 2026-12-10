@@ -904,12 +904,12 @@ export default function initialize() {
 
     async function equipDetail(id, version) {
         const [suits, equips, items, skills, formulas, reverse, formulaChains, packs, packFormulas, costs, guarantees, constants, tech,
-            rewards, shopGoods, shops, channels, adventureLevels, trialPeriods, rarityColors] = await Promise.all([
+            rewards, shopGoods, shops, channels, adventureLevels, trialPeriods] = await Promise.all([
             table('EquipSuitTable', version), table('EquipTable', version), table('ItemTable', version), table('SkillPatchTable', version), table('EquipFormulaTable', version),
             table('EquipFormulaReverseTable', version), table('EquipFormulaChainTable', version), table('EquipPackTable', version), table('EquipPackFormulaTable', version), table('EquipEnhanceCostTable', version),
             table('EquipEnhanceGuaranteeTimesRuleTable', version), table('EquipConst', version), table('EquipTechConst', version),
             table('RewardTable', version), table('ShopGoodsTable', version), table('ShopTable', version), table('ShopChannelDevelopmentTable', version), table('AdventureLevelTable', version),
-            characterTrialPeriods(version), table('RarityColorTable', version, { optional: true })
+            characterTrialPeriods(version)
         ]);
         let suit = suits[id];
         if (!suit && id === 'suit_none') {
@@ -985,7 +985,7 @@ export default function initialize() {
         return { suitId: id, equipsuittable: suit, equiptable: equipRows, itemtable: pick(items, (suit.equipList || []).concat(materialIds)),
             skillpatchtable: pick(skills, skillIds), equipformulatable: pick(formulas, formulaIds), equipformulareversetable: pick(reverse, suit.equipList || []),
             equipformulachaintable: formulaChainRows, equippacktable: pick(packs, packIds), equippackformulatable: pick(packFormulas, packIds), equipenhancecosttable: costs,
-            equipenhanceguaranteetimesruletable: guarantees, equipconst: constants, equiptechconst: tech, craftRarityColors: rarityColors, equipacquisitiontable: acquisitionRows };
+            equipenhanceguaranteetimesruletable: guarantees, equipconst: constants, equiptechconst: tech, equipacquisitiontable: acquisitionRows };
     }
 
     function itemPeriods(item, gift, times) {
@@ -1015,14 +1015,13 @@ export default function initialize() {
 
     async function itemDetail(id, version) {
         const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
-            factoryItems, buildingItems, buildingsByItem, rarityColors, drops, enemies, enemyDisplay] = await Promise.all([
+            factoryItems, buildingItems, buildingsByItem, drops, enemies, enemyDisplay] = await Promise.all([
             Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
             table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), loadI18n(),
             table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
             table('TimeRangeTable', version, { optional: true }), table('FactoryItemTable', version, { optional: true }),
             table('FactoryBuildingItemReverseTable', version, { optional: true }), table('FactoryBuildingItemTable', version, { optional: true }),
-            table('RarityColorTable', version, { optional: true }),
             table('WikiEnemyDropTable', version, { optional: true }), table('EnemyTable', version),
             table('EnemyTemplateDisplayInfoTable', version)
         ]);
@@ -1044,7 +1043,7 @@ export default function initialize() {
             .filter(relation => relation.itemId === id).map(relation => relation.templateId))];
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
             businessCardTopicIds, dropEnemyIds, dropEnemies: pick(enemyDisplay, dropEnemyIds),
-            industrial, craftRarityColors: rarityColors, periods: itemPeriods(item, gifts[id], times),
+            industrial, periods: itemPeriods(item, gifts[id], times),
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,
             craftitemtable: pick(items, Array.from(recipeItemIds)) };
@@ -1452,18 +1451,13 @@ export default function initialize() {
         return { categoryId: id, categoryName: text(category.categoryName, id), group };
     }
 
-    function rewardsToView(rewardId, rewards, items) {
-        return (rewards[rewardId]?.itemBundles || []).map(bundle => {
-            const item = items[bundle.id] || {};
-            return { id: bundle.id, count: bundle.count, name: text(item.name), picpath: icon('item', bundle.id, item.iconId) };
-        });
+    function activityRewardItem(id, count, items) {
+        const item = items[id] || {};
+        return { id, count, name: text(item.name), picpath: icon('item', id, item.iconId), rarity: item.rarity };
     }
 
-    function itemsToView(itemIds, items) {
-        return [...new Set((itemIds || []).filter(Boolean))].map(itemId => {
-            const item = items[itemId] || {};
-            return { id: itemId, count: null, name: text(item.name), picpath: icon('item', itemId, item.iconId) };
-        });
+    function rewardsToView(rewardId, rewards, items) {
+        return (rewards[rewardId]?.itemBundles || []).map(({ id, count }) => activityRewardItem(id, count, items));
     }
 
     // These tables join on activity ID, independently of the game's panel implementation.
@@ -1648,7 +1642,10 @@ export default function initialize() {
         });
         const rewardGroups = rewardGroupRows.map(group => {
             const { rewardId, directItemIds, ...view } = group;
-            return { ...view, rewarddetail: directItemIds ? itemsToView(directItemIds, items) : rewardsToView(rewardId, rewards, items) };
+            const rewarddetail = directItemIds
+                ? [...new Set(directItemIds.filter(Boolean))].map(itemId => activityRewardItem(itemId, null, items))
+                : rewardsToView(rewardId, rewards, items);
+            return { ...view, rewarddetail };
         }).filter(group => group.rewarddetail.length > 0 || group.range?.open || group.range?.close)
             .sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
 

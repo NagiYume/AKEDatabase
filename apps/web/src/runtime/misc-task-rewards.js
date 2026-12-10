@@ -22,7 +22,7 @@ export function renderTaskRewards(rewardId, { rewards, items, text, showHidden }
                 ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(item.iconId)}.png`
                 : '';
             const count = typeof bundle.count === 'number' ? bundle.count.toLocaleString() : bundle.count ?? '?';
-            const material = ui.materialItem({ name, icon, count });
+            const material = ui.materialItem({ variant: 'compact', name, icon, count, rarity: item.rarity });
             const link = ui.entryLink({ plugin: 'v3_item', id: bundle.id, label: name, content: material }) || material;
             if (probabilistic) {
                 const entry = ui.element('span', 'ake-ui-card__badges');

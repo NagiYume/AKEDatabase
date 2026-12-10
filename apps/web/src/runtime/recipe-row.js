@@ -2,14 +2,13 @@ const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll(
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const itemHref = id => '/?plugin=v3_item&id=' + encodeURIComponent(id);
 
-export function renderRecipeEquation(recipe, itemTable, rarityColors, {
+export function renderRecipeEquation(recipe, itemTable, {
     duration, currentItemId, showConnector = true, entryLinks = false
 } = {}) {
     const tile = entry => {
         const item = itemTable[entry.id] || {};
         const itemName = typeof item.name === 'string' ? item.name : item.name?.text;
         const name = itemName || window.akeI18n.t('common.unknown');
-        const color = rarityColors?.[item.rarity]?.color;
         const title = window.akeData?.getConfig()?.showHidden ? name + ' [' + entry.id + ']' : name;
         return window.AKEUI.materialItem({
             variant: 'square',
@@ -19,7 +18,7 @@ export function renderRecipeEquation(recipe, itemTable, rarityColors, {
             description: title,
             icon: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/' + encodeURIComponent(item.iconId || entry.id) + '.png',
             count: entry.count ?? 1,
-            rarityColor: /^[0-9a-f]{6}$/i.test(color) ? '#' + color : undefined,
+            rarity: item.rarity,
             attributes: {
                 href: itemHref(entry.id),
                 ...(entryLinks ? window.__akeRouter?.entryAttributes?.('v3_item', entry.id, name) : null),
@@ -41,7 +40,7 @@ export function renderRecipeEquation(recipe, itemTable, rarityColors, {
     return `<div class="industry-equation">${inputs}${outputs}</div>`;
 }
 
-export function renderRecipeRow(recipe, itemTable, rarityColors, formatDuration, currentItemId) {
+export function renderRecipeRow(recipe, itemTable, formatDuration, currentItemId) {
     const title = escape(recipe.facilityName || recipe.kind);
     const icon = recipe.facilityIconId ? `<img alt="" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/factory/buildingpanelicon/${encodeURIComponent(recipe.facilityIconId)}.png">` : '';
     const heading = recipe.facilityItem ?
@@ -50,6 +49,6 @@ export function renderRecipeRow(recipe, itemTable, rarityColors, formatDuration,
     const note = [recipe.name && recipe.name !== recipe.recipeId && recipe.name !== recipe.meta ? recipe.name : '', recipe.environment?.name, !recipe.facilityId && recipe.meta].filter(Boolean).join(' · ');
     return `<article class="industry-recipe">
         <div class="industry-recipe__heading">${heading}${note ? '<small>' + escape(note) + '</small>' : ''}</div>
-        ${renderRecipeEquation(recipe, itemTable, rarityColors, { duration: formatDuration?.(recipe.durationMs), currentItemId })}
+        ${renderRecipeEquation(recipe, itemTable, { duration: formatDuration?.(recipe.durationMs), currentItemId })}
     </article>`;
 }

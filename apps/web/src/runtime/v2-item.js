@@ -194,7 +194,7 @@ export function createItemDetailRenderer(itemTypeMap) {
             const group = (label, rows) => rows.length ? `<section class="industry-group">
                 <header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${label}</h3></header>
                 <div class="ake-ui-card-grid industry-recipe-grid" data-size="wide">${rows.map(recipe =>
-                    renderRecipeRow(recipe, itemTable, data.craftRarityColors, formatDuration, data.itemId)).join('')}</div>
+                    renderRecipeRow(recipe, itemTable, formatDuration, data.itemId)).join('')}</div>
             </section>` : '';
             return `<section class="ake-ui-section industry-recipes">${group(t('sections.obtainWays'), incoming)}${group(t('craft.participates'), outgoing)}</section>`;
         }
@@ -252,32 +252,36 @@ export function createItemDetailRenderer(itemTypeMap) {
             const typeName = getTypeName(it.type, itt);
             const showingType = data.itemshowingtypetable;
             const displayType = showingType?.name?.text || showingType?.type;
-            const filterBadge = (kind, value, label, attributes = {}) => ({
-                label,
+            const tags = window.AKEUI.element('div', 'ake-ui-detail-badges v2i-detail-badges');
+            const categoryBadge = window.AKEUI.badge({
+                element: 'button',
+                label: typeName,
                 className: 'v2i-header-filter',
                 attributes: {
-                    'data-item-filter': kind,
-                    'data-filter-value': String(value),
+                    'data-item-category-filter': String(it.type ?? item.type),
                     type: 'button',
-                    'aria-label': commonT('filter') + ': ' + label,
-                    ...attributes
+                    'aria-label': commonT('filter') + ': ' + typeName
                 }
             });
-            const badges = [
-                filterBadge('rarity', rarity, commonT('rarityLabel', { rarity }), { 'data-accent': 'rarity', 'data-accent-value': String(rarity) }),
-                filterBadge('category', it.type, typeName)
-            ];
+            if (categoryBadge) tags.appendChild(categoryBadge);
             if (displayType != null && displayType !== typeName) {
-                badges.push({ label: displayType, title: t('sections.displayType') });
+                const displayBadge = window.AKEUI.badge({ label: displayType, title: t('sections.displayType') });
+                if (displayBadge) tags.appendChild(displayBadge);
             }
             const desc = it.desc?.text || '';
             const decoDesc = it.decoDesc?.text || '';
             const showDeco = decoDesc && decoDesc !== desc;
+            const iconTile = window.AKEUI.materialItem({
+                variant: 'square',
+                icon: iconBig,
+                rarity
+            });
             const detailHeader = window.AKEUI.detailHeader({
-                icon: { src: iconBig },
+                icon: iconTile,
+                iconClassName: 'ake-ui-detail-media v2i-detail-media',
                 title: name,
                 id: data.itemId || item.itemId,
-                badges
+                content: tags.childElementCount ? tags : undefined
             });
 
             let html = `

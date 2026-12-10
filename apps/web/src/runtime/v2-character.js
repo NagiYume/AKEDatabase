@@ -857,7 +857,8 @@ export default function initialize() {
             legacy.itemInfoMap = Object.fromEntries(Object.entries(rawData.costitemtable || {}).map(([id, item]) => [id, {
                 name: getText(item.name) || id,
                 description: getText(item.desc),
-                iconId: item.iconId || id
+                iconId: item.iconId || id,
+                rarity: item.rarity
             }]));
 
             const talentNodes = Object.values(rawData.chargrowthtable?.talentNodeMap || {}).filter(n => n.nodeType === 4 && n.passiveSkillNodeInfo?.talentEffectId);
@@ -1445,6 +1446,8 @@ export default function initialize() {
             const info = itemInfoMap?.[item.id] || {};
             const name = info.name || item.id;
             return {
+                variant: 'compact',
+                rarity: info.rarity,
                 icon: `${ITEM_ICON_BASE}${info.iconId || item.id}.png`,
                 name,
                 count: Number(item.count) > 0 ? item.count : undefined,
@@ -1465,7 +1468,12 @@ export default function initialize() {
                 className: 'ake-ui-item character-related-item',
                 content: window.AKEUI.fragment()
             }) || window.AKEUI.element('span', 'ake-ui-item character-related-item');
-            if (displayItem.icon) {
+            if (plugin === 'v3_item') {
+                const icon = window.AKEUI.materialItem({
+                    variant: 'compact', icon: displayItem.icon, rarity: displayItem.rarity
+                });
+                if (icon) entry.appendChild(icon);
+            } else if (displayItem.icon) {
                 const icon = window.AKEUI.element('img', 'ake-ui-item__media');
                 icon.src = displayItem.icon;
                 icon.alt = '';
@@ -1487,7 +1495,10 @@ export default function initialize() {
                 const items = (stage.items || []).map(item => {
                     const info = itemInfoMap[item.id] || {};
                     const name = info.name && info.name !== item.id ? info.name : t('foresight.unknownMaterial');
-                    return `<span class="ake-ui-material__item"><img class="ake-ui-material__item-icon" src="${ITEM_ICON_BASE}${escape(info.iconId || item.id)}.png" alt="" loading="lazy" decoding="async"><span class="ake-ui-material__item-name">${escape(name)}</span><strong class="ake-ui-material__item-count">×${escape(item.count)}</strong></span>`;
+                    return window.AKEUI.materialItem({
+                        variant: 'compact', icon: `${ITEM_ICON_BASE}${encodeURIComponent(info.iconId || item.id)}.png`,
+                        name, count: item.count, rarity: info.rarity
+                    })?.outerHTML || '';
                 }).join('');
                 return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${escape(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
             }).join('');
@@ -1500,9 +1511,10 @@ export default function initialize() {
                 items: (row.items || []).map(item => materialItem(item, itemInfoMap))
             }));
             const items = (options.items || []).map(item => materialItem(item, itemInfoMap));
-            const icons = [...new Set(options.iconIds || [])].map(id => ({
-                icon: materialItem({ id }, itemInfoMap).icon
-            }));
+            const icons = [...new Set(options.iconIds || [])].map(id => {
+                const { variant, icon, rarity } = materialItem({ id }, itemInfoMap);
+                return { variant, icon, rarity };
+            });
             return window.AKEUI.materialPopover({
                 label: t('developmentCost'),
                 placement: options.placement || 'top',
