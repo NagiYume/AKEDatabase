@@ -6021,6 +6021,7 @@ body { background-color: var(--ake-shell-page); color: var(--text-color); }
     gap: 6px;
     margin-top: 10px;
 }
+.ake-ui-filter__group[hidden] { display: none; }
 .ake-ui-filter__label {
     color: var(--desc-color);
     font-size: .68rem;
@@ -9070,6 +9071,11 @@ body .ake-ui-table[data-table-kind="spaceship-credit-rates"] :is(th, td):first-c
     grid-column: auto;
     margin-inline-start: auto;
     overflow: hidden;
+}
+[data-ake-module="enemy"] .ake-ui-directory__item[data-layout="entity"] .ake-ui-directory__item-meta {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
 }
 .ake-ui-directory__item[data-layout="entity"] .ake-ui-directory__item-count {
     flex: 0 0 auto;

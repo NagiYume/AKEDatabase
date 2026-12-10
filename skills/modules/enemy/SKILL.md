@@ -17,12 +17,18 @@ description: 维护 AKEDatabase 的敌人模块（v3_enemy）。目录以 EnemyT
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 模板和变种关联 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `enemyDetail` |
+| 阵营关联及收录诊断 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `enemyFactionIndex`、`auditCoverage` |
+| 筛选面板和阵营标签 | [EnemyPage.vue](../../../apps/web/src/pages/EnemyPage.vue) · [enemy.js](../../../apps/web/src/runtime/enemy.js) · `renderEnemyFilters` |
 | 构建变种行 | [enemy.js](../../../apps/web/src/runtime/enemy.js) · `buildVariantRows` |
 | 分阶段应用修正 | [ake-stats.js](../../../apps/web/src/runtime/ake-stats.js) · `analyzeAttrWithModifiers` |
 
 ## 修改与排查
 
 数量或变种缺失从 enemyManifest / enemyDetail 查；单个变种的显示差异看 buildVariantRows / renderVariants。等级、模板、变种及 Buff 的计算共用 ake-stats.js。
+
+- 稀有度按 `EnemyTemplateDisplayInfoTable.displayType` 筛选，通过 `DisplayEnemyTypeTable` 取本地化名称，沿用现有稀有度排序和色带。
+- 阵营按 `WikiGroupTable.wiki_type_monster.list[].groupId` 读取 `WikiEntryTable[groupId].list`，再由 `WikiEntryDataTable[entryId].refMonsterTemplateId` 关联敌人模板。保留同一模板的全部图鉴分组。缺少分组的模板使用「未分组」，图鉴表不可用时隐藏阵营筛选并显示「阵营数据不可用」。手动收录诊断记录未分组模板、未收录模板和断开的图鉴引用。
+- 筛选借用装备目录的折叠面板和多选按钮。组内任一条件命中，两组与搜索条件同时满足。侧栏、总览卡片、详情页头显示阵营标签。全站搜索定位图鉴分组名称时通过同一关系生成敌人条目跳转。
 
 掉落物通过 `WikiEnemyDropTable.dropItemIds` 读取，按 `EnemyTable.templateId` 汇总到敌人详情并链接 `ItemTable` 条目。物品页使用同一关联反查敌人。[掉落关联](../../../apps/web/src/runtime/enemy-drop-data.js)
 

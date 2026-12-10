@@ -759,6 +759,9 @@ window.AKESearchIndex = {
       "EnemyTemplateDisplayInfoTable",
       "ItemTable",
       "WikiEnemyDropTable",
+      "WikiGroupTable",
+      "WikiEntryTable",
+      "WikiEntryDataTable",
       "SystemJumpTable",
       "WorldEnergyPointGroupTable",
       "WorldEnergyPointTable"

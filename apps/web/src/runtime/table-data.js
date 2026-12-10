@@ -818,26 +818,64 @@ export default function initialize() {
             foresightgemtable: Object.fromEntries(Object.entries(gems || {}).filter(([, gem]) => gemIds.has(gem.tagId))) };
     }
 
+    async function enemyFactionIndex(version) {
+        const [groups, entries, entryData] = await Promise.all([
+            table('WikiGroupTable', version, { optional: true }),
+            table('WikiEntryTable', version, { optional: true, hydrate: false }),
+            table('WikiEntryDataTable', version, { optional: true, hydrate: false })
+        ]).catch(error => {
+            console.warn('敌人图鉴分组暂不可用', error);
+            return [{}, {}, {}];
+        });
+        const monsterGroups = groups.wiki_type_monster?.list;
+        if (!Array.isArray(monsterGroups) || !Object.keys(entries).length || !Object.keys(entryData).length) return null;
+
+        const byTemplate = new Map();
+        const unresolved = [];
+        monsterGroups.forEach((group, order) => {
+            const id = group.groupId;
+            const entryIds = entries[id]?.list;
+            if (!Array.isArray(entryIds)) {
+                unresolved.push({ groupId: id, reason: 'Missing enemy wiki group entries' });
+                return;
+            }
+            const faction = { id, name: text(group.groupName), order };
+            for (const entryId of entryIds) {
+                const templateId = entryData[entryId]?.refMonsterTemplateId;
+                if (!templateId) {
+                    unresolved.push({ groupId: id, entryId, reason: 'Missing enemy template reference' });
+                    continue;
+                }
+                if (!byTemplate.has(templateId)) byTemplate.set(templateId, []);
+                const factions = byTemplate.get(templateId);
+                if (!factions.includes(faction)) factions.push(faction);
+            }
+        });
+        return { byTemplate, unresolved };
+    }
+
     async function enemyManifest(version) {
-        const [display, enemies, types] = await Promise.all([
-            table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('DisplayEnemyTypeTable', version)
+        const [display, enemies, types, factionIndex] = await Promise.all([
+            table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('DisplayEnemyTypeTable', version),
+            enemyFactionIndex(version)
         ]);
         const variantCounts = {};
         Object.values(enemies).forEach(row => { variantCounts[row.templateId] = (variantCounts[row.templateId] || 0) + 1; });
         const rows = Object.entries(display).map(([templateId, row], index) => ({ templateId, name: text(row.name, templateId),
             rarity: ENEMY_RARITY_BY_DISPLAY_TYPE[row.displayType] || 1, icon: icon('enemy', templateId),
             displayType: row.displayType, displayTypeName: text(types[row.displayType]?.name), variantCount: variantCounts[templateId] || 0, sourceOrder: index, hidden: false,
+            factions: factionIndex ? factionIndex.byTemplate.get(templateId) || [] : null,
             __diffSignature: diffSignature([row, valuesBy(enemies, 'templateId', templateId), types[row.displayType]]) }));
         return assignPriority(rows.sort(byRarityThenId));
     }
 
     async function enemyDetail(id, version) {
-        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages] = await Promise.all([
+        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages, factionIndex] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('EnemyAttributeTemplateTable', version),
             table('EnemyAbilityDescTable', version), table('DisplayEnemyTypeTable', version), table('DistributionInfoTable', version),
             table('WikiEnemyDropTable', version, { optional: true }), table('ItemTable', version),
             table('SystemJumpTable', version), table('WorldEnergyPointGroupTable', version, { optional: true }),
-            table('WorldEnergyPointTable', version, { optional: true })
+            table('WorldEnergyPointTable', version, { optional: true }), enemyFactionIndex(version)
         ]);
         const info = display[id] || {};
         const variants = valuesBy(enemies, 'templateId', id);
@@ -860,7 +898,8 @@ export default function initialize() {
         }
         return { templateId: id, enemytemplatedisplayinfotable: info, enemytable: variants,
             enemyattributetemplatetable: pick(attrs, Array.from(attrIds)), enemyabilitydesctable: pick(abilities, info.abilityDescIds || []),
-            displayenemytypetable: types[info.displayType] || {}, enemySources: sources, dropIds, dropItems: pick(items, dropIds) };
+            displayenemytypetable: types[info.displayType] || {}, enemySources: sources, dropIds, dropItems: pick(items, dropIds),
+            factions: factionIndex ? factionIndex.byTemplate.get(id) || [] : null };
     }
 
     async function equipManifest(version) {
@@ -1773,6 +1812,14 @@ export default function initialize() {
                 const missing = expected.filter(id => !included.has(id) && !excludedIds.has(id));
                 const extra = [...included].filter(id => !expected.includes(id));
                 const result = { source: sources[module], sourceCount: expected.length, includedCount: included.size, excluded, missing, extra };
+                if (module === 'enemy') {
+                    const factionIndex = await enemyFactionIndex();
+                    result.factions = factionIndex ? {
+                        unassignedTemplates: expected.filter(id => !factionIndex.byTemplate.has(id)),
+                        missingTemplates: [...factionIndex.byTemplate.keys()].filter(id => !Object.hasOwn(source, id)),
+                        unresolved: factionIndex.unresolved
+                    } : { state: 'unavailable' };
+                }
                 if (module === 'monument') {
                     const periodData = await monumentPeriodData();
                     const highDifficultySeries = await table('HighDifficultySeriesTable');

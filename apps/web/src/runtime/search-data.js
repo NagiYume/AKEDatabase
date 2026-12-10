@@ -247,6 +247,19 @@ export default function initialize() {
             add('v3_weapon', weaponId, title(item) || title((await table('ForesightWeaponTable'))[weaponId]));
         }
         if (source === 'EnemyTable') await from('EnemyTemplateDisplayInfoTable', row.templateId, 'v3_enemy');
+        if (source === 'WikiGroupTable' && key === 'wiki_type_monster' && field === 'list'
+            && parts[3] === 'groupName' && has('v3_enemy')) {
+            const groupId = row.list?.[parts[2]]?.groupId;
+            if (groupId) {
+                const [groups, wikiEntries, enemies] = await Promise.all([
+                    table('WikiEntryTable', true), table('WikiEntryDataTable', true), table('EnemyTemplateDisplayInfoTable')
+                ]);
+                for (const entryId of groups[groupId]?.list || []) {
+                    const templateId = wikiEntries[entryId]?.refMonsterTemplateId;
+                    if (templateId && own(enemies, templateId)) add('v3_enemy', templateId, title(enemies[templateId]));
+                }
+            }
+        }
         if (source === 'EquipTable' && has('v3_equip')) {
             const suits = entries(await table('EquipSuitTable')).filter(([, suit]) => (suit.equipList || []).includes(key));
             const label = title((await table('ItemTable'))[key]);

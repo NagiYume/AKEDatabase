@@ -9,12 +9,14 @@ export default function initialize() {
         let allEnemies = [];
         let rawAllEnemies = [];
         let activeEnemyId = null;
-        let isInitialized = false;
+        let manifestRequestGeneration = 0;
+        let detailRequestGeneration = 0;
         let enemyLevelsToShow = null;
         let variantExpandStates = {};
         let searchTerm = '';
-        let currentEnemy = null;
-        let currentEnemyData = null;
+        const selectedRarities = new Set();
+        const selectedFactions = new Set();
+        const listeners = new AbortController();
         let attrMap = {};
         let attrEnMap = {};
         let attrNameToId = {};
@@ -137,26 +139,67 @@ export default function initialize() {
             return formatAttrModifiers((buffIds || []).flatMap(getBuffModifiers));
         }
 
-        function filterEnemiesBySearch(enemies) {
-            if (!searchTerm) return enemies;
+        function matchesDirectoryFilters(enemy) {
             const term = searchTerm.toLowerCase();
-            return enemies.filter(e =>
-                (e.name && window.AKEModuleSearch.matches(e.name, term)) ||
-                (e.templateId && window.AKEModuleSearch.matches(e.templateId, term))
-            );
+            return (!term || window.AKEModuleSearch.matches(enemy.name, term) || window.AKEModuleSearch.matches(enemy.templateId, term))
+                && (!selectedRarities.size || selectedRarities.has(enemy.displayType))
+                && (!selectedFactions.size || enemyFactions(enemy.factions).some(faction => selectedFactions.has(faction.id)));
         }
 
-        async function loadEnemyManifest(showHidden) {
-            try {
-                const all = await window.AKEV3.manifest('enemy');
-                rawAllEnemies = all;
-                let enemies = showHidden ? all : all.filter(e => !e.hidden);
-                enemies.sort((a, b) => (a.priority || 999) - (b.priority || 999));
-                return enemies;
-            } catch (err) {
-                console.error('加载敌人清单失败:', err);
-                return [];
+        function enemyFactions(factions) {
+            if (!factions) return [];
+            return factions.length ? factions : [{ id: null, name: t('factionUnassigned'), order: Infinity }];
+        }
+
+        function factionLabels(factions) {
+            return factions
+                ? enemyFactions(factions).map(faction => faction.name || commonT('unknown'))
+                : [t('factionUnavailable')];
+        }
+
+        function updateFilterSummary() {
+            const count = selectedRarities.size + selectedFactions.size;
+            window.AKEUI.updateFilterPanel(document.getElementById('v2enemyFilterBar'), {
+                summary: count ? commonT('filterCount', { count }) : commonT('filter')
+            });
+        }
+
+        function renderEnemyFilters() {
+            const rarities = new Map();
+            const factions = new Map();
+            for (const enemy of allEnemies) {
+                rarities.set(enemy.displayType, {
+                    id: enemy.displayType, name: getEnemyTypeName(enemy), order: enemy.rarity
+                });
+                for (const faction of enemyFactions(enemy.factions)) factions.set(faction.id, faction);
             }
+            for (const [containerId, options, selected] of [
+                ['v2enemyRarityFilter', rarities, selectedRarities],
+                ['v2enemyFactionFilter', factions, selectedFactions]
+            ]) {
+                const buttons = [...options.values()].sort((a, b) => a.order - b.order).map(({ id, name }) =>
+                    window.AKEUI.filterButton({
+                        label: name || commonT('unknown'), pressed: selected.has(id), onChange: pressed => {
+                            if (pressed) selected.add(id);
+                            else selected.delete(id);
+                            updateFilterSummary();
+                            renderEnemyList();
+                        }
+                    })
+                );
+                document.getElementById(containerId).replaceChildren(...buttons);
+            }
+            document.getElementById('v2enemyFactionGroup').hidden = !factions.size;
+            document.getElementById('v2enemyFilterBar').hidden = !rarities.size;
+            updateFilterSummary();
+        }
+
+        function resetDirectoryFilters() {
+            searchTerm = '';
+            const input = document.getElementById('v2enemySearchInput');
+            if (input) input.value = '';
+            selectedRarities.clear();
+            selectedFactions.clear();
         }
 
         function buildBaseAttrSnapshot(rawData, attrTemplateId) {
@@ -222,6 +265,7 @@ export default function initialize() {
                 icon: baseInfo.icon || '',
                 iconbig: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${baseInfo.templateId}.png`,
                 enemyTag: displayType,
+                factionLabels: factionLabels(rawData.factions),
                 rarity: baseInfo.rarity || 1,
                 description: displayInfo.description?.text || '',
                 skillDescriptions: skillDescs,
@@ -462,7 +506,8 @@ export default function initialize() {
                 shortcutId: enemy.templateId,
                 id: enemy.templateId,
                 icon: { src: enemy.icon || '', alt: '' },
-                meta: [{ label: getEnemyTypeName(enemy), kind: 'enemy-type' }],
+                meta: [{ label: getEnemyTypeName(enemy), kind: 'enemy-type' },
+                    ...factionLabels(enemy.factions).map(label => ({ label, kind: 'enemy-faction' }))],
                 accent: { type: 'rarity', value: enemy.rarity || 1 },
                 active: options.active,
                 attributes: { 'data-enemy-id': enemy.templateId },
@@ -475,13 +520,12 @@ export default function initialize() {
         function renderEnemyOverview(items, container) {
             window.AKEModuleOverview.render(container, {
                 title: t('overview.title'), description: t('overview.description'),
-                tagsLayout: 'overlay',
                 group: item => ({ id: String(item.displayType ?? 'unknown'), name: getEnemyTypeName(item), order: -(item.rarity || 1) }),
                 onReset: () => { activeEnemyId = null; },
                 onSelect: item => { activeEnemyId = item.templateId; renderEnemyList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-enemy-id="${CSS.escape(item.templateId)}"]`,
                 items: items.slice().sort((a, b) => (b.rarity || 1) - (a.rarity || 1) || (a.priority || 999) - (b.priority || 999)).map(item => ({ ...item, id: item.templateId, image: item.icon, fallback: t('overview.fallback'),
-                    tags: item.variantCount ? [t('overview.variantCount', { count: item.variantCount })] : [] }))
+                    tags: [...factionLabels(item.factions), item.variantCount ? t('overview.variantCount', { count: item.variantCount }) : ''] }))
             });
         }
 
@@ -490,12 +534,13 @@ export default function initialize() {
             const detailContainer = document.getElementById('v2enemyDetail');
             if (!container) return;
 
-            const filtered = filterEnemiesBySearch(allEnemies);
+            const filtered = allEnemies.filter(matchesDirectoryFilters);
             container.innerHTML = '';
 
             if (!filtered.length) {
                 container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
-                if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
+                if (detailContainer) window.AKEUI.setState(detailContainer, { message: t('noMatches') });
+                if (activeEnemyId) window.__akeRouter?.updateUrl('v3_enemy');
                 activeEnemyId = null;
                 return;
             }
@@ -553,19 +598,22 @@ export default function initialize() {
         }
 
         async function loadEnemyDetail(enemy, container) {
+            const generation = ++detailRequestGeneration;
+            const isCurrent = () => generation === detailRequestGeneration && container.isConnected
+                && activeEnemyId === enemy.templateId;
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const rawData = await window.AKEV3.detail('enemy', enemy.templateId);
                 await loadEnemyBuffData(rawData);
+                if (!isCurrent()) return;
+                if (rawData.__versionDiff?.baseline) await loadEnemyBuffData(rawData.__versionDiff.baseline);
+                if (!isCurrent()) return;
                 const data = normalizeV2ToLegacy(enemy, rawData);
-                currentEnemyData = data;
-                currentEnemy = enemy;
 
                 variantExpandStates = {};
                 data.variants.forEach((_, idx) => { variantExpandStates[idx] = false; });
 
                 container.innerHTML = renderDetail(data);
-                if (rawData.__versionDiff?.baseline) await loadEnemyBuffData(rawData.__versionDiff.baseline);
                 const baselineData = rawData.__versionDiff?.baseline
                     ? normalizeV2ToLegacy(enemy, rawData.__versionDiff.baseline)
                     : null;
@@ -583,6 +631,7 @@ export default function initialize() {
                 });
 
             } catch (err) {
+                if (!isCurrent()) return;
                 container.textContent = '';
                 const error = document.createElement('div');
                 error.className = 'ake-ui-state';
@@ -705,6 +754,7 @@ export default function initialize() {
             const headerContent = window.AKEUI.fragment(`
                 <div class="ake-ui-detail-badges">
                     ${data.enemyTag ? `<span class="ake-ui-badge">${data.enemyTag}</span>` : ''}
+                    ${data.factionLabels.map(label => window.AKEUI.badge({ label }).outerHTML).join('')}
                     ${renderDistributionTags(data)}
                 </div>
                 ${data.description ? `<div class="ake-ui-detail-summary v2e-desc"><div>${parseText(data.description)}</div></div>` : ''}
@@ -767,17 +817,33 @@ export default function initialize() {
             const list = document.getElementById('v2enemyList');
             const detail = document.getElementById('v2enemyDetail');
             if (!list || !detail) return;
-            const showHidden = getCurrentShowHidden();
-            const enemies = await loadEnemyManifest(showHidden);
-            allEnemies = enemies;
+            const generation = ++manifestRequestGeneration;
+            const isCurrent = () => generation === manifestRequestGeneration && list.isConnected;
+            let enemies;
+            try {
+                enemies = await window.AKEV3.manifest('enemy');
+            } catch (error) {
+                if (!isCurrent()) return;
+                rawAllEnemies = allEnemies = [];
+                activeEnemyId = null;
+                renderEnemyFilters();
+                list.replaceChildren();
+                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }) });
+                return;
+            }
+            if (!isCurrent()) return;
+            rawAllEnemies = enemies;
+            allEnemies = (getCurrentShowHidden() ? enemies.slice() : enemies.filter(enemy => !enemy.hidden))
+                .sort((a, b) => (a.priority || 999) - (b.priority || 999));
+            renderEnemyFilters();
             renderEnemyList();
         }
 
         async function initModule() {
-            if (isInitialized) return;
-            isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
             await loadMaps();
+            if (listeners.signal.aborted) return;
+            const listenerOptions = { signal: listeners.signal };
 
             const settings = window.akeData?.getLevelSettings?.() || {};
             if (settings.enabled) {
@@ -787,30 +853,34 @@ export default function initialize() {
 
             document.addEventListener('click', () => {
                 document.querySelectorAll('.v2e-tooltip.pinned').forEach(t => t.classList.remove('pinned'));
-            });
+            }, listenerOptions);
 
             window.addEventListener('globalConfigChanged', () => {
-                searchTerm = '';
-                const si = document.getElementById('v2enemySearchInput');
-                if (si) si.value = '';
+                resetDirectoryFilters();
+                renderEnemyFilters();
                 const s = window.akeData?.getLevelSettings?.() || {};
                 enemyLevelsToShow = s.enabled ? parseLevelInput(s.enemyLevels, 100) : null;
                 variantExpandStates = {};
                 refreshModule();
-            });
+            }, listenerOptions);
 
             document.getElementById('v2enemySearchInput')?.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderEnemyList();
-            });
+            }, listenerOptions);
 
             await refreshModule();
         }
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_enemy', id => allEnemies.find(entry => entry.templateId === id), entry => {
+            if (!matchesDirectoryFilters(entry)) {
+                resetDirectoryFilters();
+                renderEnemyFilters();
+            }
             activeEnemyId = entry.templateId;
             closeDirectoryDrawer(document.getElementById('v2enemyList'));
-            loadEnemyDetail(entry, document.getElementById('v2enemyDetail'));
+            renderEnemyList();
         }, initModule());
+        return () => listeners.abort();
     }
 
