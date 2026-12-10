@@ -1,5 +1,6 @@
 <script setup>
 import { asset, parts, tr } from './runtime/businesscard-assets.js'
+import { getDirectoryDrawerTrigger } from './runtime/directory-drawer.js'
 
 const props = defineProps({ theme: String, themeLabel: String, interactive: Boolean })
 defineEmits(['preview'])
@@ -15,7 +16,7 @@ const markings = [
 ]
 function chooseTheme(event) {
     const catalog = event.currentTarget.closest('[data-ake-module="businesscard"]')
-    const open = catalog?.querySelector('[data-catalog-open]')
+    const open = getDirectoryDrawerTrigger(catalog)
     if (open?.getClientRects().length) open.click()
     else catalog?.querySelector('[data-catalog-search]')?.focus()
 }

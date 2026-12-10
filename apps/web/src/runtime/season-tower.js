@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
 
 export default function initialize() {
@@ -12,11 +13,8 @@ export default function initialize() {
 
     const root = document.getElementById('seasonTowerModule');
     const list = document.getElementById('seasonTowerList');
-    const mobileList = document.getElementById('seasonTowerMobileList');
     const detail = document.getElementById('seasonTowerDetail');
-    const overlay = document.getElementById('seasonTowerMobileOverlay');
     list.setAttribute('aria-label', t('list'));
-    overlay.querySelector('.ake-ui-directory__mobile-header button').setAttribute('aria-label', t('close'));
     window.__akeSeasonTowerController?.destroy?.();
     const buffCache = {};
     const buffRequests = new Map();
@@ -505,7 +503,6 @@ export default function initialize() {
 
     function renderLists() {
         list.replaceChildren(...seasons.map(seasonButton));
-        mobileList.replaceChildren(...seasons.map(seasonButton));
     }
 
     function loadSeasonData(season) {
@@ -548,7 +545,7 @@ export default function initialize() {
         activeSeasonId = season.id;
         const generation = ++selectionGeneration;
         renderLists();
-        closeOverlay();
+        closeDirectoryDrawer(root);
         if (updateUrl) window.__akeRouter?.updateUrl(MODULE_ID, season.id);
         if (season.data) {
             renderSeason(season);
@@ -565,10 +562,6 @@ export default function initialize() {
         return true;
     }
 
-    function closeOverlay() {
-        overlay.classList.remove('is-open');
-        overlay.setAttribute('aria-hidden', 'true');
-    }
 
     function switchWave(config, waveIndex) {
         config.querySelectorAll('.v2d-wave-line').forEach(line => window.AKEUI.setWaveCardActive(line, line.dataset.waveIdx === waveIndex));
@@ -693,13 +686,6 @@ export default function initialize() {
         }
         loadCombat(event.target.closest?.('.st-combat'));
     }, true);
-    document.getElementById('seasonTowerMobileButton').addEventListener('click', () => {
-        overlay.classList.add('is-open');
-        overlay.setAttribute('aria-hidden', 'false');
-    });
-    overlay.addEventListener('click', event => {
-        if (event.target === overlay || event.target.closest('.ake-ui-directory__mobile-header button')) closeOverlay();
-    });
     function onConfigChanged() {
         if (!root.isConnected) return;
         const season = seasons.find(entry => entry.id === activeSeasonId);

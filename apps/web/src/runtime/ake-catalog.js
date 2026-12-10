@@ -1,5 +1,6 @@
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
+import { closeDirectoryDrawer } from './directory-drawer.js'
 
 const SPRITE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/';
 
@@ -110,12 +111,9 @@ export default function initialize() {
         const search = root.querySelector('[data-catalog-search]');
         const filter = root.querySelector('[data-catalog-filter]');
         const directory = root.querySelector('[data-catalog-list]');
-        const mobile = root.querySelector('[data-catalog-mobile-list]');
-        const overlay = root.querySelector('[data-catalog-overlay]');
         const detail = root.querySelector('[data-catalog-detail]');
         if (!spec.createView) {
             directory?.replaceChildren();
-            mobile?.replaceChildren();
         }
         const count = root.querySelector('[data-catalog-count]');
         let rows = [], ctx = null, activeId = null, generation = 0, destroyed = false, loading = false;
@@ -139,7 +137,6 @@ export default function initialize() {
             if (row.iconOriginalColors) tile.style.setProperty('--ake-spaceship-icon-filter', 'none');
             return tile;
         };
-        const close = () => { overlay?.classList.remove('is-open'); overlay?.setAttribute('aria-hidden', 'true'); };
         // Optional presentation adapter; loading, details, links and diagnostics stay shared.
         const view = spec.createView?.({ root, select, reload: load });
         function renderDetail() {
@@ -153,6 +150,7 @@ export default function initialize() {
                 return;
             }
             const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
+                ...spec.detailHeaderOptions?.(row, ctx),
                 attributes: {
                     'data-ake-shortcut-id': row.id,
                     'data-ake-shortcut-label': row.name,
@@ -165,7 +163,7 @@ export default function initialize() {
             const overview = id === null && (view || spec.renderOverview);
             if (!overview && !rows.some(row => row.id === id)) return false;
             activeId = id;
-            renderList(); renderDetail(); close();
+            renderList(); renderDetail(); closeDirectoryDrawer(root);
             if (update) {
                 if (spec.navigate) spec.navigate(id);
                 else window.__akeRouter?.updateUrl(spec.id, id);
@@ -178,14 +176,12 @@ export default function initialize() {
             const query = search.value.trim().toLocaleLowerCase();
             const filtered = rows.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
             if (count) count.textContent = t('count', { count: filtered.length, total: rows.length });
-            for (const target of [directory, mobile]) {
-                if (target) render(vnode(CatalogList, {
-                    rows: filtered,
-                    activeId,
-                    showIds: hidden(),
-                    emptyMessage: t('noMatches')
-                }), target);
-            }
+            if (directory) render(vnode(CatalogList, {
+                rows: filtered,
+                activeId,
+                showIds: hidden(),
+                emptyMessage: t('noMatches')
+            }), directory);
         }
         function rebuild(preferred) {
             rows = spec.build(ctx);
@@ -247,11 +243,8 @@ export default function initialize() {
         listen(search, 'input', renderList);
         listen(filter, 'change', renderList);
         const onListClick = event => { const button = event.target.closest('[data-catalog-id]'); if (button) select(button.dataset.catalogId); };
-        listen(directory, 'click', onListClick); listen(mobile, 'click', onListClick);
+        listen(directory, 'click', onListClick);
         for (const button of overviewButtons) listen(button, 'click', () => select(null));
-        listen(root.querySelector('[data-catalog-open]'), 'click', () => { overlay.classList.add('is-open'); overlay.setAttribute('aria-hidden', 'false'); });
-        listen(overlay, 'click', event => { if (event.target === overlay || event.target.closest('[data-catalog-close]')) close(); });
-        listen(root, 'keydown', event => { if (event.key === 'Escape') close(); });
         listen(detail, 'click', event => {
             if (event.target.closest('[data-catalog-retry]')) { load(); return; }
             const anchor = event.target.closest('[data-ake-entry-plugin][data-ake-entry-id]');
@@ -296,7 +289,6 @@ export default function initialize() {
             lastHidden = hidden();
             if (ctx && !destroyed) rebuild(activeId);
         });
-        listen(window, 'ake:module-deactivate', event => { if (event.detail?.moduleId === spec.id) close(); });
         listen(window, 'ake:module-activate', event => {
             if (event.detail?.moduleId !== spec.id || destroyed) return;
             if (pendingNotFound) {
@@ -310,7 +302,7 @@ export default function initialize() {
             abort.abort();
             disposeDetail?.();
             view?.destroy?.();
-            if (!view) for (const target of [directory, mobile]) if (target) render(null, target);
+            if (!view && directory) render(null, directory);
         }, diagnostics() { return structuredClone(diagnostics); } };
         controllers.set(spec.id, controller);
         const titleElement = root.querySelector('[data-catalog-title]');

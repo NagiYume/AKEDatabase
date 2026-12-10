@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
 
@@ -16,15 +17,9 @@ export default function initialize() {
 
     const elements = {
         search: document.getElementById('combatv3SearchInput'),
-        mobileSearch: document.getElementById('combatv3MobileSearchInput'),
         meta: document.getElementById('combatv3ListMeta'),
         list: document.getElementById('combatv3GroupList'),
         detail: document.getElementById('combatv3Detail'),
-        mobileButton: document.getElementById('combatv3MobileListButton'),
-        mobileOverlay: document.getElementById('combatv3MobileOverlay'),
-        mobilePanel: document.getElementById('combatv3MobilePanel'),
-        mobileClose: document.getElementById('combatv3MobileClose'),
-        mobileList: document.getElementById('combatv3MobileList'),
         tooltip: document.getElementById('combatv3TimelineTooltip')
     };
     if (!elements.list || !elements.detail) return;
@@ -1038,7 +1033,6 @@ export default function initialize() {
     function renderDirectories() {
         const directory = filteredDirectory();
         renderDirectoryNode(elements.list, directory);
-        renderDirectoryNode(elements.mobileList, directory);
         const count = new Set(directory.flatMap(character => character.groups.flatMap(group => group.skills.map(item => item.id)))).size;
         const characterCount = directory.filter(entity => entity.entityKind === 'character').length;
         const enemyCount = directory.filter(entity => entity.entityKind === 'enemy').length;
@@ -1047,21 +1041,6 @@ export default function initialize() {
             monsters: enemyCount,
             skills: count
         }, `${characterCount} 个角色 · ${enemyCount} 个怪物 · ${count} 条 SkillData`);
-    }
-
-    function openMobileList() {
-        if (!elements.mobileOverlay) return;
-        elements.mobileOverlay.classList.add('is-open');
-        elements.mobileOverlay.setAttribute('aria-hidden', 'false');
-        elements.mobileButton?.setAttribute('aria-expanded', 'true');
-        window.setTimeout(() => elements.mobileSearch?.focus(), 0);
-    }
-
-    function closeMobileList() {
-        if (!elements.mobileOverlay) return;
-        elements.mobileOverlay.classList.remove('is-open');
-        elements.mobileOverlay.setAttribute('aria-hidden', 'true');
-        elements.mobileButton?.setAttribute('aria-expanded', 'false');
     }
 
     function ownerFor(skillId, characterId, groupId) {
@@ -1227,7 +1206,7 @@ export default function initialize() {
         state.level = selectLevel(patchesFor(skillId), isPresent(settings.level) ? settings.level : undefined);
         state.currentPatch = selectedPatch(skillId, state.level);
         renderDirectories();
-        closeMobileList();
+        closeDirectoryDrawer(root);
         elements.detail.innerHTML = loadingHtml(owner.item.displayName,
             t('loading.analyzing', null, '正在分析战斗数据'));
         const token = ++state.detailToken;
@@ -2538,7 +2517,6 @@ export default function initialize() {
     function setQuery(value) {
         state.query = String(value || '').trim().toLowerCase();
         if (elements.search && elements.search.value !== value) elements.search.value = value;
-        if (elements.mobileSearch && elements.mobileSearch.value !== value) elements.mobileSearch.value = value;
         renderDirectories();
     }
 
@@ -2651,11 +2629,8 @@ export default function initialize() {
         if (target) showTooltip(target, event);
     }
 
-    function onOverlayClick(event) {
-        if (event.target === elements.mobileOverlay) closeMobileList();
-    }
-
     function onKeyDown(event) {
+        if (event.defaultPrevented) return;
         const sectionTab = event.target.closest?.('[role="tab"][data-combatv3-action="select-section"]');
         if (sectionTab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
             event.preventDefault();
@@ -2691,7 +2666,7 @@ export default function initialize() {
         }
         if (event.key === 'Escape') {
             if (graphView?.closeInspector()) { event.preventDefault(); return; }
-            closeMobileList();
+            closeDirectoryDrawer(root);
         }
     }
 
@@ -2759,7 +2734,6 @@ export default function initialize() {
             if (token !== state.loadToken) return;
             if (elements.meta) elements.meta.textContent = t('errors.readFailed', null, '读取失败');
             elements.list.innerHTML = '';
-            if (elements.mobileList) elements.mobileList.innerHTML = '';
             elements.detail.innerHTML = errorHtml(t('errors.combatDataTitle', null, '战斗数据读取失败'), error.message || error);
         }
     }
@@ -2771,12 +2745,7 @@ export default function initialize() {
 
     function bind() {
         elements.list.addEventListener('click', onDirectoryClick);
-        elements.mobileList?.addEventListener('click', onDirectoryClick);
         elements.search?.addEventListener('input', onSearchInput);
-        elements.mobileSearch?.addEventListener('input', onSearchInput);
-        elements.mobileButton?.addEventListener('click', openMobileList);
-        elements.mobileClose?.addEventListener('click', closeMobileList);
-        elements.mobileOverlay?.addEventListener('click', onOverlayClick);
         elements.detail.addEventListener('click', onDetailClick);
         elements.detail.addEventListener('change', onDetailChange);
         elements.detail.addEventListener('pointerover', onPointerOver);
@@ -2801,12 +2770,7 @@ export default function initialize() {
         state.loadToken += 1;
         state.detailToken += 1;
         elements.list.removeEventListener('click', onDirectoryClick);
-        elements.mobileList?.removeEventListener('click', onDirectoryClick);
         elements.search?.removeEventListener('input', onSearchInput);
-        elements.mobileSearch?.removeEventListener('input', onSearchInput);
-        elements.mobileButton?.removeEventListener('click', openMobileList);
-        elements.mobileClose?.removeEventListener('click', closeMobileList);
-        elements.mobileOverlay?.removeEventListener('click', onOverlayClick);
         elements.detail.removeEventListener('click', onDetailClick);
         elements.detail.removeEventListener('change', onDetailChange);
         elements.detail.removeEventListener('pointerover', onPointerOver);

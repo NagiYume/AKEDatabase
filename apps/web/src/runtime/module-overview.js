@@ -16,7 +16,7 @@ export default function initialize() {
         v3_dungeon: '[data-ake-module="dungeon"] .ake-ui-directory__search',
         monument: '[data-ake-module="monument"] .ake-ui-directory__search',
         v3_achievement: '[data-ake-module="achievement"] .ake-ui-directory__search',
-        v3_archive: '[data-ake-module="archive"] > .ake-ui-directory__sidebar .ake-ui-directory__search:not(.ake-ui-directory__search--mobile)',
+        v3_archive: '[data-ake-module="archive"] > .ake-ui-directory__sidebar .ake-ui-directory__search',
         v3_mission: '[data-ake-module="mission"] .ake-ui-directory__search',
         v3_skill: '[data-ake-module="skill"] > .ake-ui-directory__sidebar .ake-ui-directory__search',
         v3_buff: '[data-ake-module="buff"] > .ake-ui-directory__sidebar .ake-ui-directory__search',

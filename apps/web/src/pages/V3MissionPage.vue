@@ -1,4 +1,5 @@
 <script setup>
+import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 import initModuleOverview from '../runtime/module-overview.js'
 import initMission from '../runtime/mission.js'
@@ -11,7 +12,7 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" id="missionModule" data-ake-module="mission">
-    <aside class="ake-ui-directory__sidebar" id="missionSidebar" aria-label="任务列表">
+    <DirectoryDrawer title-key="common.list" id="missionSidebar" aria-label="任务列表">
         <header class="ake-ui-directory__sidebar-header">
             <button class="ake-ui-icon-button" id="missionHomeButton" type="button" title="任务总览" aria-label="任务总览"><span class="ake-module-home__icon" aria-hidden="true">&#8962;</span></button>
             <label class="ake-ui-directory__search">
@@ -46,13 +47,11 @@ onMounted(() => {
         </div>
         <div class="ake-ui-directory__meta" id="missionListSummary">读取任务数据…</div>
         <div class="ake-ui-directory__list" id="missionList"></div>
-    </aside>
+    </DirectoryDrawer>
 
     <main class="ake-ui-directory__content" id="missionDetail">
         <div class="ake-ui-state" data-state="loading" data-layout="page"><p>正在建立任务索引…</p></div>
     </main>
 
-    <button class="ake-ui-directory__mobile-button" id="missionMobileListButton" type="button">任务列表</button>
-    <button class="ake-ui-directory__mobile-overlay" id="missionMobileBackdrop" type="button" aria-label="关闭任务列表"></button>
 </div>
 </template>

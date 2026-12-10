@@ -1,7 +1,7 @@
 import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody } from './dungeon-stage.js'
 import { cnTimestamp, formatCnRange, formatCnTime } from './game-time.js'
 
-export default function initialize() {
+export default function initialize(moduleRoot, closeDirectory) {
         let pendingRouteId = window.__deepLinkId;
         window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.dungeon');
@@ -10,10 +10,15 @@ export default function initialize() {
         let allSeries = [];
         let rawAllSeries = [];
         let activeSeriesId = null;
-        let isInitialized = false;
         let searchTerm = '';
-        const moduleRoot = document.querySelector('.ake-ui-directory[data-ake-module="dungeon"], .ake-ui-directory[data-ake-module="monument"]');
-        const moduleId = moduleRoot?.dataset.akeModule || 'dungeon';
+        let detailRequest = 0;
+        let manifestRequest = 0;
+        const listeners = new AbortController();
+        const { signal } = listeners;
+        const directoryList = moduleRoot.querySelector('#v2dungeonList');
+        const detailContainer = moduleRoot.querySelector('#v2dungeonDetail');
+        const searchInput = moduleRoot.querySelector('#v2dungeonSearchInput');
+        const moduleId = moduleRoot.dataset.akeModule;
         const routeModuleId = moduleId === 'monument' ? 'monument' : 'v2_dungeon';
 
         const { loadMaps, loadAllBuffs, collectBuffIds, renderRewards, renderCombat } = createDungeonCombatRenderer();
@@ -104,10 +109,6 @@ export default function initialize() {
             });
         }
 
-        const mobileBtn = document.getElementById('v2dungeonMobileListBtn');
-        const mobileOverlay = document.getElementById('v2dungeonMobileListOverlay');
-        const mobileContent = document.getElementById('v2dungeonMobileListContent');
-
         function createDungeonDirectoryItem(series, options = {}) {
             const isMonument = moduleId === 'monument';
             const status = isMonument ? getMonumentStatus(series) : null;
@@ -134,49 +135,9 @@ export default function initialize() {
             return item;
         }
 
-        function buildMobileList() {
-            const filtered = filterSeriesBySearch(allSeries);
-            mobileContent.innerHTML = '';
-            filtered.forEach(series => {
-                const item = createDungeonDirectoryItem(series, {
-                    active: series.templateId === activeSeriesId,
-                    onSelect: () => {
-                        activeSeriesId = series.templateId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl(routeModuleId, series.templateId);
-                        loadSeriesDetail(series, document.getElementById('v2dungeonDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('v2dungeonList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-series-id="${CSS.escape(series.templateId)}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
-
-        async function loadSeriesManifest(showHidden) {
+        async function loadSeriesManifest() {
             try {
-                const all = await window.AKEV3.manifest(moduleId);
-                rawAllSeries = all;
-                let series = showHidden ? all : all.filter(s => !s.hidden);
-                series.sort((a, b) => {
-                    if (moduleId === 'monument') {
-                        const statusOrder = { closed: 0, active: 1, upcoming: 2, unknown: 3 };
-                        const statusDifference = statusOrder[getMonumentStatus(a).key] - statusOrder[getMonumentStatus(b).key];
-                        if (statusDifference) return statusDifference;
-                    }
-                    return (a.priority || 999) - (b.priority || 999);
-                });
-                return series;
+                return await window.AKEV3.manifest(moduleId);
             } catch (err) {
                 console.error('加载副本系列清单失败:', err);
                 return [];
@@ -215,14 +176,13 @@ export default function initialize() {
         }
 
         function renderSeriesList() {
-            const container = document.getElementById('v2dungeonList');
-            const detailContainer = document.getElementById('v2dungeonDetail');
-            if (!container) return;
+            const container = directoryList;
 
             const filtered = filterSeriesBySearch(allSeries);
             container.innerHTML = '';
 
             if (filtered.length === 0) {
+                ++detailRequest;
                 container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
                 if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
                 activeSeriesId = null;
@@ -236,6 +196,7 @@ export default function initialize() {
                     onSelect: () => {
                         window.AKEUI.setDirectoryItemActive(container, node);
                         activeSeriesId = item.templateId;
+                        closeDirectory();
                         if (window.__akeRouter) window.__akeRouter.updateUrl(routeModuleId, item.templateId);
                         loadSeriesDetail(item, detailContainer);
                     }
@@ -261,6 +222,7 @@ export default function initialize() {
             const activeExists = filtered.some(s => s.templateId === activeSeriesId);
             if (!activeExists && filtered.length > 0) {
                 if (window.AKEModuleOverview?.isActive(moduleId)) {
+                    ++detailRequest;
                     activeSeriesId = null;
                     renderDungeonOverview(filtered, detailContainer);
                     return;
@@ -282,15 +244,19 @@ export default function initialize() {
         }
 
         async function loadSeriesDetail(seriesItem, container) {
+            if (signal.aborted) return;
+            const revision = ++detailRequest;
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const data = await window.AKEV3.detail(moduleId, seriesItem.templateId);
                 await window.AKECombatData?.enrichDungeonScripts(data);
                 const buffIds = collectBuffIds(data);
                 if (buffIds.length > 0) await loadAllBuffs(buffIds);
+                if (signal.aborted || revision !== detailRequest) return;
                 container.innerHTML = renderDetail(data, seriesItem);
                 window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, data.__versionDiff.baselineSeries || seriesItem) : '');
             } catch (err) {
+                if (signal.aborted || revision !== detailRequest) return;
                 container.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: err.message })}</div>`;
             }
         }
@@ -461,47 +427,47 @@ export default function initialize() {
         }
 
         async function refreshModule() {
-            const list = document.getElementById('v2dungeonList');
-            const detail = document.getElementById('v2dungeonDetail');
-            if (!list || !detail) return;
-
+            const revision = ++manifestRequest;
             const showHidden = getCurrentShowHidden();
-            const series = await loadSeriesManifest(showHidden);
-            allSeries = series;
+            const series = await loadSeriesManifest();
+            if (signal.aborted || revision !== manifestRequest) return;
+            rawAllSeries = series;
+            const statusOrder = { closed: 0, active: 1, upcoming: 2, unknown: 3 };
+            allSeries = series.filter(row => showHidden || !row.hidden).sort((a, b) => {
+                if (moduleId === 'monument') {
+                    const statusDifference = statusOrder[getMonumentStatus(a).key] - statusOrder[getMonumentStatus(b).key];
+                    if (statusDifference) return statusDifference;
+                }
+                return (a.priority || 999) - (b.priority || 999);
+            });
             renderSeriesList();
         }
 
         async function initModule() {
-            if (isInitialized) return;
-            isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
             await loadMaps();
-
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
+            if (signal.aborted) return;
 
             window.addEventListener('globalConfigChanged', () => {
                 searchTerm = '';
-                const si = document.getElementById('v2dungeonSearchInput');
-                if (si) si.value = '';
+                searchInput.value = '';
                 refreshModule();
-            });
+            }, { signal });
 
-            document.getElementById('v2dungeonSearchInput')?.addEventListener('input', (e) => {
+            searchInput.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderSeriesList();
-            });
+            }, { signal });
 
-            if (moduleRoot) bindDungeonCombat(moduleRoot);
+            bindDungeonCombat(moduleRoot, signal);
 
             await refreshModule();
         }
 
         window.__akeRouter?.registerDirectoryEntrySelector(routeModuleId, id => allSeries.find(entry => entry.templateId === id || entry.seriesIds?.includes(id)), entry => {
             activeSeriesId = entry.templateId;
-            closeMobileList();
-            loadSeriesDetail(entry, document.getElementById('v2dungeonDetail'));
+            closeDirectory();
+            loadSeriesDetail(entry, detailContainer);
         }, initModule());
+        return () => listeners.abort();
     }

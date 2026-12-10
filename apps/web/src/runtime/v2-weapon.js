@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -139,9 +140,6 @@ export default function initialize() {
         updateFilterSummary();
     }
 
-    const mobileBtn = document.getElementById('v2wpnMobileListBtn');
-    const mobileOverlay = document.getElementById('v2wpnMobileListOverlay');
-    const mobileContent = document.getElementById('v2wpnMobileListContent');
 
     function createWeaponDirectoryItem(weapon, options = {}) {
         const item = window.AKEUI.directoryItem({
@@ -160,29 +158,6 @@ export default function initialize() {
         return item;
     }
 
-    function buildMobileList() {
-        const filtered = filterWeapons(allWeapons);
-        mobileContent.innerHTML = '';
-        filtered.forEach(w => {
-            const item = createWeaponDirectoryItem(w, {
-                active: w.weaponId === activeWeaponId,
-                onSelect: () => {
-                    activeWeaponId = w.weaponId;
-                    if (window.__akeRouter) window.__akeRouter.updateUrl('v2_weapon', w.weaponId);
-                    loadWeaponDetail(w, document.getElementById('v2wpnDetail'));
-                    closeMobileList();
-                    const desktopList = document.getElementById('v2wpnList');
-                    const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-weapon-id="${CSS.escape(w.weaponId)}"]`);
-                    if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                }
-            });
-            mobileContent.appendChild(item);
-        });
-    }
-    function openMobileList() { buildMobileList(); mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false'); }
-    function closeMobileList() { mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true'); }
-    if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-    if (mobileOverlay) mobileOverlay.addEventListener('click', e => { if (e.target === mobileOverlay) closeMobileList(); });
 
     async function loadWeaponManifest(showHidden) {
         try {
@@ -227,6 +202,7 @@ export default function initialize() {
                 active: w.weaponId === activeWeaponId
                     || (!activeWeaponId && index === 0 && !window.AKEModuleOverview?.isActive('weapon')),
                 onSelect: () => {
+                    closeDirectoryDrawer(container);
                     window.AKEUI.setDirectoryItemActive(container, item);
                     activeWeaponId = w.weaponId;
                     if (window.__akeRouter) window.__akeRouter.updateUrl('v2_weapon', w.weaponId);
@@ -726,7 +702,7 @@ export default function initialize() {
 
     window.__akeRouter?.registerDirectoryEntrySelector('v3_weapon', id => allWeapons.find(entry => entry.weaponId === id), entry => {
         activeWeaponId = entry.weaponId;
-        closeMobileList();
+        closeDirectoryDrawer(document.getElementById('v2wpnList'));
         loadWeaponDetail(entry, document.getElementById('v2wpnDetail'));
     }, initModule());
 }

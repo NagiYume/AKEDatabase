@@ -1,4 +1,5 @@
 <script setup>
+import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 import initModuleOverview from '../runtime/module-overview.js'
 import initAkeVoicePlayer from '../runtime/ake-voice-player.js'
@@ -19,7 +20,7 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" data-ake-v3-module="character" data-ake-module="character">
-  <aside class="ake-ui-directory__sidebar">
+  <DirectoryDrawer title-key="modules.character.select">
     <label class="ake-ui-directory__search">
       <input type="text" id="v2charSearchInput" data-i18n-placeholder="modules.character.search" class="ake-ui-input">
     </label>
@@ -52,17 +53,9 @@ onMounted(() => {
     </div>
     <div class="ake-ui-directory__list" id="v2characterList">
     </div>
-  </aside>
+  </DirectoryDrawer>
   <main class="ake-ui-directory__content" id="v2characterDetail">
     <div class="ake-ui-state" data-state="loading" data-layout="page" data-i18n="modules.character.loading">modules.character.loading</div>
   </main>
-  <button class="ake-ui-directory__mobile-button" id="v2charMobileListBtn" type="button" data-i18n="common.list">common.list</button>
-  <div id="v2charMobileListOverlay" class="ake-ui-directory__mobile-overlay" aria-hidden="true">
-    <section class="ake-ui-directory__mobile-panel">
-      <header class="ake-ui-directory__mobile-header" data-i18n="modules.character.select">modules.character.select</header>
-      <div class="ake-ui-directory__mobile-list" id="v2charMobileListContent">
-      </div>
-    </section>
-  </div>
 </div>
 </template>

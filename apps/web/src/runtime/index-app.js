@@ -139,7 +139,7 @@ export default function initialize() {
         moduleLoadGeneration++;
         requestedModule = null;
         activateModuleScope(null);
-        showPage(contentArea, Home, { onTip: showTip, onBrowse: openMobileMenu });
+        showPage(contentArea, Home, { onTip: showTip });
         window.akeDataSource?.rewriteDomAssets?.(contentArea);
         window.akeI18n?.translateDOM(contentArea);
         renderVersionInfo();
@@ -298,31 +298,14 @@ export default function initialize() {
     }
 
     // 移动端模块菜单
-    const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
-
-
-    function openMobileMenu() {
-        if (!mobileMenuOverlay) return;
-        mobileMenuOverlay.style.display = 'flex';
-    }
-
     function closeMobileMenu() {
-        if (mobileMenuOverlay) mobileMenuOverlay.style.display = 'none';
-        navigation.mobileSecondaryOpen = false;
+        navigation.mobileMenuOpen = false;
     }
-
-    mobileMenuOverlay?.addEventListener('click', (e) => {
-        if (e.target === mobileMenuOverlay) closeMobileMenu();
-    });
 
     // 移动端底部栏按钮
-    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
     const mobileExportBtn = document.getElementById('mobileExportBtn');
 
-    if (mobileMenuBtn) {
-        mobileMenuBtn.addEventListener('click', openMobileMenu);
-    }
     if (mobileSettingsBtn) {
         mobileSettingsBtn.addEventListener('click', openSettings);
     }
@@ -1550,7 +1533,7 @@ export default function initialize() {
                 const entry = find(id);
                 if (!entry || (entry.hidden && !config.showHidden)) return false;
                 const selector = `[data-ake-shortcut-id="${CSS.escape(id)}"]`;
-                for (const list of contentArea.querySelectorAll('.ake-ui-directory__list, .ake-ui-directory__mobile-list')) {
+                for (const list of contentArea.querySelectorAll('.ake-ui-directory__list')) {
                     window.AKEUI.setDirectoryItemActive(list, list.querySelector(selector));
                 }
                 select(entry);
@@ -2095,7 +2078,7 @@ export default function initialize() {
         const mobileExportBtn = document.getElementById('mobileExportBtn');
         const display = config.showExportButton || tutorialShowsExport ? 'flex' : 'none';
         if (exportBtn) exportBtn.style.display = display;
-        if (mobileExportBtn) mobileExportBtn.style.display = display;
+        if (mobileExportBtn) mobileExportBtn.hidden = display === 'none';
     }
 
     const onboarding = createOnboarding({
@@ -2393,7 +2376,7 @@ export default function initialize() {
                         if (globalSidebar) globalSidebar.remove();
                         const leftColumns = clonedDoc.querySelectorAll('.ake-ui-directory__sidebar, .left-column, .weapon-list');
                         leftColumns.forEach(col => col.remove());
-                        const mobileBtns = clonedDoc.querySelectorAll('.ake-ui-directory__mobile-button, .ake-ui-directory__mobile-overlay, .ake-ui-toc__toggle, .mobile-list-btn, [class*="-mobile-btn"], [class*="-mobile-list-button"]');
+                        const mobileBtns = clonedDoc.querySelectorAll('.ake-ui-mobile-drawer__backdrop, .mobile-module-drawer, .ake-ui-toc__toggle, .mobile-list-btn, [class*="-mobile-btn"], [class*="-mobile-list-button"]');
                         mobileBtns.forEach(btn => btn.remove());
                     
                         // 调整布局

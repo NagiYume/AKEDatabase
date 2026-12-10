@@ -22,6 +22,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 ## 修改与排查
 
+- [DirectoryDrawer.vue](../../../apps/web/src/DirectoryDrawer.vue) 共用桌面与移动端搜索、稀有度、分类及列表 DOM。搜索和筛选更新目录，确认条目后关闭抽屉。页面持有查询、筛选和选中状态。
+
 描述或数值缺失看 renderProperties / renderUseEffects；材料、产物方向错误看 renderCraftRecipes 和共享适配器。装备模板配方用 equipmentRecipeVariants，工业环境用 factoryEnvironment。
 
 `renderProperties` 使用 `AKEUI.metaGrid` 的自适应布局。数值通过原始值提示节点传入网格，零值照常展示。物品详情一级标题的色带与文字行垂直居中。

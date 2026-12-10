@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderDropEntry } from './enemy-drop-data.js';
 
 export default function initialize() {
@@ -504,6 +505,7 @@ export default function initialize() {
                     active: enemy.templateId === activeEnemyId
                         || (index === 0 && !activeEnemyId && !window.AKEModuleOverview?.isActive('enemy')),
                     onSelect: () => {
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeEnemyId = enemy.templateId;
                         if (window.__akeRouter) window.__akeRouter.updateUrl('v2_enemy', enemy.templateId);
@@ -759,38 +761,7 @@ export default function initialize() {
             `;
         }
 
-        const mobileBtn = document.getElementById('v2enemyMobileListBtn');
-        const mobileOverlay = document.getElementById('v2enemyMobileListOverlay');
-        const mobileContent = document.getElementById('v2enemyMobileListContent');
 
-        function buildMobileList() {
-            const filtered = filterEnemiesBySearch(allEnemies);
-            mobileContent.innerHTML = '';
-            filtered.forEach(enemy => {
-                const item = createEnemyDirectoryItem(enemy, {
-                    active: enemy.templateId === activeEnemyId,
-                    onSelect: () => {
-                        activeEnemyId = enemy.templateId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('v2_enemy', enemy.templateId);
-                        loadEnemyDetail(enemy, document.getElementById('v2enemyDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('v2enemyList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-enemy-id="${CSS.escape(enemy.templateId)}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
 
         async function refreshModule() {
             const list = document.getElementById('v2enemyList');
@@ -813,10 +784,6 @@ export default function initialize() {
                 enemyLevelsToShow = parseLevelInput(settings.enemyLevels, 100);
             }
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
 
             document.addEventListener('click', () => {
                 document.querySelectorAll('.v2e-tooltip.pinned').forEach(t => t.classList.remove('pinned'));
@@ -842,7 +809,7 @@ export default function initialize() {
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_enemy', id => allEnemies.find(entry => entry.templateId === id), entry => {
             activeEnemyId = entry.templateId;
-            closeMobileList();
+            closeDirectoryDrawer(document.getElementById('v2enemyList'));
             loadEnemyDetail(entry, document.getElementById('v2enemyDetail'));
         }, initModule());
     }

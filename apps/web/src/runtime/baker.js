@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
     let pendingRouteId = window.__deepLinkId;
@@ -51,13 +52,9 @@ export default function initialize() {
         filters: document.getElementById('bakerTypeFilter'),
         list: document.getElementById('bakerContactList'),
         conversation: document.getElementById('bakerConversation'),
-        mobile: document.getElementById('bakerMobileButton'),
-        backdrop: document.getElementById('bakerMobileBackdrop')
     };
     window.AKEUI?.updateFilterPanel(elements.filterPanel, { summary: t('filter') });
     elements.filters.setAttribute('aria-label', t('types'));
-    elements.mobile.setAttribute('aria-label', t('openContacts'));
-    elements.backdrop.setAttribute('aria-label', t('closeContacts'));
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -461,7 +458,7 @@ export default function initialize() {
         state.selectedId = row.id;
         renderContacts();
         renderConversation();
-        root.classList.remove('is-mobile-open');
+        closeDirectoryDrawer(root);
         if (updateUrl) window.__akeRouter?.updateUrl('baker', row.id);
         return true;
     }
@@ -519,8 +516,6 @@ export default function initialize() {
         elements.conversation.scrollTop = scrollTop;
     });
 
-    elements.mobile.addEventListener('click', () => root.classList.add('is-mobile-open'));
-    elements.backdrop.addEventListener('click', () => root.classList.remove('is-mobile-open'));
 
     const ready = loadData().then(() => {
         renderContacts();

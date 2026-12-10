@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
@@ -13,11 +14,8 @@ export default function initialize() {
 
     const t = window.akeI18n.scope('modules.shop');
     const list = document.getElementById('akeShopGroupList');
-    const mobileGroups = document.getElementById('akeShopMobileGroups');
     const content = document.getElementById('akeShopContent');
     const search = document.getElementById('akeShopSearch');
-    const mobileButton = document.getElementById('akeShopMobileButton');
-    const overlay = document.getElementById('akeShopMobileOverlay');
     const PACKAGE_VALUE_URL = 'https://ef.yituliu.cn/material-profit/package-value';
     const ROTATION_START = Date.parse('2026-01-22T00:00:00+08:00');
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -612,11 +610,9 @@ export default function initialize() {
         if (!visible.length) {
             const empty = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('noMatches'))}</div>`;
             list.innerHTML = empty;
-            mobileGroups.innerHTML = empty;
             return;
         }
         list.replaceChildren(...visible.map(groupDirectoryItem));
-        mobileGroups.replaceChildren(...visible.map(groupDirectoryItem));
     }
 
     function rewardRows(items) {
@@ -1002,10 +998,6 @@ export default function initialize() {
         if (activeShop?.kind === 'rotation') startCountdown(); else stopCountdown();
     }
 
-    function closeOverlay() {
-        overlay.classList.remove('is-open');
-        overlay.setAttribute('aria-hidden', 'true');
-    }
 
     function selectGroup(groupId, updateUrl) {
         if (!state.groups.some(group => group.shopGroupId === groupId)) return false;
@@ -1013,7 +1005,7 @@ export default function initialize() {
         state.activeShopId = '';
         renderGroupLists();
         renderDetail();
-        closeOverlay();
+        closeDirectoryDrawer(root);
         if (updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, groupId);
         return true;
     }
@@ -1111,7 +1103,6 @@ export default function initialize() {
     }
 
     list.addEventListener('click', onGroupClick);
-    mobileGroups.addEventListener('click', onGroupClick);
     content.addEventListener('click', event => {
         const button = event.target.closest('[data-shop-id]');
         if (!button) return;
@@ -1122,13 +1113,6 @@ export default function initialize() {
         state.query = search.value.trim().toLowerCase();
         renderGroupLists();
         renderDetail();
-    });
-    mobileButton.addEventListener('click', () => {
-        overlay.classList.add('is-open');
-        overlay.setAttribute('aria-hidden', 'false');
-    });
-    overlay.addEventListener('click', event => {
-        if (event.target === overlay || event.target.closest('.ake-ui-directory__mobile-header button')) closeOverlay();
     });
     window.addEventListener('globalConfigChanged', onConfigChanged);
     window.addEventListener('ake:module-activate', onModuleActivate);

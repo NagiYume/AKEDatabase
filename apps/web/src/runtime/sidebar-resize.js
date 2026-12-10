@@ -128,7 +128,8 @@ export default function initialize() {
         style.id = STYLE_ID;
         style.textContent = `
             .app > .main-content { min-width: 0; }
-            .ake-resizable-sidebar { position: relative !important; }
+            .ake-resizable-sidebar:not([data-directory-drawer]),
+            .ake-resizable-sidebar.ake-resizable-sidebar--active { position: relative !important; }
             .ake-resizable-sidebar.ake-resizable-sidebar--active { overflow: visible !important; }
             .ake-resizable-sidebar.ake-sidebar-compact .ake-sidebar-compact-hidden { display: none !important; }
             .ake-resizable-sidebar.ake-sidebar-compact .ake-sidebar-icon-list { padding: 6px !important; }
@@ -425,9 +426,6 @@ export default function initialize() {
             const lists = [...element.querySelectorAll(hasTreeDirectory
                 ? '.module-list, .ake-ui-directory__list, .ake-ui-tree'
                 : '.module-list, .ake-ui-directory__list')];
-            if (hasTreeDirectory) {
-                lists.push(...moduleRoot.querySelectorAll('.ake-ui-directory__mobile-panel .ake-ui-tree'));
-            }
             lists.forEach(list => {
                 const affordance = createScrollAffordance(list);
                 if (affordance) scrollAffordances.push(affordance);

@@ -252,11 +252,10 @@ export default function initialize() {
                         [t('managementGroup'), visible.filter(({ group }) => !kitchenKinds.has(group.kind) && !farmingKinds.has(group.kind))],
                         [window.akeI18n.t('modules.farming.title'), visible.filter(({ group }) => farmingKinds.has(group.kind))]
                     ];
-                    for (const target of root.querySelectorAll('[data-catalog-list], [data-catalog-mobile-list]')) {
-                        target.replaceChildren(...sections.filter(([, items]) => items.length)
-                            .map(([title, items]) => groupSection(title, items, activeId, activeKind)));
-                        if (!visible.length) target.innerHTML = ctx.state(ctx.t('noMatches'));
-                    }
+                    const target = root.querySelector('[data-catalog-list]');
+                    target.replaceChildren(...sections.filter(([, items]) => items.length)
+                        .map(([title, items]) => groupSection(title, items, activeId, activeKind)));
+                    if (!visible.length) target.innerHTML = ctx.state(ctx.t('noMatches'));
                 }
             };
         },

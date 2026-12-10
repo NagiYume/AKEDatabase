@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -12,9 +13,6 @@ export default function initialize() {
 
         const IMAGE_BASE_PATH = '/public/images/';
         
-        const mobileBtn = document.getElementById('achievementMobileListBtn');
-        const mobileOverlay = document.getElementById('achievementMobileListOverlay');
-        const mobileContent = document.getElementById('achievementMobileListContent');
 
         function createAchievementDirectoryItem(category, options = {}) {
             const item = window.AKEUI.directoryItem({
@@ -37,34 +35,6 @@ export default function initialize() {
             return item;
         }
 
-        function buildMobileList() {
-            const filtered = filterCategoriesBySearch(allCategories);
-            mobileContent.innerHTML = '';
-            filtered.forEach(cat => {
-                const item = createAchievementDirectoryItem(cat, {
-                    active: cat.categoryId === activeCategoryId,
-                    onSelect: () => {
-                        activeCategoryId = cat.categoryId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('achievement', cat.categoryId);
-                        loadCategoryDetail(cat, document.getElementById('achievementDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('categoryList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-cat-id="${CSS.escape(cat.categoryId)}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
 
         function getCurrentShowHidden() {
             return window.akeData?.getConfig().showHidden ?? false;
@@ -128,6 +98,7 @@ export default function initialize() {
                     active: cat.categoryId === activeCategoryId
                         || (index === 0 && !activeCategoryId && !window.AKEModuleOverview?.isActive('achievement')),
                     onSelect: () => {
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeCategoryId = cat.categoryId;
                         if (window.__akeRouter) window.__akeRouter.updateUrl('achievement', cat.categoryId);
@@ -350,10 +321,6 @@ export default function initialize() {
             isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
 
             window.addEventListener('globalConfigChanged', (e) => {
                 searchTerm = '';
@@ -372,7 +339,7 @@ export default function initialize() {
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_achievement', id => allCategories.find(entry => entry.categoryId === id), entry => {
             activeCategoryId = entry.categoryId;
-            closeMobileList();
+            closeDirectoryDrawer(document.getElementById('categoryList'));
             loadCategoryDetail(entry, document.getElementById('achievementDetail'));
         }, initModule());
     }

@@ -5,6 +5,7 @@ export const navigation = shallowReactive({
   secondary: [],
   configurable: [],
   top: [],
+  mobileMenuOpen: false,
   mobileSecondaryOpen: false,
   setDesktopMenu: null,
   active: null,

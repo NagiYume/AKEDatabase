@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
 
@@ -15,15 +16,9 @@ export default function initialize() {
 
     const elements = {
         search: document.getElementById('buffv3SearchInput'),
-        mobileSearch: document.getElementById('buffv3MobileSearchInput'),
         meta: document.getElementById('buffv3ListMeta'),
         directory: document.getElementById('buffv3Directory'),
-        mobileDirectory: document.getElementById('buffv3MobileDirectory'),
         detail: document.getElementById('buffv3Detail'),
-        mobileButton: document.getElementById('buffv3MobileListButton'),
-        mobileOverlay: document.getElementById('buffv3MobileOverlay'),
-        mobilePanel: document.getElementById('buffv3MobilePanel'),
-        mobileClose: document.getElementById('buffv3MobileClose')
     };
     if (!elements.directory || !elements.detail) return;
 
@@ -50,7 +45,6 @@ export default function initialize() {
         buffCache: new Map(),
         detailToken: 0,
         disposed: false,
-        mobileReturnFocus: null,
         pendingDeepId
     };
     let actionDisclosureSequence = 0;
@@ -445,25 +439,8 @@ export default function initialize() {
     function renderDirectories() {
         const directory = filteredDirectory();
         renderDirectoryNode(elements.directory, directory);
-        renderDirectoryNode(elements.mobileDirectory, directory);
         const buffCount = directory.reduce((sum, owner) => sum + owner.items.length, 0);
         if (elements.meta) elements.meta.textContent = t('list.summary', { count: buffCount }, `${buffCount} 条 BuffData`);
-    }
-
-    function openMobileList() {
-        state.mobileReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : elements.mobileButton;
-        elements.mobileOverlay?.classList.add('is-open');
-        elements.mobileOverlay?.setAttribute('aria-hidden', 'false');
-        elements.mobileButton?.setAttribute('aria-expanded', 'true');
-        window.setTimeout(() => elements.mobileSearch?.focus(), 0);
-    }
-
-    function closeMobileList(options) {
-        const wasOpen = elements.mobileOverlay?.classList.contains('is-open');
-        elements.mobileOverlay?.classList.remove('is-open');
-        elements.mobileOverlay?.setAttribute('aria-hidden', 'true');
-        elements.mobileButton?.setAttribute('aria-expanded', 'false');
-        if (wasOpen && options?.restoreFocus !== false) window.setTimeout(() => state.mobileReturnFocus?.focus?.(), 0);
     }
 
     function loadingHtml(title, message) {
@@ -572,7 +549,7 @@ export default function initialize() {
         state.showPerformance = false;
         state.expandedOwners.add(record.owner.id);
         renderDirectories();
-        closeMobileList({ restoreFocus: false });
+        closeDirectoryDrawer(root, { restoreFocus: false });
         elements.detail.innerHTML = loadingHtml(record.item.displayName, t('common.loadingDetail', null, '正在解析 BuffData'));
         if (settings.focusDetail !== false) elements.detail.focus({ preventScroll: true });
         const token = ++state.detailToken;
@@ -1209,7 +1186,7 @@ export default function initialize() {
         const action = control.dataset.buffv3Action;
         if (action === 'toggle-owner') {
             const id = control.dataset.ownerId;
-            const target = control.closest('#buffv3MobileDirectory') ? elements.mobileDirectory : elements.directory;
+            const target = elements.directory;
             window.AKEUI.animateTreeToggle({
                 button: control,
                 animate: !state.query,
@@ -1276,37 +1253,7 @@ export default function initialize() {
         const value = String(event.target.value || '');
         state.query = value.trim().toLowerCase();
         if (elements.search && elements.search.value !== value) elements.search.value = value;
-        if (elements.mobileSearch && elements.mobileSearch.value !== value) elements.mobileSearch.value = value;
         renderDirectories();
-    }
-
-    function onOverlayClick(event) {
-        if (event.target === elements.mobileOverlay) closeMobileList();
-    }
-
-    function onKeyDown(event) {
-        if (!elements.mobileOverlay?.classList.contains('is-open')) return;
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            closeMobileList();
-            return;
-        }
-        if (event.key !== 'Tab' || !elements.mobilePanel) return;
-        const focusable = [...elements.mobilePanel.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
-            .filter(element => element.getClientRects().length > 0);
-        if (!focusable.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (!elements.mobilePanel.contains(document.activeElement)) {
-            event.preventDefault();
-            first.focus();
-        } else if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
     }
 
     async function loadManifest() {
@@ -1348,39 +1295,26 @@ export default function initialize() {
             if (state.disposed) return;
             elements.meta.textContent = t('common.loadFailedShort', null, '加载失败');
             elements.directory.innerHTML = '';
-            if (elements.mobileDirectory) elements.mobileDirectory.innerHTML = '';
             elements.detail.innerHTML = errorHtml(buffT('title', null, 'Buff'),
                 t('common.loadFailed', { message: error.message || error }, `加载失败：${error.message || error}`));
         }
     }
 
     elements.directory.addEventListener('click', onDirectoryClick);
-    elements.mobileDirectory?.addEventListener('click', onDirectoryClick);
     elements.detail.addEventListener('click', onDetailClick);
     elements.detail.addEventListener('change', onDetailChange);
     elements.detail.addEventListener('keydown', onDetailKeyDown);
     elements.search?.addEventListener('input', onSearchInput);
-    elements.mobileSearch?.addEventListener('input', onSearchInput);
-    elements.mobileButton?.addEventListener('click', openMobileList);
-    elements.mobileClose?.addEventListener('click', closeMobileList);
-    elements.mobileOverlay?.addEventListener('click', onOverlayClick);
-    document.addEventListener('keydown', onKeyDown);
 
     window.__akeV3BuffController = {
         destroy() {
             state.disposed = true;
             state.detailToken += 1;
             elements.directory.removeEventListener('click', onDirectoryClick);
-            elements.mobileDirectory?.removeEventListener('click', onDirectoryClick);
             elements.detail.removeEventListener('click', onDetailClick);
             elements.detail.removeEventListener('change', onDetailChange);
             elements.detail.removeEventListener('keydown', onDetailKeyDown);
             elements.search?.removeEventListener('input', onSearchInput);
-            elements.mobileSearch?.removeEventListener('input', onSearchInput);
-            elements.mobileButton?.removeEventListener('click', openMobileList);
-            elements.mobileClose?.removeEventListener('click', closeMobileList);
-            elements.mobileOverlay?.removeEventListener('click', onOverlayClick);
-            document.removeEventListener('keydown', onKeyDown);
         }
     };
 

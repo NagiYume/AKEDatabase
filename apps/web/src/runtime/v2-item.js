@@ -278,7 +278,7 @@ export function createItemDetailRenderer(itemTypeMap) {
             });
             const detailHeader = window.AKEUI.detailHeader({
                 icon: iconTile,
-                iconClassName: 'ake-ui-detail-media v2i-detail-media',
+                iconClassName: 'ake-ui-detail-media ake-ui-detail-media--item',
                 title: name,
                 id: data.itemId || item.itemId,
                 content: tags.childElementCount ? tags : undefined
@@ -289,7 +289,7 @@ export function createItemDetailRenderer(itemTypeMap) {
                     ${detailHeader?.outerHTML || ''}
             `;
 
-            if (desc) html += `<div class="v2i-desc">${parseText(desc)}</div>`;
+            if (desc) html += `<div class="ake-ui-detail-description">${parseText(desc)}</div>`;
             if (showDeco) html += `<div class="v2i-deco-desc">${parseText(decoDesc)}</div>`;
             html += renderUseEffects(data);
             html += renderProperties(it, itt, data.periods);

@@ -7,6 +7,7 @@ export async function prepare() {
 </script>
 
 <script setup>
+import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 
 import initAkegf from '../runtime/akegf.js'
@@ -18,9 +19,9 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" data-ake-module="akegf">
-    <aside class="ake-ui-directory__sidebar">
+    <DirectoryDrawer title-key="modules.akegf.sections" button-key="modules.akegf.sections">
         <nav class="ake-ui-directory__list" data-pages data-i18n-aria-label="modules.akegf.sections" aria-label="页面目录"></nav>
-    </aside>
+    </DirectoryDrawer>
     <main class="ake-ui-directory__content">
         <article class="research-article">
             <form class="ake-ui-section akegf-validator" data-variant="surface" aria-labelledby="akegf-validator-title" hidden>
@@ -59,16 +60,5 @@ onMounted(() => {
             </div>
         </article>
     </main>
-    <button type="button" class="ake-ui-directory__mobile-button" aria-expanded="false" aria-controls="akegf-pages" data-i18n="modules.akegf.sections"></button>
-    <div id="akegf-pages" class="ake-ui-directory__mobile-overlay" aria-hidden="true" inert>
-        <section class="ake-ui-directory__mobile-panel" role="dialog" aria-modal="true" aria-labelledby="akegf-mobile-directory-title">
-            <header class="ake-ui-directory__mobile-header">
-                <strong id="akegf-mobile-directory-title" data-i18n="modules.akegf.sections">页面目录</strong>
-                <button class="ake-ui-icon-button" type="button" data-close
-                    data-i18n-aria-label="modules.akegf.close" aria-label="关闭目录">&times;</button>
-            </header>
-            <nav class="ake-ui-directory__mobile-list" data-pages aria-labelledby="akegf-mobile-directory-title"></nav>
-        </section>
-    </div>
 </div>
 </template>

@@ -10,6 +10,7 @@ monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameI
 ## 从哪里开始
 
 - 注册入口 `/?plugin=monument`，普通入口。页面在[MonumentPage.vue](../../../apps/web/src/pages/MonumentPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 目录外壳与副本共用 [DungeonDirectoryPage.vue](../../../apps/web/src/DungeonDirectoryPage.vue)。移动抽屉使用同一份搜索和条目，仍以影拓丰碑自己的标题和状态组织目录。
 - 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js)。
 
 ## 源码定位

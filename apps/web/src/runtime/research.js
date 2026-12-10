@@ -1,12 +1,9 @@
+import { closeDirectoryDrawer, isDirectoryDrawerOpen } from './directory-drawer.js'
 export default function initialize() {
     const root = document.getElementById('akeResearchModule');
     const detail = root.querySelector('#researchDetail');
     const directory = root.querySelector('#researchList');
     const search = root.querySelector('#researchSearchInput');
-    const mobileButton = root.querySelector('#researchMobileListBtn');
-    const mobileOverlay = root.querySelector('#researchMobileListOverlay');
-    const mobileList = root.querySelector('#researchMobileListContent');
-    const mobileSearch = root.querySelector('#researchMobileSearch');
     const toc = root.querySelector('#researchToc');
     const tocNav = toc.querySelector('nav');
     const tocToggle = root.querySelector('#researchTocToggle');
@@ -89,7 +86,7 @@ export default function initialize() {
                     title: doc.name,
                     shortcutId: doc.id,
                     active: doc.id === activeDocId,
-                    onSelect: () => selectDocument(doc, { focusDetail: list === mobileList })
+                    onSelect: () => selectDocument(doc, { focusDetail: isDirectoryDrawerOpen(root) })
                 });
                 overview.markVersionChange(item, doc);
                 section.append(item);
@@ -101,7 +98,6 @@ export default function initialize() {
 
     function syncDirectories(records = filteredDocs()) {
         renderDirectory(directory, records);
-        if (mobileOverlay.classList.contains('is-open')) renderDirectory(mobileList, records);
     }
 
     function setTocExpanded(expanded) {
@@ -117,25 +113,11 @@ export default function initialize() {
         toc.hidden = tocToggle.hidden = true;
     }
 
-    function setSearch(value) {
-        search.value = mobileSearch.value = value;
-    }
 
-    function setMobileDirectory(open, restoreFocus = false) {
-        mobileOverlay.classList.toggle('is-open', open);
-        mobileOverlay.setAttribute('aria-hidden', String(!open));
-        mobileButton.setAttribute('aria-expanded', String(open));
-        if (open) {
-            renderDirectory(mobileList, filteredDocs());
-            root.querySelector('#researchMobileListClose').focus();
-        } else if (restoreFocus) {
-            mobileButton.focus();
-        }
-    }
 
     function showOverview(resetSearch = false) {
         clearArticle();
-        if (resetSearch) setSearch('');
+        if (resetSearch) search.value = '';
         const items = filteredDocs();
         syncDirectories(items);
         if (!items.length) {
@@ -175,10 +157,8 @@ export default function initialize() {
 
     function selectDocument(doc, { focusDetail = false } = {}) {
         activeDocId = doc.id;
-        for (const list of [directory, mobileList]) {
-            ui.setDirectoryItemActive(list, list.querySelector(documentSelector(doc.id)));
-        }
-        setMobileDirectory(false);
+        ui.setDirectoryItemActive(directory, directory.querySelector(documentSelector(doc.id)));
+        closeDirectoryDrawer(root, { restoreFocus: !focusDetail });
         if (focusDetail) detail.focus({ preventScroll: true });
         router.updateUrl('research', doc.id);
         void loadDocDetail(doc);
@@ -308,19 +288,14 @@ export default function initialize() {
         }
     }, { passive: true });
 
-    for (const input of [search, mobileSearch]) {
-        input.addEventListener('input', () => {
-            setSearch(input.value);
-            if (activeDocId) syncDirectories();
-            else showOverview();
-        });
-    }
+    search.addEventListener('input', () => {
+        if (activeDocId) syncDirectories();
+        else showOverview();
+    });
     root.querySelector('#researchHome').addEventListener('click', () => {
         showOverview(true);
         router.updateUrl('research');
     });
-    mobileButton.addEventListener('click', () => setMobileDirectory(true));
-    root.querySelector('#researchMobileListClose').addEventListener('click', () => setMobileDirectory(false, true));
     tocToggle.addEventListener('click', () => {
         const expanded = !toc.classList.contains('is-open');
         setTocExpanded(expanded);
@@ -329,13 +304,11 @@ export default function initialize() {
     lightboxClose.addEventListener('click', closeLightbox);
     root.addEventListener('click', event => {
         if (event.target === lightbox) closeLightbox();
-        if (event.target === mobileOverlay) setMobileDirectory(false, true);
         if (!toc.contains(event.target) && !tocToggle.contains(event.target)) setTocExpanded(false);
     });
     root.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         if (lightbox.classList.contains('is-open')) closeLightbox();
-        else if (mobileOverlay.classList.contains('is-open')) setMobileDirectory(false, true);
         else if (toc.classList.contains('is-open')) {
             setTocExpanded(false);
             tocToggle.focus();

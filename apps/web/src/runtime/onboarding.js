@@ -1,4 +1,5 @@
 import { navigation } from '../navigation.js'
+import { getDirectoryDrawerTrigger } from './directory-drawer.js'
 
 const moduleId = 'v3_character'
 const characterId = 'chr_0013_aglina'
@@ -139,14 +140,13 @@ export function createOnboarding({
     let state
 
     const mobile = () => !desktop.matches
-    const mobileMenuOpen = () => byId('mobileMenuOverlay')?.style.display === 'flex'
     const desktopList = () => find('#moduleListContainer .module-menu-slide:not([inert]) .module-list')
     const mobileList = () => byId(navigation.mobileSecondaryOpen ? 'mobile-secondary-modules' : 'mobileMenuList')
     const moduleSwitch = () => mobile()
-        ? find(navigation.mobileSecondaryOpen ? '#mobileMenuOverlay .mobile-menu-header button' : '#mobileMenuOverlay .module-menu-toggle')
+        ? find(navigation.mobileSecondaryOpen ? '#mobileModuleDialog [data-mobile-menu-back]' : '#mobileModuleDialog [data-mobile-menu-forward]')
         : find('[data-module-menu-switch]')
     const catalogRow = () => mobile()
-        ? find(`#v2charMobileListOverlay.is-open ${rowSelector}`)
+        ? find(`[data-ake-module="character"] [data-directory-drawer][data-open] #v2characterList ${rowSelector}`)
         : find(`#v2characterList ${rowSelector}`)
     const detail = () => find(detailSelector)
     const healthCell = () => detail()?.querySelector('[data-growth-attribute="hp"] [data-growth-level="89"]')
@@ -190,7 +190,7 @@ export function createOnboarding({
     }
 
     function getMenuTargets() {
-        if (mobile() && !mobileMenuOpen()) return { opener: byId('mobileMenuBtn') }
+        if (mobile() && !navigation.mobileMenuOpen) return { opener: byId('mobileMenuBtn') }
         const list = mobile() ? mobileList() : desktopList()
         const row = list?.querySelector(`[data-id="${moduleId}"]`)
         const toggle = moduleSwitch()
@@ -216,9 +216,8 @@ export function createOnboarding({
                 list.dispatchEvent(new CustomEvent('ake:reveal-character', { detail: characterId }))
                 state.restoreDirectory = () => list.dispatchEvent(new CustomEvent('ake:reveal-character'))
             }
-            const button = byId('v2charMobileListBtn')
-            if (mobile() && list?.querySelector(rowSelector) && !find('#v2charMobileListOverlay.is-open')) {
-                return controls([button], 'characterList')
+            if (mobile() && list?.querySelector(rowSelector) && !list.closest('[data-directory-drawer][data-open]')) {
+                return controls([getDirectoryDrawerTrigger(list)], 'characterList')
             }
             return loading
         }
@@ -460,7 +459,7 @@ export function createOnboarding({
             state.restoreGrowth?.()
             state.restoreGrowth = null
         }
-        if (state.step === 'shortcut' && mobileMenuOpen()) closeMobileMenu()
+        if (state.step === 'shortcut' && navigation.mobileMenuOpen) closeMobileMenu()
         go(next)
     }
 

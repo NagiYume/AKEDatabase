@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange, formatCnTime } from './game-time.js';
 
 export default function initialize() {
@@ -278,9 +279,6 @@ export default function initialize() {
         });
     }
 
-    const mobileBtn = document.getElementById('v2ccMobileListBtn');
-    const mobileOverlay = document.getElementById('v2ccMobileListOverlay');
-    const mobileContent = document.getElementById('v2ccMobileListContent');
 
     function createGameDirectoryItem(game, options = {}) {
         const status = STATUS_ACCENTS[game.statusOrder] || 'permanent';
@@ -303,34 +301,6 @@ export default function initialize() {
         return item;
     }
 
-    function buildMobileList() {
-        const filtered = filterGames(allGames);
-        mobileContent.innerHTML = '';
-        filtered.forEach(game => {
-            const item = createGameDirectoryItem(game, {
-                active: game.gameId === activeGameId,
-                onSelect: () => {
-                    activeGameId = game.gameId;
-                    if (window.__akeRouter) window.__akeRouter.updateUrl('v2_cc', game.gameId);
-                    loadGameDetail(game, document.getElementById('v2ccDetail'));
-                    closeMobileList();
-                    const desktopList = document.getElementById('v2ccList');
-                    const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-game-id="${CSS.escape(game.gameId)}"]`);
-                    if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                }
-            });
-            mobileContent.appendChild(item);
-        });
-    }
-
-    function openMobileList() {
-        buildMobileList();
-        mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-    }
-
-    function closeMobileList() {
-        mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-    }
 
     function renderGameList() {
         const container = document.getElementById('v2ccList');
@@ -352,6 +322,7 @@ export default function initialize() {
                 active: game.gameId === activeGameId
                     || (!activeGameId && index === 0 && !window.AKEModuleOverview?.isActive('cc')),
                 onSelect: () => {
+                    closeDirectoryDrawer(container);
                     window.AKEUI.setDirectoryItemActive(container, item);
                     activeGameId = game.gameId;
                     if (window.__akeRouter) window.__akeRouter.updateUrl('v2_cc', game.gameId);
@@ -1825,10 +1796,6 @@ export default function initialize() {
         isInitialized = true;
         if (window.configLoaded) await window.configLoaded;
 
-        if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-        if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-            if (e.target === mobileOverlay) closeMobileList();
-        });
 
         window.addEventListener('globalConfigChanged', () => {
             searchTerm = '';
@@ -1977,7 +1944,7 @@ export default function initialize() {
 
     window.__akeRouter?.registerDirectoryEntrySelector('v3_cc', id => allGames.find(entry => entry.gameId === id), entry => {
         activeGameId = entry.gameId;
-        closeMobileList();
+        closeDirectoryDrawer(document.getElementById('v2ccList'));
         loadGameDetail(entry, document.getElementById('v2ccDetail'));
     }, initModule());
 }

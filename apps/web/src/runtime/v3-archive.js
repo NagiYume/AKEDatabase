@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
 
@@ -19,14 +20,6 @@ export default function initialize() {
         typeFilter: document.getElementById('akeArchiveTypeFilter'),
         directory: document.getElementById('akeArchiveDirectory'),
         content: document.getElementById('akeArchiveContent'),
-        mobileButton: document.getElementById('akeArchiveMobileButton'),
-        mobileOverlay: document.getElementById('akeArchiveMobileOverlay'),
-        mobilePanel: document.getElementById('akeArchiveMobilePanel'),
-        mobileClose: document.getElementById('akeArchiveMobileClose'),
-        mobileSearch: document.getElementById('akeArchiveMobileSearch'),
-        mobileRegionFilter: document.getElementById('akeArchiveMobileRegionFilter'),
-        mobileTypeFilter: document.getElementById('akeArchiveMobileTypeFilter'),
-        mobileDirectory: document.getElementById('akeArchiveMobileDirectory')
     };
     if (!elements.directory || !elements.content) return;
 
@@ -110,7 +103,6 @@ export default function initialize() {
         activeItemId: '',
         overviewState: null,
         gender: 'f',
-        mobileReturnFocus: null,
         loadToken: 0,
         disposed: false
     };
@@ -515,22 +507,13 @@ export default function initialize() {
         renderButtons(elements.regionFilter, regionOptions, state.activeRegionId, value => {
             state.activeRegionId = value;
         });
-        renderButtons(elements.mobileRegionFilter, regionOptions, state.activeRegionId, value => {
-            state.activeRegionId = value;
-        });
         renderButtons(elements.typeFilter, typeOptions, state.activePageType, value => {
             state.activePageType = value;
         });
-        renderButtons(elements.mobileTypeFilter, typeOptions, state.activePageType, value => {
-            state.activePageType = value;
-        });
         const activeCount = Number(Boolean(state.activeRegionId)) + Number(Boolean(state.activePageType));
-        [
-            document.getElementById('akeArchiveFilterBar'),
-            document.getElementById('akeArchiveMobileFilterBar')
-        ].forEach(panel => window.AKEUI?.updateFilterPanel?.(panel, {
+        window.AKEUI?.updateFilterPanel?.(document.getElementById('akeArchiveFilterBar'), {
             summary: activeCount ? `筛选（${activeCount}）` : '筛选'
-        }));
+        });
     }
 
     function pageTypeForCategory(categoryId) {
@@ -1135,18 +1118,6 @@ export default function initialize() {
         return node;
     }
 
-    function createArchiveHomeItem() {
-        return window.AKEUI.directoryItem({
-            layout: 'entity',
-            title: t('directory.all', null, '全部档案'),
-            subtitle: t('overview.subtitle', null, '浏览全部档案与收录内容'),
-            icon: { src: pageIcon(state.pages[0]), alt: '' },
-            count: state.itemMap.size,
-            active: !state.activeGroupId && !state.investigationListOpen && !state.activeInvestigationId,
-            attributes: { 'data-akearchive-action': 'show-overview' }
-        });
-    }
-
     function directorySubtitle(group, page) {
         const region = archiveRegionLabel(group);
         const content = pageDisplayName(page) || t('title', null, '档案库');
@@ -1184,18 +1155,9 @@ export default function initialize() {
         });
     }
 
-    function renderDirectoryNode(node, records, includeHome) {
+    function renderDirectoryNode(node, records) {
         if (!node) return;
         const fragment = document.createDocumentFragment();
-        if (includeHome) {
-            const home = document.createElement('div');
-            home.className = 'akearchive-directory-section';
-            const homeList = document.createElement('div');
-            homeList.className = 'akearchive-directory-list';
-            home.appendChild(homeList);
-            homeList.appendChild(createArchiveHomeItem());
-            fragment.appendChild(home);
-        }
         const list = document.createElement('div');
         list.className = 'akearchive-directory-list';
         const rows = [...records].sort((a, b) =>
@@ -1215,8 +1177,7 @@ export default function initialize() {
 
     function renderDirectories() {
         const records = filteredGroups();
-        renderDirectoryNode(elements.directory, records, false);
-        renderDirectoryNode(elements.mobileDirectory, records, true);
+        renderDirectoryNode(elements.directory, records);
         if (!elements.meta) return;
         if (state.query || state.activeRegionId || state.activePageType) {
             elements.meta.textContent = tr('counts.results', { count: records.length }, `找到 ${records.length} 项`);
@@ -1633,27 +1594,6 @@ export default function initialize() {
         </article>`;
     }
 
-    function closeMobileDirectory(options) {
-        const wasOpen = elements.mobileOverlay?.classList.contains('is-open');
-        elements.mobileOverlay?.classList.remove('is-open');
-        elements.mobileOverlay?.setAttribute('aria-hidden', 'true');
-        elements.mobileButton?.setAttribute('aria-expanded', 'false');
-        if (wasOpen && options?.restoreFocus !== false) {
-            window.setTimeout(() => state.mobileReturnFocus?.focus?.(), 0);
-        }
-    }
-
-    function openMobileDirectory() {
-        state.mobileReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : elements.mobileButton;
-        elements.mobileOverlay?.classList.add('is-open');
-        elements.mobileOverlay?.setAttribute('aria-hidden', 'false');
-        elements.mobileButton?.setAttribute('aria-expanded', 'true');
-        window.setTimeout(() => {
-            elements.mobileSearch?.focus?.();
-            scrollDirectoryGroupIntoView(elements.mobileDirectory, state.activeGroupId, 'auto');
-        }, 0);
-    }
-
     function focusContent() {
         elements.content.scrollTop = 0;
         elements.content.focus?.({ preventScroll: true });
@@ -1666,8 +1606,7 @@ export default function initialize() {
             activePageType: state.activePageType,
             activeRegionId: state.activeRegionId,
             contentScrollTop: elements.content.scrollTop,
-            directoryScrollTop: elements.directory.scrollTop,
-            mobileDirectoryScrollTop: elements.mobileDirectory?.scrollTop || 0
+            directoryScrollTop: elements.directory.scrollTop
         };
     }
 
@@ -1704,14 +1643,13 @@ export default function initialize() {
         if (options?.resetPage !== false || options?.resetRegion || remembered) renderArchiveFilters();
         renderDirectories();
         renderOverview();
-        closeMobileDirectory({ restoreFocus: options?.restoreFocus });
+        closeDirectoryDrawer(root, { restoreFocus: options?.restoreFocus });
         if (options?.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, '');
         if (options?.focusContent) focusContent();
         if (remembered) {
             window.requestAnimationFrame(() => {
                 elements.content.scrollTop = remembered.contentScrollTop;
                 elements.directory.scrollTop = remembered.directoryScrollTop;
-                if (elements.mobileDirectory) elements.mobileDirectory.scrollTop = remembered.mobileDirectoryScrollTop;
             });
             state.overviewState = null;
         }
@@ -1725,7 +1663,7 @@ export default function initialize() {
         state.investigationListOpen = true;
         renderDirectories();
         renderInvestigationList();
-        closeMobileDirectory({ restoreFocus: false });
+        closeDirectoryDrawer(root, { restoreFocus: false });
         if (options?.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, 'investigations');
         if (options?.focusContent !== false) focusContent();
     }
@@ -1740,7 +1678,7 @@ export default function initialize() {
         state.investigationListOpen = false;
         renderDirectories();
         renderInvestigation(row);
-        closeMobileDirectory({ restoreFocus: false });
+        closeDirectoryDrawer(root, { restoreFocus: false });
         if (options?.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, `investigation:${row.id}`);
         if (options?.focusContent !== false) focusContent();
         return true;
@@ -1757,7 +1695,7 @@ export default function initialize() {
         renderDirectories();
         scheduleDirectoryGroupScroll(elements.directory, state.activeGroupId, 'smooth');
         renderDetail(item);
-        closeMobileDirectory({ restoreFocus: false });
+        closeDirectoryDrawer(root, { restoreFocus: false });
         if (options?.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, options?.routeItem ? state.activeItemId : state.activeGroupId);
         if (options?.focusContent !== false) focusContent();
         return true;
@@ -1776,7 +1714,7 @@ export default function initialize() {
         renderDirectories();
         scheduleDirectoryGroupScroll(elements.directory, state.activeGroupId, 'smooth');
         renderEmptyGroup(group);
-        closeMobileDirectory({ restoreFocus: false });
+        closeDirectoryDrawer(root, { restoreFocus: false });
         if (options?.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, state.activeGroupId);
         if (options?.focusContent !== false) focusContent();
         return true;
@@ -1828,7 +1766,6 @@ export default function initialize() {
         state.overviewState = null;
         renderArchiveFilters();
         if (elements.search && elements.search !== event.currentTarget) elements.search.value = value;
-        if (elements.mobileSearch && elements.mobileSearch !== event.currentTarget) elements.mobileSearch.value = value;
         const leftDetail = Boolean(state.activeItemId || state.activeGroupId);
         const inInvestigations = state.investigationListOpen || Boolean(state.activeInvestigationId);
         state.activeItemId = '';
@@ -1845,13 +1782,8 @@ export default function initialize() {
         }
     }
 
-    function onOverlayClick(event) {
-        if (event.target === elements.mobileOverlay) closeMobileDirectory();
-    }
-
     function onModuleDeactivate(event) {
         if (!event.detail?.moduleId || event.detail.moduleId === MODULE_ID) window.AKEVoicePlayer?.stop();
-        if (event.detail?.moduleId === MODULE_ID) closeMobileDirectory({ restoreFocus: false });
     }
 
     function onGlobalConfigChanged(event) {
@@ -1880,34 +1812,8 @@ export default function initialize() {
         renderOverview();
     }
 
-    function onViewportChange(event) {
-        if (!event.matches) closeMobileDirectory({ restoreFocus: false });
-    }
-
     function onHomeClick() {
         showOverview({ updateUrl: true, focusContent: true, resetPage: false, restoreOverviewState: true });
-    }
-
-    function onKeyDown(event) {
-        if (!elements.mobileOverlay?.classList.contains('is-open')) return;
-        if (event.key === 'Escape') {
-            closeMobileDirectory();
-            return;
-        }
-        if (event.key !== 'Tab' || !elements.mobilePanel) return;
-        const focusable = Array.from(elements.mobilePanel.querySelectorAll(
-            'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-        )).filter(element => !element.hidden && element.getClientRects().length);
-        if (!focusable.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
     }
 
     function onImageError(event) {
@@ -2016,26 +1922,17 @@ export default function initialize() {
             console.error('Failed to load archive data', error);
             if (elements.meta) elements.meta.textContent = t('errors.loadFailed', null, '加载失败');
             elements.directory.innerHTML = '';
-            if (elements.mobileDirectory) elements.mobileDirectory.innerHTML = '';
             elements.content.innerHTML = errorHtml(error);
         }
     }
 
     elements.home?.addEventListener('click', onHomeClick);
     elements.directory.addEventListener('click', onDirectoryClick);
-    elements.mobileDirectory?.addEventListener('click', onDirectoryClick);
     elements.content.addEventListener('click', onContentClick);
     root.addEventListener('error', onImageError, true);
     elements.search?.addEventListener('input', onSearchInput);
-    elements.mobileSearch?.addEventListener('input', onSearchInput);
-    elements.mobileButton?.addEventListener('click', openMobileDirectory);
-    elements.mobileClose?.addEventListener('click', closeMobileDirectory);
-    elements.mobileOverlay?.addEventListener('click', onOverlayClick);
-    document.addEventListener('keydown', onKeyDown);
     window.addEventListener('ake:module-deactivate', onModuleDeactivate);
     window.addEventListener('globalConfigChanged', onGlobalConfigChanged);
-    const mobileViewport = window.matchMedia('(max-width: 999px)');
-    mobileViewport.addEventListener?.('change', onViewportChange);
 
     window.__akeArchiveController = {
         getDiagnostics: () => structuredClone(state.narrativeDiagnostics || []),
@@ -2045,18 +1942,11 @@ export default function initialize() {
             state.loadToken += 1;
             elements.home?.removeEventListener('click', onHomeClick);
             elements.directory.removeEventListener('click', onDirectoryClick);
-            elements.mobileDirectory?.removeEventListener('click', onDirectoryClick);
             elements.content.removeEventListener('click', onContentClick);
             root.removeEventListener('error', onImageError, true);
             elements.search?.removeEventListener('input', onSearchInput);
-            elements.mobileSearch?.removeEventListener('input', onSearchInput);
-            elements.mobileButton?.removeEventListener('click', openMobileDirectory);
-            elements.mobileClose?.removeEventListener('click', closeMobileDirectory);
-            elements.mobileOverlay?.removeEventListener('click', onOverlayClick);
-            document.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('ake:module-deactivate', onModuleDeactivate);
             window.removeEventListener('globalConfigChanged', onGlobalConfigChanged);
-            mobileViewport.removeEventListener?.('change', onViewportChange);
         },
         showOverview: () => showOverview({ updateUrl: true, focusContent: true }),
         selectItem: itemId => selectItem(itemId, { updateUrl: true }),

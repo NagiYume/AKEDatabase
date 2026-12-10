@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -77,8 +78,6 @@ export default function initialize() {
         list: document.getElementById('missionList'),
         detail: document.getElementById('missionDetail'),
         home: document.getElementById('missionHomeButton'),
-        mobile: document.getElementById('missionMobileListButton'),
-        backdrop: document.getElementById('missionMobileBackdrop')
     };
 
     function updateFilterSummary() {
@@ -817,17 +816,13 @@ export default function initialize() {
         window.__akeRouter?.updateUrl('v3_mission');
     }
 
-    function closeMobileList() {
-        root.classList.remove('is-mobile-open');
-    }
-
     async function selectMission(id) {
         const row = state.rows.find(item => item.id === id);
         if (!row) return;
         state.selectedId = id;
         renderList();
         requestAnimationFrame(() => elements.list.querySelector(`[data-mission-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
-        closeMobileList();
+        closeDirectoryDrawer(root);
         window.__akeRouter?.updateUrl('v3_mission', id);
         elements.detail.innerHTML = '<div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div>';
         try {
@@ -1405,8 +1400,6 @@ export default function initialize() {
         elements.chapter.addEventListener('change', () => { state.chapter = elements.chapter.value; updateFilterSummary(); renderList(); });
         elements.hidden.addEventListener('change', () => { state.showHidden = elements.hidden.checked; updateFilterSummary(); renderList(); });
         elements.home.addEventListener('click', renderOverview);
-        elements.mobile.addEventListener('click', () => root.classList.add('is-mobile-open'));
-        elements.backdrop.addEventListener('click', closeMobileList);
     }
 
     async function initialize() {

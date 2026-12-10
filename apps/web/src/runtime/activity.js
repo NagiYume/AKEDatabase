@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange } from './game-time.js'
 
 export default function initialize() {
@@ -132,7 +133,6 @@ export default function initialize() {
                         pressed ? selectedTagIds.add(tag.tagId) : selectedTagIds.delete(tag.tagId);
                         updateFilterSummary();
                         renderActivityList();
-                        if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
                     }
                 });
                 container.appendChild(btn);
@@ -160,7 +160,6 @@ export default function initialize() {
                         selectedStatus = s.value;
                         updateFilterSummary();
                         renderActivityList();
-                        if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
                     }
                 });
                 container.appendChild(btn);
@@ -497,6 +496,7 @@ export default function initialize() {
                     active: act.activityId === activeActivityId
                         || (index === 0 && !activeActivityId && !window.AKEModuleOverview?.isActive('activity')),
                     onSelect: () => {
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeActivityId = act.activityId;
                         if (window.__akeRouter) window.__akeRouter.updateUrl('activity', act.activityId);
@@ -736,43 +736,10 @@ export default function initialize() {
             generateTypeButtons();
             generateStatusButtons();
             renderActivityList();
-            if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
         }
 
         // 移动端列表
-        const mobileBtn = document.getElementById('activityMobileListBtn');
-        const mobileOverlay = document.getElementById('activityMobileListOverlay');
-        const mobileContent = document.getElementById('activityMobileListContent');
 
-        function buildMobileList() {
-            if (!mobileContent) return;
-            const filtered = filterActivities(allActivities);
-            mobileContent.innerHTML = '';
-            filtered.forEach(act => {
-                const item = createActivityDirectoryItem(act, {
-                    active: act.activityId === activeActivityId,
-                    onSelect: () => {
-                        activeActivityId = act.activityId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('activity', act.activityId);
-                        loadActivityDetail(act, document.getElementById('activityDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('activityList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-activity-id="${act.activityId}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            if (mobileOverlay) mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            if (mobileOverlay) mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
 
         async function initModule() {
             if (isInitialized) return;
@@ -795,13 +762,8 @@ export default function initialize() {
             document.getElementById('activitySearchInput')?.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderActivityList();
-                if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
             });
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
 
             await refreshModule();
         }
@@ -809,7 +771,7 @@ export default function initialize() {
         window.__akeRouter?.registerDirectoryEntrySelector('v3_activity', id => allActivities.find(entry => entry.activityId === id), entry => {
             gachaMode = false;
             activeActivityId = entry.activityId;
-            closeMobileList();
+            closeDirectoryDrawer(document.getElementById('activityList'));
             loadActivityDetail(entry, document.getElementById('activityDetail'));
         }, initModule());
     }

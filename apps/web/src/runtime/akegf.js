@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     const root = document.querySelector('.ake-ui-directory[data-ake-module="akegf"]');
     const ui = window.AKEUI;
@@ -11,9 +12,6 @@ export default function initialize() {
     const fileInput = form.querySelector('[type=file]');
     const result = form.querySelector('[data-validation-result]');
     const downloads = root.querySelector('[data-downloads]');
-    const overlay = root.querySelector('.ake-ui-directory__mobile-overlay');
-    const menu = root.querySelector('.ake-ui-directory__mobile-button');
-    const closeButton = overlay.querySelector('[data-close]');
     const language = window.akeI18n.getLanguageInfo().directory;
     const version = window.__akeBootstrapVersion?.appversion || '';
     const suffix = '?v=' + encodeURIComponent(version);
@@ -304,15 +302,6 @@ export default function initialize() {
         }
     });
 
-    function setMenu(open) {
-        if (!open) menu.focus();
-        overlay.classList.toggle('is-open', open);
-        overlay.setAttribute('aria-hidden', String(!open));
-        overlay.inert = !open;
-        menu.setAttribute('aria-expanded', String(open));
-        if (open) closeButton.focus();
-    }
-
     function keyUrl(provider, kid) {
         return registry + '/' + encodeURIComponent(provider) + '/keys/' + encodeURIComponent(kid) + '.json';
     }
@@ -394,7 +383,7 @@ export default function initialize() {
         keyDirectory.hidden = true;
         root.dataset.akeCurrentPage = page;
         window.__akeRouter.updateUrl('akegf', page);
-        if (overlay.classList.contains('is-open')) setMenu(false);
+        closeDirectoryDrawer(root);
         root.querySelectorAll('[data-pages]').forEach(nav => {
             window.AKEUI.setDirectoryItemActive(nav, nav.querySelector('[data-page="' + page + '"]'));
         });
@@ -448,10 +437,6 @@ export default function initialize() {
     root.querySelectorAll('[data-download]').forEach(link => {
         link.href = dataPath + link.dataset.download + suffix;
     });
-    menu.onclick = () => setMenu(true);
-    closeButton.onclick = () => setMenu(false);
-    overlay.onclick = event => { if (event.target === overlay) setMenu(false); };
-    overlay.onkeydown = event => { if (event.key === 'Escape') setMenu(false); };
     const initialPage = window.__deepLinkId || 'home';
     window.__deepLinkId = null;
     if (pages.includes(initialPage)) {

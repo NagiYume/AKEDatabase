@@ -59,14 +59,13 @@ export default function createController(context) {
                         if (!ctx) return;
                         if (!activeId) { select(groups[0].id, false); return; }
                         const active = [...groups, ...entries].find(e => e.id === activeId);
-                        for (const target of root.querySelectorAll('[data-catalog-list], [data-catalog-mobile-list]')) {
-                            target.replaceChildren(...groups.map(group => ui.directoryItem({
-                                layout: 'entity',
-                                title: group.name, active: group.kind === active?.kind,
-                                shortcutId: group.id,
-                                attributes: { 'data-catalog-id': group.id }
-                            })));
-                        }
+                        const target = root.querySelector('[data-catalog-list]');
+                        target.replaceChildren(...groups.map(group => ui.directoryItem({
+                            layout: 'entity',
+                            title: group.name, active: group.kind === active?.kind,
+                            shortcutId: group.id,
+                            attributes: { 'data-catalog-id': group.id }
+                        })));
                     }
                 };
             },

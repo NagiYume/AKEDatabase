@@ -1,4 +1,5 @@
 import { itemRarityColor } from './item-rarity.js';
+import { iconPath } from './ake-icon-paths.js';
 
 export default function initialize() {
     if (window.AKEUI) return;
@@ -38,13 +39,8 @@ export default function initialize() {
     }
 
     function icon(name) {
-        const paths = {
-            fullscreen: 'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
-            'exit-fullscreen': 'M4 8h4V4m12 4h-4V4M8 20v-4H4m12 4v-4h4',
-            download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
-            'arrow-right': 'M3 12h17m-5-5 5 5-5 5'
-        };
-        if (!Object.hasOwn(paths, name) && !['plus', 'minus', 'disclosure', 'locate', 'chevron-right'].includes(name)) return null;
+        const pathData = iconPath(name);
+        if (!pathData && !['plus', 'minus', 'disclosure', 'locate'].includes(name)) return null;
         const namespace = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(namespace, 'svg');
         svg.setAttribute('class', `ake-ui-icon ake-ui-icon--${name}`);
@@ -62,9 +58,9 @@ export default function initialize() {
             if (className) node.setAttribute('class', className);
             return node;
         };
-        if (Object.hasOwn(paths, name)) {
+        if (pathData) {
             const path = document.createElementNS(namespace, 'path');
-            path.setAttribute('d', paths[name]);
+            path.setAttribute('d', pathData);
             svg.appendChild(path);
         } else if (name === 'locate') {
             const center = document.createElementNS(namespace, 'circle');
@@ -74,10 +70,6 @@ export default function initialize() {
             svg.append(center,
                 line(12, 2, 12, 5), line(12, 19, 12, 22),
                 line(2, 12, 5, 12), line(19, 12, 22, 12));
-        } else if (name === 'chevron-right') {
-            const chevron = document.createElementNS(namespace, 'polyline');
-            chevron.setAttribute('points', '9 5 16 12 9 19');
-            svg.appendChild(chevron);
         } else {
             svg.appendChild(line(5, 12, 19, 12));
             if (name !== 'minus') svg.appendChild(line(12, 5, 12, 19, 'ake-ui-icon__vertical'));
@@ -271,8 +263,15 @@ export default function initialize() {
         const connector = element('div', 'ake-ui-select__connector');
         connector.hidden = true;
 
+        const labelledBy = select.getAttribute('aria-labelledby');
         const accessibleLabel = select.getAttribute('aria-label') || select.labels?.[0]?.textContent?.trim();
-        if (accessibleLabel) trigger.setAttribute('aria-label', accessibleLabel);
+        if (labelledBy) {
+            const value = trigger.querySelector('.ake-ui-select__value');
+            value.id = `${menu.id}-value`;
+            trigger.setAttribute('aria-labelledby', `${labelledBy} ${value.id}`);
+        } else if (accessibleLabel) {
+            trigger.setAttribute('aria-label', accessibleLabel);
+        }
 
         const instance = { select, shell, trigger, menu, list, connector, items: [], activeIndex: -1 };
         selectInstances.set(select, instance);
@@ -407,7 +406,8 @@ export default function initialize() {
 
         trigger.addEventListener('click', () => menu.hidden ? open() : close());
         trigger.addEventListener('keydown', event => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !menu.hidden) {
+                event.preventDefault();
                 close();
                 return;
             }

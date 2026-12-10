@@ -1,24 +1,23 @@
 # 现有实现与样式来源
 
-以下为 2026-10-17 对 beta 分支的源码审阅，未运行浏览器或截图验证。路径相对仓库根目录；按当前代码重新定位，不把行号或数值快照当成新模块应复制的 CSS。
+以下路径相对仓库根目录。采用参考页面的组件与布局约定，具体参数从当前源码查证。
 
 ## 参考模块的适用范围
 
 | 入口 | 已确认结构 | 借鉴范围与边界 |
 | --- | --- | --- |
-| `plugin/spaceship.html` | 搜索＋列表、详情、移动列表完整结构，加载 `ake-catalog.js` 和业务脚本 | 精简目录起点；房间图标和业务颜色不外推 |
-| `plugin/tutorial.html`、`plugin/js/tutorial.js` | 目录标题、分组 select、计数；详情通过 `c.section` 生成折叠分节 | 分类及多页内容；标题／计数为可选需求 |
-| `plugin/v3_item.html`、`plugin/js/v2-item.js` | `ake-ui-filter` 折叠筛选，稀有度／分类按钮容器，复用 v2 渲染器 | 复杂筛选及实体详情；v3 文件名不意味着业务脚本也叫 v3 |
-| `plugin/search.html` | `ake-ui-detail` 下的表单 toolbar、status、结果区与分页 | 无侧栏结果页；`ake-ui-tabs` 的 sticky 用法不是所有表单必需 |
-| `plugin/js/ake-catalog.js` | `directoryItem`、`detailHeader`、详情 article、空状态、移动列表与销毁 | 目录的统一呈现与生命周期；读当前 mount 签名后接入 |
+| `apps/web/src/pages/V3ItemPage.vue` | `DirectoryDrawer` 包含搜索、稀有度、分类及条目列表；详情复用 `AKEUI.detailHeader` 和配方行 | 带多条件筛选的目录详情 |
+| `apps/web/src/DungeonDirectoryPage.vue` | 副本和影拓丰碑共用页面外壳。抽屉内是搜索和列表，条目由运行时生成 | 搜索型目录、已有 DOM 控制器的迁移示例 |
+| `apps/web/src/pages/SearchPage.vue` | 表单、结果区、状态与分页 | 无侧栏的结果页 |
+| `apps/web/src/pages/CharacterIconGeneratorPage.vue` | 工具表单、预览和导出操作 | 预览和生成器类工具 |
+| `apps/web/src/pages/SpaceshipPage.vue` | `AKECatalog` 把搜索、列表、详情接入 `DirectoryDrawer` | 使用通用数据目录控制器的页面 |
 
 ## 结构与 API 的维护源
 
-- `plugin/js/ake-ui.js`：末尾 `Object.freeze` 为公开 API；查看相应函数而非猜参数。`card`、`detailHeader`、`directoryItem` 会显示传入的 ID；公共组件不代替业务可见性判断。
-- `plugin/js/ake-catalog.js`：普通详情为 `article.ake-ui-detail` 加 `AKEUI.detailHeader` 与业务 render 内容；`c.section` 使用 details/summary，常开普通分节可参考 `plugin/js/spaceship.js` 的 header/body 组合。
-- `plugin/js/index-app.js`：加载模块时检查 `link[rel="stylesheet"], style` 并拒绝这些模板；仓库仍存在旧独立样式文件，不表示新模块可以加载。
-- `theme/light.css`：共享 token、组件结构、响应式与局部模块规则；同名类可能还有模块作用域覆盖，不能仅看首次匹配。
-- `theme/dark.css`、`theme/yellow.css`：主题 token 及模块作用域外观变量，文件头说明结构位于 light.css。
+- `apps/web/src/runtime/ake-ui.js` 的 `Object.freeze` 列出公开 API。`card`、`detailHeader`、`directoryItem` 会显示传入的 ID，调用方负责按可见性规则传值。
+- `apps/web/src/DirectoryDrawer.vue` 通过 `title-key` 和目录插槽接入。条目确认时用 `v-model` 或 `closeDirectoryDrawer(element)` 关闭抽屉。列表内容、路由和筛选保留在页面。
+- `apps/web/src/MobileDrawer.vue` 供 `App.vue` 和 `DirectoryDrawer.vue` 共用。两者使用同一标题栏、关闭按钮、间距和动效。返回模块列表放在 `leading` 插槽。模块页的「返回起始页」放在抽屉底部，与「二级菜单」并排。
+- `apps/web/public/theme/light.css` 维护公共变量、组件结构和响应式。组件在 dark.css、yellow.css 中继承对应主题变量。
 
 ## 用来识别风格的当前值
 

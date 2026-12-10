@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -477,38 +478,7 @@ export default function initialize() {
             updateFilterSummary();
         }
 
-        const mobileBtn = document.getElementById('v2charMobileListBtn');
-        const mobileOverlay = document.getElementById('v2charMobileListOverlay');
-        const mobileContent = document.getElementById('v2charMobileListContent');
 
-        function buildMobileList() {
-            const filtered = filterCharacters(allCharacters);
-            mobileContent.innerHTML = '';
-            filtered.forEach(char => {
-                const item = createCharacterDirectoryItem(char, {
-                    active: char.charId === activeCharId,
-                    onSelect: () => {
-                        activeCharId = char.charId;
-                        loadCharacterDetail(char, document.getElementById('v2characterDetail'));
-                        closeMobileList();
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('v2_character', char.charId);
-                        const desktopList = document.getElementById('v2characterList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-char-id="${CSS.escape(char.charId)}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
 
         async function loadCharacterManifest(showHidden) {
             try {
@@ -571,6 +541,7 @@ export default function initialize() {
                     active: char.charId === activeCharId
                         || (index === 0 && !activeCharId && !window.AKEModuleOverview?.isActive('character')),
                     onSelect: () => {
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeCharId = char.charId;
                         loadCharacterDetail(char, detailContainer);
@@ -2030,10 +2001,6 @@ export default function initialize() {
                 }, []);
             }
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
 
             window.addEventListener('globalConfigChanged', (e) => {
                 searchTerm = '';
@@ -2075,7 +2042,6 @@ export default function initialize() {
                 revealedCharacterId = allCharacters.some(character => character.charId === id) ? id : null;
                 if (id && !revealedCharacterId) return;
                 renderCharacterList();
-                if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
             });
             window.addEventListener('ake:module-activate', event => {
                 if (event.detail.moduleId === 'v3_character' && directoryLanguage !== window.akeI18n.getLanguage()) {
@@ -2088,7 +2054,7 @@ export default function initialize() {
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_character', id => allCharacters.find(entry => entry.charId === id), entry => {
             activeCharId = entry.charId;
-            closeMobileList();
+            closeDirectoryDrawer(document.getElementById('v2characterList'));
             loadCharacterDetail(entry, document.getElementById('v2characterDetail'));
         }, initModule());
     }

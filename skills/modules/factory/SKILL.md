@@ -22,6 +22,8 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 
 ## 修改与排查
 
+目录通过 `DirectoryDrawer` 和 `AKECatalog` 共用桌面与移动的搜索、分类及列表。详情仿照物品页，使用 `detailHeaderOptions` 给唯一有图标的关联物品提供标题图块及跳转，多个关联物品在独立分节列出。说明和标题图块复用物品页样式。普通分节用 `AKEUI.section`，属性用 `AKEUI.metaGrid`，接口和工作模式使用独立滚动表格。主记录与专表原始配置合并在末尾，由隐藏模块设置控制。调整布局可参照[页面风格规范](../../akedatabase-ui-style/SKILL.md)。
+
 目录中有设施但缺性能参数，先查该类型是否在 specifications 中，再看 unitData 对 beltData、pipeData、liquidUnitData、gridUnitData 的解包。
 
 同一建筑可有多个来源。扩展规格时保留来源与单位，并对照科技树里的建筑/物品链接。隐藏模块开关影响能否从导航进入。

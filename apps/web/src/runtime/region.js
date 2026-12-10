@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
 
 export default function initialize() {
@@ -179,22 +180,18 @@ export default function initialize() {
             layout: 'entity', title: domain.name, id: showTechnicalIds() ? domain.domainId : undefined,
             shortcutId: domain.domainId,
             icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png', alt: '' },
-            active, attributes: { 'data-region-id': domain.domainId }, onSelect: () => selectDomain(domain.domainId, true)
+            active, attributes: { 'data-region-id': domain.domainId }, onSelect: () => selectDomain(domain.domainId, { updateUrl: true })
         });
     }
 
     function renderLists() {
         const filtered = domains.filter(domain => !searchTerm || window.AKEModuleSearch.matches(`${domain.name} ${domain.domainId}`, searchTerm));
         const list = document.getElementById('regionList');
-        const mobile = document.getElementById('regionMobileListContent');
-        if (!list || !mobile) return;
-        list.innerHTML = '';
-        mobile.innerHTML = '';
-        filtered.forEach(domain => {
-            list.appendChild(domainListItem(domain, domain.domainId === activeDomainId));
-            mobile.appendChild(domainListItem(domain, domain.domainId === activeDomainId));
-        });
-        if (activeDomainId && !filtered.some(domain => domain.domainId === activeDomainId)) selectDomain(filtered[0]?.domainId || null, false);
+        if (!list) return;
+        list.replaceChildren(...filtered.map(domain => domainListItem(domain, domain.domainId === activeDomainId)));
+        if (activeDomainId && !filtered.some(domain => domain.domainId === activeDomainId)) {
+            selectDomain(filtered[0]?.domainId, { keepDrawerOpen: true });
+        }
     }
 
     function renderCollapsibleSection(title, content, id = '') {
@@ -515,10 +512,11 @@ export default function initialize() {
         bindFactorySection(detail.querySelector('#regionFactoryAreas'), domain);
     }
 
-    function selectDomain(id, updateUrl = false) {
+    function selectDomain(id, { updateUrl = false, keepDrawerOpen = false } = {}) {
         const domain = domains.find(item => item.domainId === id);
         if (!domain) return false;
         activeDomainId = id;
+        if (!keepDrawerOpen) closeDirectoryDrawer(document.getElementById('regionList'));
         renderLists();
         renderDetail(domain);
         if (updateUrl) window.__akeRouter?.updateUrl?.('region', domain.domainId);
@@ -562,10 +560,6 @@ export default function initialize() {
 
     function init() {
         document.getElementById('regionSearchInput')?.addEventListener('input', event => { searchTerm = event.target.value; renderLists(); });
-        const mobileButton = document.getElementById('regionMobileListBtn');
-        const overlay = document.getElementById('regionMobileListOverlay');
-        mobileButton?.addEventListener('click', () => { renderLists(); overlay?.classList.add('is-open'); overlay?.setAttribute('aria-hidden', 'false'); });
-        overlay?.addEventListener('click', event => { if (event.target === overlay) { overlay.classList.remove('is-open'); overlay.setAttribute('aria-hidden', 'true'); } });
         return load().catch(error => {
             const detail = document.getElementById('regionDetail');
             if (detail) detail.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: error.message })}</div>`;

@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
 
@@ -25,9 +26,6 @@ export default function initialize() {
         const PART_TYPE_KEYS = { 0: 'parts.armor', 1: 'parts.gloves', 2: 'parts.accessory' };
         const PART_ICON_MAP = { 0: 'body', 1: 'hand', 2: 'edc' };
 
-        const mobileBtn = document.getElementById('v2equipMobileListBtn');
-        const mobileOverlay = document.getElementById('v2equipMobileListOverlay');
-        const mobileContent = document.getElementById('v2equipMobileListContent');
 
         function parseText(text) {
             return window.parseText(text, IMAGE_BASE_PATH);
@@ -159,34 +157,6 @@ export default function initialize() {
             return item;
         }
 
-        function buildMobileList() {
-            const filtered = filterSuits(allSuits);
-            mobileContent.innerHTML = '';
-            filtered.forEach(suit => {
-                const item = createEquipDirectoryItem(suit, {
-                    active: suit.suitID === activeSuitId,
-                    onSelect: () => {
-                        activeSuitId = suit.suitID;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('v2_equip', suit.suitID);
-                        loadSuitDetail(suit, document.getElementById('v2equipDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('v2equipList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-suit-id="${suit.suitID}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
-        }
 
         async function loadMaps() {
             try {
@@ -249,6 +219,7 @@ export default function initialize() {
                     active: suit.suitID === activeSuitId
                         || (!activeSuitId && index === 0 && !window.AKEModuleOverview?.isActive('equip')),
                     onSelect: () => {
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeSuitId = suit.suitID;
                         if (window.__akeRouter) window.__akeRouter.updateUrl('v2_equip', suit.suitID);
@@ -795,10 +766,6 @@ export default function initialize() {
             if (window.configLoaded) await window.configLoaded;
             await loadMaps();
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
             document.getElementById('v2equipDetail')?.addEventListener('click', handleDetailClick);
 
             window.addEventListener('globalConfigChanged', () => {
@@ -819,7 +786,7 @@ export default function initialize() {
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_equip', id => allSuits.find(entry => entry.suitID === id), entry => {
             activeSuitId = entry.suitID;
-            closeMobileList();
+            closeDirectoryDrawer(document.getElementById('v2equipList'));
             loadSuitDetail(entry, document.getElementById('v2equipDetail'));
         }, initModule());
     }

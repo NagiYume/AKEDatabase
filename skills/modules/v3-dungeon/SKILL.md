@@ -10,6 +10,7 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 ## 从哪里开始
 
 - 注册入口 `/?plugin=v3_dungeon`，普通入口。页面在[V3DungeonPage.vue](../../../apps/web/src/pages/V3DungeonPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- [DungeonDirectoryPage.vue](../../../apps/web/src/DungeonDirectoryPage.vue) 与影拓丰碑共用。运行时初始化时接收模块根节点和关闭抽屉的回调，搜索和列表使用同一份 DOM。
 - 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js)。
 
 ## 源码定位

@@ -1,3 +1,4 @@
+import { closeDirectoryDrawer } from './directory-drawer.js'
 import { assetFileGroups, safeSegmentPath } from './ake-asset-index.js';
 
 export default function initialize() {
@@ -86,14 +87,6 @@ export default function initialize() {
         newOnly: document.getElementById('akeAssetNewOnly'),
         directory: document.getElementById('akeAssetDirectory'),
         content: document.getElementById('akeAssetContent'),
-        mobileButton: document.getElementById('akeAssetMobileButton'),
-        mobileOverlay: document.getElementById('akeAssetMobileOverlay'),
-        mobileClose: document.getElementById('akeAssetMobileClose'),
-        mobileHome: document.getElementById('akeAssetMobileHome'),
-        mobileUp: document.getElementById('akeAssetMobileUp'),
-        mobileSearch: document.getElementById('akeAssetMobileSearch'),
-        mobileNewOnly: document.getElementById('akeAssetMobileNewOnly'),
-        mobileDirectory: document.getElementById('akeAssetMobileDirectory'),
         preview: document.getElementById('akeAssetPreview'),
         previewTitle: document.getElementById('akeAssetPreviewTitle'),
         previewMeta: document.getElementById('akeAssetPreviewMeta'),
@@ -488,11 +481,9 @@ export default function initialize() {
 
     function updateNavigationControls() {
         const atRoot = state.location.length === 0;
-        [elements.up, elements.mobileUp].forEach(button => { if (button) button.disabled = atRoot; });
-        [elements.home, elements.mobileHome].forEach(button => {
-            if (atRoot) button.setAttribute('aria-current', 'page');
-            else button.removeAttribute('aria-current');
-        });
+        elements.up.disabled = atRoot;
+        if (atRoot) elements.home.setAttribute('aria-current', 'page');
+        else elements.home.removeAttribute('aria-current');
     }
 
     function appendTreeDirectory(target, node, depth) {
@@ -634,11 +625,6 @@ export default function initialize() {
 
     function renderDirectoryLists() {
         renderDirectoryList(elements.directory);
-        if (root.classList.contains('is-mobile-open')) {
-            renderDirectoryList(elements.mobileDirectory);
-        } else {
-            elements.mobileDirectory.replaceChildren();
-        }
         updateSidebarMeta();
         updateNavigationControls();
     }
@@ -1091,16 +1077,12 @@ export default function initialize() {
         state.searchResults = [];
         state.searchLimited = false;
         elements.search.value = '';
-        elements.mobileSearch.value = '';
     }
 
     function updateNewOnlyControls() {
-        [elements.newOnly, elements.mobileNewOnly].forEach(button => {
-            if (!button) return;
-            button.hidden = window.akeDataSource?.getNewTagScope?.() === 'none';
-            button.classList.toggle('is-active', state.newOnly);
-            button.setAttribute('aria-pressed', String(state.newOnly));
-        });
+        elements.newOnly.hidden = window.akeDataSource?.getNewTagScope?.() === 'none';
+        elements.newOnly.classList.toggle('is-active', state.newOnly);
+        elements.newOnly.setAttribute('aria-pressed', String(state.newOnly));
     }
 
     function setNewOnly(value) {
@@ -1128,7 +1110,7 @@ export default function initialize() {
         expandAncestors(state.location);
         renderDirectoryLists();
         renderContent();
-        closeMobile();
+        closeDirectoryDrawer(root);
     }
 
     async function performSearch() {
@@ -1161,7 +1143,6 @@ export default function initialize() {
     function onSearch(event) {
         state.query = event.target.value.trim();
         if (event.target !== elements.search) elements.search.value = event.target.value;
-        if (event.target !== elements.mobileSearch) elements.mobileSearch.value = event.target.value;
         stopSearch();
         state.searchTimer = window.setTimeout(performSearch, SEARCH_DELAY);
     }
@@ -1169,23 +1150,6 @@ export default function initialize() {
     function navigateUp() {
         if (!state.location.length) return;
         navigate(state.location.slice(0, -1));
-    }
-
-    function openMobile() {
-        root.classList.add('is-mobile-open');
-        elements.mobileOverlay.classList.add('is-open');
-        elements.mobileOverlay.setAttribute('aria-hidden', 'false');
-        elements.mobileButton.setAttribute('aria-expanded', 'true');
-        renderDirectoryList(elements.mobileDirectory);
-        window.setTimeout(() => elements.mobileSearch.focus(), 0);
-    }
-
-    function closeMobile() {
-        root.classList.remove('is-mobile-open');
-        elements.mobileOverlay.classList.remove('is-open');
-        elements.mobileOverlay.setAttribute('aria-hidden', 'true');
-        elements.mobileButton.setAttribute('aria-expanded', 'false');
-        elements.mobileDirectory.replaceChildren();
     }
 
     async function initialize() {
@@ -1213,18 +1177,9 @@ export default function initialize() {
 
     const listenerOptions = { signal: events.signal };
     elements.home.addEventListener('click', () => navigate([]), listenerOptions);
-    elements.mobileHome.addEventListener('click', () => navigate([]), listenerOptions);
     elements.up.addEventListener('click', navigateUp, listenerOptions);
-    elements.mobileUp.addEventListener('click', navigateUp, listenerOptions);
     elements.search.addEventListener('input', onSearch, listenerOptions);
-    elements.mobileSearch.addEventListener('input', onSearch, listenerOptions);
     elements.newOnly.addEventListener('click', () => setNewOnly(!state.newOnly), listenerOptions);
-    elements.mobileNewOnly.addEventListener('click', () => setNewOnly(!state.newOnly), listenerOptions);
-    elements.mobileButton.addEventListener('click', openMobile, listenerOptions);
-    elements.mobileClose.addEventListener('click', closeMobile, listenerOptions);
-    elements.mobileOverlay.addEventListener('click', event => {
-        if (event.target === elements.mobileOverlay) closeMobile();
-    }, listenerOptions);
     elements.preview.addEventListener('close', () => {
         if (!elements.preview.open) clearPreview();
     }, listenerOptions);

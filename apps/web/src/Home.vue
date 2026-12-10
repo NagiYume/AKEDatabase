@@ -1,7 +1,7 @@
 <script setup>
 import HomeWordmark from './HomeWordmark.vue'
 
-defineEmits(['tip','browse'])
+defineEmits(['tip'])
 </script>
 <template>
 <div class="welcome-home">
@@ -23,7 +23,6 @@ defineEmits(['tip','browse'])
          data-i18n-alt="home.heroImageAlt"
          draggable="false"
          class="home-image">
-    <button class="ake-ui-button ake-ui-button--primary welcome-home__browse" id="homeBrowseButton" @click="$emit('browse')"  type="button" data-i18n="nav.selectModule">Select module</button>
     <div class="welcome-home__countdown" id="homeUpdateCountdown" data-i18n="version.loading">version.loading</div>
     <p class="welcome-home__precision" data-i18n="home.precisionNote">home.precisionNote</p>
     <footer class="welcome-home__footer">

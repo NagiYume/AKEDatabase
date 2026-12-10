@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import RecipeFlowViewerPage from './RecipeFlowViewerPage.vue'
+import DirectoryDrawer from '../DirectoryDrawer.vue'
 import ItemDirectory from '../ItemDirectory.vue'
 import initOverview from '../runtime/module-overview.js'
 import { createItemDetailRenderer } from '../runtime/v2-item.js'
@@ -56,7 +57,6 @@ function toggle(set,id) {
   else set.add(id)
 }
 async function select(item, keepFlow = false, viewerTop = null) {
-  mobileOpen.value = false
   if (!keepFlow) {
     flowItemId.value = null
     detail.value.style.minHeight = ''
@@ -87,6 +87,11 @@ async function select(item, keepFlow = false, viewerTop = null) {
   } catch(error) {
     if (revision === generation) window.AKEUI.setState(detail.value, {state:'error', message:t('loadFailed',{message:error.message})})
   }
+}
+
+function selectFromDirectory(item) {
+  mobileOpen.value = false
+  return select(item)
 }
 
 function switchFlowItem(id) {
@@ -174,7 +179,7 @@ onMounted(() => {
   })()
   window.__akeRouter.registerEntrySelector('v3_item', id => {
     const item = rows.value.find(row => row.itemId === id)
-    return item ? select(item) : false
+    return item ? selectFromDirectory(item) : false
   }, ready)
 })
 onUnmounted(() => {
@@ -186,9 +191,10 @@ onUnmounted(() => {
 
 <template>
 <div class="ake-ui-directory" @ake-select-item="openItemFromViewer" data-ake-v3-module="item" data-ake-module="item">
-  <aside class="ake-ui-directory__sidebar">
+  <DirectoryDrawer v-model="mobileOpen" title-key="modules.item.select">
     <label class="ake-ui-directory__search">
-      <input id="v2itemSearchInput" v-model="query" class="ake-ui-input" data-i18n-placeholder="modules.item.search">
+      <input id="v2itemSearchInput" v-model="query" class="ake-ui-input" type="search"
+        :aria-label="t('search')" data-i18n-placeholder="modules.item.search" data-i18n-aria-label="modules.item.search">
     </label>
     <div class="ake-ui-filter" :class="{'is-expanded': expanded}" id="v2itemFilterBar">
       <button class="ake-ui-filter__toggle" id="v2itemFilterToggle" type="button" :aria-expanded="expanded" @click="expanded = !expanded" aria-controls="v2itemFilterContent">
@@ -212,22 +218,13 @@ onUnmounted(() => {
       </div>
     </div>
     <div id="v2itemList" class="ake-ui-directory__list">
-      <ItemDirectory :items="filtered" :selected="selected" :category-name="categoryName" @select="select" />
+      <ItemDirectory :items="filtered" :selected="selected" :category-name="categoryName" @select="selectFromDirectory" />
       <div v-if="loaded && !filtered.length" class="ake-ui-state">{{ t("noMatches") }}</div>
     </div>
-  </aside>
+  </DirectoryDrawer>
   <main @click="followRecipe" id="v2itemDetail" class="ake-ui-directory__content">
     <div ref="detail" data-ake-overview-host><div class="ake-ui-state" data-state="loading" data-layout="page" data-i18n="modules.item.loading">modules.item.loading</div></div>
     <RecipeFlowViewerPage ref="viewer" v-if="flowItemId" :item-id="flowItemId" @switch-item="switchFlowItem" />
   </main>
-  <button class="ake-ui-directory__mobile-button" @click="mobileOpen = true" id="v2itemMobileListBtn" type="button" data-i18n="common.list">common.list</button>
-  <div id="v2itemMobileListOverlay" class="ake-ui-directory__mobile-overlay" :aria-hidden="!mobileOpen" :class="{'is-open': mobileOpen}" @click.self="mobileOpen = false">
-    <section class="ake-ui-directory__mobile-panel">
-      <header class="ake-ui-directory__mobile-header" data-i18n="modules.item.select">modules.item.select</header>
-      <div class="ake-ui-directory__mobile-list" id="v2itemMobileListContent">
-        <ItemDirectory v-if="mobileOpen" :items="filtered" :selected="selected" :category-name="categoryName" @select="select" />
-      </div>
-    </section>
-  </div>
 </div>
 </template>
