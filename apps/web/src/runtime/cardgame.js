@@ -1,4 +1,5 @@
 import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+import { catalogImagePath } from './ake-catalog.js';
 
 export default function initialize() {
     'use strict';
@@ -52,7 +53,11 @@ export default function initialize() {
                 pages.push({ id, group: tr(group), name, raw, body, search });
             };
             const grid = (keys, rows) => c.table(keys.map(key => tr(key)), rows);
-            const media = (icon, label) => icon ? `<button type="button" class="ake-ui-button" data-catalog-media="${c.h(icon)}" data-media-title="${c.h(label)}">${c.h(c.t('showImage'))}</button>` : '—';
+            const media = (directory, icon, label) => {
+                const path = catalogImagePath(directory, icon);
+                if (icon && !path) c.issue('unresolved-media', directory || 'UserAvatarTable', icon);
+                return path ? `<button type="button" class="ake-ui-button" data-catalog-media="${c.h(path)}" data-media-title="${c.h(label)}">${c.h(c.t('showImage'))}</button>` : '—';
+            };
             const searchable = refs => refs.map(c.text).filter(Boolean).join(' ');
             const label = ref => c.h(c.name(ref));
             const byOrder = ([a], [b]) => a.localeCompare(b, 'en', { numeric: true });
@@ -142,7 +147,7 @@ export default function initialize() {
 
             const effects = Object.entries(T.CardGameBlackjackEffectTable).sort(byOrder);
             add('effects', 'blackjack', tr('effects'), T.CardGameBlackjackEffectTable,
-                grid(['effect', 'image'], effects.map(([, r]) => [c.h(c.text(r.desc).replace(/%s/g, '…')), media(r.icon, c.text(r.desc))])),
+                grid(['effect', 'image'], effects.map(([, r]) => [c.h(c.text(r.desc).replace(/%s/g, '…')), media('cardgame/iconrelic', r.icon, c.text(r.desc))])),
                 searchable(effects.map(([, r]) => r.desc)));
 
             const changes = Object.entries(T.CardGameCardChangTable).sort(byOrder);
@@ -160,7 +165,7 @@ export default function initialize() {
                     unnamedSlots.set(r.slotType, (unnamedSlots.get(r.slotType) || 0) + 1);
                     continue;
                 }
-                shopRows.push([c.h(c.name(r.name, r.goodsId)), c.number(r.slotType), c.rich(r.desc) || '—', media(r.icon, c.text(r.name))]);
+                shopRows.push([c.h(c.name(r.name, r.goodsId)), c.number(r.slotType), c.rich(r.desc) || '—', media('cardgame/cardbagsmall', r.icon, c.text(r.name))]);
             }
             for (const [slot, count] of unnamedSlots) shopRows.push([c.h(tr('unnamedOffers', { count })), c.number(slot), '—', '—']);
             add('shop', 'blackjack', tr('shop'), T.CardGameShopGoodsTable, grid(['goods', 'slotType', 'description', 'image'], shopRows),
@@ -200,7 +205,7 @@ export default function initialize() {
                 const char = T.CharacterTable[npc.templateId], avatar = T.UserAvatarTable[npc.avatarId];
                 if (!avatar && npc.avatarId) c.issue('missing-reference', 'UserAvatarTable', id, npc.avatarId);
                 return [char ? c.link('v3_character', npc.templateId, c.name(char.name)) : label(null), label(npc.nickname),
-                    c.rich(npc.signature) || '—', media(avatar?.icon, c.text(char?.name))];
+                    c.rich(npc.signature) || '—', media('', avatar?.icon?.replace(/^CharRemoteIcon\//i, 'charremoteicon/'), c.text(char?.name))];
             });
             add('npcs', 'multiplayer', tr('npcs'), T.MultiplayerNpcPoolInfoTable, grid(['character', 'nickname', 'signature', 'avatar'], npcRows),
                 searchable(npcs.flatMap(([, r]) => [T.CharacterTable[r.templateId]?.name, r.nickname, r.signature])));
@@ -209,7 +214,7 @@ export default function initialize() {
                 const r = T.MultiplayerEmojiInfoTable[id];
                 if (!r) c.issue('missing-reference', 'MultiplayerEmojiInfoTable', id);
                 listed.add(id);
-                return [label(r?.emojiDesc), c.number(r?.interjectionIds?.length), media(r?.emojiIcon, c.text(r?.emojiDesc))];
+                return [label(r?.emojiDesc), c.number(r?.interjectionIds?.length), media('multiplayer/emoji', r?.emojiIcon, c.text(r?.emojiDesc))];
             }));
             const tabs = Object.values(T.MultiplayerEmojiTabTable).sort((a, b) => a.sortId - b.sortId);
             const emojiSections = tabs.map(tab => c.section(c.name(tab.emojiTabName), emojiGrid(tab.emojiIds || []), true));
@@ -219,10 +224,10 @@ export default function initialize() {
                 searchable([...tabs.map(r => r.emojiTabName), ...Object.values(T.MultiplayerEmojiInfoTable).map(r => r.emojiDesc)]));
             for (const [id, r] of Object.entries(T.CardGameRelicInfoTable).sort(byOrder)) {
                 add('relic:' + id, 'relics', c.name(r.relicName, id), r, c.rich(r.relicDesc)
-                    + grid(['rarity', 'slots', 'image'], [[c.number(r.rarity), c.number(r.occupySlotCount), media(r.relicIcon, c.text(r.relicName))]]), c.text(r.relicDesc));
+                    + grid(['rarity', 'slots', 'image'], [[c.number(r.rarity), c.number(r.occupySlotCount), media('cardgame/iconrelic', r.relicIcon, c.text(r.relicName))]]), c.text(r.relicDesc));
             }
             for (const [id, r] of Object.entries(T.CardGameCardEnhanceTable).sort(byOrder)) {
-                add('enhance:' + id, 'enhancements', c.name(r.name, id), r, c.rich(r.desc) + media(r.icon, c.text(r.name)), c.text(r.desc));
+                add('enhance:' + id, 'enhancements', c.name(r.name, id), r, c.rich(r.desc) + media('cardgame/iconchange', r.icon, c.text(r.name)), c.text(r.desc));
             }
             return pages;
         },

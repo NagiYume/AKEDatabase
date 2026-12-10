@@ -10,7 +10,7 @@ WikiGroupTable / WikiCategoryTable 提供目录；WikiEntryDataTable 与 WikiTut
 ## 从哪里开始
 
 - 注册入口 `/?plugin=tutorial`，隐藏。页面在[TutorialPage.vue](../../../apps/web/src/pages/TutorialPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tutorial.js](../../../apps/web/src/runtime/tutorial.js)。
+- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tutorial.js](../../../apps/web/src/runtime/tutorial.js)。
 
 ## 源码定位
 
@@ -24,6 +24,6 @@ WikiGroupTable / WikiCategoryTable 提供目录；WikiEntryDataTable 与 WikiTut
 
 某页只在一种关系中出现时检查 pagesByTutorial 的合并和去重；图鉴还可指向物品、敌人模板、Prts 档案。空外键不应导致整个教程不可见。
 
-同一教程有多页，条目 ID 与页 ID 用途不同。图片缺失时先核对素材路径与索引，再考虑调整页面。
+同一教程有多页，条目 ID 与页 ID 用途不同。图片按 `WikiTutorialPageTable.image` 拼到 `sprites/guide` 下直接请求。图片缺失时核对路径字段和导出文件。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

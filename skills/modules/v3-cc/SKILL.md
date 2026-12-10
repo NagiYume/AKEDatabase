@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的危机合约模块（v3_cc）。ccManifest / 
 
 # 危机合约
 
-ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等级、任务和商店。词条数值另由资产索引定位 public/cc_data 下的分期配置。
+ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等级、任务和商店。词条数值按 `gameId` 直接读取数据域的 `public/<gameId>.json`。战斗详情通过副本适配器枚举场景资源。
 
 `ccSchedule` 从活动主表、条件阶段和任务组解析国服日程。活动入口按 `ActivityTable.timeId`，挑战截止取 `gameplayEndStageId` 所指阶段的开始时间。指标的 `unlockActivityStage` 对应阶段解锁，任务按 `unlockTimeId` 释出；无独立任务时段的条目仅显示随活动开放。日历展示窗 `showTimeId` 与实际阶段分别读取。
 

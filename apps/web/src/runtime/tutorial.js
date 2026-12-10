@@ -1,3 +1,5 @@
+import { catalogImagePath } from './ake-catalog.js';
+
 export default function initialize() {
     'use strict';
     window.AKECatalog.mount({
@@ -56,7 +58,9 @@ export default function initialize() {
             for (const [index, page] of entry.pages.entries()) {
                 const related = (page.refWikiEntryIds || []).map(id => c.link('tutorial', id, entryName(id))).join(' ');
                 let media = '';
-                if (page.image) media += `<p><button class="ake-ui-button" type="button" data-catalog-media="${c.h(page.image)}" data-media-title="${c.h(c.text(page.title))}">${c.h(c.t('showImage'))}</button></p>`;
+                const image = catalogImagePath('guide', page.image);
+                if (image) media += `<p><button class="ake-ui-button" type="button" data-catalog-media="${c.h(image)}" data-media-title="${c.h(c.text(page.title))}">${c.h(c.t('showImage'))}</button></p>`;
+                else if (page.image) c.issue('unresolved-media', 'WikiTutorialPageTable', page.key, page.image);
                 if (page.video) media += `<p>${c.h(c.t('videoUnavailable'))}</p>`;
                 html += c.section(c.t('tutorialPage', { index: index + 1, title: c.name(page.title, page.key) }), c.rich(page.content) + media + related + c.raw(page), true);
             }

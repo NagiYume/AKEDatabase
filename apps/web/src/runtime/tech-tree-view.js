@@ -1,3 +1,5 @@
+import { catalogImagePath } from './ake-catalog.js';
+
 export default function initialize() {
     'use strict';
     const NS = 'http://www.w3.org/2000/svg';
@@ -222,7 +224,8 @@ export default function initialize() {
         let camera = { x: 0, y: 0, zoom: 1 }, pendingCamera = 'start', frame = 0, iconGeneration = 0;
         let drawnSize = null;
         let pendingNode = null, pendingLayer = null, restoringFocus = false;
-        let iconIndex = null, iconLoading = false, iconFailed = false, iconMissing = false, lastFocus = null;
+        let iconFailed = false, iconMissing = false, lastFocus = null;
+        const iconUrls = new Set();
         const cameras = new Map(), nodeElements = new Map(), edgeElements = [];
         let matches = [], matchIndex = -1, searchQuery = '', composing = false;
         const pointers = new Map();
@@ -365,6 +368,8 @@ export default function initialize() {
         function renderGraph() {
             if (!ctx) return;
             graph = layout(rows, ctx, planId);
+            iconUrls.forEach(url => URL.revokeObjectURL(url));
+            iconUrls.clear();
             svg.replaceChildren(); nodeElements.clear(); edgeElements.length = 0;
             const defs = svgElement('defs'), marker = svgElement('marker', { id: 'ake-tech-arrow', viewBox: '0 0 10 10', refX: 10, refY: 5, markerWidth: 8, markerHeight: 8, markerUnits: 'userSpaceOnUse', orient: 'auto' });
             marker.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: 'context-stroke' })); defs.append(marker); svg.append(defs);
@@ -425,55 +430,54 @@ export default function initialize() {
             }
             updateSearch(); scheduleCamera(); void loadIcons();
         }
-        async function loadIcons(refresh = false) {
-            if (!ctx || !graph || iconLoading) return;
+        async function loadIcons() {
+            if (!ctx || !graph) return;
             const token = ++iconGeneration;
-            iconLoading = true; iconFailed = false; iconMissing = false;
-            try {
-                if (refresh) iconIndex = null;
-                if (!iconIndex) {
-                    const index = await window.akeAssetIndex.load();
-                    if (disposed || token !== iconGeneration) return;
-                    const exact = new Map(), basename = new Map();
-                    for (const path of Object.keys(index.datasets.images?.files || {})) {
-                        const key = path.replace(/\.[^./]+$/, '').toLocaleLowerCase();
-                        for (const [map, name] of [[exact, key], [basename, key.split('/').pop()]]) {
-                            if (!map.has(name)) map.set(name, []);
-                            map.get(name).push(path);
-                        }
-                    }
-                    iconIndex = { exact, basename };
-                }
-                for (const node of graph.nodes.values()) {
-                    const target = nodeElements.get(node.key);
-                    const iconFrame = target.querySelector('.ake-ui-tech-tree__node-icon');
-                    iconFrame.querySelector('image')?.remove();
-                    const needle = String(node.raw.icon || '').replace(/\\/g, '/').replace(/^\/+/, '').replace(/\.[^./]+$/, '').toLocaleLowerCase();
-                    const paths = iconIndex.exact.get(needle) || iconIndex.basename.get(needle.split('/').pop()) || [];
-                    if (!needle || paths.length !== 1) {
+            const active = () => !disposed && token === iconGeneration;
+            iconFailed = false;
+            iconMissing = false;
+            announce();
+            await Promise.all([...graph.nodes.values()].map(async node => {
+                const target = nodeElements.get(node.key);
+                const iconFrame = target.querySelector('.ake-ui-tech-tree__node-icon');
+                if (iconFrame.querySelector('image')) return;
+                const path = catalogImagePath('factory/techicon', node.raw.icon);
+                try {
+                    const blob = path && await window.akeDataLoader.loadImage(path, { signal: abort.signal });
+                    if (!active()) return;
+                    if (!blob) {
                         if (!node.missing) {
                             iconMissing = true;
-                            ctx.issue('unresolved-icon', 'FacSTTNodeTable', node.key, { icon: node.raw.icon, matches: paths.length });
+                            ctx.issue('unresolved-icon', 'FacSTTNodeTable', node.key, node.raw.icon);
                         }
-                        continue;
+                        return;
                     }
-                    const path = '/public/images/' + paths[0].split('/').map(encodeURIComponent).join('/');
+                    const url = URL.createObjectURL(blob);
+                    iconUrls.add(url);
+                    const release = () => {
+                        iconUrls.delete(url);
+                        URL.revokeObjectURL(url);
+                    };
                     const inset = (NODE_ICON_SIZE - NODE_IMAGE_SIZE) / 2;
-                    const image = svgElement('image', { x: inset, y: inset, width: NODE_IMAGE_SIZE, height: NODE_IMAGE_SIZE, href: window.akeDataSource.resolveUrl(path) });
+                    const image = svgElement('image', { x: inset, y: inset, width: NODE_IMAGE_SIZE, height: NODE_IMAGE_SIZE });
+                    on(image, 'load', release, { once: true });
                     on(image, 'error', () => {
+                        release();
                         if (disposed || nodeElements.get(node.key) !== target) return;
-                        image.remove(); iconFailed = true; announce();
-                        ctx.issue('icon-load-failed', 'FacSTTNodeTable', node.key, paths[0]);
+                        image.remove();
+                        iconFailed = true;
+                        ctx.issue('icon-load-failed', 'FacSTTNodeTable', node.key, path);
+                        announce();
                     }, { once: true });
+                    image.setAttribute('href', url);
                     iconFrame.append(image);
+                } catch (error) {
+                    if (!active()) return;
+                    iconFailed = true;
+                    ctx.issue('icon-load-failed', 'FacSTTNodeTable', node.key, error.message);
                 }
-            } catch (error) {
-                if (disposed) return;
-                iconFailed = true; ctx.issue('asset-index-failed', 'asset-index', 'images', error.message);
-            } finally {
-                iconLoading = false;
-                if (!disposed) announce();
-            }
+            }));
+            if (active()) announce();
         }
         function switchPlan(id) {
             pendingNode = null; pendingLayer = null;
@@ -511,7 +515,7 @@ export default function initialize() {
             if (action === 'fit') showCamera('fit');
             if (action === 'in') zoom(1.25);
             if (action === 'out') zoom(.8);
-            if (action === 'icons') void loadIcons(true);
+            if (action === 'icons') void loadIcons();
             if (action === 'plan') { lastFocus = planButton; select(`plan:${planId}`); }
             const target = event.target.closest('[data-tech-entry]');
             if (target && performance.now() > suppressClickUntil) { lastFocus = target; select(target.dataset.techEntry); }
@@ -618,7 +622,14 @@ export default function initialize() {
                     button.dataset.techAction = 'retry'; button.textContent = window.akeI18n.t('modules.catalog.retry'); statusLine.append(' ', button);
                 }
             },
-            destroy() { disposed = true; iconGeneration++; abort.abort(); resize.disconnect(); cancelAnimationFrame(frame); }
+            destroy() {
+                disposed = true;
+                abort.abort();
+                iconUrls.forEach(url => URL.revokeObjectURL(url));
+                iconUrls.clear();
+                resize.disconnect();
+                cancelAnimationFrame(frame);
+            }
         };
     }
     window.AKETechTreeView = { create };

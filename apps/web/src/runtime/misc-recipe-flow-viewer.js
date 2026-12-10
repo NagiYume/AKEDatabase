@@ -69,16 +69,8 @@ export default function createController(context) {
         };
 
         async function loadPanelLayout() {
-            const file = 'assets/beyond/dynamicassets/gameplay/ui/prefabs/wiki/wikicraftingtreepanel.prefab.json';
-            const source = await window.akeDataSource.ready;
-            const url = new URL(window.akeDataSource.resolveUrl('/public/Prefab/' + file), location.href);
-            if (!source.debugMode) {
-                const record = (await window.akeAssetIndex.ready).prefabData?.files?.[file];
-                if (!record) throw new Error(actionText('索引缺少配方树面板', 'Crafting tree panel missing from index'));
-                url.searchParams.set('md5', record.md5);
-                url.searchParams.set('v', record.version);
-            }
-            const response = await fetch(url, { signal: context.signal });
+            const path = '/public/Prefab/assets/beyond/dynamicassets/gameplay/ui/prefabs/wiki/wikicraftingtreepanel.prefab.json';
+            const response = await window.akeFetch(path, { signal: context.signal, akeRevalidate: true });
             if (!response.ok) throw new Error('WikiCraftingTreePanel HTTP ' + response.status);
             const doc = await response.json();
             for (const { type, data } of Object.values(doc.objects)) {

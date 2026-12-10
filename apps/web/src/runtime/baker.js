@@ -11,7 +11,6 @@ export default function initialize() {
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
     // Legacy ordinal mapping: see skills/akedatabase-development/references/data-contracts.md.
     const LEGACY_STICKER_PACK_SIZES = [16, 18, 20, 16, 16, 16, 16, 16];
-    const indexedStickers = new Map();
     const unresolvedStickers = new Set();
     const CHAT_TYPES = {
         1: { label: t('contacts'), order: 2 },
@@ -108,11 +107,12 @@ export default function initialize() {
     }
 
     function stickerUrl(resourceId) {
-        const resource = String(resourceId || '').toLowerCase();
-        if (indexedStickers.get(resource)) return asset(indexedStickers.get(resource));
-        if (/^sns_sticker_\d{3}$/.test(resource)) {
-            return asset(`${IMAGE_ROOT}/sns/sticker/${resource}.png`);
+        const resource = String(resourceId || '').trim().replace(/\\/g, '/').toLowerCase();
+        if (/^sns_sticker_(?:\d{3}|\d{2}\/sns_sticker_\d{2}_\d{2})$/.test(resource)) {
+            return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
         }
+        const packed = resource.match(/^(sns_sticker_\d{2})_\d{2}$/);
+        if (packed) return `${IMAGE_ROOT}/sns/sticker/${packed[1]}/${resource}.png`;
         const emojiMatch = resource.match(/^sns_emoji_(\d{3})$/);
         if (!emojiMatch) {
             if (resource) unresolvedStickers.add(resource);
@@ -121,30 +121,40 @@ export default function initialize() {
         let index = Number(emojiMatch[1]);
         for (let packIndex = 0; packIndex < LEGACY_STICKER_PACK_SIZES.length; packIndex += 1) {
             const packSize = LEGACY_STICKER_PACK_SIZES[packIndex];
-            if (index <= packSize) {
+            if (index > 0 && index <= packSize) {
                 const pack = String(packIndex + 1).padStart(2, '0');
                 const item = String(index).padStart(2, '0');
-                return asset(`${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`);
+                return `${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`;
             }
             index -= packSize;
         }
-        unresolvedStickers.add(resource);
-        return '';
+        return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
     }
 
-    async function loadStickerIndex() {
+    async function loadSticker(image) {
+        const { bakerSticker: path, stickerId, stickerLabel } = image.dataset;
+        const showLabel = () => {
+            unresolvedStickers.add(stickerId);
+            image.closest('button')?.classList.remove('baker-option--emoji');
+            image.replaceWith(document.createTextNode(stickerLabel));
+        };
         try {
-            const index = await window.akeAssetIndex.load();
-            for (const path of Object.keys(index.datasets.images?.files || {})) {
-                const match = path.match(/(?:^|\/)sns\/sticker\/(?:[^/]+\/)*(sns_(?:emoji|sticker)_[^/]+)\.png$/i);
-                if (!match) continue;
-                const key = match[1].toLowerCase();
-                const url = `/public/images/${path}`;
-                if (!indexedStickers.has(key)) indexedStickers.set(key, url);
-                else if (indexedStickers.get(key) !== url) indexedStickers.set(key, null);
+            let blob = await window.akeDataLoader.loadImage(path);
+            const name = stickerId.trim().toLowerCase();
+            const named = `${IMAGE_ROOT}/sns/sticker/${name}.png`;
+            if (!blob && image.isConnected && /^sns_emoji_\d{3}$/.test(name) && named !== path) {
+                blob = await window.akeDataLoader.loadImage(named);
             }
+            if (!image.isConnected) return;
+            if (!blob) { showLabel(); return; }
+            unresolvedStickers.delete(stickerId);
+            const url = URL.createObjectURL(blob);
+            image.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+            image.addEventListener('error', () => { URL.revokeObjectURL(url); showLabel(); }, { once: true });
+            image.src = url;
         } catch (error) {
-            console.warn('Baker sticker index unavailable; retaining explicit legacy mappings', error);
+            if (image.isConnected) showLabel();
+            console.warn('Baker sticker could not be loaded', path, error);
         }
     }
 
@@ -306,7 +316,8 @@ export default function initialize() {
             const people = (reaction.npcIds || []).map(id => chatName(state.chats[id])).join('、');
             const resourceId = reaction.emojiResPath || '';
             const source = stickerUrl(resourceId);
-            const emoji = source ? `<img class="baker-reaction__emoji" src="${escapeHtml(source)}" alt="${escapeHtml(t('emoji'))}" loading="lazy">` : escapeHtml(showHidden() ? resourceId || t('emoji') : t('emoji'));
+            const label = showHidden() ? resourceId || t('emoji') : t('emoji');
+            const emoji = source ? `<img class="baker-reaction__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="${escapeHtml(t('emoji'))}">` : escapeHtml(label);
             return `<span class="baker-reaction">${emoji}<span>${escapeHtml(people || t('people', { count: reaction.npcCount || 0 }))}</span></span>`;
         }).join('')}</div>`;
     }
@@ -358,7 +369,7 @@ export default function initialize() {
             const resourceId = option.optionResPath || '';
             const source = stickerUrl(resourceId);
             const label = option.optionDesc?.text || (showHidden() ? resourceId || id : t('emoji'));
-            const content = source ? `<img class="baker-option__emoji" src="${escapeHtml(source)}" alt="" loading="lazy">` : escapeHtml(label);
+            const content = source ? `<img class="baker-option__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="">` : escapeHtml(label);
             return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${content}</button>`;
         }).join('')}</div>`;
     }
@@ -441,6 +452,7 @@ export default function initialize() {
             ${header.outerHTML}
             <div class="baker-thread-list">${threads}</div>
         `;
+        elements.conversation.querySelectorAll('[data-baker-sticker]').forEach(loadSticker);
     }
 
     function selectChat(id, updateUrl = true) {
@@ -468,7 +480,6 @@ export default function initialize() {
         state.options = options || {};
         state.topics = topics || {};
         state.items = items || {};
-        await loadStickerIndex();
         buildRows();
     }
 

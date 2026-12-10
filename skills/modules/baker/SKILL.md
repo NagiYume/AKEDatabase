@@ -18,12 +18,12 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 | --- | --- |
 | 联系人和话题 | [baker.js](../../../apps/web/src/runtime/baker.js) · `buildRows` |
 | 消息与分支 | [baker.js](../../../apps/web/src/runtime/baker.js) · `renderConversation` |
-| 表情素材 | [baker.js](../../../apps/web/src/runtime/baker.js) · `loadStickerIndex` |
+| 表情素材 | [baker.js](../../../apps/web/src/runtime/baker.js) · `stickerUrl`、`loadSticker` |
 
 ## 修改与排查
 
 列表错分查 buildRows / conversationGroups；分支错序查 preContentId、nextContentId 和 dialogOptionIds，再看 renderConversation。一个联系人可有多个独立对话。
 
-有些表情只能用资产索引加旧范围映射定位。新增表情找不到时保留诊断，不以新图排序推断序号。
+表情按资源名与现有分包约定直接请求。文件缺失时显示文字并保留诊断。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

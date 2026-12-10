@@ -59,7 +59,10 @@ export default function initialize() {
         hasMissing() { return Boolean(missingByModule.get(`${activeModule}::`)?.size || missingByModule.get(this.scope())?.size); },
         isRequestFailure(error) {
             if (error?.name === 'AbortError') return false;
-            if (Number.isInteger(error?.status)) return error.status === 404 || error.status === 408 || error.status >= 500;
+            if (Number.isInteger(error?.status)) {
+                return /\/public\/(?:Json|Prefab|Dump)\//i.test(error.url || '') ? error.status >= 400
+                    : error.status === 404 || error.status === 408 || error.status >= 500;
+            }
             return error?.name === 'TypeError' || error?.name === 'TimeoutError';
         },
         report(url, scope = this.scope()) {
@@ -163,7 +166,7 @@ export default function initialize() {
     }
 
     function sourceKey(url, options) {
-        return `${url}|${options?.cacheKey || ''}|${options?.hydrate === false ? 'raw' : 'parsed'}`;
+        return `${url}|${options?.cacheKey || ''}|${options?.hydrate === false ? 'raw' : 'parsed'}|${options?.revalidate === true}`;
     }
 
     function loadJson(url, options = {}) {
@@ -174,6 +177,7 @@ export default function initialize() {
                 const response = await (window.akeFetch || fetch)(url, {
                     akeProgress: options.akeProgress !== false,
                     cache: options.cache,
+                    akeRevalidate: options.revalidate,
                     akeMissingDataTracked: true
                 });
                 if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status, url });
@@ -187,7 +191,7 @@ export default function initialize() {
             });
             shared.set(key, promise);
         }
-        const tracked = options.reportMissing !== false && /\/public\/(?:[^/]+\/)*?(?:TableCfg|Json)\//i.test(String(url));
+        const tracked = options.reportMissing !== false && /\/public\/(?:[^/]+\/)*?(?:TableCfg|Json|Prefab|Dump)\//i.test(String(url));
         return waitForShared(shared.get(key), options.signal).then(value => {
             if (tracked) window.akeMissingData.resolved(url, scope);
             return value;
@@ -220,6 +224,24 @@ export default function initialize() {
     window.akeDataLoader = {
         loadJson,
         loadTable,
+        loadImage(url, { signal } = {}) {
+            const key = `image:${url}`;
+            if (!shared.has(key)) {
+                const promise = enqueue(async () => {
+                    const response = await window.akeFetch(url, {
+                        akeRequestImage: true, akeRevalidate: true, akeProgress: false
+                    });
+                    if (response.status === 404) return null;
+                    if (!response.ok) throw new Error(`无法加载 ${url} (HTTP ${response.status})`);
+                    return response.blob();
+                }, 'dependency').catch(error => {
+                    shared.delete(key);
+                    throw error;
+                });
+                shared.set(key, promise);
+            }
+            return waitForShared(shared.get(key), signal);
+        },
         loadTables(entries, options = {}) {
             return Promise.all((entries || []).map(entry => loadTable(entry.name, entry.version, { ...options, ...entry })));
         },

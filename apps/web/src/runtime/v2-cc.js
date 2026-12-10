@@ -470,16 +470,8 @@ export default function initialize() {
         if (!/^[a-zA-Z0-9_-]+$/.test(gameId || '')) return;
         try {
             const url = new URL(`https://data.akedata.wiki/public/${encodeURIComponent(gameId)}.json`);
-            try {
-                const index = await window.akeAssetIndex?.load({ baseUrl: 'https://data.akedata.wiki' });
-                const record = index?.ccData?.files?.[`${gameId}.json`];
-                if (index?.ccData?.root === 'public' && /^[0-9a-f]{32}$/.test(record?.md5 || '')) {
-                    url.searchParams.set('v', record.md5);
-                }
-            } catch (err) {
-                console.debug('CC value index unavailable', gameId, err);
-            }
             const response = await window.akeFetch(url.href, { cache: 'no-cache', akeMissingDataKind: 'json' });
+            if (response.status === 404) return;
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const values = await response.json();
             if (values?.schemaVersion !== 1 || values.gameId !== gameId || !values.tags ||
@@ -904,11 +896,9 @@ export default function initialize() {
             return ccBuffCache[buffId];
         }
         try {
-            const res = await window.akeFetch(`/public/Json/BuffData/${buffId}.json`);
-            if (!res.ok) { ccBuffCache[buffId] = null; return null; }
-            ccBuffCache[buffId] = await res.json();
+            ccBuffCache[buffId] = await window.akeDataLoader.loadJson(`/public/Json/BuffData/${encodeURIComponent(buffId)}.json`, { revalidate: true });
             return ccBuffCache[buffId];
-        } catch { ccBuffCache[buffId] = null; return null; }
+        } catch { return null; }
     }
 
     function getBuffModifiers(buffId, blackboardOverrides) {

@@ -36,11 +36,9 @@ export function createDungeonCombatRenderer() {
     async function loadBuff(buffId) {
         if (buffCache[buffId] !== undefined) return buffCache[buffId];
         try {
-            const res = await window.akeFetch(`/public/Json/BuffData/${buffId}.json`);
-            if (!res.ok) { buffCache[buffId] = null; return null; }
-            buffCache[buffId] = await res.json();
+            buffCache[buffId] = await window.akeDataLoader.loadJson(`/public/Json/BuffData/${encodeURIComponent(buffId)}.json`, { revalidate: true });
             return buffCache[buffId];
-        } catch { buffCache[buffId] = null; return null; }
+        } catch { return null; }
     }
 
     async function loadAllBuffs(buffIds) {

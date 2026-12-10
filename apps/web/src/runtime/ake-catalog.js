@@ -1,6 +1,14 @@
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
 
+const SPRITE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/';
+
+export function catalogImagePath(directory, resource) {
+    const name = String(resource || '').trim().replace(/\\/g, '/').replace(/\.png$/i, '');
+    if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(name)) return '';
+    return `${SPRITE_ROOT}${directory ? directory + '/' : ''}${name}.png`;
+}
+
 export default function initialize() {
     'use strict';
     if (window.AKECatalog) return;
@@ -253,34 +261,34 @@ export default function initialize() {
             const media = event.target.closest('[data-catalog-media]');
             if (media) showMedia(media, generation);
         });
-        // Only indexed image assets are used. Video events are not guessed into URLs.
         async function showMedia(button, token) {
-            const mediaId = button.dataset.catalogMedia;
+            const path = button.dataset.catalogMedia;
             button.disabled = true;
             try {
-                const index = await window.akeAssetIndex.load();
+                const blob = await window.akeDataLoader.loadImage(path, { signal: abort.signal });
                 if (destroyed || token !== generation || !root.contains(button)) return;
-                const needle = mediaId.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\.[^.\/]+$/, '').toLowerCase();
-                const matches = Object.keys(index.datasets.images?.files || {}).filter(path => {
-                    const base = path.replace(/\.[^.\/]+$/, '').toLowerCase();
-                    return base === needle || base.endsWith('/' + needle);
-                });
-                if (matches.length !== 1) {
-                    ctx.issue('unresolved-media', 'WikiTutorialPageTable', mediaId, matches.length);
-                    button.textContent = t('mediaUnavailable'); button.disabled = false; return;
+                if (!blob) {
+                    ctx.issue('missing-media', spec.id, path, 404);
+                    button.textContent = t('mediaUnavailable');
+                    return;
                 }
                 const frame = document.createElement('div'); frame.className = 'ake-ui-table-shell';
                 const image = document.createElement('img'); image.alt = button.dataset.mediaTitle || '';
                 // Scroll the original image using the shared overflow container; do not crop teaching diagrams.
                 frame.appendChild(image);
-                image.addEventListener('error', () => { if (frame.parentNode) frame.replaceWith(button); button.textContent = t('mediaUnavailable'); button.disabled = false; }, { once: true });
-                image.src = '/public/images/' + matches[0].split('/').map(encodeURIComponent).join('/');
+                const url = URL.createObjectURL(blob);
+                image.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+                image.addEventListener('error', () => {
+                    URL.revokeObjectURL(url);
+                    if (frame.parentNode) frame.replaceWith(button);
+                    button.textContent = t('mediaUnavailable');
+                }, { once: true });
+                image.src = url;
                 button.replaceWith(frame);
-                window.akeDataSource?.rewriteDomAssets?.(frame);
             } catch (error) {
-                if (destroyed || token !== generation) return;
+                if (destroyed || token !== generation || !root.contains(button)) return;
                 button.textContent = t('mediaRetry'); button.disabled = false;
-                ctx.issue('media-load-failed', 'asset-index', mediaId, error.message);
+                ctx.issue('media-load-failed', spec.id, path, error.message);
             }
         }
         listen(window, 'globalConfigChanged', () => {

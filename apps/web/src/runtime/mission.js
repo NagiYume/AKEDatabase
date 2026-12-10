@@ -327,9 +327,10 @@ export default function initialize() {
         );
     }
 
-    async function fetchJson(url) {
-        const response = await (window.akeFetch || fetch)(url);
-        if (!response.ok) throw new Error(`无法加载 ${url} (HTTP ${response.status})`);
+    async function fetchJson(url, { optional404 = false, revalidate = false } = {}) {
+        const response = await window.akeFetch(url, { akeMissingOptional404: optional404, akeRevalidate: revalidate });
+        if (optional404 && response.status === 404) return null;
+        if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status });
         return response.json();
     }
 
@@ -391,11 +392,10 @@ export default function initialize() {
     async function missionOwnedScriptIds(row) {
         if (!state.missionOwnedScripts.has(row.id)) {
             const request = Promise.all(collectLevelScriptSceneIds(row).map(async sceneId => {
-                const path = `LevelData/${sceneId}/${sceneId}_lv_data_sub_${row.id}.json`;
-                const entry = await window.akeAssetIndex.getJsonFile(path);
-                if (!entry) return [];
-                const data = await fetchJson(entry.contentFile);
-                return Object.keys(data.levelScriptBriefDataDict || {});
+                const scene = encodeURIComponent(sceneId);
+                const path = `/public/Json/LevelData/${scene}/${scene}_lv_data_sub_${encodeURIComponent(row.id)}.json`;
+                const data = await fetchJson(path, { optional404: true, revalidate: true });
+                return Object.keys(data?.levelScriptBriefDataDict || {});
             })).then(groups => new Set(groups.flat())).catch(error => {
                 state.missionOwnedScripts.delete(row.id);
                 throw error;
@@ -438,11 +438,10 @@ export default function initialize() {
     async function loadSpawnerConfig(sceneId, configId) {
         const key = `${sceneId}/${configId}`;
         if (!state.spawnerConfigs.has(key)) {
-            const request = (async () => {
-                const entry = await window.akeAssetIndex.getJsonFile(`SpawnerConfig/${sceneId}/${configId}.json`);
-                return entry ? fetchJson(entry.contentFile) : null;
-            })().catch(error => {
+            const path = `/public/Json/SpawnerConfig/${encodeURIComponent(sceneId)}/${encodeURIComponent(configId)}.json`;
+            const request = fetchJson(path, { revalidate: true }).catch(error => {
                 state.spawnerConfigs.delete(key);
+                if (error.status === 404) return null;
                 throw error;
             });
             state.spawnerConfigs.set(key, request);

@@ -502,9 +502,9 @@ export default function initialize() {
         }
     }
 
-    async function optionalJson(url) {
+    async function optionalJson(url, optional404 = true) {
         try {
-            const response = await originalAkeFetch(url, { akeMissingOptional404: true });
+            const response = await originalAkeFetch(url, { akeMissingOptional404: optional404 });
             return response.ok ? response.json() : null;
         } catch {
             return null;
@@ -1293,7 +1293,7 @@ export default function initialize() {
                     const loadEntries = (manifest, base) => Array.isArray(manifest)
                         ? Promise.all(manifest.filter(entry => !entry.hidden).sort((a, b) =>
                             (a.priority || 999) - (b.priority || 999) || String(a.id || '').localeCompare(String(b.id || ''), 'en'))
-                            .map(entry => optionalJson(entry.contentFile || `${base}/${entry.id}.json`)))
+                            .map(entry => optionalJson(entry.contentFile || `${base}/${entry.id}.json`, false)))
                         : Promise.resolve([]);
                     const isHighDifficulty = highDifficultyScenes.has(row.sceneId);
                     const [configs, scriptBuffs, scriptEnemies, battleLevelData, battleStartScripts] = await Promise.all([

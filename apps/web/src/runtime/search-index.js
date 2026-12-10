@@ -163,7 +163,6 @@ window.AKESearchIndex = {
       "WikiTutorialPageTable"
     ],
     "sources": [
-      "apps/web/src/runtime/ake-asset-index.js",
       "apps/web/src/runtime/ake-catalog.js",
       "apps/web/src/runtime/tutorial.js",
       "apps/web/src/pages/TutorialPage.vue"

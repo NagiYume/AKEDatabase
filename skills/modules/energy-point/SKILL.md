@@ -15,7 +15,7 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 
 ## 刷怪链路
 
-[资源适配器](../../../apps/web/src/runtime/energy-point-data.js) 使用关卡的 `levelId` 从资产索引查主 LevelData 和现有两类淤积点子场景文件名。用交互物的 `WorldEnergyPointSystemComponent.system_inst_key` 精确匹配组 ID，再由 `levelLogicId → refWorldEntityIdList` 找唯一 ControlledGame 脚本。按脚本的 `modules[].spawnerId`、LevelData 的 `SpawnerPtr` 与 `belongLevelScriptId` 匹配放置记录，按 `configId` 取 SpawnerConfig。资源缺失或归属不唯一时保留 TableCfg 怪物并显示出怪配置不可用。
+[资源适配器](../../../apps/web/src/runtime/energy-point-data.js) 使用关卡的 `levelId` 直接请求主 LevelData 和 `_sub_energypoint`、`_sub_world_energypoint` 两类子场景。用交互物的 `WorldEnergyPointSystemComponent.system_inst_key` 精确匹配组 ID，再由 `levelLogicId → refWorldEntityIdList` 找唯一 ControlledGame 脚本并按 `dataPath` 直接读取。按脚本的 `modules[].spawnerId`、LevelData 的 `SpawnerPtr` 与 `belongLevelScriptId` 匹配放置记录，按 `configId` 取 SpawnerConfig。资源缺失或归属不唯一时保留 TableCfg 怪物并显示出怪配置不可用。
 
 战斗详情由 [副本关卡渲染器](../../../apps/web/src/runtime/dungeon-stage.js) 统一渲染波次卡片、站位图、奖励和怪物属性，并共用波次切换与站位高亮。适配器传入按 LevelData 确认的刷怪器集合，等级取选中档位的 `enemyLevels`。资源的 `enemyLevelUseLevelGrade` 开启时，变体无独立等级且档位怪物等级统一才沿用该等级。怪物属性通过 `EnemyTable.attrTemplateId → EnemyAttributeTemplateTable` 获取，脚本 Buff 只读已绑定的战斗脚本。Asset Index 的 Json 为共用快照，切换 TableCfg 历史版本时重新按外键绑定。
 

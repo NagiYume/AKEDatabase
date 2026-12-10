@@ -96,15 +96,9 @@ export default function initialize() {
         await Promise.all(Array.from(ids).map(async id => {
             if (Object.prototype.hasOwnProperty.call(buffCache, id)) return;
             if (!buffRequests.has(id)) {
-                buffRequests.set(id, window.akeDataLoader.loadJson(`/public/Json/BuffData/${id}.json`, { priority: 'dependency', optional404: true })
+                buffRequests.set(id, window.akeDataLoader.loadJson(`/public/Json/BuffData/${encodeURIComponent(id)}.json`, { revalidate: true })
                     .then(buff => { buffCache[id] = buff; })
-                    .catch(error => {
-                        if (error.status === 404) {
-                            buffCache[id] = null;
-                            return;
-                        }
-                        throw error;
-                    })
+                    .catch(error => { if (error.status !== 404) throw error; })
                     .finally(() => buffRequests.delete(id)));
             }
             await buffRequests.get(id);

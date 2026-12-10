@@ -108,11 +108,8 @@ export default function initialize() {
             await Promise.all(Array.from(ids).map(async id => {
                 if (Object.prototype.hasOwnProperty.call(buffCache, id)) return;
                 try {
-                    const response = await window.akeFetch(`/public/Json/BuffData/${id}.json`);
-                    buffCache[id] = response.ok ? await response.json() : null;
-                } catch {
-                    buffCache[id] = null;
-                }
+                    buffCache[id] = await window.akeDataLoader.loadJson(`/public/Json/BuffData/${encodeURIComponent(id)}.json`, { revalidate: true });
+                } catch { /* The shared loader reports missing data and permits a later attempt. */ }
             }));
         }
 
