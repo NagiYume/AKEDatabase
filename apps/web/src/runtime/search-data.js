@@ -1,5 +1,6 @@
 import { cashShopSalePeriod } from './shop-sale-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
+import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
 
 export default function initialize() {
@@ -220,14 +221,21 @@ export default function initialize() {
                     if (topic.itemId === key) add('businesscard', id, title(row));
                 }
             }
+            if (has('factory') && field === 'name') {
+                const [buildingItems, buildings, batteries, fuels] = await Promise.all([
+                    table('FactoryBuildingItemTable'), table('FactoryBuildingTable'),
+                    table('FactoryBatteryItemTable'), table('FactoryFuelItemTable')
+                ]);
+                for (const entry of factoryItemEntries(key, buildingItems, buildings, batteries, fuels)) {
+                    add('factory', entry.id, plain(entry.name) || title(row));
+                }
+            }
             // The character profile displays its own item description, not material descriptions.
             if (['name', 'desc'].includes(field)) await from('CharacterTable', key, 'v3_character');
             if (['name', 'desc', 'decoDesc'].includes(field)) {
                 if (has('v3_weapon') && (await table('WeaponBasicTable'))[key]) add('v3_weapon', key, title(row));
                 if (has('v3_equip') && (await table('EquipTable'))[key]) {
-                    const suits = entries(await table('EquipSuitTable')).filter(([, suit]) => (suit.equipList || []).includes(key));
-                    if (!suits.length) add('v3_equip', 'suit_none', title(row));
-                    for (const [id] of suits) add('v3_equip', id, title(row));
+                    for (const id of equipmentSuitIds(key, await table('EquipSuitTable'))) add('v3_equip', id, title(row));
                 }
             }
         }
@@ -261,10 +269,8 @@ export default function initialize() {
             }
         }
         if (source === 'EquipTable' && has('v3_equip')) {
-            const suits = entries(await table('EquipSuitTable')).filter(([, suit]) => (suit.equipList || []).includes(key));
             const label = title((await table('ItemTable'))[key]);
-            if (!suits.length) add('v3_equip', 'suit_none', label);
-            for (const [id] of suits) add('v3_equip', id, label);
+            for (const id of equipmentSuitIds(key, await table('EquipSuitTable'))) add('v3_equip', id, label);
         }
         if (has('cardgame')) {
             const sections = {

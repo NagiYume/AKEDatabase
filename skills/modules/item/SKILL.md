@@ -19,6 +19,7 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 | 来源与用途 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `itemDetail` |
 | 获取途径 | [item.js](../../../apps/web/src/runtime/item.js) · `renderObtainWays` |
 | 配方展示 | [item.js](../../../apps/web/src/runtime/item.js) · `renderCraftRecipes` |
+| 跨模块跳转 | [item-entry-links.js](../../../apps/web/src/runtime/item-entry-links.js) · [table-data.js](../../../apps/web/src/runtime/table-data.js) 的 `itemDetail` |
 
 ## 修改与排查
 
@@ -33,6 +34,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 目录保留左侧稀有度色带，稀有度筛选在目录面板。详情主图使用方形物品底板表达稀有度，基础类型按钮放在名称下方。点击或用键盘激活可切换目录的类型筛选，再次激活可清除该项筛选。`ItemShowingTypeTable` 展示类型保留为说明标签，不参与基础类型筛选。
 
 名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
+
+物品详情名称下方展示有对应记录的模块入口。装备以同键 `EquipTable` 确认身份，再按 `EquipSuitTable.equipList` 跳转套装或独立装备组。武器按 `WeaponBasicTable` 的同键记录跳转。设备通过 `FactoryBuildingItemTable.itemId → buildingId` 跳转设施图鉴的 `building:` 条目，并核对 `FactoryBuildingTable` 目标。电池和燃料分别按专表的物品键关联 `battery:`、`fuel:` 条目，同时存在两条关系时保留两个入口。全站搜索共用装备和设施关系。
 
 获取方式中的「掉落敌人」反查 `WikiEnemyDropTable.dropItemIds`，按 `EnemyTable.templateId` 去重并链接敌人详情。缺少展示模板的敌人显示占位文字。[掉落关联](../../../apps/web/src/runtime/enemy-drop-data.js)
 

@@ -58,7 +58,7 @@
 | [帝江号](spaceship/SKILL.md) | `spaceship` | 普通入口 |
 | [缘缘庄](inn/SKILL.md) | `inn` | 普通入口 |
 | [工业科技树](tech-tree/SKILL.md) | `tech_tree` | 普通入口 |
-| [工业设施图鉴](factory/SKILL.md) | `factory` | 隐藏 |
+| [工业设施图鉴](factory/SKILL.md) | `factory` | 普通入口 |
 
 ## 站点与资源
 

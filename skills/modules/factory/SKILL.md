@@ -9,7 +9,7 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=factory`，隐藏。页面在[FactoryPage.vue](../../../apps/web/src/pages/FactoryPage.vue)。
+- 注册入口 `/?plugin=factory`，主菜单入口紧随工业科技树，图标为 `btn_Factory_description1.png`。页面在[FactoryPage.vue](../../../apps/web/src/pages/FactoryPage.vue)。
 - 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[factory.js](../../../apps/web/src/runtime/factory.js)。
 
 ## 源码定位
@@ -28,6 +28,6 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 
 目录图标和左侧稀有度色带取自唯一关联的 `ItemTable` 条目，沿用物品目录的图标框与主题色。关联为空或有多个物品时使用默认目录样式。缺图标或有效稀有度时分别保留其余可展示信息。详情主图继续使用同一关联。
 
-同一建筑可有多个来源。扩展规格时保留来源与单位，并对照科技树里的建筑/物品链接。隐藏模块开关影响能否从导航进入。
+同一建筑可有多个来源。扩展规格时保留来源与单位，并对照科技树里的建筑/物品链接。物品详情和全站搜索按设施、燃料和电池的关联跳转图鉴。原始配置由隐藏模块开关控制。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

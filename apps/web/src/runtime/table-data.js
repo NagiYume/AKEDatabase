@@ -3,6 +3,7 @@ import { weeklyShopTimeId } from './shop-rotation.js';
 import { cnRange, cnTimestamp } from './game-time.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { energyPointFromJump, energyPointStages } from './energy-point-data.js';
+import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 
 export default function initialize() {
     if (window.AKEV3) return;
@@ -1054,7 +1055,7 @@ export default function initialize() {
 
     async function itemDetail(id, version) {
         const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
-            factoryItems, buildingItems, buildingsByItem, drops, enemies, enemyDisplay] = await Promise.all([
+            factoryItems, buildingItems, buildingsByItem, drops, enemies, enemyDisplay, equipment, suits, weapons, batteries] = await Promise.all([
             Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
             table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), loadI18n(),
@@ -1062,7 +1063,11 @@ export default function initialize() {
             table('TimeRangeTable', version, { optional: true }), table('FactoryItemTable', version, { optional: true }),
             table('FactoryBuildingItemReverseTable', version, { optional: true }), table('FactoryBuildingItemTable', version, { optional: true }),
             table('WikiEnemyDropTable', version, { optional: true }), table('EnemyTable', version),
-            table('EnemyTemplateDisplayInfoTable', version)
+            table('EnemyTemplateDisplayInfoTable', version),
+            table('EquipTable', version, { optional: true, hydrate: false }),
+            table('EquipSuitTable', version, { optional: true }),
+            table('WeaponBasicTable', version, { optional: true, hydrate: false }),
+            table('FactoryBatteryItemTable', version, { optional: true, hydrate: false })
         ]);
         const items = recipeTables[0];
         const item = items[id] || {};
@@ -1080,8 +1085,18 @@ export default function initialize() {
             .map(([topicId]) => topicId);
         const dropEnemyIds = [...new Set(enemyDropRelations(enemies, drops)
             .filter(relation => relation.itemId === id).map(relation => relation.templateId))];
+        const buildings = recipeTables[RECIPE_TABLES.indexOf('FactoryBuildingTable')];
+        const fuels = recipeTables[RECIPE_TABLES.indexOf('FactoryFuelItemTable')];
+        const facilityEntries = factoryItemEntries(id, buildingsByItem, buildings, batteries, fuels);
+        const equipTargets = Object.hasOwn(equipment, id) && Object.keys(suits).length ? equipmentSuitIds(id, suits) : [];
+        const relatedEntries = [
+            ...equipTargets.map(suitId => ({ plugin: 'v3_equip', id: suitId, kind: 'equipment',
+                name: text(suits[suitId]?.list?.[0]?.suitName) })),
+            ...(Object.hasOwn(weapons, id) ? [{ plugin: 'v3_weapon', id, kind: 'weapon' }] : []),
+            ...facilityEntries.map(entry => ({ ...entry, plugin: 'factory', name: text(entry.name) }))
+        ];
         return { itemId: id, itemtable: item, itemtypetable: types[item.type] || {}, systemjumptable: pick(jumps, item.obtainWayIds || []),
-            businessCardTopicIds, dropEnemyIds, dropEnemies: pick(enemyDisplay, dropEnemyIds),
+            businessCardTopicIds, relatedEntries, dropEnemyIds, dropEnemies: pick(enemyDisplay, dropEnemyIds),
             industrial, periods: itemPeriods(item, gifts[id], times),
             itemiconcompositetable: composites[item.iconCompositeId], itemshowingtypetable: showing[item.showingType],
             useitemtable: useItems[id], equipitemtable: equipItems[id], craftrecipes: recipeRows,

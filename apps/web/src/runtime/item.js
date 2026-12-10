@@ -268,6 +268,13 @@ export function createItemDetailRenderer(itemTypeMap) {
                 const displayBadge = window.AKEUI.badge({ label: displayType, title: t('sections.displayType') });
                 if (displayBadge) tags.appendChild(displayBadge);
             }
+            for (const entry of data.relatedEntries || []) {
+                const action = t(`relatedEntries.${entry.kind}`);
+                const label = entry.name ? t('relatedEntries.named', { action, name: entry.name }) : action;
+                tags.appendChild(window.AKEUI.entryLink({
+                    plugin: entry.plugin, id: entry.id, label, className: 'ake-ui-badge'
+                }));
+            }
             const desc = it.desc?.text || '';
             const decoDesc = it.decoDesc?.text || '';
             const showDeco = decoDesc && decoDesc !== desc;

@@ -532,6 +532,9 @@ window.AKESearchIndex = {
       "EquipFormulaChainTable",
       "EquipFormulaTable",
       "EquipItemTable",
+      "EquipTable",
+      "EquipSuitTable",
+      "FactoryBatteryItemTable",
       "FactoryBuildingTable",
       "FactoryItemTable",
       "FactoryBuildingItemTable",
@@ -562,6 +565,7 @@ window.AKESearchIndex = {
       "WikiCraftJumpTable",
       "DungeonSeriesTable",
       "UseItemTable",
+      "WeaponBasicTable",
       "GiftItemTable",
       "TimeRangeTable"
     ],
