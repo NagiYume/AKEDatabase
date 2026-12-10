@@ -252,7 +252,21 @@ export function createItemDetailRenderer(itemTypeMap) {
             const typeName = getTypeName(it.type, itt);
             const showingType = data.itemshowingtypetable;
             const displayType = showingType?.name?.text || showingType?.type;
-            const badges = [commonT('rarityLabel', { rarity }), typeName];
+            const filterBadge = (kind, value, label, attributes = {}) => ({
+                label,
+                className: 'v2i-header-filter',
+                attributes: {
+                    'data-item-filter': kind,
+                    'data-filter-value': String(value),
+                    type: 'button',
+                    'aria-label': commonT('filter') + ': ' + label,
+                    ...attributes
+                }
+            });
+            const badges = [
+                filterBadge('rarity', rarity, commonT('rarityLabel', { rarity }), { 'data-accent': 'rarity', 'data-accent-value': String(rarity) }),
+                filterBadge('category', it.type, typeName)
+            ];
             if (displayType != null && displayType !== typeName) {
                 badges.push({ label: displayType, title: t('sections.displayType') });
             }

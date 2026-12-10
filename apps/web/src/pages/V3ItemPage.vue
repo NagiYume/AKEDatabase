@@ -102,6 +102,16 @@ function openItemFromViewer({ detail: { id, viewerTop } }) {
 }
 
 function followRecipe(event) {
+  const filterBadge = event.target.closest('[data-item-filter]')
+  if (filterBadge) {
+    event.preventDefault()
+    const value = filterBadge.dataset.filterValue
+    if (filterBadge.dataset.itemFilter === 'rarity') toggle(selectedRarities, Number(value))
+    else toggle(selectedCategories, 'type:' + value)
+    expanded.value = true
+    detail.value.closest('main')?.scrollTo({top:0,behavior:'smooth'})
+    return
+  }
   const link = event.target.closest('.v2i-craft-item[data-item-id]')
   const item = link && all.value.find(row => row.itemId === link.dataset.itemId)
   if (!item) return

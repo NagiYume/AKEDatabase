@@ -459,7 +459,7 @@ export default function initialize() {
         if (!isPresent(definition.label)) return null;
         const classes = ['ake-ui-badge'];
         if (definition.className) classes.push(...String(definition.className).split(/\s+/).filter(Boolean));
-        const node = element('span', classes.join(' '), definition.label);
+        const node = element(definition.element || 'span', classes.join(' '), definition.label);
         if (definition.tone) node.dataset.tone = definition.tone;
         if (definition.title) node.title = definition.title;
         applyAttributes(node, definition.attributes);

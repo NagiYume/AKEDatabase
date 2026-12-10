@@ -28,6 +28,8 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 
 筛选、目录标签和总览分组统一使用 `ItemTable.type`，名称取自 `ItemTypeTable[type].name`。筛选按实际物品使用的基础类型 ID 生成并排序，同名的不同 ID 各自成组。物品详情页首在稀有度和基础类型旁显示 `ItemShowingTypeTable` 标签。显示类型和基础类型名称相同时共用一个可见标签。
 
+详情页首的稀有度和基础类型标签可点击，以切换对应目录筛选；单击已选标签会清除该项筛选。`ItemShowingTypeTable` 展示类型保留为说明标签，不参与基础类型筛选。
+
 名片主题通过 BusinessCardTopicTable.itemId 关联物品 ID。详情底部按对应主题记录 ID 生成「查看预览」链接，进入杂项名片预览。
 
 获取方式中的「掉落敌人」反查 `WikiEnemyDropTable.dropItemIds`，按 `EnemyTable.templateId` 去重并链接敌人详情。缺少展示模板的敌人显示占位文字。[掉落关联](../../../apps/web/src/runtime/enemy-drop-data.js)
