@@ -8,33 +8,33 @@
 
 | 现象 | 第一处核对 | 下一步 |
 | --- | --- | --- |
-| 多个 v3 页面能进目录，但详情数据异常 | 从页面控制器的 AKEV3.manifest / AKEV3.detail 参数，追到 [v3-table-data.js](../../apps/web/src/runtime/v3-table-data.js) 的 `adapters`、`manifestWithVersionDiff` | 适配器分别生成目录和详情，控制器直接消费数据对象。先区分主表遗漏、关联缺失、展示过滤。独立控制器如商店和档案则从自身取数入口排查。 |
+| 多个共用数据适配器的页面能进目录，但详情数据异常 | 从页面控制器的 AKEV3.manifest / AKEV3.detail 参数，追到 [table-data.js](../../apps/web/src/runtime/table-data.js) 的 `adapters`、`manifestWithVersionDiff` | 适配器分别生成目录和详情，控制器直接消费数据对象。先区分主表遗漏、关联缺失、展示过滤。独立控制器如商店和档案则从自身取数入口排查。 |
 | 搜索有命中但进错模块或条目 | [搜索](search/SKILL.md)的 `targetsFor` 与业务模块的条目身份 | 单有表名只能定位候选。取得源键与外键后，再检查模块 ID 和条目 ID。 |
 | 开启「新增」后全部消失或整批误标 | [ake-data-source.js](../../apps/web/src/runtime/ake-data-source.js) 选中的版本、调试模式、比较范围与可用基线 | 比较游戏大版本时按前两段分组；Hotfix 范围另选基线。进入业务适配器核对实际比较的条目身份，档案和资产各有自己的比较逻辑。 |
-| 相同怪物在不同玩法显示的结果不一致 | [敌人](v3-enemy/SKILL.md)的模板、变种和等级；关卡的场景与出生 Buff | 查 [ake-stats.js](../../apps/web/src/runtime/ake-stats.js) 的两个计算阶段，再跟随具体玩法注入的条件与黑板。[项目记忆](../memory.md)记录了可重复核对的算例。 |
+| 相同怪物在不同玩法显示的结果不一致 | [敌人](enemy/SKILL.md)的模板、变种和等级；关卡的场景与出生 Buff | 查 [ake-stats.js](../../apps/web/src/runtime/ake-stats.js) 的两个计算阶段，再跟随具体玩法注入的条件与黑板。[项目记忆](../memory.md)记录了可重复核对的算例。 |
 | 通过页面能读到表，却找不到某个补充 Json 或图片 | 先区分表关系与[资产索引](../../apps/web/src/runtime/ake-asset-index.js)列出的路径及其大小写 | 核对数据域的导出、发布和索引计划；仅凭工作目录已有文件不足以确认网站已经收录。 |
 
 ## 角色、养成与物资
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
-| [干员](v3-character/SKILL.md) | `v3_character` | 普通入口 |
-| [武器](v3-weapon/SKILL.md) | `v3_weapon` | 普通入口 |
-| [敌人](v3-enemy/SKILL.md) | `v3_enemy` | 普通入口 |
-| [装备](v3-equip/SKILL.md) | `v3_equip` | 普通入口 |
-| [物品](v3-item/SKILL.md) | `v3_item` | 普通入口 |
-| [商店](v3-shop/SKILL.md) | `v3_shop` | 普通入口 |
-| [奖章](v3-achievement/SKILL.md) | `v3_achievement` | 普通入口 |
+| [干员](character/SKILL.md) | `v3_character` | 普通入口 |
+| [武器](weapon/SKILL.md) | `v3_weapon` | 普通入口 |
+| [敌人](enemy/SKILL.md) | `v3_enemy` | 普通入口 |
+| [装备](equip/SKILL.md) | `v3_equip` | 普通入口 |
+| [物品](item/SKILL.md) | `v3_item` | 普通入口 |
+| [商店](shop/SKILL.md) | `v3_shop` | 普通入口 |
+| [奖章](achievement/SKILL.md) | `v3_achievement` | 普通入口 |
 
 ## 战斗与关卡
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
-| [战斗](v3-skill/SKILL.md) | `v3_skill` | 普通入口 |
-| [Buff](v3-buff/SKILL.md) | `v3_buff` | 普通入口 |
-| [副本](v3-dungeon/SKILL.md) | `v3_dungeon` | 普通入口 |
+| [战斗](skill/SKILL.md) | `v3_skill` | 普通入口 |
+| [Buff](buff/SKILL.md) | `v3_buff` | 普通入口 |
+| [副本](dungeon/SKILL.md) | `v3_dungeon` | 普通入口 |
 | [淤积点](energy-point/SKILL.md) | `energy_point` | 普通入口 |
-| [危机合约](v3-cc/SKILL.md) | `v3_cc` | 普通入口 |
+| [危机合约](cc/SKILL.md) | `v3_cc` | 普通入口 |
 | [战争回响](season-tower/SKILL.md) | `season_tower` | 普通入口 |
 | [牌局](cardgame/SKILL.md) | `cardgame` | 普通入口 |
 | [影拓丰碑](monument/SKILL.md) | `monument` | 普通入口 |
@@ -43,9 +43,9 @@
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
-| [活动](v3-activity/SKILL.md) | `v3_activity` | 普通入口 |
-| [档案库](v3-archive/SKILL.md) | `v3_archive` | 普通入口 |
-| [任务](v3-mission/SKILL.md) | `v3_mission` | 隐藏 |
+| [活动](activity/SKILL.md) | `v3_activity` | 普通入口 |
+| [档案库](archive/SKILL.md) | `v3_archive` | 普通入口 |
+| [任务](mission/SKILL.md) | `v3_mission` | 隐藏 |
 | [Baker 通讯](baker/SKILL.md) | `baker` | 普通入口 |
 | [地区建设](region/SKILL.md) | `region` | 普通入口 |
 | [探索手册](adventure/SKILL.md) | `adventure` | 隐藏 |

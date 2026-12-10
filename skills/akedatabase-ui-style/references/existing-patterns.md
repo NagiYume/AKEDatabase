@@ -6,7 +6,7 @@
 
 | 入口 | 已确认结构 | 借鉴范围与边界 |
 | --- | --- | --- |
-| `apps/web/src/pages/V3ItemPage.vue` | `DirectoryDrawer` 包含搜索、稀有度、分类及条目列表；详情复用 `AKEUI.detailHeader` 和配方行 | 带多条件筛选的目录详情 |
+| `apps/web/src/pages/ItemPage.vue` | `DirectoryDrawer` 包含搜索、稀有度、分类及条目列表；详情复用 `AKEUI.detailHeader` 和配方行 | 带多条件筛选的目录详情 |
 | `apps/web/src/DungeonDirectoryPage.vue` | 副本和影拓丰碑共用页面外壳。抽屉内是搜索和列表，条目由运行时生成 | 搜索型目录、已有 DOM 控制器的迁移示例 |
 | `apps/web/src/pages/SearchPage.vue` | 表单、结果区、状态与分页 | 无侧栏的结果页 |
 | `apps/web/src/pages/CharacterIconGeneratorPage.vue` | 工具表单、预览和导出操作 | 预览和生成器类工具 |

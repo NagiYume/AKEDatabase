@@ -10,7 +10,7 @@ SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gam
 ## 从哪里开始
 
 - 注册入口 `/?plugin=season_tower`，普通入口。页面在[SeasonTowerPage.vue](../../../apps/web/src/pages/SeasonTowerPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[season-tower.js](../../../apps/web/src/runtime/season-tower.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[season-tower.js](../../../apps/web/src/runtime/season-tower.js)。
 
 ## 源码定位
 

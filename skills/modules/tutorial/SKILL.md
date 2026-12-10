@@ -10,7 +10,7 @@ WikiGroupTable / WikiCategoryTable 提供目录；WikiEntryDataTable 与 WikiTut
 ## 从哪里开始
 
 - 注册入口 `/?plugin=tutorial`，隐藏。页面在[TutorialPage.vue](../../../apps/web/src/pages/TutorialPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tutorial.js](../../../apps/web/src/runtime/tutorial.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tutorial.js](../../../apps/web/src/runtime/tutorial.js)。
 
 ## 源码定位
 

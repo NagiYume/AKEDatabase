@@ -518,7 +518,7 @@ export default function initialize() {
                 if (contentId) {
                     const linked = entries(items).filter(([, item]) => item.contentId === contentId || (reading?.prtsId && item.id === reading.prtsId));
                     for (const [id, item] of linked) add('v3_archive', item.id || id, title(item));
-                    // Supplemental routes mirror supplementalReadingRecords in v3-archive.js.
+                    // Supplemental routes mirror supplementalReadingRecords in archive.js.
                     // Unindexed RichContent records alone do not establish archive membership.
                     if (!linked.length) {
                         const readings = source === 'PrtsReading' ? [[key, row]] : entries(await table('PrtsReading'));

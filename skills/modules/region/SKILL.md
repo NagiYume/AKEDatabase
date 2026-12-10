@@ -10,7 +10,7 @@ buildDomain 以地区为单位聚合建设等级、据点、设施、矿点和�
 ## 从哪里开始
 
 - 注册入口 `/?plugin=region`，普通入口。页面在[RegionPage.vue](../../../apps/web/src/pages/RegionPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)、[region.js](../../../apps/web/src/runtime/region.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)、[region.js](../../../apps/web/src/runtime/region.js)。
 
 ## 源码定位
 

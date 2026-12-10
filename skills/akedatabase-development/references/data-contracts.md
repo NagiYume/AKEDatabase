@@ -4,7 +4,7 @@
 
 | 范围 | 关联与收录规则 |
 | --- | --- |
-| v3 列表 | `v3-table-data.js` 的各 manifest 从主表枚举；装备以 EquipTable 检查单件收录，不仅检查套组 |
+| 主表目录 | `table-data.js` 的各 manifest 从主表枚举；装备以 EquipTable 检查单件收录，不仅检查套组 |
 | 活动通用阶段/奖励 | `ACTIVITY_DETAIL_TABLES` 声明数据源，按 activity ID 关联；不按 panelId 限制通用表读取 |
 | 活动特殊结构 | 无 activity ID 的生日阶段表仍按对应 panel 分派；`dungeon_fighting` 的专有表没有通用归属字段，不推测其他活动归属 |
 | 装备配方 | `EquipFormulaTable.level -> EquipFormulaChainTable.chainList`；一个配方可有多条材料组合，两个页面共用 `AKEV3.equipmentRecipeVariants` |
@@ -19,16 +19,16 @@
 ## 危机合约数据
 
 - `ActivityContingencyContractTable.gameId → ContingencyContractTable.contractGroupMap.contractMap.tagId → CcTagTable` 决定词条收录；`CcTagTable.name.id`、`desc.id` 是可能超出 JavaScript 安全整数范围的文本 ID。任务则从活动的 `activityId` 经 `ActivityConditionalMultiStageTaskConfigTable.TaskConfigMap.taskGroupId` 关联任务组。按实际记录和精确 ID 匹配，不能从名称或排序推断关系。
-- `v2-cc.js` 的 `attachContractValues` 按 `gameId` 直接读取数据域 `public/<gameId>.json` 并通过 HTTP 重新验证缓存；本地 `public/cc_data/` 不纳入 Git。schema 1 的 `tags` 同时兼容第一期 `tagTerms` 和第二期服务端 `text.name`、`text.desc` 多语言数组及 `serverBlackboards`。文件和索引的游戏版本与网站版本、其他资产 revision 独立。
+- `cc.js` 的 `attachContractValues` 按 `gameId` 直接读取数据域 `public/<gameId>.json` 并通过 HTTP 重新验证缓存；本地 `public/cc_data/` 不纳入 Git。schema 1 的 `tags` 同时兼容第一期 `tagTerms` 和第二期服务端 `text.name`、`text.desc` 多语言数组及 `serverBlackboards`。文件和索引的游戏版本与网站版本、其他资产 revision 独立。
 - 本会话对 1.6 的游戏二进制分析和实际抓包表明：消息 2550 `ScSyncMultiLangConfig` 的 repeated bytes 字段 1 是多语言正文；当次数据采用 `lz4:<解压长度>:<Base64>`，解压为文本 ID 到 14 语言字符串数组，简中下标 0、英文下标 1。消息 2551 `ScSyncClientConfig` 的 `config_type=1` 下发词条黑板；当次块经 Protobuf 解析得到 `tagId` 和有序黑板，不应把 bytes 在 JSON 里显示成 Base64 误认为内部格式就是 JSON。不能由黑板值反推效果类型或 Buff ID。
 - 描述可能以 `{key:格式}` 或 `{@其他tagId@表达式:格式}` 引用值。`buildBlackboardValueMap` 优先读取服务端有序黑板，再用已知 `tagTerms` 补充，重复键保留首个值；`replacePlaceholders` 处理跨词条引用。未找到的值保持未解析，不能把缺失当成 0，也不能把 Buff 默认参数当作正式合约值。实际敌人计算另需可靠的 Buff 映射，`mappingUnavailable` 是明确缺口，不因抓到文本和黑板就自动补全。
-- 合约副本关系为 `gameId → DungeonTable.dungeonSeriesId`，同一系列可包含多个 `gameId`。共用的系列详情返回系列内全部关卡，合约页应在 `v2-cc.js` 按当前 `gameId` 选出关卡，再消费场景刷怪数据；不能改成让所有副本调用方只收到一个关卡。
+- 合约副本关系为 `gameId → DungeonTable.dungeonSeriesId`，同一系列可包含多个 `gameId`。共用的系列详情返回系列内全部关卡，合约页应在 `cc.js` 按当前 `gameId` 选出关卡，再消费场景刷怪数据；不能改成让所有副本调用方只收到一个关卡。
 
 ## 怪物变种与属性计算
 
 - 先由 `EnemyTable.attrTemplateId → EnemyAttributeTemplateTable` 取得对应等级的原始属性；`EnemyTable.attrModifiers` 属于怪物变种自身的修正，先单独结算，再把结果作为后续 Buff 的基础值。出生 Buff、刷怪器 `enemyLibrary[].bornBuffList` 和已选合约指标 Buff 在后续阶段按其属性与乘区聚合；条件性脚本 Buff 仅在对应预览中参与，不视为恒定生效。具体生效范围仍须以关联和实际条件为准。
 - `plugin/js/ake-stats.js` 的 `analyzeAttrWithModifiers` 接收独立的 `variantModifiers`；同阶段 `BaseMultiplier`、`Multiplier` 按 `max(1 + 各项之和, 0)` 聚合，`BaseFinalMultiplier`、`FinalMultiplier` 按值相乘。各阶段顺序为基础加算、基础乘算、基础最终加算、基础最终乘算、加算、乘算、最终加算、最终乘算；原始属性覆盖在相应阶段的修正之前。`combineModifiers` 的展示汇总应与该聚合方式一致。公式仅在系数小于零时显示 `max`，保留变种与 Buff 的括号边界。
-- 危机合约 `v2-cc.js` 的初次卡片和切换指标刷新、副本及影拓丰碑 `v2-dungeon.js`、敌人 `v2-enemy.js`、战争回响 `season-tower.js` 经 `ake-enemy-renderer.js` 或直接调用共享计算器；修改其中一侧时同时追踪其他入口。合约中 `enemyIdPrefix` 约束图片映射的目标敌人；`buff_cc_eny_damage_resist` 的 `DuringBuffEnable → OverrideRawAttributeAction.attributeOverrides` 是原始抗性覆盖，不是普通加成。
+- 危机合约 `cc.js` 的初次卡片和切换指标刷新、副本及影拓丰碑 `dungeon.js`、敌人 `enemy.js`、战争回响 `season-tower.js` 经 `ake-enemy-renderer.js` 或直接调用共享计算器；修改其中一侧时同时追踪其他入口。合约中 `enemyIdPrefix` 约束图片映射的目标敌人；`buff_cc_eny_damage_resist` 的 `DuringBuffEnable → OverrideRawAttributeAction.attributeOverrides` 是原始抗性覆盖，不是普通加成。
 - 对照算例：60 级 `eny_0097_hsmino2_cc`，模板生命 297005、变种 `attrModifiers` 的 `Multiplier` 为 1.5；第二期刷怪器对该敌人传入 `buff_common_maxhpup.ratio=0.3`，已映射指标 `buff_cc_enemy_common_hp_up_mult.hp_up=1.2`，期望 `(297005 × (1 + 1.5)) × (1 + 0.3 + 1.2) = 1856281.25`。参见 `public/TableCfg/EnemyTable.json`、`EnemyAttributeTemplateTable.json`、`public/Json/SpawnerConfig/indie_ccdg002/` 和 `public/cc_data/indie_contract002.json`。这是静态算例；完整属性上下限钳制、条件效果和游戏内结果仍需核验，不能宣称已完整模拟战斗。
 
 ## 解析工具的运行与验收边界

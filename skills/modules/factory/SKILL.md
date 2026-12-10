@@ -10,7 +10,7 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 ## 从哪里开始
 
 - 注册入口 `/?plugin=factory`，隐藏。页面在[FactoryPage.vue](../../../apps/web/src/pages/FactoryPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[factory.js](../../../apps/web/src/runtime/factory.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[factory.js](../../../apps/web/src/runtime/factory.js)。
 
 ## 源码定位
 

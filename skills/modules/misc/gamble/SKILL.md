@@ -10,7 +10,7 @@ life-catalog.js 的 definitions.gamble 按 hand、card、pool、effect、milesto
 ## 从哪里开始
 
 - 注册入口 `/?plugin=gamble`，默认位于二级菜单。页面在[GamblePage.vue](../../../../apps/web/src/pages/GamblePage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../../apps/web/src/runtime/life-catalog.js)、[gamble.js](../../../../apps/web/src/runtime/gamble.js)。
+- 相关脚本包括 [table-data.js](../../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../../apps/web/src/runtime/life-catalog.js)、[gamble.js](../../../../apps/web/src/runtime/gamble.js)。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位

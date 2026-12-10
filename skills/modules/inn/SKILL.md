@@ -10,7 +10,7 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 ## 从哪里开始
 
 - 注册入口 `/?plugin=inn`，普通入口。页面在[InnPage.vue](../../../apps/web/src/pages/InnPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[inn.js](../../../apps/web/src/runtime/inn.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[inn.js](../../../apps/web/src/runtime/inn.js)。
 
 ## 源码定位
 

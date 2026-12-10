@@ -10,7 +10,7 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 ## 从哪里开始
 
 - 注册入口 `/?plugin=search`，置顶搜索。页面在[SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[search-index.js](../../../apps/web/src/runtime/search-index.js)、[search-data.js](../../../apps/web/src/runtime/search-data.js)、[search.js](../../../apps/web/src/runtime/search.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[search-index.js](../../../apps/web/src/runtime/search-index.js)、[search-data.js](../../../apps/web/src/runtime/search-data.js)、[search.js](../../../apps/web/src/runtime/search.js)。
 
 ## 源码定位
 

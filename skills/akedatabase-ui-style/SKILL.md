@@ -23,10 +23,10 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 | 页面用途 | 优先选择 | 参考入口 |
 | --- | --- | --- |
 | 条目目录、搜索与详情 | `ake-ui-directory` 包含 `DirectoryDrawer` 与 `__content` | `apps/web/src/DungeonDirectoryPage.vue` |
-| 目录包含分类选择 | 同一目录骨架，按业务增加共享筛选控件 | `apps/web/src/pages/FactoryPage.vue` 的分类下拉、`apps/web/src/pages/V3ItemPage.vue` 的多条件筛选 |
+| 目录包含分类选择 | 同一目录骨架，按业务增加共享筛选控件 | `apps/web/src/pages/FactoryPage.vue` 的分类下拉、`apps/web/src/pages/ItemPage.vue` 的多条件筛选 |
 | 搜索结果页 | `ake-ui-detail`，按需组合工具栏、结果区、分页与状态 | `apps/web/src/pages/SearchPage.vue` |
 | 预览和工具页 | `ake-ui-tool`，组合表单、预览和操作区，复杂画布独立处理滚动与触控 | `apps/web/src/pages/CharacterIconGeneratorPage.vue` |
-| 已有实体的另一种展示 | 复用该实体当前渲染器与详情头结构 | `apps/web/src/pages/V3ItemPage.vue` → `apps/web/src/runtime/v2-item.js` |
+| 已有实体的另一种展示 | 复用该实体当前渲染器与详情头结构 | `apps/web/src/pages/ItemPage.vue` → `apps/web/src/runtime/item.js` |
 
 风格统一不要求每页都有侧栏、统计、巨幅图片或筛选器。左侧优先保留搜索、必要筛选和条目；标题、计数、说明仅在有实际用途时加入，用户要求精简时不补回。不得为了套模板添加无关控件。
 

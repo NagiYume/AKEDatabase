@@ -10,7 +10,7 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 ## 从哪里开始
 
 - 注册入口 `/?plugin=baker`，普通入口。页面在[BakerPage.vue](../../../apps/web/src/pages/BakerPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[baker.js](../../../apps/web/src/runtime/baker.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[baker.js](../../../apps/web/src/runtime/baker.js)。
 
 ## 源码定位
 

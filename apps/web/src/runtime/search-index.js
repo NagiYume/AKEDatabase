@@ -201,9 +201,9 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-buff-data.js",
-      "apps/web/src/runtime/v3-buff.js",
-      "apps/web/src/pages/V3BuffPage.vue"
+      "apps/web/src/runtime/buff-data.js",
+      "apps/web/src/runtime/buff.js",
+      "apps/web/src/pages/BuffPage.vue"
     ],
     "coverage": "BuffData assets determine buff membership; listed tables supply ownership."
   },
@@ -218,12 +218,12 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-skill-data.js",
+      "apps/web/src/runtime/skill-data.js",
       "apps/web/src/runtime/ake-action-graph.js",
       "apps/web/src/runtime/ake-action-graph-view.js",
       "plugin/js/vendor/dagre-3.1.1/dagre.min.js",
-      "apps/web/src/runtime/v3-skill.js",
-      "apps/web/src/pages/V3SkillPage.vue"
+      "apps/web/src/runtime/skill.js",
+      "apps/web/src/pages/SkillPage.vue"
     ],
     "coverage": "SkillData assets determine skill membership; listed tables supply descriptions and ownership."
   },
@@ -360,9 +360,9 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/ake-voice-player.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-archive.js",
+      "apps/web/src/runtime/archive.js",
       "apps/web/src/runtime/ake-asset-index.js",
-      "apps/web/src/pages/V3ArchivePage.vue"
+      "apps/web/src/pages/ArchivePage.vue"
     ],
     "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
   },
@@ -392,9 +392,9 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-cc.js",
-      "apps/web/src/runtime/v3-table-data.js#cc",
-      "apps/web/src/pages/V3CcPage.vue"
+      "apps/web/src/runtime/cc.js",
+      "apps/web/src/runtime/table-data.js#cc",
+      "apps/web/src/pages/CcPage.vue"
     ]
   },
   "season_tower": {
@@ -452,8 +452,8 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-dungeon.js",
-      "apps/web/src/runtime/v3-table-data.js#monument",
+      "apps/web/src/runtime/dungeon.js",
+      "apps/web/src/runtime/table-data.js#monument",
       "apps/web/src/pages/MonumentPage.vue"
     ]
   },
@@ -470,8 +470,8 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/achievement.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-table-data.js#achievement",
-      "apps/web/src/pages/V3AchievementPage.vue"
+      "apps/web/src/runtime/table-data.js#achievement",
+      "apps/web/src/pages/AchievementPage.vue"
     ]
   },
   "v3_dungeon": {
@@ -500,11 +500,11 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-dungeon.js",
+      "apps/web/src/runtime/dungeon.js",
       "apps/web/src/runtime/dungeon-stage.js",
       "apps/web/src/runtime/dungeon-spawn-map.js",
-      "apps/web/src/runtime/v3-table-data.js#dungeon",
-      "apps/web/src/pages/V3DungeonPage.vue"
+      "apps/web/src/runtime/table-data.js#dungeon",
+      "apps/web/src/pages/DungeonPage.vue"
     ]
   },
   "energy_point": {
@@ -567,14 +567,14 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-item.js",
+      "apps/web/src/runtime/item.js",
       "apps/web/src/runtime/enemy-drop-data.js",
       "apps/web/src/runtime/recipe-row.js",
       "apps/web/src/runtime/recipe-data.js",
       "apps/web/src/runtime/misc-recipe-flow-viewer.js",
       "apps/web/src/pages/RecipeFlowViewerPage.vue",
-      "apps/web/src/runtime/v3-table-data.js#item",
-      "apps/web/src/pages/V3ItemPage.vue"
+      "apps/web/src/runtime/table-data.js#item",
+      "apps/web/src/pages/ItemPage.vue"
     ]
   },
   "v3_shop": {
@@ -607,10 +607,10 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-shop.js",
+      "apps/web/src/runtime/shop.js",
       "apps/web/src/runtime/shop-rotation.js",
       "apps/web/src/runtime/shop-sale-periods.js",
-      "apps/web/src/pages/V3ShopPage.vue"
+      "apps/web/src/pages/ShopPage.vue"
     ]
   },
   "region": {
@@ -675,7 +675,7 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/mission.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/pages/V3MissionPage.vue"
+      "apps/web/src/pages/MissionPage.vue"
     ],
     "coverage": "MissionRuntimeAsset and its asset index determine mission membership; listed tables provide auxiliary text."
   },
@@ -709,8 +709,8 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/activity.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-table-data.js#activity",
-      "apps/web/src/pages/V3ActivityPage.vue"
+      "apps/web/src/runtime/table-data.js#activity",
+      "apps/web/src/pages/ActivityPage.vue"
     ]
   },
   "v3_equip": {
@@ -743,10 +743,10 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-equip.js",
+      "apps/web/src/runtime/equip.js",
       "apps/web/src/runtime/recipe-row.js",
-      "apps/web/src/runtime/v3-table-data.js#equip",
-      "apps/web/src/pages/V3EquipPage.vue"
+      "apps/web/src/runtime/table-data.js#equip",
+      "apps/web/src/pages/EquipPage.vue"
     ]
   },
   "v3_enemy": {
@@ -767,11 +767,11 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-enemy.js",
+      "apps/web/src/runtime/enemy.js",
       "apps/web/src/runtime/enemy-drop-data.js",
       "apps/web/src/runtime/energy-point-data.js",
-      "apps/web/src/runtime/v3-table-data.js#enemy",
-      "apps/web/src/pages/V3EnemyPage.vue"
+      "apps/web/src/runtime/table-data.js#enemy",
+      "apps/web/src/pages/EnemyPage.vue"
     ]
   },
   "v3_weapon": {
@@ -796,9 +796,9 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-weapon.js",
-      "apps/web/src/runtime/v3-table-data.js#weapon",
-      "apps/web/src/pages/V3WeaponPage.vue"
+      "apps/web/src/runtime/weapon.js",
+      "apps/web/src/runtime/table-data.js#weapon",
+      "apps/web/src/pages/WeaponPage.vue"
     ]
   },
   "v3_character": {
@@ -833,9 +833,9 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-voice-player.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-character.js",
-      "apps/web/src/runtime/v3-table-data.js#character",
-      "apps/web/src/pages/V3CharacterPage.vue"
+      "apps/web/src/runtime/character.js",
+      "apps/web/src/runtime/table-data.js#character",
+      "apps/web/src/pages/CharacterPage.vue"
     ]
   }
 };

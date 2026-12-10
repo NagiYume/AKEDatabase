@@ -5,7 +5,7 @@ import initModuleOverview from './runtime/module-overview.js'
 import initAkeStats from './runtime/ake-stats.js'
 import initAkeCombatData from './runtime/ake-combat-data.js'
 import initAkeEnemyRenderer from './runtime/ake-enemy-renderer.js'
-import initV2Dungeon from './runtime/v2-dungeon.js'
+import initV2Dungeon from './runtime/dungeon.js'
 
 defineProps({ moduleId: String, titleKey: String })
 const root = ref(null)

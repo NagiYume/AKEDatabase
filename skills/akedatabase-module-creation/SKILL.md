@@ -32,7 +32,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 | 场景 | 优先参考 | 判断要点 |
 | --- | --- | --- |
 | 数据目录、搜索列表与详情 | `apps/web/src/pages/SpaceshipPage.vue`、`apps/web/src/runtime/ake-catalog.js` | 使用共享 `AKECatalog.mount`，由业务脚本提供数据转换与详情 |
-| 已有对象的独立数据范围 | `apps/web/src/pages/MonumentPage.vue`、`apps/web/src/runtime/v3-table-data.js`、`apps/web/src/runtime/v2-dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
+| 已有对象的独立数据范围 | `apps/web/src/pages/MonumentPage.vue`、`apps/web/src/runtime/table-data.js`、`apps/web/src/runtime/dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
 | 特殊交互子视图 | `apps/web/src/runtime/spaceship-skills.js` 及其调用处 | 通过详情挂载与清理接口接入，独立管理交互状态 |
 
 这些文件包含各自的业务特例。例如帝江号的固定舱室范围、颜色与图标规则不应自动成为新模块的要求；旧页面中遗留的专属布局也不优先于公共组件。

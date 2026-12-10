@@ -11,23 +11,23 @@ monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameI
 
 - 注册入口 `/?plugin=monument`，普通入口。页面在[MonumentPage.vue](../../../apps/web/src/pages/MonumentPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
 - 目录外壳与副本共用 [DungeonDirectoryPage.vue](../../../apps/web/src/DungeonDirectoryPage.vue)。移动抽屉使用同一份搜索和条目，仍以影拓丰碑自己的标题和状态组织目录。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[v2-dungeon.js](../../../apps/web/src/runtime/v2-dungeon.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[dungeon.js](../../../apps/web/src/runtime/dungeon.js)。
 
 ## 源码定位
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 期次 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `monumentPeriodData` |
-| 专题系列 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `monumentManifest` |
-| 共用详情 | [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js) · `dungeonDetail` |
+| 期次 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `monumentPeriodData` |
+| 专题系列 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `monumentManifest` |
+| 共用详情 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonDetail` |
 
 ## 修改与排查
 
-期次或排序不对时查活动阶段的 `timeId` 及活动结束时间。条件参数中的关卡用 HighDifficultyGameIdToSeriesIdTable 或 DungeonTable.dungeonSeriesId 映射。专题按 HighDifficultySeriesTable.hdId 合并系列，取字典序首个系列为目录 ID，其余系列 ID 仍能深链；普通副本保持原始系列。可选的 HighDifficultyBossGroupTable.openTimeId 和 HighDifficultyBossGameTable.gameList 决定详情内各 Boss 的开放时间和关卡顺序。关卡、奖励、怪物卡或横幅则查 v2-dungeon.js 中的丰碑分支。
+期次或排序不对时查活动阶段的 `timeId` 及活动结束时间。条件参数中的关卡用 HighDifficultyGameIdToSeriesIdTable 或 DungeonTable.dungeonSeriesId 映射。专题按 HighDifficultySeriesTable.hdId 合并系列，取字典序首个系列为目录 ID，其余系列 ID 仍能深链；普通副本保持原始系列。可选的 HighDifficultyBossGroupTable.openTimeId 和 HighDifficultyBossGameTable.gameList 决定详情内各 Boss 的开放时间和关卡顺序。关卡、奖励、怪物卡或横幅则查 dungeon.js 中的丰碑分支。
 
 丰碑复用副本的高难关卡关联。没有刷怪器出怪记录时，以唯一战斗脚本的 `refWorldEntityIdList` 关联 `LevelData.enemies[].levelLogicId`，让属性卡采用实际场景实体、等级和出生 Buff；脚本或实体关联缺失时回退入口表。
 
-站位图也复用副本控制器的 `renderSpawnMap`。要排查网格或标记的位置，查看[副本模块的站位换算](../v3-dungeon/SKILL.md#修改与排查)。
+站位图也复用副本控制器的 `renderSpawnMap`。要排查网格或标记的位置，查看[副本模块的站位换算](../dungeon/SKILL.md#修改与排查)。
 
 独立专题与普通副本同时展示对应关卡，这是创建模块时的需求。维护专题过滤、深链与布局时保留普通副本入口。
 

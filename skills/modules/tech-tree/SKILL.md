@@ -10,7 +10,7 @@ FacSTTGroupTable、FacSTTLayerTable、FacSTTNodeTable 提供组、层和节点�
 ## 从哪里开始
 
 - 注册入口 `/?plugin=tech_tree`，普通入口。页面在[TechTreePage.vue](../../../apps/web/src/pages/TechTreePage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tech-tree-view.js](../../../apps/web/src/runtime/tech-tree-view.js)、[tech-tree.js](../../../apps/web/src/runtime/tech-tree.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tech-tree-view.js](../../../apps/web/src/runtime/tech-tree-view.js)、[tech-tree.js](../../../apps/web/src/runtime/tech-tree.js)。
 
 ## 源码定位
 

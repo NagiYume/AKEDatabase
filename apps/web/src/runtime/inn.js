@@ -99,7 +99,7 @@ export default function initialize() {
         const r = row.raw, target = r.parameters?.[1]?.valueStringList?.[0];
         const name = c.text(r.name);
         const label = name.match(/[\[【]([^\]】]+)[\]】]/)?.[1] || name;
-        // Same character attribute enum and assets as v2-character.js.
+        // Same character attribute enum and assets as character.js.
         const elementIcons = { Physical: 'physical', Fire: 'fire', Pulse: 'pulse', Cryst: 'cold', Natural: 'nature' };
         const element = elementIcons[r.parameters?.[0]?.valueStringList?.[0]];
         const title = r.skillType === 1 && element

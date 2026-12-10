@@ -10,7 +10,7 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 ## 从哪里开始
 
 - 注册入口 `/?plugin=spaceship`，普通入口。页面在[SpaceshipPage.vue](../../../apps/web/src/pages/SpaceshipPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[spaceship-skills.js](../../../apps/web/src/runtime/spaceship-skills.js)、[spaceship.js](../../../apps/web/src/runtime/spaceship.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[spaceship-skills.js](../../../apps/web/src/runtime/spaceship-skills.js)、[spaceship.js](../../../apps/web/src/runtime/spaceship.js)。
 
 ## 源码定位
 

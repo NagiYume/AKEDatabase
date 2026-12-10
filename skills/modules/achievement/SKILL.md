@@ -1,0 +1,33 @@
+---
+name: achievement
+description: 维护 AKEDatabase 的奖章模块（v3_achievement）。achievementManifest 读 AchievementTypeTable.achievementGroupData 与 AchievementTable。
+---
+
+# 奖章
+
+achievementManifest 读 AchievementTypeTable.achievementGroupData 与 AchievementTable。目录可按分类显示，新增标记的业务单位是具体奖章。
+
+## 从哪里开始
+
+- 注册入口 `/?plugin=v3_achievement`，普通入口。页面在[AchievementPage.vue](../../../apps/web/src/pages/AchievementPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[achievement.js](../../../apps/web/src/runtime/achievement.js)。
+
+## 源码定位
+
+| 修改点 | 文件与搜索词 |
+| --- | --- |
+| 目录与分组 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `achievementManifest` |
+| 组内引用 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `achievementDetail` |
+| 等级与条件 | [achievement.js](../../../apps/web/src/runtime/achievement.js) · `renderAchievementLevels` |
+
+## 修改与排查
+
+从 achievementDetail 追分类内的分组和奖章等级，再在 renderGroupAchievements / renderAchievementLevels 查名称、达成条件及进度显示。
+
+奖章未获得时的展示时段取 AchievementTable.displayTimeId。活动来源反查 ActivityAchievementDataTable.achievementId，通过该行的活动键读取 ActivityTable.timeId，展示国服活动起止与详情链接。两种时段独立，镀层条件继续从奖章的原始条件读取。
+
+丰碑奖章通过 HighDifficultySeriesTable.achieveId 找到系列，展示对应 Boss 组的国服开放时间与丰碑入口。
+
+镀层条件和图标曾单独修复。改动时分别核对普通奖章、同组多级与限时镀层，分类有新增也需保留具体新奖章身份。
+
+[模块索引](../index.md) · [项目记忆](../../memory.md)
