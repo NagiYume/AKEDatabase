@@ -7,8 +7,8 @@ defineEmits(['tip'])
 <div class="welcome-home">
     <div class="welcome-home__preferences" id="homeTutorialPreferences" hidden>
         <div id="homeTutorialLanguageField" hidden>
-            <label for="homeTutorialLanguage" data-i18n="settings.language">Language</label>
-            <select class="ake-ui-control" id="homeTutorialLanguage"></select>
+            <label id="homeTutorialLanguageLabel" for="homeTutorialLanguage" data-i18n="settings.language">Language</label>
+            <select class="ake-ui-control ake-ui-control--select" id="homeTutorialLanguage" aria-labelledby="homeTutorialLanguageLabel"></select>
         </div>
         <div id="homeTutorialThemes" role="group" data-i18n-aria-label="settings.theme" hidden>
             <button v-for="theme in ['light', 'yellow', 'dark']" :key="theme" type="button"

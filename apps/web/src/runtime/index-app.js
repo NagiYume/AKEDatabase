@@ -405,7 +405,7 @@ export default function initialize() {
             if (code === current) option.selected = true;
             select.appendChild(option);
         });
-        if (select === modalLanguageSelect) window.AKEUI?.refreshSelect(select);
+        window.AKEUI?.refreshSelect(select);
     }
 
     function renderDataSourceSettings() {

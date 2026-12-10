@@ -1155,6 +1155,8 @@ export default function initialize() {
         }
         return popover({
             label: options.label,
+            trigger: options.trigger,
+            ariaLabel: options.ariaLabel,
             placement: options.placement,
             className: ['ake-ui-material', options.className || ''].filter(Boolean).join(' '),
             triggerClassName: 'ake-ui-material__trigger',

@@ -4364,7 +4364,7 @@ a.module-item:focus-visible {
     gap: 5px;
     min-width: 0;
     font-size: 0.72rem;
-}.combatv3-context-item span {
+}.combatv3-context-item > :is(span, label) {
     color: var(--combatv3-muted);
 }.combatv3-context-item strong {
     overflow-wrap: anywhere;
@@ -6557,7 +6557,7 @@ details[open] > summary .ake-ui-icon--disclosure .ake-ui-icon__vertical { opacit
 .businesscard-preview__dialog .businesscard-footer { display: none; }
 .businesscard-preview__dismiss {
     position: absolute; top: 2%; right: 2%; width: 36px; height: 36px;
-    border: 0; border-radius: 50%; background: #222c; color: white; cursor: pointer; font-size: 24px;
+    border: 0; border-radius: 50%; background: #222c; color: white;
 }
 .businesscard-footer {
     position: absolute;
@@ -7522,10 +7522,70 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
 }
 .ake-ui-card[data-overview-variant="text"] .ake-ui-card__badges { margin-top: 2px; }
 @media (max-width: 560px) {
+    .ake-ui-page[data-overview-variant="character"] {
+        padding: var(--ake-ui-space-3) var(--ake-ui-space-2) var(--ake-ui-space-4);
+    }
     .ake-ui-card-grid[data-overview-variant="character"] {
-        --ake-overview-card-min: 124px;
-        --ake-overview-card-max: 134px;
-        gap: 8px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--ake-ui-space-2) 6px;
+    }
+    .ake-ui-card[data-overview-variant="character"] {
+        --ake-overview-change-badge-max: 42px;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__header {
+        grid-template-rows: auto 2.375rem;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__media {
+        aspect-ratio: 4 / 5;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__media:not(.uses-fallback) img {
+        object-position: center 35%;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__heading {
+        align-self: stretch;
+        box-sizing: border-box;
+        padding: 3px 6px;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: .8rem;
+        line-height: 1.2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-meta-icon {
+        width: 18px;
+        height: 18px;
+        flex-basis: 18px;
+    }
+    .ake-ui-card[data-overview-variant="character"] .ake-ui-card__meta {
+        top: 4px;
+        left: 4px;
+        gap: 2px;
+    }
+    .ake-ui-card[data-overview-variant="character"]:has(.ake-ui-badge--change) .ake-ui-card__meta {
+        max-width: calc(100% - var(--ake-overview-change-badge-max) - 6px);
+        flex-wrap: wrap;
+        column-gap: 1px;
+    }
+    .ake-ui-card[data-overview-variant="character"] .character-card-corner-icons {
+        margin: 4px;
+        gap: 3px;
+    }
+    .ake-ui-card[data-overview-variant="character"] .character-card-corner-icon {
+        width: 18px;
+        height: 18px;
+    }
+    .ake-ui-card[data-card-kind="overview"][data-overview-variant="character"] .ake-ui-badge--change {
+        top: 4px;
+        box-sizing: border-box;
+        max-width: var(--ake-overview-change-badge-max);
+        min-height: 18px;
+        padding: 2px 5px 2px 7px;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
     .ake-ui-card-grid[data-overview-variant="icon"] {
         --ake-overview-card-min: 124px;
@@ -7868,6 +7928,14 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     min-width: 0;
 }
 .ake-ui-detail[data-detail-kind="character"] .character-progression-grid .ake-ui-card { width: 100%; }
+.character-potential-section .ake-ui-progression__title > .ake-ui-card__header {
+    align-items: center;
+    flex-wrap: wrap;
+}
+.character-potential-section .ake-ui-progression__title > .ake-ui-card__header > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .ake-ui-detail[data-detail-kind="character"] .character-related-list { gap: 0 18px; }
 .ake-ui-detail[data-detail-kind="character"] .character-related-item {
     min-height: 54px;
@@ -7932,8 +8000,7 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     justify-content: flex-end;
     gap: 4px;
 }
-.character-card-cost:empty { display: none; }
-.character-card-cost .ake-ui-material { margin-inline-start: 0; }
+.character-action-label--short { display: none; }
 .ake-ui-detail[data-detail-kind="character"] .character-talent-header {
     display: grid;
     grid-template-columns: 36px minmax(0, 1fr) auto;
@@ -8074,6 +8141,7 @@ body[data-ake-module="v3_buff"] .ake-ui-tree__group-icon { background: #344454; 
     max-height: 420px;
     overflow: auto;
 }
+.character-matrix-scroll:focus-visible { outline-offset: -2px; }
 .ake-ui-detail[data-detail-kind="character"] .character-matrix-table {
     width: max-content;
     min-width: 100%;
@@ -8357,31 +8425,163 @@ body[data-ake-module="v3_buff"] .ake-ui-tree__group-icon { background: #344454; 
 }
 
 @media (max-width: 560px) {
-    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero .ake-ui-detail-icon img {
-        width: 72px;
-        height: 72px;
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--ake-ui-space-2);
+        padding-bottom: var(--ake-ui-space-3);
     }
-    .character-detail-facts > div { grid-template-columns: 78px minmax(0, 1fr); }
-    .character-detail-nav { gap: 15px; margin-inline: -2px; }
-    .ake-ui-detail[data-detail-kind="character"] :is(
-        [data-card-kind="character-talent"],
-        [data-card-kind="character-skill"]
-    ) .ake-ui-card__header {
-        flex-wrap: wrap;
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero :is(.ake-ui-detail-identity, .ake-ui-detail-copy) {
+        display: contents;
+    }
+    .character-detail-hero .ake-ui-detail-icon {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-self: center;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero .ake-ui-detail-icon img {
+        display: block;
+        width: 52px;
+        height: 52px;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero .ake-ui-detail-title-row {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        align-self: end;
+        margin: 0;
+    }
+    .character-detail-hero .character-detail-tags {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        gap: var(--ake-ui-space-1) var(--ake-ui-space-2);
+    }
+    .character-detail-tags > :is(.character-detail-tag, .ake-ui-badge) {
+        min-height: 26px;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+    }
+    .character-detail-tags > .character-detail-tag {
+        gap: var(--ake-ui-space-1);
+        padding: 2px 6px;
+        border: var(--ake-ui-border);
+        border-radius: var(--ake-ui-radius-sm);
+        background: var(--ake-ui-surface-muted);
+    }
+    .character-detail-tags .character-detail-tag > .ake-ui-meta-icon {
+        width: 18px;
+        height: 18px;
+        flex-basis: 18px;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-hero:has(.ake-ui-detail-icon) :is(.ake-ui-detail-title-row, .character-detail-tags) {
+        grid-column: 2 / -1;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-art {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-detail-art > img { max-height: 170px; }
+    .character-detail-hero :is(.character-detail-facts, .ake-ui-detail-summary) {
+        grid-column: 1 / -1;
+        margin: 0;
+    }
+    .character-gift-groups {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--ake-ui-space-2) var(--ake-ui-space-3);
+    }
+    .character-gift-groups > :has(.character-related-item:nth-child(2)) {
+        grid-column: 1 / -1;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-related-list {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+        gap: 0 var(--ake-ui-space-3);
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-related-item {
+        min-height: 44px;
+        padding: var(--ake-ui-space-1) 2px;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-related-item .ake-ui-item__media {
+        width: 32px;
+        height: 32px;
+        flex-basis: 32px;
+    }
+    .character-detail-facts {
+        gap: var(--ake-ui-space-1);
+        padding-top: var(--ake-ui-space-2);
+    }
+    .character-detail-facts > div { grid-template-columns: minmax(80px, 26%) minmax(0, 1fr); }
+    .character-detail-nav {
+        gap: var(--ake-ui-space-2);
+        margin-bottom: var(--ake-ui-space-3);
+        padding: 0;
+    }
+    .character-detail-nav a {
+        display: grid;
+        flex: 1 0 auto;
+        place-items: center;
+        min-height: 44px;
+        padding: 0 var(--ake-ui-space-2);
+        box-sizing: border-box;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .ake-ui-table-shell.character-matrix-scroll {
+        max-height: none;
+        overscroll-behavior-inline: contain;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-matrix-table :is(th, td) {
+        min-width: 56px;
+        padding-inline: var(--ake-ui-space-2);
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-matrix-table td {
+        vertical-align: middle;
+        font-variant-numeric: tabular-nums;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .character-matrix-table :is(thead, tbody) th:first-child {
+        width: 7rem;
+        min-width: 7rem;
+        max-width: 7rem;
+        box-sizing: border-box;
+        padding-inline-end: var(--ake-ui-space-2);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: normal;
+    }
+    body .ake-ui-detail[data-detail-kind="character"] .character-matrix-table td.character-matrix-description {
+        max-width: 11rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.5;
+    }
+    .ake-ui-detail[data-detail-kind="character"] :is(.skill-condition-trigger, .skill-condition-desc) {
+        margin-inline-start: 0;
+        overflow-wrap: anywhere;
     }
     .character-card-cost {
-        flex: 1 1 100%;
-        justify-content: flex-start;
+        flex: none;
+        flex-wrap: nowrap;
     }
-    .ake-ui-detail[data-detail-kind="character"] .character-talent-header {
-        grid-template-columns: 36px minmax(0, 1fr);
+    .character-card-cost :is(.character-action-label--full, .ake-ui-material__icons) { display: none; }
+    .character-card-cost .character-action-label--short { display: inline; }
+    .ake-ui-detail[data-detail-kind="character"] :is(.ake-ui-disclosure-button, .ake-ui-material__trigger) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding-inline: var(--ake-ui-space-2);
+        font-size: .75rem;
+        font-weight: 650;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
-    .ake-ui-detail[data-detail-kind="character"] .character-talent-header:not(:has(.character-talent-icon)) {
-        grid-template-columns: minmax(0, 1fr);
+    .character-card-cost :is(.ake-ui-disclosure-button, .ake-ui-material__trigger) {
+        min-width: 36px;
     }
-    .ake-ui-detail[data-detail-kind="character"] .character-talent-header > .character-card-cost {
-        grid-column: 1 / -1;
-        justify-self: start;
+    .ake-ui-detail[data-detail-kind="character"] .ake-ui-material {
+        max-width: 100%;
     }
     .ake-ui-progression__row {
         grid-template-columns: 44px minmax(0, 1fr);
@@ -8391,6 +8591,20 @@ body[data-ake-module="v3_buff"] .ake-ui-tree__group-icon { background: #344454; 
     .ake-ui-progression__action {
         grid-column: 2;
         justify-content: flex-start;
+    }
+    .character-potential-section .ake-ui-progression__row:has(.character-card-cost) > .ake-ui-progression__stage {
+        display: grid;
+        min-height: 36px;
+        place-items: center;
+        padding-top: 0;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .ake-ui-progression__row[data-progression-kind="attribute"] {
+        grid-template-columns: 44px minmax(0, 1fr) auto;
+        align-items: center;
+    }
+    .ake-ui-detail[data-detail-kind="character"] .ake-ui-progression__row[data-progression-kind="attribute"] > .ake-ui-progression__action {
+        grid-column: 3;
+        align-self: center;
     }
     .ake-ui-detail[data-detail-kind="character"] [data-card-kind="character-spaceship-skill"] .ake-ui-card__header {
         grid-template-columns: 36px minmax(0, 1fr);
@@ -9168,7 +9382,7 @@ body[data-ake-module="v3_mission"] .ake-ui-directory__item[data-layout="entity"]
     align-items: center;
     gap: 8px;
 }
-#homeTutorialLanguage { width: auto; min-width: 140px; }
+#homeTutorialLanguageField > .ake-ui-select { width: auto; min-width: 140px; max-width: 100%; }
 #homeTutorialThemes [aria-pressed="true"] {
     border-color: var(--accent-color);
     color: var(--accent-color);
@@ -9626,8 +9840,8 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     z-index: 2;
     inset: auto 0 0;
     box-sizing: border-box;
-    display: grid;
-    grid-template-columns: minmax(74px, 12%) 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: start;
     gap: clamp(12px, 2vw, 32px);
     min-height: clamp(116px, 13vw, 172px);
@@ -9638,24 +9852,48 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     color: #eee;
 }
 .recipe-flow-inspector[hidden] { display: none; }
-.recipe-flow-inspector > img { width: 100%; max-height: 138px; object-fit: contain; }
-.flow-description { min-width: 0; }
+.recipe-flow-inspector > img {
+    flex: none;
+    width: clamp(64px, 12%, 138px);
+    max-height: 138px;
+    object-fit: contain;
+}
+.flow-description {
+    flex: 1 1 12rem;
+    min-width: 0;
+    container: recipe-flow-description / inline-size;
+    overflow-wrap: anywhere;
+}
 .flow-description h3 { position: relative; font-size: clamp(16px, 1.4vw, 23px); margin: 0 0 .45em; padding: 0 0 .35em; border-bottom: 2px solid #858382; color: #f6f5f3; }
 .flow-description h3::after { content: ""; position: absolute; left: 0; bottom: -3px; width: 8%; min-width: 42px; height: 5px; background: var(--flow-rarity); }
 .flow-description-text { color: #c4c2c1; font-size: clamp(13px, 1vw, 17px); }
-.flow-inspector-actions { align-self: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.flow-inspector-actions { align-self: center; display: flex; flex-wrap: wrap; gap: var(--ake-ui-space-2); }
 .flow-inspector-actions .ake-ui-button { gap: var(--ake-ui-space-2); min-height: 34px; height: auto; padding-block: var(--ake-ui-space-2); text-decoration: none; }
 .flow-wiki::after { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--recipe-wiki) center / contain no-repeat; }
 .flow-tutorial::after { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--recipe-tutorial) center / contain no-repeat; }
 .recipe-flow-inspector .recipe-flow-material {
     min-height: 28px;
     height: auto;
+    max-width: 100%;
     padding: var(--ake-ui-space-1) var(--ake-ui-space-2);
     border-radius: var(--ake-ui-radius-sm);
     white-space: normal;
 }
-.flow-description-text .ake-ui-card__header-end > .ake-ui-icon { flex: none; }
-.flow-description-text .ake-ui-card__subtitle { color: inherit; }
+.recipe-flow-material .ake-ui-material__item-name { min-width: 0; text-align: start; }
+.flow-recipe-formula {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
+    align-items: center;
+    justify-content: start;
+    gap: var(--ake-ui-space-2) var(--ake-ui-space-3);
+}
+.flow-recipe-formula > div { align-self: start; }
+.flow-recipe-formula :is(.ake-ui-card__subtitle, .ake-ui-muted) { color: inherit; }
+.flow-recipe-formula .ake-ui-card__subtitle { margin-bottom: var(--ake-ui-space-1); }
+@container recipe-flow-description (max-width: 320px) {
+    .flow-recipe-formula { grid-template-columns: minmax(0, 1fr); }
+    .flow-recipe-formula > .ake-ui-icon { display: none; }
+}
 .recipe-flow-panel[data-ake-module="recipe_flow_viewer"] :is(.recipe-flow-node, .recipe-flow-machine):is(:hover, :focus-visible) { opacity: 1; }
 .recipe-flow-panel .recipe-flow-node:is(:hover, :focus-visible) .ake-ui-material__square {
     background-color: var(--recipe-flow-hover-fill);
@@ -9689,10 +9927,6 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     .recipe-flow-panel .recipe-flow-node,
     .recipe-flow-panel .recipe-flow-set-default::before { transition: opacity .16s ease; }
     .recipe-flow-panel .recipe-flow-toggle--repeat::before { transition: filter .16s ease, box-shadow .16s ease; }
-}
-@media (max-width: 740px) {
-    .recipe-flow-inspector { grid-template-columns: 64px 1fr; }
-    .flow-inspector-actions { grid-column: 2; }
 }
 #recipeFlowViewerZoom { position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%); background: #363738df; color: #fff; padding: .35rem 1rem; pointer-events: none; }
 #recipeFlowViewerStatus { position: absolute; inset: calc(100% + 8px) auto auto var(--ake-ui-space-4); max-width: calc(100% - 32px); }
@@ -10275,7 +10509,13 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     .combatv3-context-bar { grid-column: 1 / -1; display: grid; min-width: 0; gap: 8px; }
     .combatv3-page-identity .combatv3-context-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
     .combatv3-page-identity .combatv3-context-row > * { min-width: 0; }
-    .combatv3-page-identity .combatv3-context-item select { max-width: 100%; }
+    .combatv3-page-identity .combatv3-level-field {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--ake-ui-space-2);
+    }
+    .combatv3-level-field > label { white-space: nowrap; }
+    .combatv3-level-field > .ake-ui-select { width: auto; min-width: 7.5rem; }
     .combatv3-section-switcher { width: 100%; min-width: 0; }
     .combatv3-section-switcher .ake-ui-tabs__button { min-width: 0; min-height: 34px; padding: 6px 8px; white-space: nowrap; }
     .combatv3-page-identity .ake-ui-detail-badges { margin: 0; }

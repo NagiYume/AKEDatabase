@@ -1268,7 +1268,7 @@ export default function initialize() {
             window.AKEUI.setDisclosureButtonExpanded(btn, showAllCharLevels);
         }
 
-        function renderSkillMatrix(skillDetail, isExpanded) {
+        function renderSkillMatrix(skillDetail, isExpanded, skillName) {
             const showHidden = getCurrentShowHidden();
             const values = skillDetail.values || {};
             const subDescNames = skillDetail.subDescNames || [];
@@ -1337,7 +1337,7 @@ export default function initialize() {
                 }
                 const cells = visibleLevels.map(level => {
                     if (hasSubDesc && subDescValues[field] !== undefined) {
-                        return `<td>${subDescValues[field][level - 1] ?? ''}</td>`;
+                        return `<td class="character-matrix-description">${subDescValues[field][level - 1] ?? ''}</td>`;
                     }
                     const valuesForField = values[field];
                     let value = valuesForField
@@ -1352,7 +1352,7 @@ export default function initialize() {
                 return `<tr${row.kind === 'hidden' ? ' class="character-skill-field-row"' : ''} data-row-depth="${row.depth}"><th scope="row">${label}</th>${cells}</tr>`;
             }).join('');
             return `
-                <div class="ake-ui-table-shell">
+                <div class="ake-ui-table-shell character-matrix-scroll" tabindex="0" role="region" aria-label="${escapeAttribute(skillName)}">
                     <table class="ake-ui-table character-matrix-table">
                         <thead>${header}</thead>
                         <tbody>${bodyRows}</tbody>
@@ -1371,7 +1371,7 @@ export default function initialize() {
             if (!group || !skillDetail) return;
 
             const isExpanded = globalSkillExpand ? true : (skillExpandMap[skillKey] || false);
-            const matrixHtml = renderSkillMatrix(skillDetail, isExpanded);
+            const matrixHtml = renderSkillMatrix(skillDetail, isExpanded, group.name || t('sections.skills'));
             if (!matrixHtml) {
                 skillContainer.innerHTML = '';
                 return;
@@ -1486,17 +1486,32 @@ export default function initialize() {
                 const { variant, icon, rarity } = materialItem({ id }, itemInfoMap);
                 return { variant, icon, rarity };
             });
+            const label = t('developmentCost');
             return window.AKEUI.materialPopover({
-                label: t('developmentCost'),
-                placement: options.placement || 'top',
+                label,
+                trigger: cardActionLabel(label, t('developmentCostShort')),
+                ariaLabel: label,
                 rows,
                 items,
                 icons
             });
         }
 
-        function materialPopoverHtml(options, itemInfoMap) {
-            return materialPopover(options, itemInfoMap)?.outerHTML || '';
+        function cardActionLabel(label, shortLabel) {
+            const content = document.createDocumentFragment();
+            content.append(
+                window.AKEUI.element('span', 'character-action-label--full', label),
+                window.AKEUI.element('span', 'character-action-label--short', shortLabel)
+            );
+            return content;
+        }
+
+        function characterCardActions(targets, cost, itemInfoMap) {
+            const advanced = targets?.length
+                ? window.AKEAdvancedLinks.html(targets, cardActionLabel(commonT('viewAdvancedData'), t('advancedDataShort')))
+                : '';
+            const materials = materialPopover(cost, itemInfoMap)?.outerHTML || '';
+            return advanced || materials ? `<div class="character-card-cost">${advanced}${materials}</div>` : '';
         }
 
         function renderForesightCharacterDetail(data, headerHtml) {
@@ -1580,10 +1595,10 @@ export default function initialize() {
             const growthHtml = `
                 <div class="ake-ui-section" id="character-growth">
                     <div class="ake-ui-section__header">
-                        <h3 class="ake-ui-section__title">${t('sections.attributeGrowth')}</h3>
+                        <h3 class="ake-ui-section__title" id="character-growth-title">${t('sections.attributeGrowth')}</h3>
                         ${growthToggle?.outerHTML || ''}
                     </div>
-                    <div class="ake-ui-table-shell">
+                    <div class="ake-ui-table-shell character-matrix-scroll" tabindex="0" role="region" aria-labelledby="character-growth-title">
                         <table class="ake-ui-table character-matrix-table">
                             <thead>${growthMatrix.header}</thead>
                             <tbody>${growthMatrix.rows}</tbody>
@@ -1612,16 +1627,17 @@ export default function initialize() {
                         items: talent.requiredItem
                     };
                 });
-                const talentCostIconIds = [...new Set(group.levels.flatMap(talent =>
+                const talentCostIconIds = group.levels.flatMap(talent =>
                     (talent.requiredItem || []).map(item => item.id)
-                ))];
+                );
 
                 return `
                     <div class="ake-ui-card" data-card-kind="character-talent" data-density="regular">
                         <div class="ake-ui-card__header character-talent-header">
                             ${group.icon ? `<img class="skill-icon character-talent-icon" src="${group.icon}" alt="">` : ''}
                             <div class="ake-ui-card__title">${group.name}</div>
-                            <div class="character-card-cost">${window.AKEAdvancedLinks.html(group.levels.flatMap(talent => talent.advancedTargets || []))}${materialPopoverHtml({ rows: talentCostRows, iconIds: talentCostIconIds }, itemInfoMap)}</div>
+                            ${characterCardActions(group.levels.flatMap(talent => talent.advancedTargets || []),
+                                { rows: talentCostRows, iconIds: talentCostIconIds }, itemInfoMap)}
                         </div>
                         <div class="ake-ui-card__body character-talent-levels">
                             ${group.levels.map((talent, index) => {
@@ -1652,9 +1668,11 @@ export default function initialize() {
                 return window.AKEUI.progressionRow({
                     kind: 'potential',
                     stage: t('potentialName', { name: displayLevel }),
-                    title: window.AKEUI.fragment(`<div class="ake-ui-card__header">${window.AKEUI.element('span', null, pot.name).outerHTML}<div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html(pot.advancedTargets)}</div></div>`),
-                    description: window.AKEUI.fragment(desc),
-                    action: materialPopover({ items: pot.costItems, iconIds: costIconIds }, itemInfoMap)
+                    title: window.AKEUI.fragment(`<div class="ake-ui-card__header">
+                        ${window.AKEUI.element('span', null, pot.name).outerHTML}
+                        ${characterCardActions(pot.advancedTargets, { items: pot.costItems, iconIds: costIconIds }, itemInfoMap)}
+                    </div>`),
+                    description: window.AKEUI.fragment(desc)
                 });
             });
             const potentialsHtml = window.AKEUI.progressionList({
@@ -1701,11 +1719,12 @@ export default function initialize() {
                                                 ? { label: mod.name, value, meta: modTypeTag }
                                                 : { content: window.AKEUI.fragment(`<strong>${mod.text || ''}</strong>`), meta: modTypeTag };
                                         });
+                                        const cost = characterCardActions([], { items: node.requiredItem, iconIds: costIconIds }, itemInfoMap);
                                         return window.AKEUI.progressionRow({
                                             kind: 'attribute',
                                             stage: t('breakthroughStage', { name: node.displayStage }, `#${node.displayStage}`),
                                             stats,
-                                            action: materialPopover({ items: node.requiredItem, iconIds: costIconIds }, itemInfoMap)
+                                            action: cost ? window.AKEUI.fragment(cost) : null
                                         });
                                     })
                                 }).outerHTML}
@@ -1738,7 +1757,7 @@ export default function initialize() {
                     : `<div class="ake-ui-card__title">${displayName}</div>`;
 
                 const isExpanded = globalSkillExpand ? true : (skillExpandMap[group.skillKey] || false);
-                const matrixHtml = renderSkillMatrix(skillDetail, isExpanded);
+                const matrixHtml = renderSkillMatrix(skillDetail, isExpanded, group.name || t('sections.skills'));
                 let skillTables = '';
                 if (matrixHtml) {
                     const toggle = skillLevelsToShow ? window.AKEUI.disclosureButton({
@@ -1788,10 +1807,8 @@ export default function initialize() {
                                 <img class="skill-icon" src="${group.icon}" alt="">
                                 ${skillTitle}
                             </div>
-                            <div class="character-card-cost">
-                                ${window.AKEAdvancedLinks.html([{ plugin: 'v3_skill', id: skillId }])}
-                                ${materialPopoverHtml({ rows: skCostRows, iconIds: ['item_gold', ...new Set(skCosts.flatMap(c => c.items.map(it => it.id)))] }, itemInfoMap)}
-                            </div>
+                            ${characterCardActions([{ plugin: 'v3_skill', id: skillId }],
+                                { rows: skCostRows, iconIds: ['item_gold', ...skCosts.flatMap(c => c.items.map(it => it.id))] }, itemInfoMap)}
                         </div>
                         <div class="ake-ui-card__body">${groupDesc}${conditionHtml ? `<div class="skill-conditions">${conditionHtml}</div>` : ''}${skillTables}</div>
                     </div>
@@ -1860,15 +1877,17 @@ export default function initialize() {
             const giftSectionHtml = data.giftStages?.length ? `
                 <div class="ake-ui-section">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.gifts')}</h3></div>
-                    ${data.giftStages.map(stage => `
-                        <section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${stage.label}</h4></div>
-                            <div class="ake-ui-item-list character-related-list">
-                                ${stage.items.map(item => itemEntryHtml(
-                                    item, itemInfoMap, item.isPossible ? t('gifts.possibleItems') : t('gifts.returnItems')
-                                )).join('')}
-                            </div>
-                        </section>
-                    `).join('')}
+                    <div class="character-gift-groups">
+                        ${data.giftStages.map(stage => `
+                            <section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${stage.label}</h4></div>
+                                <div class="ake-ui-item-list character-related-list">
+                                    ${stage.items.map(item => itemEntryHtml(
+                                        item, itemInfoMap, item.isPossible ? t('gifts.possibleItems') : t('gifts.returnItems')
+                                    )).join('')}
+                                </div>
+                            </section>
+                        `).join('')}
+                    </div>
                 </div>
             ` : '';
 

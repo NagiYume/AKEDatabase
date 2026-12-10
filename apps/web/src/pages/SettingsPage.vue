@@ -13,8 +13,8 @@ onActivated(() => {
 <section class="ake-ui-section">
     <h3 data-i18n="modules.settings.basicTitle">modules.settings.basicTitle</h3>
     <div class="ake-ui-form-row">
-        <label for="themeSelect" data-i18n="settings.theme">settings.theme</label>
-        <select id="themeSelect" v-model="theme" @change="windowApi.setTheme(theme)">
+        <label id="settingsThemeLabel" for="themeSelect" data-i18n="settings.theme">settings.theme</label>
+        <select class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel" v-model="theme" @change="windowApi.setTheme(theme)">
             <option value="light" data-i18n="settings.themes.light">settings.themes.light</option>
             <option value="dark" data-i18n="settings.themes.dark">settings.themes.dark</option>
         </select>

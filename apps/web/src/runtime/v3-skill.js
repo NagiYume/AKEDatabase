@@ -1983,7 +1983,10 @@ export default function initialize() {
             after: null
         });
         const contextBar = `<div class="combatv3-context-bar"><div class="combatv3-context-row">
-            ${levels.length > 1 ? `<label class="combatv3-context-item"><span>${escapeHtml(t('metrics.level', null, '等级'))}</span><select id="combatv3LevelSelect">${options}</select></label>` : ''}
+            ${levels.length > 1 ? `<div class="combatv3-context-item combatv3-level-field">
+                <label id="combatv3LevelLabel" for="combatv3LevelSelect">${escapeHtml(t('metrics.level', null, '等级'))}</label>
+                <select class="ake-ui-control ake-ui-control--select" id="combatv3LevelSelect" aria-labelledby="combatv3LevelLabel">${options}</select>
+            </div>` : ''}
             <span class="combatv3-context-item"><span>${escapeHtml(entityLabel)}</span><strong>${escapeHtml(owner.character.name)}</strong></span>
             ${isEnemy ? '' : `<span class="combatv3-context-item"><span>${escapeHtml(t('directory.groupLabel', null, '技能组'))}</span><strong>${escapeHtml(owner.group.displayName)}</strong></span>`}
             ${tags.length ? `<div class="ake-ui-detail-badges">${tags.map((tag, index) => `<span class="ake-ui-badge"${index === 0 ? ' data-tone="accent"' : ''}>${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
@@ -2410,7 +2413,7 @@ export default function initialize() {
                 aria-label="${escapeHtml(window.akeI18n?.t('actionGraph.parameters'))}">
                 <header class="ake-ui-section__header"><strong>${escapeHtml(window.akeI18n?.t('actionGraph.parameters'))}</strong>
                     <button type="button" class="ake-ui-icon-button" data-action-graph="closeInspector"
-                        aria-label="${escapeHtml(t('buttons.close', null, '关闭'))}">×</button></header>
+                        aria-label="${escapeHtml(t('buttons.close', null, '关闭'))}">${window.AKEUI.icon('close').outerHTML}</button></header>
                 <div id="combatv3GraphInspector" aria-live="polite"></div>
             </aside>
         </section>`;
@@ -2439,6 +2442,7 @@ export default function initialize() {
                 aria-labelledby="combatv3SectionButton-${id}"${state.activeSection === id ? '' : ' hidden'}>
                 <div class="combatv3-section__body" id="combatv3Section-${id}">${content}</div>
             </section>`).join('')}</div>`;
+        window.AKEUI.refreshSelect(elements.detail.querySelector('#combatv3LevelSelect'));
         updateTimelineLayout();
         graphView?.mount(elements.detail.querySelector('#combatv3Workspace'));
         setSection(state.activeSection);
@@ -2585,7 +2589,7 @@ export default function initialize() {
         }
     }
 
-    function onDetailChange(event) {
+    async function onDetailChange(event) {
         if (graphView?.change(event.target)) return;
         if (event.target.dataset.combatv3Action === 'toggle-performance') {
             state.showPerformance = event.target.checked;
@@ -2601,7 +2605,10 @@ export default function initialize() {
         const token = ++state.detailToken;
         elements.detail.innerHTML = loadingHtml(state.currentItem?.displayName || state.activeSkillId,
             t('loading.switchingLevel', null, '正在切换技能等级'));
-        analyzeCurrent(token);
+        await analyzeCurrent(token);
+        if (token === state.detailToken && document.activeElement === document.body) {
+            elements.detail.querySelector('.combatv3-level-field .ake-ui-select__trigger')?.focus({ preventScroll: true });
+        }
     }
 
     function showTooltip(target, event) {

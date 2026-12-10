@@ -25,6 +25,8 @@ description: 维护 AKEDatabase 的战斗模块（v3_skill）。由索引中的 
 
 数值问题从 analyzeSkill 和 buildBlackboard 查技能等级与补丁；节点遗漏从动作图追原始路径；布局问题再看 ake-action-graph-view.js 与 renderWorkspace。
 
+详情的等级选择使用通用下拉控件。renderDetail 重绘后调用 refreshSelect，选择完成后保留当前分区，并在焦点仍落在页面主体时回到新等级入口。节点检查器使用公共关闭图标。
+
 节点合并要保留原始位置，裁剪分类要保留判断条件与前置路径。子技能的局部时间需考虑生成时机，图上的分支不能证明实战中同时触发。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

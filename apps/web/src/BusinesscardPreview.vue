@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue'
+import AkeIcon from './AkeIcon.vue'
 import { asset, sprites, parts, tr, motion } from './runtime/businesscard-assets.js'
 import BusinesscardFooter from './BusinesscardFooter.vue'
 import layouts from './runtime/businesscard-layout.json'
@@ -175,7 +176,7 @@ function layerStyle(layer) {
         <figcaption v-if="caption" class="ake-ui-section__title">{{ tr(expanded ? 'expanded' : 'collapsed') }}</figcaption>
         <dialog ref="previewDialog" class="businesscard-preview__dialog" :aria-label="tr('viewCard')" @close="enlarged = false">
             <div ref="dialogBody"></div>
-            <button type="button" class="businesscard-preview__dismiss" :aria-label="tr('closePreview')" @click="previewDialog.close()">×</button>
+            <button type="button" class="ake-ui-icon-button businesscard-preview__dismiss" :aria-label="tr('closePreview')" @click="previewDialog.close()"><AkeIcon name="close" /></button>
         </dialog>
         <Teleport :to="dialogBody || 'body'" :disabled="!enlarged">
             <div class="businesscard-preview__frame">

@@ -305,18 +305,18 @@ export default function createController(context) {
             selectedRoot.style.setProperty('--flow-rarity', itemRarityColor(itemTable[itemId]?.rarity) ?? '#999');
             selectedRoot.innerHTML = icon +
                 '<div class="flow-description"><h3>' + escape(title) + '</h3><div class="flow-description-text">' + desc +
-                '</div></div><nav class="flow-inspector-actions">' + actions.join('') + '</nav>';
+                '</div></div>' + (actions.length ? '<nav class="flow-inspector-actions">' + actions.join('') + '</nav>' : '');
             selectedRoot.hidden = false;
         }
 
         function recipeFormula(recipe) {
-            return '<div class="ake-ui-card__header" data-layout="split">' +
-                '<div class="ake-ui-card__header-start"><div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
+            return '<div class="flow-recipe-formula">' +
+                '<div><div class="ake-ui-card__subtitle">' +
                 escape(t('inputs', null, 'Inputs')) + '</div>' + materialList(recipe.inputs, 'noMaterials') +
-                '</div></div><div class="ake-ui-card__header-end">' + ui.icon('arrow-right').outerHTML +
-                '<div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
+                '</div>' + ui.icon('arrow-right').outerHTML +
+                '<div><div class="ake-ui-card__subtitle">' +
                 escape(t('outputs', null, 'Outputs')) + '</div>' + materialList(recipe.outputs, 'noOutputs') +
-                '</div></div></div>';
+                '</div></div>';
         }
 
         function facilityIcon(recipe) {

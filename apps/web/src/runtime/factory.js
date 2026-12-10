@@ -1,4 +1,5 @@
 import { catalogImagePath } from './ake-catalog.js';
+import { itemRarityColor } from './item-rarity.js';
 
 export default function initialize() {
     'use strict';
@@ -77,8 +78,13 @@ export default function initialize() {
                 if (row.itemIds.size !== 1) continue;
                 const [itemId] = row.itemIds;
                 const item = T.ItemTable[itemId];
-                const icon = catalogImagePath('itemiconbig', item?.iconId);
-                if (icon) row.identityItem = { id: itemId, icon, rarity: item.rarity, label: c.name(item.name, itemId) };
+                if (!item) continue;
+                const { rarity } = item;
+                if (itemRarityColor(rarity)) row.directoryAccent = { type: 'rarity', value: Number(rarity) };
+                const icon = catalogImagePath('itemiconbig', item.iconId);
+                if (!icon) continue;
+                row.icon = icon;
+                row.identityItem = { id: itemId, icon, rarity, label: c.name(item.name, itemId) };
             }
             return rows.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
         },
