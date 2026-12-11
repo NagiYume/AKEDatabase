@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **终末地官方启动器接口研究（1.4.5-1-pre16，2026-12-11，`beta` 工作区）**　以本机国服启动器 1.6.0 的可执行文件及网页代码为依据，收录 13 种已重放的批量请求，记录内置背景、云端素材和独立请求的验证范围。研究清单设置 `hidden: true`，沿用研究目录、总览与直达入口的隐藏设置。静态核对清单和正文路径。未运行构建、浏览器或测试。[研究正文](../apps/web/public/public/CH/research/终末地官方启动器接口研究.md)
+
 - **游戏文本富文本与条目快捷筛选（1.4.5-1-pre14，2026-12-11，`beta` 工作区）**　活动分类从 `ActivityTagTable.name` 关联文本 ID `339967386462941258`，简中「新手活动」和英文「Beginner Event」均带 `activitytag_color1`。目录、筛选、详情、表格及搜索摘要通过 [game-text.js](../apps/web/src/runtime/game-text.js) 与原有解析器显示，继续从 RichTextStyleTable 和 HyperlinkTable 取样式与词条。条目标签通过 AKEUI.filterBadge 触发对应筛选控件。淤积点词条标签回到总览并预选相应词条。两项要求写入[模块创建规范](akedatabase-module-creation/SKILL.md)。已静态核对本地表关联、控件入口和 Git 差异。未运行浏览器、构建或测试。
 
   - 1.4.5-1-pre15 补齐共享 ModuleOverview 的名称、摘要和徽章富文本。用户截图对应启程福利展览板的 activity_tag_benefits，简中文本「引导活动」配置白字和黑色标签底。侧栏、总览与详情均取 ActivityTagTable.bgColor，避免白字或黄字落在浅色底上。已核对源表与模板路径，未运行浏览器或构建。
