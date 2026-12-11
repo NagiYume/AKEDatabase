@@ -49,6 +49,18 @@ TableCfg 使用 `tableCfgData.versions`，Json 和图片分别位于 `datasets.j
 
 `datasets.json` 中包括关卡、关卡脚本、任务运行配置及 GameplayConfig 等数据。部分 `meta` 可以帮助筛选资源：例如 `LevelData` 的对话 ID、阅读引用、档案点位，以及 `LevelScriptData` 的阅读引用。阅读引用中的 `typeId` 可能需要先通过 `ReadingPopUpTable` 转换为正文 `contentId`，再读取 `RichContentTable` 或 `RadioTable`。缺少某个元数据字段不代表原始文件没有相关内容，应检查元数据版本或读取原始文件。
 
+## 请求缩小后的图片
+
+建议只对加载背景等体积较大的图片请求转换，小图标直接使用原图地址即可。从 `datasets.images.files` 确认加载背景的路径后，将不含 `.png` 后缀、已进行 URL 编码的文件名填入示例中的 `bgName`。这个地址按比例将图片缩放到 660 × 480 像素范围内，并以质量 50 输出 WebP。[Cloudflare 图片转换 URL 说明](https://developers.cloudflare.com/images/optimization/transformations/url/)
+
+```js
+const imageUrl = `https://data.akedata.wiki/cdn-cgi/image/width=660,height=480,format=webp,quality=50/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/loading/${bgName}.png`;
+```
+
+数据站每个自然月共享 **5,000 次唯一图片转换**的免费额度。同一张原图以相同参数重复请求，当月只计一次。对同一张图请求两种尺寸计两次，仅调整输出格式或质量仍计为同一次转换。[Cloudflare 免费额度与计数规则](https://developers.cloudflare.com/images/pricing/#images-transformed)
+
+**如果你的项目预计需要转换超过 200 张原图，请在开始批量调用前提交 Issue 申请或报备**，说明项目用途和预计图片数量。[提交 Issue](https://github.com/NagiYume/AKEDatabase/issues/new)
+
 ## 最小调用示例
 
 下面的 JavaScript 示例只解析清单、构造资源地址；可在支持 `fetch` 的环境中使用。实际项目应缓存清单，避免每次查询都下载完整资产索引。
