@@ -31,4 +31,8 @@ weaponManifest / weaponDetail 合并常规武器和 ForesightWeaponTable 的前�
 
 详情的限时兑换由商品奖励反查武器，再复用商店的 weeklyShopTimeId 与国服时间。1.0 武库周商品通过旧式商品编号与 sortId 取对应期次。武库推荐来自 GachaWeaponPoolTable.upWeaponIds 与 clientTopTimeId；卡池实际开放时间须单独关联。
 
+## 条目标签筛选
+
+详情稀有度、武器类型和基质词条通过对应目录按钮筛选。基质标签按武器清单已有的三个词条维度关联。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

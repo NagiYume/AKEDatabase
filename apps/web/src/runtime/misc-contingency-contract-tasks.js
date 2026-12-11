@@ -82,7 +82,7 @@ export default function createController(context) {
                                 title: missing ? '任务配置表不可用' : '本期没有合约任务',
                                 message: missing ? '任务配置数据未能加载。' : '当前活动没有可展示的任务。'
                             }));
-                            meta.textContent = activity ? text(activity.name, '危机合约') : '危机合约';
+                            meta.innerHTML = context.parseText(activity ? text(activity.name, '危机合约') : '危机合约');
                             return;
                         }
 

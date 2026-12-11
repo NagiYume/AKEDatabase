@@ -7876,20 +7876,21 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
 .ake-ui-badge[data-accent="rarity"][data-accent-value="4"] { --ake-ui-badge-accent: var(--ake-rarity-4); }
 .ake-ui-badge[data-accent="rarity"][data-accent-value="5"] { --ake-ui-badge-accent: var(--ake-rarity-5); color: #4b3c00; }
 .ake-ui-badge[data-accent="rarity"][data-accent-value="6"] { --ake-ui-badge-accent: var(--ake-rarity-6); }
-.v2i-header-filter {
+:is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group]) {
     background: var(--ake-ui-surface);
     cursor: pointer;
     font-family: inherit;
 }
-.v2i-header-filter:hover {
+:is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group]):hover {
     color: var(--text-color);
     border-color: color-mix(in srgb, var(--text-color) 45%, var(--border-color));
     background-color: var(--ake-ui-surface-hover);
 }
-.v2i-header-filter:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+:is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group]):focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) {
-    .v2i-header-filter { transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
+    :is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group]) { transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
 }
+:is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group])[aria-pressed="true"] { box-shadow: inset 0 -2px var(--accent-color); }
 .ake-ui-badge[data-accent="status"] { color: #fff; border-color: var(--ake-ui-badge-accent); background: var(--ake-ui-badge-accent); }
 .ake-ui-badge[data-accent="status"][data-accent-value="active"] { --ake-ui-badge-accent: var(--ake-status-active); }
 .ake-ui-badge[data-accent="status"][data-accent-value="upcoming"] { --ake-ui-badge-accent: var(--ake-status-upcoming); }

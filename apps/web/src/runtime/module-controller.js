@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -68,7 +69,7 @@ function createScope(module, entryId, host, navigate) {
             intervals.delete(id);
         },
         escapeHtml,
-        parseText: value => window.parseText ? window.parseText(value) : escapeHtml(value)
+        parseText: gameTextHtml
     };
 
     return {

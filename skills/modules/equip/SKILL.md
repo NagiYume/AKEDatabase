@@ -32,4 +32,8 @@ equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。�
 
 专项依据见[装备配方契约](../../akedatabase-development/references/data-contracts.md)。
 
+## 条目标签筛选
+
+装备详情属性名称可按副属性槽位触发目录筛选，继续使用 equipmentAttrKey 与对应槽位按钮。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

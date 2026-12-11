@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
@@ -58,7 +59,7 @@ export default function initialize() {
     }
 
     function parseGameText(value) {
-        return window.parseText ? window.parseText(value || '') : escapeHtml(value || '').replace(/\n/g, '<br>');
+        return gameTextHtml(value);
     }
 
     function currentLocale() {
@@ -78,7 +79,7 @@ export default function initialize() {
             groups.get(rarity).push(entry);
         });
         const rarityNames = { 6: '六星', 5: '五星', 4: '四星', 3: '三星' };
-        let html = `<div class="akeshop-pool-content"><b>${escapeHtml(gameText(pool?.name, showIds() ? pool?.id : t('weaponClaim')))}</b>`;
+        let html = `<div class="akeshop-pool-content"><b>${parseGameText(gameText(pool?.name, showIds() ? pool?.id : t('weaponClaim')))}</b>`;
         const entries = Array.from(groups.entries()).sort((a, b) => b[0] - a[0]);
         entries.forEach(([rarity, items], idx) => {
             const isFirst = idx === 0;
@@ -546,7 +547,7 @@ export default function initialize() {
                         return linkedMaterial(itemId, item, levelRow.costItemNumList?.[index]);
                     });
                     const channelName = gameText(channel.channelName, showIds() ? channel.levelId || channelId : t('unknown'));
-                    return `<tr role="row"><th scope="row" role="rowheader">${escapeHtml(channelName)}${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(channelId)}</small>` : ''}</th>
+                    return `<tr role="row"><th scope="row" role="rowheader">${gameTextHtml(channelName)}${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(channelId)}</small>` : ''}</th>
                         ${cell('level', escapeHtml(level))}
                         ${hasTime ? cell('time', escapeHtml(configuredRange(levelRow.timeId))) : ''}
                         ${cell('cost', `<div class="ake-ui-material__items">${costs.length ? costs.join('') : escapeHtml(t('channel.none', null, 'None'))}</div>`)}
@@ -686,7 +687,7 @@ export default function initialize() {
         const currencyIcon = window.AKEUI.materialItem({ variant: 'compact', ...materialAppearance(product.currency.iconId, product.currency.rarity) });
         return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: goods.moneyId, label: currencyName, className: 'akeshop-price', contentHtml: `
             ${currencyIcon?.outerHTML || ''}
-            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${formatNumber(current)}</strong><span>${escapeHtml(currencyName)}</span>
+            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${formatNumber(current)}</strong><span>${gameTextHtml(currencyName)}</span>
             ${discount < 1 ? `<em>-${Math.round((1 - discount) * 100)}%</em>` : ''}
         ` });
     }
@@ -1010,13 +1011,13 @@ export default function initialize() {
             : '';
         const shopPanel = shopTabs ? ' data-ake-tab-panel' : '';
         content.innerHTML = `${groupHeader.outerHTML}
-        ${contextRows.length ? `<dl class="akeshop-context">${contextRows.map(row => `<div><dt>${escapeHtml(row.label)}</dt><dd>${row.route ? window.AKEUI.entryLinkHtml({ ...row.route, label: row.value, contentHtml: escapeHtml(row.value) }) : escapeHtml(row.value)}</dd></div>`).join('')}</dl>` : ''}
+        ${contextRows.length ? `<dl class="akeshop-context">${contextRows.map(row => `<div><dt>${escapeHtml(row.label)}</dt><dd>${row.route ? window.AKEUI.entryLinkHtml({ ...row.route, label: row.value, contentHtml: gameTextHtml(row.value) }) : gameTextHtml(row.value)}</dd></div>`).join('')}</dl>` : ''}
         ${renderUnlockRequirements(group, 'group')}
         ${renderChannelTimeline(group)}
         ${shopTabs?.outerHTML || ''}
         ${activeShop && activeShop.kind === 'rotation'
-            ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${escapeHtml(activeShop.name)}</h2></div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${rotationProductsHtml}</section>`
-            : activeShop ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${escapeHtml(activeShop.name)}</h2>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(activeShop.id)}</small>` : ''}</div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${renderUnlockRequirements(activeShop.raw, 'shop')}<div class="ake-ui-card-grid" data-size="wide">${activeShop.products.map(renderProduct).join('')}</div></section>` : `<div class="ake-ui-state" data-state="empty">${escapeHtml(t('noGoods'))}</div>`}`;
+            ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${parseGameText(activeShop.name)}</h2></div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${rotationProductsHtml}</section>`
+            : activeShop ? `<section class="akeshop-shop-section"${shopPanel}><header><div><h2>${parseGameText(activeShop.name)}</h2>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(activeShop.id)}</small>` : ''}</div><span>${escapeHtml(t('goodsCount', { count: activeShop.products.length }))}</span></header>${renderUnlockRequirements(activeShop.raw, 'shop')}<div class="ake-ui-card-grid" data-size="wide">${activeShop.products.map(renderProduct).join('')}</div></section>` : `<div class="ake-ui-state" data-state="empty">${escapeHtml(t('noGoods'))}</div>`}`;
         if (activeShop?.kind === 'rotation') startCountdown(); else stopCountdown();
     }
 

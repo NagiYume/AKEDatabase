@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { cnTimestamp } from './game-time.js';
 import { cashShopExpired } from './shop-sale-periods.js';
 
@@ -21,7 +22,7 @@ export default function initialize() {
     const scrollRoot = root.closest('.main-content');
     const pageSize = 30;
     const previewMatchCount = 2;
-    const storageKey = 'akedata-search-session-v4';
+    const storageKey = 'akedata-search-session-v5';
     let generation = 0, request = null, timer = null, destroyed = false, inputTimer = null, composing = false;
     const idleState = { query: '', results: [], diagnostics: null, phase: 'idle', page: 0, context: '', moduleFilter: '', expandedMatches: [] };
     let state = { ...idleState };
@@ -53,24 +54,68 @@ export default function initialize() {
     }
 
     function highlighted(text, excerpt = false) {
-        const value = String(text || '');
+        const container = document.createElement('div');
+        container.innerHTML = gameTextHtml(text);
         const needle = state.query.toLocaleLowerCase();
+        const value = container.textContent;
         const lower = value.toLocaleLowerCase();
         const first = needle ? lower.indexOf(needle) : -1;
         const start = excerpt && first > 100 ? first - 100 : 0;
         const end = excerpt ? Math.min(value.length, start + 340) : value.length;
-        const slice = value.slice(start, end);
-        const lowerSlice = slice.toLocaleLowerCase();
-        const parts = [];
-        let offset = 0;
-        while (needle) {
-            const index = lowerSlice.indexOf(needle, offset);
-            if (index < 0) break;
-            parts.push(h(slice.slice(offset, index)), `<mark>${h(slice.slice(index, index + needle.length))}</mark>`);
-            offset = index + needle.length;
+        const matches = [];
+        if (needle) {
+            for (let index = lower.indexOf(needle, start); index >= 0 && index < end; index = lower.indexOf(needle, index + needle.length)) {
+                matches.push([index, Math.min(index + needle.length, end)]);
+            }
         }
-        parts.push(h(slice.slice(offset)));
-        return (start ? '…' : '') + parts.join('') + (end < value.length ? '…' : '');
+
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let offset = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            nodes.push({ node, start: offset, end: offset + node.length });
+            offset += node.length;
+        }
+        if (start || end < value.length) {
+            const firstNode = nodes.find(entry => entry.end > start);
+            const lastNode = nodes.find(entry => entry.end >= end);
+            const range = document.createRange();
+            range.setStartBefore(container.firstChild);
+            range.setEndAfter(container.lastChild);
+            if (start) range.setStart(firstNode.node, start - firstNode.start);
+            if (end < value.length) range.setEnd(lastNode.node, end - lastNode.start);
+
+            // Removing from the ends keeps the original text nodes for highlighting.
+            const before = range.cloneRange();
+            const after = range.cloneRange();
+            before.setStartBefore(container.firstChild);
+            before.collapse(true);
+            before.setEnd(range.startContainer, range.startOffset);
+            after.collapse(false);
+            after.setEndAfter(container.lastChild);
+            after.deleteContents();
+            before.deleteContents();
+        }
+        for (const entry of nodes) {
+            if (!container.contains(entry.node)) continue;
+            const localStart = Math.max(start, entry.start);
+            const localEnd = Math.min(end, entry.end);
+            const parts = document.createDocumentFragment();
+            let cursor = localStart;
+            for (const [matchStart, matchEnd] of matches) {
+                const from = Math.max(localStart, matchStart);
+                const to = Math.min(localEnd, matchEnd);
+                if (from >= to) continue;
+                parts.append(value.slice(cursor, from));
+                const mark = document.createElement('mark');
+                mark.textContent = value.slice(from, to);
+                parts.append(mark);
+                cursor = to;
+            }
+            parts.append(value.slice(cursor, localEnd));
+            entry.node.replaceWith(parts);
+        }
+        return (start ? '…' : '') + container.innerHTML + (end < value.length ? '…' : '');
     }
 
     function groupedResults() {

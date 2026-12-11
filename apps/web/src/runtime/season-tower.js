@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
 
@@ -37,7 +38,7 @@ export default function initialize() {
     }
 
     function parseGameText(value) {
-        return window.parseText ? window.parseText(value || '') : escapeHtml(value || '').replace(/\n/g, '<br>');
+        return gameTextHtml(value);
     }
 
     function fillParams(value, params) {
@@ -452,14 +453,14 @@ export default function initialize() {
         const open = status.key === 'active';
         const maxStars = week.groupIds.reduce((sum, id) => sum + Math.max(0, ...Object.keys(data.gameGroups[id]?.stars || {}).map(Number)), 0);
         return `<details class="ake-ui-details st-week st-week--${status.key}" data-week-id="${escapeHtml(week.id)}"${open ? ' open' : ''}>
-            <summary class="st-week-head"><div><h2>${escapeHtml(week.name)}</h2><small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${status.label}</b><span>${formatDate(week.openTime)}</span><i></i><span>${formatDate(week.closeTime)}</span></div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <summary class="st-week-head"><div><h2>${gameTextHtml(week.name)}</h2><small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${status.label}</b><span>${formatDate(week.openTime)}</span><i></i><span>${formatDate(week.closeTime)}</span></div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
             <div class="st-week-body"><div class="ake-ui-card-grid" data-size="full">${week.groupIds.map(id => renderStage(id, data, open)).join('')}</div></div>
         </details>`;
     }
 
     function renderIntro(data) {
         if (!data.introPages.length) return '';
-        return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('instructions'))}</h2></header><div class="ake-ui-card-grid" data-size="regular">${data.introPages.map(page => `<article class="ake-ui-card" data-card-kind="tower-intro" data-density="regular"><b class="ake-ui-card__title">${escapeHtml(text(page.title, t('instruction', { id: page.pageIndex })))}</b><div class="ake-ui-card__body">${parseGameText(text(page.desc))}</div></article>`).join('')}</div></section>`;
+        return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('instructions'))}</h2></header><div class="ake-ui-card-grid" data-size="regular">${data.introPages.map(page => `<article class="ake-ui-card" data-card-kind="tower-intro" data-density="regular"><b class="ake-ui-card__title">${gameTextHtml(text(page.title, t('instruction', { id: page.pageIndex })))}</b><div class="ake-ui-card__body">${parseGameText(text(page.desc))}</div></article>`).join('')}</div></section>`;
     }
 
     function renderSeason(season) {

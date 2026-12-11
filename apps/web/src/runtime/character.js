@@ -1,3 +1,4 @@
+import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
@@ -393,7 +394,7 @@ export default function initialize() {
                     const btn = window.AKEUI.filterButton({
                         label: t('rarityStars', { name: r }),
                         pressed: selectedRarities.has(r),
-                        attributes: { 'data-rarity': r },
+                        attributes: { 'data-rarity': r, 'data-ake-filter-value': r },
                         onChange: pressed => {
                             pressed ? selectedRarities.add(r) : selectedRarities.delete(r);
                             updateFilterSummary();
@@ -412,7 +413,7 @@ export default function initialize() {
                 const btn = window.AKEUI.filterButton({
                     label: tName,
                     pressed: selectedCharTypes.has(type),
-                    attributes: { 'data-type': type },
+                    attributes: { 'data-type': type, 'data-ake-filter-value': type },
                     onChange: pressed => {
                         pressed ? selectedCharTypes.add(type) : selectedCharTypes.delete(type);
                         updateFilterSummary();
@@ -430,7 +431,7 @@ export default function initialize() {
                 const btn = window.AKEUI.filterButton({
                     label: pName,
                     pressed: selectedProfessions.has(prof),
-                    attributes: { 'data-profession': prof },
+                    attributes: { 'data-profession': prof, 'data-ake-filter-value': prof },
                     onChange: pressed => {
                         pressed ? selectedProfessions.add(prof) : selectedProfessions.delete(prof);
                         updateFilterSummary();
@@ -448,7 +449,7 @@ export default function initialize() {
                 const btn = window.AKEUI.filterButton({
                     label: wName,
                     pressed: selectedWeaponTypes.has(weapon),
-                    attributes: { 'data-weapon': weapon },
+                    attributes: { 'data-weapon': weapon, 'data-ake-filter-value': weapon },
                     onChange: pressed => {
                         pressed ? selectedWeaponTypes.add(weapon) : selectedWeaponTypes.delete(weapon);
                         updateFilterSummary();
@@ -466,7 +467,7 @@ export default function initialize() {
                 const btn = window.AKEUI.filterButton({
                     label: roomName || normalizedRoomType,
                     pressed: selectedLogisticsRooms.has(normalizedRoomType),
-                    attributes: { 'data-logistics-room': normalizedRoomType },
+                    attributes: { 'data-logistics-room': normalizedRoomType, 'data-ake-filter-value': normalizedRoomType },
                     onChange: pressed => {
                         pressed ? selectedLogisticsRooms.add(normalizedRoomType) : selectedLogisticsRooms.delete(normalizedRoomType);
                         updateFilterSummary();
@@ -1166,6 +1167,7 @@ export default function initialize() {
                     groupedSkills[tName] = {
                         icon: skill.icon ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/spaceship/spaceshipskillicon/${skill.icon}.png` : '',
                         talentName: tName,
+                        roomType: String(skill.roomType),
                         roomTypeName: roomTypeMap[String(skill.roomType)] || '',
                         levels: []
                     };
@@ -1532,23 +1534,29 @@ export default function initialize() {
         function renderDetail(data) {
             const showHidden = getCurrentShowHidden();
             const collapseIndicator = `<span class="collapse-indicator" aria-hidden="true">${window.AKEUI.icon('disclosure').outerHTML}</span>`;
-            const overviewMetaTags = getCharacterMetaIcons(data).map(icon => `
-                <span class="character-detail-tag">
-                    <img class="ake-ui-meta-icon" src="${icon.src}" alt="" data-kind="${icon.kind || ''}">
-                    <span>${icon.label || ''}</span>
-                </span>
-            `).join('');
+            const ui = window.AKEUI;
+            const filters = [
+                ['v2charTypeFilter', data.charType],
+                ['v2charProfessionFilter', data.profession],
+                ['v2charWeaponFilter', data.weapontype]
+            ];
+            const overviewMetaTags = getCharacterMetaIcons(data).map(icon => {
+                const [group, value] = filters[icon.kind === 'profession' ? 1 : icon.kind === 'weapon' ? 2 : 0];
+                const label = ui.fragment(`<img class="ake-ui-meta-icon" src="${icon.src}" alt="" data-kind="${icon.kind}">
+                    <span>${gameTextHtml(icon.label)}</span>`);
+                return ui.filterBadge(group, value, { label, className: 'character-detail-tag' }).outerHTML;
+            }).join('');
 
             const headerContent = window.AKEUI.fragment(`
                 <div class="character-detail-tags">
                     ${overviewMetaTags}
-                    ${(data.charBattleTag || []).map(tag => `<span class="ake-ui-badge">${tag}</span>`).join('')}
+                    ${(data.charBattleTag || []).map(tag => `<span class="ake-ui-badge">${gameTextHtml(tag)}</span>`).join('')}
                 </div>
                 <dl class="character-detail-facts">
-                    <div><dt>${commonT('rarity')}</dt><dd>${t('rarityStars', { name: data.rarity })}</dd></div>
+                    <div><dt>${commonT('rarity')}</dt><dd>${ui.filterBadge('v2charRarityFilter', data.rarity, { label: t('rarityStars', { name: data.rarity }) }).outerHTML}</dd></div>
                     ${(data.trialPeriods || []).map(period => `<div><dt>${t('trialPeriod')}</dt><dd>${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
-                    ${data.featuredPools?.length ? `<div><dt>${t('featuredPools')}</dt><dd>${data.featuredPools.map(pool => escapeAttribute(pool.name || commonT('unknown'))).join(' · ')}</dd></div>` : ''}
-                    ${(data.giftPeriods || []).map(period => `<div><dt>${t('giftEvent')}</dt><dd>${window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: period.activityId, label: period.name || t('giftEvent'), contentHtml: escapeAttribute(period.name || t('giftEvent')) })} ${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
+                    ${data.featuredPools?.length ? `<div><dt>${t('featuredPools')}</dt><dd>${data.featuredPools.map(pool => gameTextHtml(pool.name || commonT('unknown'))).join(' · ')}</dd></div>` : ''}
+                    ${(data.giftPeriods || []).map(period => `<div><dt>${t('giftEvent')}</dt><dd>${window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: period.activityId, label: period.name || t('giftEvent'), contentHtml: gameTextHtml(period.name || t('giftEvent')) })} ${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
                     ${!data.isForesight ? `<div><dt>${t('meta.voiceActor')}</dt><dd>${(data.cvName || []).join(' / ') || '-'}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.mainAttribute')}</dt><dd>${data.mainAttrType || '-'}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.subAttribute')}</dt><dd>${data.subAttrType || '-'}</dd></div>` : ''}
@@ -1576,7 +1584,7 @@ export default function initialize() {
             if (data.isForesight) return renderForesightCharacterDetail(data, basicHtml);
 
             const detailNavHtml = `
-                <nav class="ake-ui-detail-chapters character-detail-nav" aria-label="${escapeAttribute(data.name)}">
+                <nav class="ake-ui-detail-chapters character-detail-nav" aria-label="${escapeAttribute(gamePlainText(data.name))}">
                     <a href="#character-growth">${t('sections.attributeGrowth')}</a>
                     <a href="#character-progression">${t('sections.potentials')}</a>
                     <a href="#character-skills">${t('sections.skills')}</a>
@@ -1843,30 +1851,30 @@ export default function initialize() {
                 <div class="character-voice-list">
                     ${(data.profileVoice || []).map(v => `
                         <div class="character-voice-row">
-                            <div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${escapeAttribute(v.title)}</span></div>
+                            <div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${gameTextHtml(v.title)}</span></div>
                             <div class="voice-desc">${v.desc}</div>
                         </div>
                     `).join('')}
                 </div>
             ` : `<p>${t('none')}</p>`;
-            const specialVoiceHtml = (data.specialVoices || []).length ? `<div class="character-voice-list character-special-voice-list">${data.specialVoices.map(v => `<div class="character-voice-row"><div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${escapeAttribute(v.title)}</span></div><div class="voice-desc">${v.desc}</div></div>`).join('')}</div>` : `<p>${t('none')}</p>`;
+            const specialVoiceHtml = (data.specialVoices || []).length ? `<div class="character-voice-list character-special-voice-list">${data.specialVoices.map(v => `<div class="character-voice-row"><div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${gameTextHtml(v.title)}</span></div><div class="voice-desc">${v.desc}</div></div>`).join('')}</div>` : `<p>${t('none')}</p>`;
 
             const spaceshipSkills = data.spaceshipSkills || [];
             const spaceshipHtml = spaceshipSkills.length ? spaceshipSkills.map(slot => `
                 <div class="ake-ui-card" data-card-kind="character-spaceship-skill" data-density="regular">
                     <div class="ake-ui-card__header">
                         <img class="spaceship-icon" src="${slot.icon}" alt="">
-                        <span class="ake-ui-card__title">${slot.talentName}</span>
-                        <span class="spaceship-skill-room">${slot.roomTypeName}</span>
+                        <span class="ake-ui-card__title">${gameTextHtml(slot.talentName)}</span>
+                        ${slot.roomTypeName ? ui.filterBadge('v2charLogisticsRoomFilter', slot.roomType, { label: slot.roomTypeName, className: 'spaceship-skill-room' }).outerHTML : ''}
                     </div>
                     <div class="ake-ui-card__body">
                         ${slot.levels.map(lv => `
                             <div class="spaceship-skill-level">
                                 <span class="spaceship-skill-postfix">${lv.postfix}</span>
                                 <div class="spaceship-skill-info">
-                                    <div class="spaceship-skill-fullname">${lv.skillName}</div>
+                                    <div class="spaceship-skill-fullname">${gameTextHtml(lv.skillName)}</div>
                                     <div class="spaceship-skill-desc">${lv.skillDesc}</div>
-                                    <div class="spaceship-skill-unlock">${lv.unlockHint}</div>
+                                    <div class="spaceship-skill-unlock">${gameTextHtml(lv.unlockHint)}</div>
                                 </div>
                             </div>
                         `).join('')}

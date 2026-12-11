@@ -1529,6 +1529,13 @@ export default function initialize() {
         benefits: 'ActivityBenefitsTable'
     };
 
+    function activityTags(ids, tags) {
+        return (ids || []).map(tagId => {
+            const tag = tags[tagId];
+            return { tagId, name: text(tag?.name), bgColor: tag?.bgColor };
+        });
+    }
+
     async function activityManifest(version) {
         const [activities, tags, times] = await Promise.all([
             table('ActivityTable', version), table('ActivityTagTable', version),
@@ -1541,7 +1548,7 @@ export default function initialize() {
             const close = cnTimestamp(range.close);
             const statusOrder = open > now ? 1 : close <= now ? 2 : Number.isFinite(close) ? 0 : 3;
             return { activityId, name: text(row.name), rawType: row.type,
-                tags: (row.tagIds || []).map(tagId => ({ tagId, name: text(tags[tagId]?.name) })),
+                tags: activityTags(row.tagIds, tags),
                 openTime: range.open, closeTime: range.close,
                 tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : '',
                 statusOrder, sourceOrder: row.sortId ?? index, hidden: false,
@@ -1705,7 +1712,7 @@ export default function initialize() {
 
         return { id, name: text(row.name), desc: text(row.desc), conditions: (row.conditions || []).map(condition => text(condition.desc)),
             rewarddetail: rewardsToView(row.rewardId, rewards, items), sortId: row.sortId, tabImg: row.tabImg, tabImgColor: row.tabImgColor,
-            tags: (row.tagIds || []).map(tagId => ({ tagId, name: text(tags[tagId]?.name) })), rawType: row.type,
+            tags: activityTags(row.tagIds, tags), rawType: row.type,
             instruction: instruction ? {
                 id: row.instructionId,
                 title: text(instruction.title),

@@ -116,7 +116,7 @@ export default function initialize() {
         detailHeaderOptions(entry) {
             const ui = window.AKEUI;
             const tags = ui.element('div', 'ake-ui-detail-badges');
-            const group = ui.badge(entry.group);
+            const group = ui.filterBadge('factoryGroupFilter', entry.group, { label: entry.group });
             if (group) tags.appendChild(group);
             const item = entry.identityItem;
             const icon = item && ui.entryLink({ plugin: 'v3_item', id: item.id, label: item.label, title: item.label,
@@ -156,7 +156,7 @@ export default function initialize() {
                 if (data.modeMap?.length) content += renderDetailTable('mode', [c.t('mode'), c.t('description'), c.t('initiallyUnlocked'), c.t('cycleMs')], data.modeMap.map(mode => {
                     const modeInfo = T.FactoryMachineCraftModeTable[mode.modeName];
                     if (!modeInfo) c.issue('unmapped-mode', 'FactoryMachineCraftModeTable', mode.modeName, entry.key);
-                    return [c.h(c.name(modeInfo?.machineModeTypeName, mode.modeName)), c.rich(modeInfo?.machineModeTypeDes) || '—',
+                    return [c.rich(c.name(modeInfo?.machineModeTypeName, mode.modeName)), c.rich(modeInfo?.machineModeTypeDes) || '—',
                         c.h(data.modeUnlockDefaultMap?.[mode.modeName] === undefined ? c.t('unavailable') : c.t(data.modeUnlockDefaultMap[mode.modeName] ? 'yes' : 'no')),
                         c.number(T.FactoryMachineCraftGroupTable[mode.groupName]?.msPerRound)];
                 }));
@@ -174,7 +174,7 @@ export default function initialize() {
             ]]));
             const limits = c.values(T.FacSTTBuildingDomainLimitTechTable).filter(row => row.buildingId === entry.key);
             if (limits.length) html += section(c.t('buildingLimits'), c.table([c.t('domain'), c.t('baseLimit'), c.t('unlockTechnology'), c.t('limit')], limits.flatMap(row => (row.stepTechIds || []).map((id, index) => [
-                c.h(c.domain(row.domainId)), c.number(row.baseLimit), c.link('tech_tree', `node:${id}`, c.name(T.FacSTTNodeTable[id]?.name, id)), c.number(row.stepLimits?.[index])
+                c.rich(c.domain(row.domainId)), c.number(row.baseLimit), c.link('tech_tree', `node:${id}`, c.name(T.FacSTTNodeTable[id]?.name, id)), c.number(row.stepLimits?.[index])
             ]))));
             const recipes = c.values(T.FactoryMachineCraftTable).filter(row => row.machineId === entry.key);
             if (recipes.length) html += section(c.t('recipes'), `<p>${c.h(c.t('recipeDetailsHint'))}</p>` + renderDetailTable('recipe', [c.t('description'), c.t('products')], recipes.map(row => [

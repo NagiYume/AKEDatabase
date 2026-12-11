@@ -32,4 +32,8 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 专项依据见[叙事收录与差分](../../tablecfg-analysis/references/narrative-analysis.md)。
 
+## 条目标签筛选
+
+任务详情类型与章节徽章触发目录下拉的 change 事件。章节选项由清单中的实际章节生成。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

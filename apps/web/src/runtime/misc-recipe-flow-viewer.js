@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { RECIPE_TABLES, normalizeRecipes, entries, list, number, formatNumber } from './recipe-data.js';
 import { itemRarityColor } from './item-rarity.js';
 
@@ -947,7 +948,7 @@ export default function createController(context) {
                 ? new Set(Array.from(previousCanvas.querySelectorAll('[data-flow-key]'), node => node.dataset.flowKey))
                 : null;
             closeInspector();
-            root.querySelector('#recipeFlowViewerMainItem').textContent = itemInfo(selectedId).name;
+            root.querySelector('#recipeFlowViewerMainItem').innerHTML = gameTextHtml(itemInfo(selectedId).name);
             updateUpstreamMarkup(renderProductionGraph(previousKeys), previousCanvas);
             if (motion) currentGraphCanvas()?.setAttribute('data-flow-motion', motion);
             updateFullscreenState();

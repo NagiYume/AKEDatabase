@@ -12,7 +12,7 @@ export default function initialize() {
     const entries = object => Object.entries(object || {});
     const plain = value => window.AKEV3.text(value).replace(/<[^>]*>/g, '').trim();
     const title = row => [row?.name, row?.title, row?.groupName, row?.domainName, row?.categoryName,
-        row?.dungeonName, row?.taskDesc, row?.list?.[0]?.suitName].map(plain).find(Boolean) || '';
+        row?.dungeonName, row?.taskDesc, row?.list?.[0]?.suitName].map(value => window.AKEV3.text(value)).find(Boolean) || '';
     const abortCheck = signal => { if (signal?.aborted) throw new DOMException('Aborted', 'AbortError'); };
     function wait(promise, signal) {
         if (!signal) return promise;
@@ -120,7 +120,7 @@ export default function initialize() {
             if (!visible.has(module) || id === undefined || id === null || id === '') return;
             // Keep in sync with the explicit page scope in spaceship.js.
             if (module === 'spaceship' && !['room:0', 'room:1', 'room:2', 'room:5', 'credit', 'logistics'].includes(String(id))) return;
-            const target = { module, id: String(id), title: plain(label) };
+            const target = { module, id: String(id), title: window.AKEV3.text(label) };
             results.set(`${module}:${id}`, target);
         };
         const has = id => visible.has(id);
@@ -652,7 +652,7 @@ export default function initialize() {
         const fallbackText = async id => {
             textMaps ||= window.AKEV3.preloadTextTable();
             const maps = await wait(textMaps, signal);
-            return plain(maps.localized?.[id] || maps.chinese?.[id] || '');
+            return maps.localized?.[id] || maps.chinese?.[id] || '';
         };
         const seen = new Set(), hits = [];
         for (const rawHit of raw) {
@@ -694,7 +694,7 @@ export default function initialize() {
                         const referenceId = value && typeof value === 'object' ? value.id : undefined;
                         if (value === undefined || (referenceId !== undefined && String(referenceId) !== hit.Id)) result.status = 'versionMismatch';
                         else {
-                            result.text = plain(value);
+                            result.text = window.AKEV3.text(value);
                             if (hit.Table === 'CashShopGoodsTable' || hit.Table === 'CashShopHintTextTable') {
                                 result.cashGoods = await cashVisibility(parts[0]);
                             }

@@ -2,6 +2,8 @@
 
 - 新建 Vue 目录按[页面风格规范](../../akedatabase-ui-style/SKILL.md)接入 `DirectoryDrawer.vue`，侧栏与移动抽屉共用一份目录内容。含筛选参考物品页，仅搜索及 DOM 控制器接入参考副本与影拓丰碑。
 - 优先复用 `AKEV3.table`、`akeDataLoader`、`akeFetch`、`AKEUI`、`parseText`、`renderRawValueTip`、`AKEVoicePlayer` 和 `__akeRouter`，先查看现有调用方式。
+- 游戏文本展示使用 `gameTextHtml` 或支持富文本的 AKEUI 内容槽，属性、搜索和原生选项的纯文本回退使用 `gamePlainText`。原始文本保留在数据适配层。项目已有含原始值提示的 HTML 插值沿用 `parseText`。
+- 条目可筛选标签使用 `AKEUI.filterBadge(筛选容器 ID, 选项值, 徽章配置)`。按钮组为对应按钮提供 `data-ake-filter-value`；下拉使用原生选项值。标签触发原控件和模块的筛选回调。
 - 相同业务转换共用实现；页面只组织展示。避免另建取数、语音播放、配方解析或富文本管线。
 - `AKEUI.materialItem` 的 `variant: 'square'` 提供方形物品图块，可传图标、名称、数量及 `rarity`。配方树省略名称与数量，通过 `iconPlaceholder` 处理缺图。调用方通过 `element` 与 `attributes` 提供链接或按钮行为。
 - `variant: 'compact'` 复用方形图标底板，名称与数量横排。组件按 `ItemTable.rarity` 映射到当前主题的 `--ake-rarity-1` 至 `--ake-rarity-6`。缺少有效档位时使用中性底板。

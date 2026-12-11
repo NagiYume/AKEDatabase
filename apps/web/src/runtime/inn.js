@@ -12,11 +12,11 @@ export default function initialize() {
     const wideKinds = new Set(['level', 'refresh', 'requirement', 'soil', 'stable']);
     const materialRow = items => items.length ? `<div class="ake-ui-material__items">${items.join('')}</div>` : '';
     const section = (title, content, c) => content ? `<section class="ake-ui-section">
-        <header class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${c.h(title)}</h4></header>
+        <header class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${c.rich(title)}</h4></header>
         <div class="ake-ui-section__body">${content}</div>
     </section>` : '';
     const disclosure = (title, content, c) => content ? `<details class="ake-ui-details">
-        <summary><span>${c.h(title)}</span>${ui.icon('disclosure').outerHTML}</summary>
+        <summary><span>${c.rich(title)}</span>${ui.icon('disclosure').outerHTML}</summary>
         <div class="ake-ui-details__body">${content}</div>
     </details>` : '';
 
@@ -170,7 +170,7 @@ export default function initialize() {
                     const calendar = stage.showTimeId !== stage.timeId && period(stage.showTimeId);
                     const label = c.text(stage.phaseName) || t('stageNumber', { value: stage.sortId });
                     const details = c.rich(stage.phaseDesc) || c.rich(stage.desc);
-                    return [[`<strong>${c.h(label)}</strong>${details ? `<div class="ake-ui-card__subtitle">${details}</div>` : ''}`,
+                    return [[`<strong>${c.rich(label)}</strong>${details ? `<div class="ake-ui-card__subtitle">${details}</div>` : ''}`,
                         c.h(active) + (calendar && calendar !== active ? `<div class="ake-ui-card__subtitle">${c.h(t('calendarPeriod', { value: calendar }))}</div>` : '')]];
                 });
             const name = c.name(activity.name, activity.id);

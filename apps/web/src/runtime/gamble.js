@@ -77,7 +77,7 @@ export default function createController(context) {
                     };
                     const total = entry.event ? c.section(c.name(entry.event.name), period(entry.event.timeId), true) : '';
                     const table = c.table([t('stage'), t('periodDates'), t('stageContent')], entry.stages.map(stage =>
-                        [c.h(c.text(stage.phaseName) || stage.sortId), period(stage.timeId), c.rich(stage.phaseDesc)]));
+                        [c.rich(c.text(stage.phaseName)) || c.h(stage.sortId), period(stage.timeId), c.rich(stage.phaseDesc)]));
                     return `<div class="ake-ui-list">${total}${table}</div>`;
                 }
                 const members = entries.filter(e => e.kind === entry.kind);

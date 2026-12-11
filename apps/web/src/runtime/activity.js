@@ -1,3 +1,4 @@
+import { gamePlainText, gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js'
 
@@ -185,6 +186,15 @@ export default function initialize() {
             selectedStatus = null;
         }
 
+        function activityTagPresentation(tag) {
+            const label = tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'));
+            if (!/^[\da-f]{6}$/i.test(tag.bgColor || '')) return { label };
+            const backgroundColor = `#${tag.bgColor}`;
+            const [red, green, blue] = tag.bgColor.match(/../g).map(channel => parseInt(channel, 16));
+            const color = 0.299 * red + 0.587 * green + 0.114 * blue >= 128 ? '#111' : '#fff';
+            return { label, attributes: { style: `background-color:${backgroundColor};color:${color}` } };
+        }
+
         function generateTypeButtons() {
             const container = document.getElementById('activityTypeFilter');
             if (!container) return;
@@ -194,10 +204,11 @@ export default function initialize() {
             }));
             container.innerHTML = '';
             tags.forEach(tag => {
+                const { label, attributes } = activityTagPresentation(tag);
                 const btn = window.AKEUI.filterButton({
-                    label: tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag')),
+                    label,
                     pressed: selectedTagIds.has(tag.tagId),
-                    attributes: { 'data-tag-id': tag.tagId },
+                    attributes: { ...attributes, 'data-ake-filter-value': tag.tagId },
                     onChange: pressed => {
                         pressed ? selectedTagIds.add(tag.tagId) : selectedTagIds.delete(tag.tagId);
                         updateFilterSummary();
@@ -225,6 +236,7 @@ export default function initialize() {
                     label: s.label,
                     pressed: selectedStatus === s.value,
                     mode: 'single',
+                    attributes: { 'data-ake-filter-value': s.value ?? '' },
                     onChange: () => {
                         selectedStatus = s.value;
                         updateFilterSummary();
@@ -264,7 +276,7 @@ export default function initialize() {
 
         function showTimelineTooltip(item, x, y) {
             const tooltip = getTimelineTooltip();
-            tooltip.textContent = `${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`;
+            tooltip.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`)));
             tooltip.hidden = false;
             positionTimelineTooltip(tooltip, x, y);
         }
@@ -376,7 +388,7 @@ export default function initialize() {
                 bar.style.width = `${durationWeeks * GACHA_TIMELINE_WEEK_WIDTH}px`;
                 const title = document.createElement('span');
                 title.className = 'activity-timeline__bar-title';
-                title.textContent = `${record.name} · ${record.kind}`;
+                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${record.name} · ${record.kind}`)));
                 bar.appendChild(title);
                 const tooltipItem = { name: record.name, activityId: record.poolId, openTime: record.open, closeTime: record.close, periodLabel: record.kind };
                 attachTimelineTooltip(bar, tooltipItem);
@@ -465,7 +477,7 @@ export default function initialize() {
                 bar.style.width = `${visibleDurationDays * TIMELINE_DAY_WIDTH}px`;
                 const title = document.createElement('span');
                 title.className = 'activity-timeline__bar-title';
-                title.textContent = activityName(item);
+                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(activityName(item))));
                 bar.appendChild(title);
                 if (item.tabImg) {
                     const image = document.createElement('img');
@@ -475,7 +487,7 @@ export default function initialize() {
                     image.loading = 'lazy';
                     bar.appendChild(image);
                 }
-                bar.setAttribute('aria-label', `${activityName(item)} · ${formatCnRange(item.openTime, item.closeTime)}`);
+                bar.setAttribute('aria-label', `${gamePlainText(activityName(item))} · ${formatCnRange(item.openTime, item.closeTime)}`);
                 attachTimelineTooltip(bar, item);
                 bar.addEventListener('focus', () => {
                     if (!bar.matches(':focus-visible')) return;
@@ -522,7 +534,7 @@ export default function initialize() {
                     const status = getActivityStatus(item.openTime, item.closeTime);
                     const outlines = { 'status-active': 'status-active', 'status-upcoming': 'status-upcoming', 'status-closed': 'status-closed' };
                     return { ...item, id: item.activityId, name: activityName(item), image: item.tabImg, fallback: t('overview.fallback'), outline: outlines[status.class],
-                        tags: (item.tags || []).map(tag => tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'))),
+                        tags: (item.tags || []).map(activityTagPresentation),
                         period: activityPeriodParts(item.openTime, item.closeTime) };
                 })
             });
@@ -781,17 +793,17 @@ export default function initialize() {
                     `<li>${t('periods.' + entry.kind)} · ${formatCnRange(entry.open, entry.close)}${entry.title ? ` · ${parseText(entry.title)}` : ''}</li>`
                 ).join('')}</ul></section>` : '';
             const tagsHtml = (data.tags || []).length
-                ? data.tags.map(tag => tag.name ? `<span class="ake-ui-badge">${tag.name}</span>` : '').join('')
+                ? data.tags.map(tag => window.AKEUI.filterBadge('activityTypeFilter', tag.tagId, activityTagPresentation(tag)).outerHTML).join('')
                 : '';
             const detailHeader = window.AKEUI.detailHeader({
                 title: data.name || activityName(activity),
-                badges: [{
+                badges: [window.AKEUI.filterBadge('activityStatusFilter', status.class, {
                     label: status.text,
                     attributes: {
                         'data-accent': 'status',
                         'data-accent-value': status.class.replace('status-', '')
                     }
-                }],
+                })],
                 content: window.AKEUI.fragment(`
                     <div class="ake-ui-detail-meta">
                         <span>${t('periods.open')} · ${formatCnRange(period.open, period.close) || '—'} · ${window.akeI18n.t('gameTime.zone')}</span>

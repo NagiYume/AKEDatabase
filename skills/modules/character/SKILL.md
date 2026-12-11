@@ -37,4 +37,8 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 干员试用时间通过 ActivityCharTrial.dungeonId → DungeonTable.relatedCharId 找到干员，再按试用活动的 ActivityTable.timeId 读取国服开放时间。另从 GachaCharPoolTable.upCharIds 关联正式干员与概率提升寻访，其 trialActivityJumpId → SystemJumpTable.phaseArgs.activityId 补足副本角色 ID 与正式 ID 不同的试用。每个干员按活动去重；试用时段只标作试用。干员赠送由 ActivityCharacterGiftConfigTable.characterId、activityId 指向正式干员与赠送活动。
 
+## 条目标签筛选
+
+详情属性、职业、武器、稀有度和后勤舱室复用同组目录筛选按钮。战斗标签仍展示游戏文本。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

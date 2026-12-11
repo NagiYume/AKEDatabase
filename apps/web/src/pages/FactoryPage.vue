@@ -20,7 +20,7 @@ onMounted(() => {
         <div class="ake-ui-directory__meta">
             <label class="factory-directory-filter">
                 <span id="factoryGroupFilterLabel" data-i18n="modules.catalog.groupFilter"></span>
-                <select class="ake-ui-control ake-ui-control--select" data-catalog-filter aria-labelledby="factoryGroupFilterLabel">
+                <select class="ake-ui-control ake-ui-control--select" id="factoryGroupFilter" data-catalog-filter aria-labelledby="factoryGroupFilterLabel">
                     <option value="" data-i18n="modules.catalog.all"></option>
                 </select>
             </label>

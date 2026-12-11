@@ -1,3 +1,4 @@
+import { gameTextHtml, gamePlainText } from './game-text.js';
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
 import { closeDirectoryDrawer } from './directory-drawer.js'
@@ -18,10 +19,10 @@ export default function initialize() {
     const t = (key, params) => window.akeI18n.t(`modules.catalog.${key}`, params);
     const hidden = () => window.akeData?.getConfig?.().showHidden === true;
     const text = value => window.AKEV3.text(value);
-    const name = (value, id) => text(value).replace(/<[^>]*>/g, '') || (hidden() && id !== undefined && id !== null && id !== '' ? String(id) : t('unnamed'));
+    const name = (value, id) => text(value) || (hidden() && id !== undefined && id !== null && id !== '' ? String(id) : t('unnamed'));
     const rich = value => {
         const content = text(value);
-        return content ? (window.parseText ? window.parseText(content, '/public/images/') : h(content)) : '';
+        return content ? (gameTextHtml(content)) : '';
     };
     const values = table => Object.values(table || {});
     const entries = table => Object.entries(table || {});
@@ -29,11 +30,11 @@ export default function initialize() {
     const number = value => value === undefined || value === null ? '—' : window.renderRawValueTip?.(h(value), value) || h(value);
     const state = message => `<div class="ake-ui-state" data-state="empty" data-density="compact">${h(message || t('empty'))}</div>`;
     const section = (title, content, open = false) => `<details class="ake-ui-details"${open ? ' open' : ''}>
-        <summary><span>${h(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+        <summary><span>${gameTextHtml(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
         <div class="ake-ui-details__body">${content || state()}</div>
     </details>`;
     const table = (headings, rows) => rows.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr>${headings.map(label => `<th scope="col">${h(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : state();
-    const link = (plugin, id, label) => id === undefined || id === null || id === '' ? h(label || t('unavailable')) : window.AKEUI.entryLinkHtml({ plugin, id: String(id), label, contentHtml: h(label), className: 'ake-ui-badge' });
+    const link = (plugin, id, label) => id === undefined || id === null || id === '' ? h(label || t('unavailable')) : window.AKEUI.entryLinkHtml({ plugin, id: String(id), label, contentHtml: gameTextHtml(label), className: 'ake-ui-badge' });
     const raw = row => hidden() ? section(t('source'), `<pre>${h(JSON.stringify(row, null, 2))}</pre>`) : '';
     const iconTile = (image, background) => {
         const tile = document.createElement('span');
@@ -110,6 +111,7 @@ export default function initialize() {
         const listen = (node, type, handler) => node?.addEventListener(type, handler, { signal: abort.signal });
         const search = root.querySelector('[data-catalog-search]');
         const filter = root.querySelector('[data-catalog-filter]');
+        if (filter && !filter.id) filter.id = spec.id + '-catalog-group-filter';
         const directory = root.querySelector('[data-catalog-list]');
         const detail = root.querySelector('[data-catalog-detail]');
         if (!spec.createView) {
@@ -149,11 +151,15 @@ export default function initialize() {
                 disposeDetail = spec.mountOverview?.(detail, rows, ctx) || null;
                 return;
             }
-            const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
-                ...spec.detailHeaderOptions?.(row, ctx),
+            const headerOptions = spec.detailHeaderOptions?.(row, ctx) || {};
+            const groupBadge = !view && filter && row.group && !Object.hasOwn(headerOptions, 'subtitle')
+                ? window.AKEUI.filterBadge(filter.id, row.group, { label: row.group }) : null;
+            const header = window.AKEUI.detailHeader({ title: row.name, subtitle: groupBadge ? undefined : row.group,
+                badges: groupBadge ? [groupBadge] : undefined, icon: entryIcon(row), id: hidden() ? row.id : undefined,
+                ...headerOptions,
                 attributes: {
                     'data-ake-shortcut-id': row.id,
-                    'data-ake-shortcut-label': row.name,
+                    'data-ake-shortcut-label': gamePlainText(row.name),
                     style: row.iconBackground ? `--ake-ui-detail-accent: ${row.iconBackground}` : undefined
                 } });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
@@ -193,7 +199,11 @@ export default function initialize() {
             if (!view && filter) {
                 const selectedGroup = filter.value;
                 filter.replaceChildren(new Option(t('all'), ''));
-                [...new Set(rows.map(row => row.group).filter(Boolean))].forEach(group => filter.add(new Option(group, group)));
+                [...new Set(rows.map(row => row.group).filter(Boolean))].forEach(group => {
+                    const option = new Option(gamePlainText(group), group);
+                    option.dataset.akeGameText = group;
+                    filter.add(option);
+                });
                 filter.value = [...filter.options].some(option => option.value === selectedGroup) ? selectedGroup : '';
                 window.AKEUI.refreshSelect?.(filter);
             }

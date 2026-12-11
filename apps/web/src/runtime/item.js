@@ -1,3 +1,4 @@
+import { gamePlainText } from './game-text.js';
 import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
 import { renderDropEntry } from './enemy-drop-data.js';
@@ -260,7 +261,7 @@ export function createItemDetailRenderer(itemTypeMap) {
                 attributes: {
                     'data-item-category-filter': String(it.type ?? item.type),
                     type: 'button',
-                    'aria-label': commonT('filter') + ': ' + typeName
+                    'aria-label': commonT('filter') + ': ' + gamePlainText(typeName)
                 }
             });
             if (categoryBadge) tags.appendChild(categoryBadge);

@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
@@ -64,7 +65,7 @@ export default function initialize() {
 
     function richText(value) {
         const source = String(value || '');
-        return window.parseText ? window.parseText(source, '/public/images/') : escapeHtml(source).replace(/\n/g, '<br>');
+        return gameTextHtml(source);
     }
 
     function naturalCompare(left, right) {
@@ -277,7 +278,7 @@ export default function initialize() {
         return `<div class="baker-message${speaker.isSelf ? ' is-self' : ''}">
             ${speaker.isSelf ? '<span class="baker-avatar baker-avatar--self" aria-hidden="true">E</span>' : avatarHtml(speaker.chat, speaker.name)}
             <div class="baker-message__main">
-                <div class="baker-message__speaker">${escapeHtml(speaker.name)}</div>
+                <div class="baker-message__speaker">${gameTextHtml(speaker.name)}</div>
                 <div class="baker-bubble">${body}</div>
             </div>
         </div>`;

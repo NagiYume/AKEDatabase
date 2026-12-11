@@ -182,10 +182,10 @@ export default function createController(context) {
 
         function weekButton({ title, period, state, id }) {
             const label = document.createDocumentFragment();
-            label.append(ui.element('b', null, title));
+            label.append(ui.element('b', null, ui.fragment(context.parseText(title))));
             if (state) label.append(ui.badge(statusBadge(state)));
             if (period) label.append(ui.element('small', null, period));
-            return ui.filterButton({ label, attributes: { 'data-week-label': id }, pressed: selectedWeek === id });
+            return ui.filterButton({ label, attributes: { 'data-week-label': id, 'data-ake-filter-value': id }, pressed: selectedWeek === id });
         }
 
         function renderTimeline() {
@@ -248,7 +248,7 @@ export default function createController(context) {
                         return ui.badge({ label: t('conditionTarget', { value }, `目标 ${value}`), title: condition.id }).outerHTML;
                     }).join('')}</div>` : ''}
                     <footer class="ake-ui-card__footer">
-                        <span>${escape(text(label.name, t('taskCategory', null, '任务类别')))}</span>
+                        ${ui.filterBadge('miscPassTimeline', group.labelId, { label: text(label.name, t('taskCategory', null, '任务类别')) }).outerHTML}
                         <span>${escape(t('operationType', { type: task.opType }, `组合类型 ${task.opType}`))}</span>
                         ${task.defaultEnable ? '' : `<span>${escape(t('conditionGated', null, '条件启用'))}</span>`}
                     </footer>
@@ -355,10 +355,10 @@ export default function createController(context) {
             });
             context.on(timelineRoot, 'click', event => {
                 const button = event.target.closest('button[data-week-label]');
-                if (!button || button.dataset.weekLabel === selectedWeek) return;
-                selectedWeek = button.dataset.weekLabel;
+                if (!button) return;
+                selectedWeek = button.dataset.weekLabel === selectedWeek ? '' : button.dataset.weekLabel;
                 for (const option of timelineRoot.querySelectorAll('button[data-week-label]')) {
-                    ui.setFilterButtonPressed(option, option === button);
+                    ui.setFilterButtonPressed(option, option.dataset.weekLabel === selectedWeek);
                 }
                 renderTasks();
             });

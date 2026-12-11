@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
@@ -131,7 +132,7 @@ export default function initialize() {
                 });
                 container.innerHTML = '';
                 [...attrs.entries()].sort((a, b) => a[1].localeCompare(b[1])).forEach(([key, label]) => container.appendChild(window.AKEUI.filterButton({
-                    label, pressed: selectedEquipmentAttrs[index].has(key), onChange: pressed => {
+                    label, attributes: { 'data-ake-filter-value': key }, pressed: selectedEquipmentAttrs[index].has(key), onChange: pressed => {
                         pressed ? selectedEquipmentAttrs[index].add(key) : selectedEquipmentAttrs[index].delete(key);
                         updateFilterSummary();
                         renderSuitList();
@@ -333,7 +334,7 @@ export default function initialize() {
 
                 return `
                     <div class="v2eq-substat">
-                        <div class="v2eq-substat-heading"><span>${escapeHtml(name)}</span>${modifierTag}</div>
+                        <div class="v2eq-substat-heading">${window.AKEUI.filterBadge('v2equipAttributeFilter' + (Number(m.attrIndex) - 1), equipmentAttrKey(m), { label: name }).outerHTML}${modifierTag}</div>
                         <dl class="v2eq-substat-values">${valueItems}</dl>
                     </div>
                 `;
@@ -400,7 +401,7 @@ export default function initialize() {
                 const name = getAttrName(m.attrType, m.compositeAttr);
                 const rule = guaranteeRules[m.enhanceGuaranteeTimesRuleId];
                 if (!rule) return;
-                rows += `<tr><td>${escapeHtml(name)}</td><td>${rule.GuaranteeTimes1}</td><td>${rule.GuaranteeTimes2}</td><td>${rule.GuaranteeTimes3}</td></tr>`;
+                rows += `<tr><td>${gameTextHtml(name)}</td><td>${rule.GuaranteeTimes1}</td><td>${rule.GuaranteeTimes2}</td><td>${rule.GuaranteeTimes3}</td></tr>`;
             });
 
             if (!rows) return '';
@@ -440,7 +441,7 @@ export default function initialize() {
                     return entry.trials.map(trial => {
                         const label = trial.preview ? t('trialEquipmentPreview') : t('trialEquipmentReward');
                         const title = [label, trial.name].filter(Boolean).join(' · ');
-                        return `<div>${escapeHtml(title)}${entry.count > 1 ? ` ×${entry.count}` : ''} · ${escapeHtml(formatCnRange(trial.open, trial.close))}${getCurrentShowHidden() ? ` <small>${escapeHtml(entry.rewardId)}</small>` : ''}</div>`;
+                        return `<div>${gameTextHtml(title)}${entry.count > 1 ? ` ×${entry.count}` : ''} · ${escapeHtml(formatCnRange(trial.open, trial.close))}${getCurrentShowHidden() ? ` <small>${escapeHtml(entry.rewardId)}</small>` : ''}</div>`;
                     }).join('');
                 }
                 const names = (entry.names || []).filter(Boolean).join(t('acquisition.sourceSeparator', null, ', '));
@@ -450,7 +451,7 @@ export default function initialize() {
                 const detail = names ? t('acquisition.direct.withSource', { label, names }, `${label} · ${names}`) : label;
                 return `<div>${escapeHtml(detail)}${entry.count > 1 ? ` x${entry.count}` : ''}${getCurrentShowHidden() ? ` <small>${escapeHtml(entry.rewardId)}</small>` : ''}</div>`;
             }).join('');
-            return `<div class="v2eq-deco-desc"><b>${escapeHtml(t('acquisition.title', null, 'Acquisition and Unlock'))}</b><div>${escapeHtml(templateText)}${sourceIdHtml}</div>${mapPointsHtml}${direct}</div>`;
+            return `<div class="v2eq-deco-desc"><b>${escapeHtml(t('acquisition.title', null, 'Acquisition and Unlock'))}</b><div>${gameTextHtml(templateText)}${sourceIdHtml}</div>${mapPointsHtml}${direct}</div>`;
         }
 
         function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool) {

@@ -1,3 +1,4 @@
+import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
 
@@ -95,7 +96,7 @@ export default function initialize() {
 
     function richText(value) {
         const text = String(value || '');
-        return window.parseText ? window.parseText(text, '/public/images/') : escapeHtml(text);
+        return gameTextHtml(text);
     }
 
     function shortType(value) {
@@ -738,11 +739,18 @@ export default function initialize() {
 
     function renderTypeOptions() {
         const types = Array.from(new Set(state.rows.map(row => row.type))).sort((a, b) => a - b);
-        elements.type.innerHTML = '<option value="all">全部类型</option>' + types.map(type => {
-            const definition = typeDefinition(type);
+        elements.type.replaceChildren(new Option('全部类型', 'all'), ...types.map(type => {
+            const name = typeDefinition(type).name;
             const count = state.rows.filter(row => row.type === type).length;
-            return `<option value="${type}">${escapeHtml(definition.name)} (${count})</option>`;
-        }).join('');
+            const option = new Option(gamePlainText(name) + ' (' + count + ')', type);
+            option.dataset.akeGameText = name + ' (' + count + ')';
+            return option;
+        }));
+        const chapters = [...new Set(state.rows.map(row => row.chapter))].sort((a, b) => a - b);
+        elements.chapter.replaceChildren(new Option('全部章节', 'all'), ...chapters.map(chapter => new Option(chapterName(chapter), chapter)));
+        elements.chapter.value = state.chapter;
+        if (!elements.chapter.value) state.chapter = elements.chapter.value = 'all';
+        window.AKEUI?.refreshSelect(elements.chapter);
         elements.type.value = state.type;
         window.AKEUI?.refreshSelect(elements.type);
     }
@@ -810,7 +818,7 @@ export default function initialize() {
         elements.detail.querySelectorAll('[data-overview-type]').forEach(button => button.addEventListener('click', () => {
             state.type = button.dataset.overviewType;
             elements.type.value = state.type;
-            renderList();
+            elements.type.dispatchEvent(new Event('change', { bubbles: true }));
             elements.list.querySelector('[data-mission-id]')?.focus();
         }));
         window.__akeRouter?.updateUrl('v3_mission');
@@ -846,7 +854,7 @@ export default function initialize() {
             subtitle: row.description
                 ? window.AKEUI.fragment(richText(row.description))
                 : '该任务没有可用描述。',
-            content: window.AKEUI.fragment(`<div class="ake-ui-detail-badges"><span class="ake-ui-badge">${escapeHtml(row.typeDef.name)}</span><span class="ake-ui-badge">${chapterName(row.chapter)}</span><span class="ake-ui-badge">重要度 ${IMPORTANCE[row.importance] ?? '未配置'}</span><span class="ake-ui-badge">${row.questCount} Quest</span></div>`),
+            content: window.AKEUI.fragment(`<div class="ake-ui-detail-badges">${window.AKEUI.filterBadge('missionTypeFilter', row.type, { label: row.typeDef.name }).outerHTML}${window.AKEUI.filterBadge('missionChapterFilter', row.chapter, { label: chapterName(row.chapter) }).outerHTML}<span class="ake-ui-badge">重要度 ${IMPORTANCE[row.importance] ?? '未配置'}</span><span class="ake-ui-badge">${row.questCount} Quest</span></div>`),
             after: mapCode
         });
         return header?.outerHTML || '';

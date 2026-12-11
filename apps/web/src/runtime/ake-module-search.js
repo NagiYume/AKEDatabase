@@ -1,3 +1,4 @@
+import { gamePlainText } from './game-text.js';
 export default function initialize() {
 (function () {
     'use strict';
@@ -10,7 +11,7 @@ export default function initialize() {
     let cachedCharacters = 0;
 
     function matches(value, query) {
-        const text = String(value ?? '').toLocaleLowerCase();
+        const text = gamePlainText(value).toLocaleLowerCase();
         const needle = String(query ?? '').toLocaleLowerCase();
         if (text.includes(needle)) return true;
         if (!/[\u3400-\u9fff\uf900-\ufaff]/u.test(text)

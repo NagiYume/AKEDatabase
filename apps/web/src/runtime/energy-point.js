@@ -1,3 +1,4 @@
+import { gamePlainText } from './game-text.js';
 import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody } from './dungeon-stage.js';
 import { renderDropEntry } from './enemy-drop-data.js';
 import { energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, loadEnergyPointSpawners, TERM_FIELDS } from './energy-point-data.js';
@@ -128,7 +129,11 @@ function bindOverviewFilter(panel, { key, options, filters, signal, render }) {
     for (const select of selects) {
         const choices = options[select.name];
         select.add(new Option(t(`filters.all.${key}`), ''));
-        for (const [id, label] of choices) select.add(new Option(label, id));
+        for (const [id, label] of choices) {
+            const option = new Option(gamePlainText(label), id);
+            option.dataset.akeGameText = label;
+            select.add(option);
+        }
         select.value = choices.has(filters[select.name]) ? filters[select.name] : '';
         select.disabled = choices.size === 0;
         if (!toolbar.hidden) window.AKEUI.refreshSelect(select);
@@ -216,7 +221,10 @@ function renderDetail(row, c) {
     const selected = row.stages.at(-1);
     const terms = TERM_FIELDS.map((field, index) => {
         const ids = orderedTerms(new Set(row.config[field] || []), c);
-        const labels = ids.map(id => window.AKEUI.badge({ label: termName(id, c) }).outerHTML);
+        const labels = ids.map(id => window.AKEUI.badge({
+            label: termName(id, c), element: 'button', className: 'v2i-header-filter',
+            attributes: { type: 'button', 'data-energy-filter-field': field, 'data-energy-filter-id': id }
+        }).outerHTML);
         return [c.h(t(`termGroups.${index}`)), labels.join(' ') || '—'];
     });
     let combat = c.state();
@@ -397,7 +405,7 @@ export default function mountEnergyPoints(root) {
     const renderer = createDungeonCombatRenderer();
     const filters = {};
     let mapsReady;
-    return window.AKECatalog.mount({
+    const catalog = window.AKECatalog.mount({
         id: MODULE, root, showRaw: false,
         tables: ['WorldEnergyPointGroupTable', 'WorldEnergyPointTable', 'GemTable', 'LevelDescTable',
             'GameMechanicTable', 'RewardDropTable', 'EnemyTable', 'EnemyTemplateDisplayInfoTable', 'EnemyAttributeTemplateTable',
@@ -406,6 +414,22 @@ export default function mountEnergyPoints(root) {
         primary: ['WorldEnergyPointGroupTable', 'WorldEnergyPointTable'],
         build, renderOverview, render: renderDetail,
         mountOverview: (detail, rows, c) => mountOverview(detail, rows, c, filters),
-        mountDetail: (row, c, detail) => mountDetail(row, c, detail, renderer, mapsReady ||= renderer.loadMaps())
+        mountDetail(row, c, detail) {
+            const disposeCombat = mountDetail(row, c, detail, renderer, mapsReady ||= renderer.loadMaps());
+            const onFilter = event => {
+                const button = event.target.closest('[data-energy-filter-field]');
+                if (!button) return;
+                const { energyFilterField: field, energyFilterId: id } = button.dataset;
+                filters[field] = id;
+                catalog.select(null);
+                detail.querySelector('[data-energy-point-filter="term"] select[name="' + CSS.escape(field) + '"]')?.focus();
+            };
+            detail.addEventListener('click', onFilter);
+            return () => {
+                detail.removeEventListener('click', onFilter);
+                disposeCombat?.();
+            };
+        }
     });
+    return catalog;
 }

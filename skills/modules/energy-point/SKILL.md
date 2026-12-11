@@ -21,4 +21,8 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 
 全站搜索从 [用表索引](../../../apps/web/src/runtime/search-index.js) 与 [归属规则](../../../apps/web/src/runtime/search-data.js) 映射至淤积点组 ID。修改页面用表、字段展示或组收录范围时同步维护搜索。
 
+## 条目标签筛选
+
+详情点击词条徽章回到总览并预选该词条所在筛选维度。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

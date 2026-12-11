@@ -1,4 +1,5 @@
 <script setup>
+import { gameTextHtml } from '../runtime/game-text.js'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import RecipeFlowViewerPage from './RecipeFlowViewerPage.vue'
 import DirectoryDrawer from '../DirectoryDrawer.vue'
@@ -75,6 +76,9 @@ async function select(item, keepFlow = false, viewerTop = null) {
     detail.value.innerHTML = render(data, item)
     flowItemId.value = keepFlow || data.industrial || data.craftrecipes?.length ? item.itemId : null
     window.AKEModuleOverview.renderVersionDiff(detail.value, data, data.__versionDiff?.baseline ? render(data.__versionDiff.baseline, item) : '')
+    for (const badge of detail.value.querySelectorAll('[data-item-category-filter]')) {
+      badge.setAttribute('aria-pressed', String(selectedCategories.has('type:' + badge.dataset.itemCategoryFilter)))
+    }
     if (previousTop !== null) {
       await nextTick()
       const currentPanel = viewer.value?.$el
@@ -212,7 +216,7 @@ onUnmounted(() => {
         <div class="ake-ui-filter__group">
           <span class="ake-ui-filter__label" data-i18n="common.category">common.category</span>
           <div class="ake-ui-filter__options" id="v2itemCategoryFilter">
-            <button v-for="option in categories" :key="option.id" type="button" class="ake-ui-filter__button" data-layout="compact" data-density="regular" :aria-pressed="selectedCategories.has(option.id)" :class="{'is-active': selectedCategories.has(option.id)}" @click="toggle(selectedCategories, option.id)">{{ option.name }}</button>
+            <button v-for="option in categories" :key="option.id" type="button" class="ake-ui-filter__button" data-layout="compact" data-density="regular" :aria-pressed="selectedCategories.has(option.id)" :class="{'is-active': selectedCategories.has(option.id)}" @click="toggle(selectedCategories, option.id)" v-html="gameTextHtml(option.name)"></button>
           </div>
         </div>
       </div>

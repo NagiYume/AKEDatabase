@@ -28,4 +28,8 @@ buildIndexes 汇合 Prts 系列表、RichContentTable、RadioTable、地图与�
 
 专项依据见[叙事收录与差分](../../tablecfg-analysis/references/narrative-analysis.md)。
 
+## 条目标签筛选
+
+档案详情的档案类型与地区徽章触发对应单选筛选，沿用筛选后返回总览的行为。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

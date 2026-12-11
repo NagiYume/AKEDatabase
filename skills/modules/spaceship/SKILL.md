@@ -38,4 +38,8 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 
 专项依据见[后勤技能案例](../../tablecfg-analysis/references/spaceship-skills.md)。
 
+## 条目标签筛选
+
+后勤技能表中的舱室及可比较效果徽章复用对应筛选按钮，沿用原有选中态和分组规则。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

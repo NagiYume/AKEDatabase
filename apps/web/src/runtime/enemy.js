@@ -178,7 +178,8 @@ export default function initialize() {
             ]) {
                 const buttons = [...options.values()].sort((a, b) => a.order - b.order).map(({ id, name }) =>
                     window.AKEUI.filterButton({
-                        label: name || commonT('unknown'), pressed: selected.has(id), onChange: pressed => {
+                        label: name || commonT('unknown'), pressed: selected.has(id),
+                        attributes: { 'data-ake-filter-value': String(id) }, onChange: pressed => {
                             if (pressed) selected.add(id);
                             else selected.delete(id);
                             updateFilterSummary();
@@ -264,7 +265,8 @@ export default function initialize() {
                 icon: baseInfo.icon || '',
                 iconbig: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${baseInfo.templateId}.png`,
                 enemyTag: displayType,
-                factionLabels: factionLabels(rawData.factions),
+                factions: rawData.factions ? enemyFactions(rawData.factions) : [{ name: t('factionUnavailable') }],
+                displayType: baseInfo.displayType,
                 rarity: baseInfo.rarity || 1,
                 description: displayInfo.description?.text || '',
                 skillDescriptions: skillDescs,
@@ -720,10 +722,10 @@ export default function initialize() {
             const skillDescriptionsHtml = renderSkillDesc(data.skillDescriptions);
             const distribution = renderDistributionTags(data);
             const headerContent = ui.fragment(`
-                ${data.enemyTag || data.factionLabels.length || distribution ? `
+                ${data.enemyTag || data.factions.length || distribution ? `
                 <div class="ake-ui-detail-badges">
-                    ${data.enemyTag ? `<span class="ake-ui-badge">${data.enemyTag}</span>` : ''}
-                    ${data.factionLabels.map(label => ui.badge({ label }).outerHTML).join('')}
+                    ${data.enemyTag ? ui.filterBadge('v2enemyRarityFilter', data.displayType, { label: data.enemyTag }).outerHTML : ''}
+                    ${data.factions.map(({ id, name }) => ui.filterBadge('v2enemyFactionFilter', id, { label: name || commonT('unknown') }).outerHTML).join('')}
                     ${distribution}
                 </div>` : ''}
                 ${data.description ? `<div class="ake-ui-detail-summary"><div>${parseText(data.description)}</div></div>` : ''}

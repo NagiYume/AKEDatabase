@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
@@ -260,7 +261,7 @@ export default function initialize() {
                         const range = formatCnRange(boss.open, boss.close);
                         if (!range) continue;
                         const stage = document.createElement('div');
-                        stage.textContent = [boss.name, range].filter(Boolean).join(' · ');
+                        stage.innerHTML = gameTextHtml([boss.name, range].filter(Boolean).join(' · '));
                         line.append(stage);
                     }
                     periods.append(line);

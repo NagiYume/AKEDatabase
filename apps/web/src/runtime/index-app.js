@@ -1,3 +1,4 @@
+import { normalizeGameText } from './game-text.js'
 import { navigation } from '../navigation.js'
 import { loadPageModule, showPage } from '../pages.js'
 import { createModuleController } from './module-controller.js'
@@ -1749,7 +1750,7 @@ export default function initialize() {
 
     window.parseText = function(text, baseImagePath = '/public/images/', depth = 0) {
         if (!text) return '';
-        text = String(text).replace(/\\r\\n|\\n|\\r/g, '\n').replace(/\r\n?/g, '\n');
+        text = (depth === 0 ? normalizeGameText(text) : String(text)).replace(/\\r\\n|\\n|\\r/g, '\n').replace(/\r\n?/g, '\n');
         let result = '';
         let i = 0;
         const len = text.length;
@@ -1771,7 +1772,7 @@ export default function initialize() {
                         const scale = imgMatch[2];
                         if (!path.includes('.')) path += '.png';
                         const source = resolveRichTextImageUrl(`${baseImagePath}${path}`);
-                        result += `<img src="${source}" style="transform: scale(${scale}); width: auto; height: 1em; display: inline-block; vertical-align: middle;" class="inline-icon">`;
+                        result += `<img src="${escapeRichTextAttribute(source)}" style="transform: scale(${scale}); width: auto; height: 1em; display: inline-block; vertical-align: middle;" class="inline-icon" alt="">`;
                     }
                     i = endIdx + 1;
                     continue;
@@ -1803,9 +1804,9 @@ export default function initialize() {
                                             const textStyle = `${color ? `color: ${color};` : ''}${mark ? `background-color: ${mark};` : ''}`;
                                             const styleIdAttribute = ` data-ake-rich-style-id="${escapeRichTextAttribute(tagName)}"`;
                                             if (image) {
-                                                tagResult = `<span class="textstyle-icon-text"><img src="${resolveRichTextImageUrl(image)}" style="transform: scale(${scale});" alt=""><span${styleIdAttribute} style="${textStyle}">${renderedInner}</span></span>`;
+                                                tagResult = `<span class="textstyle-icon-text"><img src="${escapeRichTextAttribute(resolveRichTextImageUrl(image))}" style="transform: scale(${scale});" alt=""><span${styleIdAttribute} style="${escapeRichTextAttribute(textStyle)}">${renderedInner}</span></span>`;
                                             } else {
-                                                tagResult = textStyle ? `<span${styleIdAttribute} style="${textStyle}">${renderedInner}</span>` : renderedInner;
+                                                tagResult = textStyle ? `<span${styleIdAttribute} style="${escapeRichTextAttribute(textStyle)}">${renderedInner}</span>` : renderedInner;
                                             }
                                         }
                                     } else {
@@ -1824,10 +1825,10 @@ export default function initialize() {
                                                 const image = hyperDef.iconPath || styleImage;
                                                 const scale = hyperDef.iconPath ? 1.25 : styleScale;
                                                 const iconHtml = image
-                                                    ? `<img src="${resolveRichTextImageUrl(image)}" style="transform: scale(${scale}); width: auto; height: 1em; display: inline-block; vertical-align: middle; margin-right: 0.15em;" alt="">`
+                                                    ? `<img src="${escapeRichTextAttribute(resolveRichTextImageUrl(image))}" style="transform: scale(${scale}); width: auto; height: 1em; display: inline-block; vertical-align: middle; margin-right: 0.15em;" alt="">`
                                                     : '';
                                                 const styleIdAttribute = styleid ? ` data-ake-rich-style-id="${escapeRichTextAttribute(styleid)}"` : '';
-                                                const linkHtml = `<span class="tag-hyperlink" data-tag-id="${tagName}"${styleIdAttribute}${textStyle ? ` style="${textStyle}"` : ''}>${renderedInner}</span>`;
+                                                const linkHtml = `<span class="tag-hyperlink" data-tag-id="${escapeRichTextAttribute(tagName)}"${styleIdAttribute}${textStyle ? ` style="${escapeRichTextAttribute(textStyle)}"` : ''}>${renderedInner}</span>`;
                                                 tagResult = iconHtml
                                                     ? `<span class="textstyle-icon-text">${iconHtml}${linkHtml}</span>`
                                                     : linkHtml;
@@ -1841,7 +1842,7 @@ export default function initialize() {
                                     break;
                                 }
                                 pos += 3;
-                            } else if (text[pos+1] === '@' || text[pos+1] === '#' || text.substr(pos, 6) === '<image') {
+                            } else if (text[pos+1] === '@' || text[pos+1] === '#') {
                                 depthCounter++;
                                 pos++;
                             } else {
@@ -1852,7 +1853,6 @@ export default function initialize() {
                         }
                     }
                     if (pos >= len) {
-                        result += text.substring(i, tagNameEnd + 1);
                         i = tagNameEnd + 1;
                     }
                     continue;

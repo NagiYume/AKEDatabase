@@ -59,7 +59,7 @@ export default function initialize() {
                 return path ? `<button type="button" class="ake-ui-button" data-catalog-media="${c.h(path)}" data-media-title="${c.h(label)}">${c.h(c.t('showImage'))}</button>` : '—';
             };
             const searchable = refs => refs.map(c.text).filter(Boolean).join(' ');
-            const label = ref => c.h(c.name(ref));
+            const label = ref => c.rich(c.name(ref));
             const byOrder = ([a], [b]) => a.localeCompare(b, 'en', { numeric: true });
             const timeText = id => {
                 const { open, close } = cnRange(T.TimeRangeTable, id);
@@ -100,7 +100,7 @@ export default function initialize() {
                     const stage = Object.values(stages).find(row => row.timeId === timeId);
                     const period = timeText(timeId);
                     const name = mode ? tr(mode) : c.text(stage?.phaseName) || c.text(stage?.name);
-                    rows.push([c.h(name || tr('stage')), c.h(period || c.t('unavailable'))]);
+                    rows.push([c.rich(name || tr('stage')), c.h(period || c.t('unavailable'))]);
                     if (!mode) c.issue('unknown-stage', 'TimeRangeTable', timeId);
                     if (mode && period) {
                         if (!modePeriods.has(mode)) modePeriods.set(mode, []);
@@ -147,7 +147,7 @@ export default function initialize() {
 
             const effects = Object.entries(T.CardGameBlackjackEffectTable).sort(byOrder);
             add('effects', 'blackjack', tr('effects'), T.CardGameBlackjackEffectTable,
-                grid(['effect', 'image'], effects.map(([, r]) => [c.h(c.text(r.desc).replace(/%s/g, '…')), media('cardgame/iconrelic', r.icon, c.text(r.desc))])),
+                grid(['effect', 'image'], effects.map(([, r]) => [c.rich(c.text(r.desc).replace(/%s/g, '…')), media('cardgame/iconrelic', r.icon, c.text(r.desc))])),
                 searchable(effects.map(([, r]) => r.desc)));
 
             const changes = Object.entries(T.CardGameCardChangTable).sort(byOrder);
@@ -165,7 +165,7 @@ export default function initialize() {
                     unnamedSlots.set(r.slotType, (unnamedSlots.get(r.slotType) || 0) + 1);
                     continue;
                 }
-                shopRows.push([c.h(c.name(r.name, r.goodsId)), c.number(r.slotType), c.rich(r.desc) || '—', media('cardgame/cardbagsmall', r.icon, c.text(r.name))]);
+                shopRows.push([c.rich(c.name(r.name, r.goodsId)), c.number(r.slotType), c.rich(r.desc) || '—', media('cardgame/cardbagsmall', r.icon, c.text(r.name))]);
             }
             for (const [slot, count] of unnamedSlots) shopRows.push([c.h(tr('unnamedOffers', { count })), c.number(slot), '—', '—']);
             add('shop', 'blackjack', tr('shop'), T.CardGameShopGoodsTable, grid(['goods', 'slotType', 'description', 'image'], shopRows),

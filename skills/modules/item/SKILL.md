@@ -48,3 +48,5 @@ itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获�
 配方行通过 `AKEUI.materialItem` 的方形变体展示物品与数量。组内条目用留白分隔，SVG 连线对齐图块中心，耗时显示在线条上方。链接保留 `v2i-craft-item` 和 `data-item-id`，供物品页在当前目录内更新选中的条目。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)
+
+详情分类按钮与侧栏共用分类键和选中状态。分类按钮及目录名称使用公共游戏富文本展示。

@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
 
@@ -97,6 +98,7 @@ export default function initialize() {
             const btn = window.AKEUI.filterButton({
                 label: commonT('rarityStars', { rarity: r }),
                 pressed: selectedRarities.has(r),
+                attributes: { 'data-ake-filter-value': r },
                 onChange: pressed => {
                     pressed ? selectedRarities.add(r) : selectedRarities.delete(r);
                     updateFilterSummary();
@@ -114,6 +116,7 @@ export default function initialize() {
             const btn = window.AKEUI.filterButton({
                 label: getWeaponTypeName(id),
                 pressed: selectedTypes.has(id),
+                attributes: { 'data-ake-filter-value': id },
                 onChange: pressed => {
                     pressed ? selectedTypes.add(id) : selectedTypes.delete(id);
                     updateFilterSummary();
@@ -131,7 +134,7 @@ export default function initialize() {
             }));
             container.innerHTML = '';
             [...values.entries()].sort((a, b) => Number(a[1].sort || 0) - Number(b[1].sort || 0) || a[0].localeCompare(b[0])).forEach(([value]) => container.appendChild(window.AKEUI.filterButton({
-                label: weaponTagLabel(value), pressed: selectedTagDimensions[index].has(value), onChange: pressed => {
+                label: weaponTagLabel(value), attributes: { 'data-ake-filter-value': value }, pressed: selectedTagDimensions[index].has(value), onChange: pressed => {
                     pressed ? selectedTagDimensions[index].add(value) : selectedTagDimensions[index].delete(value);
                     updateFilterSummary(); renderWeaponList();
                 }
@@ -421,7 +424,7 @@ export default function initialize() {
                     icon: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${encodeURIComponent(iconId)}.png`
                 })?.outerHTML || '';
             }).join('');
-            return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${escapeHtml(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
+            return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${gameTextHtml(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
         }).join('');
         return `<section class="ake-ui-section" id="weapon-training"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escapeHtml(sectionTitle)}</h3></div>${stageHtml}</section>`;
     }
@@ -600,19 +603,26 @@ export default function initialize() {
         ])?.outerHTML || '';
         const periods = (data.weaponPeriods || []).map(period => {
             const label = period.kind === 'exchange' ? t('exchangePeriod') : t('featuredPeriod');
-            const name = period.name ? ` · ${escapeHtml(period.name)}` : '';
+            const name = period.name ? ` · ${gameTextHtml(period.name)}` : '';
             return `<div><dt>${escapeHtml(label)}${name}</dt><dd>${escapeHtml(formatCnRange(period.open, period.close))}</dd></div>`;
         }).join('');
         const summary = (desc || decoDesc) ? `
             <div class="ake-ui-detail-summary">
-                ${desc ? `<div>${escapeHtml(desc)}</div>` : ''}
-                ${decoDesc ? `<div>${escapeHtml(decoDesc)}</div>` : ''}
+                ${desc ? `<div>${gameTextHtml(desc)}</div>` : ''}
+                ${decoDesc ? `<div>${gameTextHtml(decoDesc)}</div>` : ''}
             </div>
         ` : '';
-        const headerContent = (summary || periods) ? ui.element('div', 'weapon-detail-intro', ui.fragment(`
+        const tags = [
+            ui.filterBadge('v2wpnRarityFilter', weapon.rarity, { label: commonT('rarityStars', { rarity: weapon.rarity }) }),
+            ui.filterBadge('v2wpnTypeFilter', weapon.weaponType, { label: getWeaponTypeName(weapon.weaponType) }),
+            ...weaponTagValues(weapon).flatMap((values, index) => [...values].map(value =>
+                ui.filterBadge('v2wpnTagFilter' + index, value, { label: weaponTagLabel(value) })))
+        ].filter(Boolean);
+        const headerContent = ui.element('div', 'weapon-detail-intro', ui.fragment(`
+            <div class="ake-ui-detail-badges">${tags.map(tag => tag.outerHTML).join('')}</div>
             ${summary}
             ${periods ? `<dl class="character-detail-facts">${periods}</dl>` : ''}
-        `)) : null;
+        `));
         const artwork = ui.artworkPreview({
             src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/gachaweapon/${iconId}.png`,
             name
@@ -666,7 +676,7 @@ export default function initialize() {
         const skillLabels = row.skNames || wishlist.skNames || wishlist.skillNames || [];
         const skills = ui.section({
             title: t('foresight.skillNames'),
-            content: skillLabels.map(skill => skill?.text || skill).filter(Boolean).join(' / ')
+            content: ui.fragment(gameTextHtml(skillLabels.map(skill => skill?.text || skill).filter(Boolean).join(' / ')))
         });
         const stages = trainingMaterialsHtml(data.trainingmaterials, data.itemtable || {}, t('foresight.materials'));
         return `<article class="ake-ui-detail" data-detail-kind="weapon">${header.outerHTML}${gems?.outerHTML || ''}${skills?.outerHTML || ''}${stages}</article>`;

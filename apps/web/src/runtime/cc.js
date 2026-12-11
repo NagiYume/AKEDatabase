@@ -1,3 +1,4 @@
+import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange, formatCnTime } from './game-time.js';
 
@@ -612,12 +613,12 @@ export default function initialize() {
                                         });
                                     }
                                     return `
-                                        <div class="ake-ui-card is-interactive ${stateClass}" data-card-kind="cc-tag" data-tag-id="${escapeHtml(tid)}" role="checkbox" tabindex="0" aria-checked="${isSelected}" aria-disabled="${!isSelectable}" aria-label="${escapeHtml(name)}"${!isSelectable ? ` aria-description="${escapeHtml(selCheck.reason)}"` : ''}>
+                                        <div class="ake-ui-card is-interactive ${stateClass}" data-card-kind="cc-tag" data-tag-id="${escapeHtml(tid)}" role="checkbox" tabindex="0" aria-checked="${isSelected}" aria-disabled="${!isSelectable}" aria-label="${escapeHtml(gamePlainText(name))}"${!isSelectable ? ` aria-description="${escapeHtml(selCheck.reason)}"` : ''}>
                                             <div class="ake-ui-card__header" data-layout="split">
                                                 <div class="ake-ui-card__header-start">
                                                     <div class="v2cc-tag-check">${isSelected ? '✓' : ''}</div>
                                                     ${icon ? `<img class="v2cc-tag-icon" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/contingencycontract/buff/${icon}.png" alt="">` : ''}
-                                                    <span class="ake-ui-card__title">${escapeHtml(name)}</span>
+                                                    <span class="ake-ui-card__title">${gameTextHtml(name)}</span>
                                                 </div>
                                                 <div class="ake-ui-card__header-end">
                                                     ${roman ? `<span class="ake-ui-badge" data-tone="muted">${escapeHtml(roman)}</span>` : ''}
@@ -1242,7 +1243,7 @@ export default function initialize() {
                     ? t('spawn.groupCondition', { group: g.groupKey, condition: conditionText })
                     : t('spawn.groupMode', { group: g.groupKey, mode: modeLabel, condition: '' });
                 const tipLines = [
-                    `<b>${escapeHtml(spawn.name)} ×${spawn.count} Lv.${spawn.level}</b>`,
+                    `<b>${gameTextHtml(spawn.name)} ×${spawn.count} Lv.${spawn.level}</b>`,
                     t('spawn.coordinates', { position: posStr, radius: randomStr }),
                     groupLabel,
                     [delayStr, intervalStr, warnStr, faceStr].filter(Boolean).join(' · ')
@@ -1485,7 +1486,7 @@ export default function initialize() {
             const score = td.score ?? 0;
             return `
                 <div class="v2cc-selected-row">
-                    <span class="v2cc-selected-name">${escapeHtml(name)}</span>
+                    <span class="v2cc-selected-name">${gameTextHtml(name)}</span>
                     <span class="v2cc-selected-score">+${score}</span>
                     ${desc ? `<span class="v2cc-selected-desc">${desc}</span>` : ''}
                 </div>

@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
@@ -194,10 +195,7 @@ export default function initialize() {
     }
 
     function gameHtml(value) {
-        const source = String(value || '');
-        return window.parseText
-            ? window.parseText(source)
-            : escapeHtml(source).replace(/\r?\n/g, '<br>');
+        return gameTextHtml(value);
     }
 
     function gamePlainText(value) {
@@ -496,7 +494,7 @@ export default function initialize() {
                 label: option.label,
                 pressed: activeValue === option.value,
                 mode: 'single',
-                attributes: { 'data-filter-value': option.value },
+                attributes: { 'data-ake-filter-value': option.value },
                 onChange: () => {
                     onChange(option.value);
                     renderArchiveFilters();
@@ -1555,7 +1553,10 @@ export default function initialize() {
         const detailHeader = window.AKEUI.detailHeader({
             icon: window.AKEUI.fragment(icon),
             beforeTitle: window.AKEUI.fragment(`<div class="ake-ui-detail-meta">
-                <span>${gameHtml(pageDisplayName(page))}</span>
+                ${window.AKEUI.filterBadge('akeArchiveTypeFilter', page?.pageType, { label: pageDisplayName(page) }).outerHTML}
+                ${group.regionId ? window.AKEUI.filterBadge('akeArchiveRegionFilter', group.regionId, {
+                    label: state.regions.find(region => region.id === group.regionId)?.name || '未命名地区'
+                }).outerHTML : ''}
                 <span>${escapeHtml(t('details.category', null, '分类'))}: ${gameHtml(categoryDisplayName(category))}</span>
                 ${showTechnicalIds() ? `<span>${escapeHtml(t('details.archiveId', null, '档案组 ID'))}: ${escapeHtml(group.firstLvId)}</span><span>${escapeHtml(t('details.entryId', null, '条目 ID'))}: ${escapeHtml(item.id)}</span>${readingTechnical}` : ''}
                 ${detailChange}
