@@ -36,7 +36,7 @@ const mobileSecondaryButton = ref(null)
 const mobileSecondaryBack = ref(null)
 
 function openMobileMenu() {
-    navigation.mobileSecondaryOpen = false
+    navigation.mobileSecondaryOpen = navigation.secondary.some(module => module.id === navigation.active)
     navigation.mobileMenuOpen = true
 }
 
@@ -49,7 +49,8 @@ async function setMobileSecondary(open) {
 </script>
 
 <template>
-<div class="app" @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
+<div class="app" :inert="navigation.settingsOpen || navigation.announcementOpen || undefined"
+    @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
     @pointerup="moduleDrag.finish" @pointercancel="moduleDrag.cancel"
     @lostpointercapture="moduleDrag.cancel" @dragstart="moduleDrag.preventNativeDrag" @click.capture="moduleDrag.click">
         <div class="sidebar">
@@ -88,10 +89,11 @@ async function setMobileSecondary(open) {
                 </button>
             </div>
             <div class="sidebar-footer" data-ake-shell-part hidden>
-                <div class="settings-button" id="settingsButton" title="全局设置" data-i18n-title="settings.title">
+                <button class="settings-button" id="settingsButton" type="button" title="全局设置" data-i18n-title="settings.title"
+                    aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen">
                     <img class="sidebar-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
                     <span class="sidebar-tool-label" data-i18n="settings.title">全局设置</span>
-                </div>
+                </button>
                 <div class="export-button" id="exportButton" title="导出长图" data-i18n-title="nav.export">
                     <img class="sidebar-tool-icon" data-optical-scale="large" data-database-src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_snapshot_icon.png" alt="" aria-hidden="true" data-no-image-fallback>
                     <span class="sidebar-tool-label" data-i18n="nav.export">导出长图</span>
@@ -107,7 +109,8 @@ async function setMobileSecondary(open) {
                 <span data-i18n="nav.moduleList">模块列表</span>
             </button>
             <div id="mobileDirectorySlot"></div>
-            <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileSettingsBtn" aria-haspopup="dialog">
+            <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileSettingsBtn"
+                aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen">
                 <img class="mobile-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
                 <span data-i18n="settings.title">全局设置</span>
             </button>
@@ -135,15 +138,9 @@ async function setMobileSecondary(open) {
         </span>
     </div>
 
-    <div class="app-modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsDialogTitle" hidden>
-        <div class="app-dialog">
-            <div class="app-dialog-header">
-                <h3 class="app-dialog-title" id="settingsDialogTitle" data-i18n="settings.title">全局设置</h3>
-                <button class="ake-ui-icon-button" data-variant="quiet" id="closeSettings" type="button"
-                    :aria-label="tr('modules.catalog.close')" data-i18n-aria-label="modules.catalog.close">
-                    <AkeIcon name="close" />
-                </button>
-            </div>
+    <MobileDrawer id="settingsModal" desktop-modal title-key="settings.title"
+        trigger-id="mobileSettingsBtn" desktop-trigger-id="settingsButton"
+        :model-value="navigation.settingsOpen" @update:model-value="navigation.closeSettings?.()">
             <div class="app-dialog-body">
                 <div class="app-section">
                     <h4 class="app-section-title">
@@ -298,21 +295,12 @@ async function setMobileSecondary(open) {
                     <button class="ake-ui-button ake-ui-button--secondary" id="replayTutorialBtn" type="button" data-i18n="tutorial.replay">Reread the tutorial</button>
                 </div>
             </div>
-        </div>
-    </div>
+    </MobileDrawer>
 
-    <div class="app-modal" id="tipModal" role="dialog" aria-modal="true" aria-labelledby="tipModalTitle" hidden>
-        <div class="app-dialog app-dialog--announcement">
-            <div class="app-dialog-header">
-                <h3 class="app-dialog-title" id="tipModalTitle" data-i18n="home.announcement">网站公告</h3>
-                <button class="ake-ui-icon-button" data-variant="quiet" id="closeTipModal" type="button"
-                    :aria-label="tr('modules.catalog.close')" data-i18n-aria-label="modules.catalog.close">
-                    <AkeIcon name="close" />
-                </button>
-            </div>
-            <div class="app-dialog-body tip-modal-body" id="tipModalBody"></div>
-        </div>
-    </div>
+    <MobileDrawer id="tipModal" desktop-modal title-key="home.announcement" trigger-id="homeTipButton"
+        :model-value="navigation.announcementOpen" @update:model-value="navigation.closeAnnouncement?.()">
+        <div class="app-dialog-body tip-modal-body" id="tipModalBody"></div>
+    </MobileDrawer>
 
     <div id="hyperlink-tooltip-1" class="hyperlink-tooltip ake-ui-popover" data-position="manual" data-placement="bottom"></div>
     <div id="hyperlink-tooltip-2" class="hyperlink-tooltip ake-ui-popover" data-position="manual" data-placement="bottom"></div>

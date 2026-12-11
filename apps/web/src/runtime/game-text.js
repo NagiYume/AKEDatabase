@@ -4,12 +4,13 @@ const escapeHtml = value => value.replace(/[&<>"']/g, character => ({
 
 const tokenPattern = /<\/?>|<[^<>]*>|&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);|[<&]/gi;
 const richPattern = /<([@#][\w.-]+>|\/>|\/?(?:color|size|image|b|i|u|s|br|action)\b)/i;
+export const gameImageTagPattern = /^<image="(?<path>[a-z\d_./ -]+)"\s*(?:scale=(?<scale>\d+(?:\.\d+)?)|width=(?<width>[1-9]\d*)\s+height=(?<height>[1-9]\d*))>$/i;
 
 export function normalizeGameText(value, escapeUnknown = false) {
     return String(value ?? '').replace(tokenPattern, token => {
         if (/^&.+;$/.test(token)) return token;
         if (/^<(?:[@#][\w.-]+|\/)>$/.test(token)) return token;
-        if (/^<image="[a-z\d_./ -]+"\s+scale=\d+(?:\.\d+)?>$/i.test(token)) return token;
+        if (gameImageTagPattern.test(token)) return token;
         if (/^<\/image>$|^<action=[\w.-]+>$/i.test(token)) return '';
         if (/^<\/?[bius]>$|^<br\s*\/?>$/i.test(token)) return token;
         if (/^<\/(?:color|size)>$/i.test(token)) return '</span>';

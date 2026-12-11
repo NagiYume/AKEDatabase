@@ -1,5 +1,6 @@
 <script setup>
 import HomeWordmark from './HomeWordmark.vue'
+import { navigation } from './navigation.js'
 
 defineEmits(['tip'])
 </script>
@@ -16,7 +17,9 @@ defineEmits(['tip'])
                 :data-i18n="'settings.themes.' + theme"></button>
         </div>
     </div>
-    <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton" @click="$emit('tip')"  type="button" data-i18n="home.announcement">Announcement</button>
+    <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton"
+        type="button" aria-haspopup="dialog" aria-controls="tipModal" :aria-expanded="navigation.announcementOpen"
+        @click="$emit('tip')" data-i18n="home.announcement">Announcement</button>
     <HomeWordmark />
     <img src="/public/images/index/main.webp"
          alt="home.heroImageAlt"

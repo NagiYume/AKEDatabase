@@ -165,6 +165,7 @@ export default function initialize() {
         let pendingFocus = false;
         let positioned = false;
         let layoutFailed = false;
+        const compactLayout = global.matchMedia('(max-width: 800px)');
         const camera = { x: 0, y: 0, zoom: 1, width: 1000, height: 640 };
         const rawNode = id => graph?.nodes[id];
         const button = (action, label, id, disabled) => `<button type="button" class="ake-ui-button ake-ui-button--secondary combatv3-action-button"
@@ -406,19 +407,23 @@ export default function initialize() {
         function render() {
             if (!graph) return `<div class="ake-ui-state" data-state="empty">${escape(text('empty'))}</div>`;
             const count = Object.values(graph.nodes).filter(item => item.kind === 'action').length;
+            const legendLabel = global.akeI18n.t('actionGraphMerging.filter');
             return `<div class="combatv3-editor__toolbar"><strong>${escape(text('total', { count, entries: graph.entries.length }))}</strong>
                 <div class="combatv3-editor__toolbar-actions">${zoomButton('zoomOut', 'minus')}<span data-graph-zoom>100%</span>${zoomButton('zoomIn', 'plus')}
                 ${button('fit', text('fit'))}${button('focus', text('focusSelected'), null, !selectedId)}${button('arrange', text('arrange'))}</div></div>
+                <div class="combatv3-editor__graph-area">
                 <div class="ake-ui-table-shell combatv3-editor__canvas"><svg data-graph-canvas xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"
                     viewBox="0 0 1000 640" role="group" tabindex="0" aria-label="${escape(text('canvas'))}">
                     <defs><pattern id="akeActionGraphGrid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--combatv3-border)"/></pattern></defs>
                     <rect width="100%" height="100%" fill="var(--combatv3-surface-muted)"/>
                     <rect width="100%" height="100%" fill="url(#akeActionGraphGrid)"/>
                     <g data-graph-world>${scene.edges.map(renderWire).join('')}${scene.nodes.map(renderNode).join('')}</g>
-                    </svg><div class="combatv3-node-legend" role="group" aria-label="${escape(global.akeI18n.t('actionGraphMerging.filter'))}">
+                    </svg></div>
+                    <details class="ake-ui-details combatv3-editor__legend"${compactLayout.matches ? '' : ' open'}>
+                    ${disclosureSummary(legendLabel)}<div class="ake-ui-details__body combatv3-node-legend" role="group" aria-label="${escape(legendLabel)}">
                     ${categories.map(tone => tone === 'entry'
                         ? `<span data-node-tone="${tone}">${escape(text(`nodeColors.${tone}`))}</span>`
-                        : `<button type="button" data-node-tone="${tone}" data-action-graph="category" data-graph-category="${tone}" aria-pressed="${selectedCategories.has(tone)}">${escape(text(`nodeColors.${tone}`))}</button>`).join('')}</div></div>
+                        : `<button type="button" data-node-tone="${tone}" data-action-graph="category" data-graph-category="${tone}" aria-pressed="${selectedCategories.has(tone)}">${escape(text(`nodeColors.${tone}`))}</button>`).join('')}</div></details></div>
                 <div class="combatv3-editor__notes">
                 ${graph.truncated ? `<div class="ake-ui-state" data-state="error">${escape(text('incomplete'))}</div>` : ''}
                 ${layoutFailed ? `<div class="ake-ui-state" data-state="error">${escape(text('layoutFailed'))}</div>` : ''}
@@ -579,7 +584,13 @@ export default function initialize() {
             svg = panel?.querySelector('[data-graph-canvas]');
             world = svg?.querySelector('[data-graph-world]');
             if (!svg) return;
+            const legend = panel.querySelector('.combatv3-editor__legend');
+            let compact = compactLayout.matches;
             const resize = () => {
+                if (compact !== compactLayout.matches) {
+                    compact = compactLayout.matches;
+                    legend.open = !compact;
+                }
                 if (!svg || svg.clientWidth < 100) return;
                 const width = svg.clientWidth;
                 const height = Math.max(1, svg.parentElement.clientHeight);
@@ -598,6 +609,13 @@ export default function initialize() {
             observer.observe(svg.parentElement);
             paintSelection(); resize();
         }
+        function closeInspector() {
+            if (!inspectorOpen) return false;
+            inspectorOpen = false;
+            paintSelection();
+            svg?.focus({ preventScroll: true });
+            return true;
+        }
         return {
             setGraph(value, analysis) {
                 unmount();
@@ -610,13 +628,7 @@ export default function initialize() {
             },
             selectPath(path) { return selectRaw(graph?.nodeByPath.get(path), true); },
             refreshSelection: paintSelection,
-            closeInspector() {
-                if (!inspectorOpen) return false;
-                inspectorOpen = false;
-                paintSelection();
-                svg?.focus({ preventScroll: true });
-                return true;
-            },
+            closeInspector,
             render, mount, unmount,
             destroy() { unmount(); graph = null; scene.nodes = []; scene.edges = []; scene.byId.clear(); scene.aliases.clear(); events.clear(); },
             click(target) {
@@ -629,18 +641,24 @@ export default function initialize() {
                 if (action === 'select') {
                     const item = scene.byId.get(id);
                     if (item) { selectedId = id; selectedSource = item.sourceId || null; inspectorOpen = true; paintSelection(); }
-                } else if (action === 'closeInspector') {
-                    inspectorOpen = false; paintSelection(); svg?.focus({ preventScroll: true });
-                } else if (action === 'focusRaw') selectRaw(id, true);
-                else if (action === 'focus') focus();
-                else if (action === 'fit') fit();
+                } else if (action === 'closeInspector') closeInspector();
+                else if (action === 'focusRaw') selectRaw(id, true);
+                else if (action === 'focus') {
+                    focus();
+                    if (compactLayout.matches && control.closest('#combatv3InspectorPanel')) {
+                        closeInspector();
+                        svg?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                    }
+                } else if (action === 'fit') fit();
                 else if (action === 'zoomIn') zoomAt(1.2);
                 else if (action === 'zoomOut') zoomAt(1 / 1.2);
-                else if (action === 'timeline') options.locateTimeline(rawNode(id)?.eventIndex);
+                else if (action === 'timeline') {
+                    if (compactLayout.matches) closeInspector();
+                    options.locateTimeline(rawNode(id)?.eventIndex);
+                }
                 else if (action === 'arrange') { arrange(scene); repaintGeometry(); fit(); }
                 return true;
-            },
-            change() { return false; }
+            }
         };
         function toggleCategory(target) {
                 const category = target.dataset?.graphCategory;

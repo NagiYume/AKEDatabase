@@ -2,7 +2,7 @@ import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
-    let pendingRouteId = window.__deepLinkId;
+    const pendingRouteId = window.__deepLinkId;
     window.__deepLinkId = null;
 
     const root = document.getElementById('bakerModule');
@@ -322,17 +322,15 @@ export default function initialize() {
 
     function renderNode(node, row) {
         const type = Number(node.contentType || 1);
-        const text = contentText(node);
-        if (type === 7) return text ? `<div class="baker-system-message">${richText(text)}</div>` : '';
         if (type === 9) return reactionHtml(node);
-        if (type === 1) {
-            if (!text) return '';
-            return bubbleMessage(node, row, `<div class="baker-bubble__text">${richText(text)}</div>`);
-        }
+        const text = contentText(node);
+        const textHtml = text && type !== 5 ? richText(text).trim() : '';
+        if (type === 7) return textHtml ? `<div class="baker-system-message">${textHtml}</div>` : '';
+        const caption = textHtml ? `<div class="baker-bubble__text">${textHtml}</div>` : '';
+        if (type === 1) return caption ? bubbleMessage(node, row, caption) : '';
         if (type === 2) {
-            const pictures = pictureHtml(node);
-            const caption = text ? `<div class="baker-bubble__text">${richText(text)}</div>` : '';
-            return bubbleMessage(node, row, pictures + caption);
+            const body = pictureHtml(node) + caption;
+            return body ? bubbleMessage(node, row, body) : '';
         }
 
         let attachment = '';
@@ -353,7 +351,6 @@ export default function initialize() {
             const missionId = node.linkMissionId || params[0] || '';
             attachment = attachmentHtml(CONTENT_LABELS[type], showHidden() ? missionId : CONTENT_LABELS[type], t('missionAttachment'), '!', { plugin: 'v3_mission', id: missionId });
         } else attachment = attachmentHtml(CONTENT_LABELS[type] || t('messageType', { type }), text, showHidden() ? params.join(' · ') : '', '?');
-        const caption = text && type !== 5 ? `<div class="baker-bubble__text">${richText(text)}</div>` : '';
         return bubbleMessage(node, row, attachment + caption);
     }
 
@@ -402,9 +399,12 @@ export default function initialize() {
         return result;
     }
 
+    function renderDialogNodes(nodes, dialog, row) {
+        return nodes.map(node => `${renderNode(node, row)}${optionButtons(dialog, node)}`).join('');
+    }
+
     function renderDialog(dialog, row) {
-        const path = dialogPath(dialog);
-        const content = path.map(node => `${renderNode(node, row)}${optionButtons(dialog, node)}`).join('');
+        const content = renderDialogNodes(dialogPath(dialog), dialog, row);
         const metadata = [showHidden() ? dialog.dialogId : '', dialog.relatedMissionId ? (showHidden() ? t('missionId', { id: dialog.relatedMissionId }) : t('mission')) : '', dialog.noticeType ? t('notice') : '']
             .filter(Boolean).join(' · ');
         return `<section class="baker-dialog">${metadata ? `<div class="baker-dialog__meta">${escapeHtml(metadata)}</div>` : ''}${content || `<div class="baker-system-message">${escapeHtml(t('emptyDialog'))}</div>`}</section>`;
@@ -456,9 +456,13 @@ export default function initialize() {
     function selectChat(id, updateUrl = true) {
         const row = state.rowById.get(id) || state.rows.find(item => item.chatId === id);
         if (!row) return false;
-        state.selectedId = row.id;
-        renderContacts();
-        renderConversation();
+        if (state.selectedId !== row.id) {
+            state.selectedId = row.id;
+            const active = elements.list.querySelector(`[data-baker-chat="${CSS.escape(row.id)}"]`);
+            window.AKEUI.setDirectoryItemActive(elements.list, active);
+            renderConversation();
+            elements.conversation.scrollTop = 0;
+        }
         closeDirectoryDrawer(root);
         if (updateUrl) window.__akeRouter?.updateUrl('baker', row.id);
         return true;
@@ -510,23 +514,38 @@ export default function initialize() {
 
     elements.conversation.addEventListener('click', event => {
         const button = event.target.closest('[data-baker-option]');
-        if (!button) return;
-        const scrollTop = elements.conversation.scrollTop;
-        state.choices.set(`${button.dataset.bakerDialog}:${button.dataset.bakerNode}`, button.dataset.bakerOption);
-        renderConversation();
-        elements.conversation.scrollTop = scrollTop;
+        if (!button || button.getAttribute('aria-pressed') === 'true') return;
+        const { bakerDialog, bakerNode, bakerOption } = button.dataset;
+        const row = state.rowById.get(state.selectedId);
+        const dialog = row?.dialogs.find(entry => entry.dialogId === bakerDialog);
+        if (!dialog) return;
+        state.choices.set(`${bakerDialog}:${bakerNode}`, bakerOption);
+
+        const path = dialogPath(dialog);
+        const index = path.findIndex(node => String(node.contentId) === bakerNode);
+        if (index === -1) return;
+        const options = button.parentElement;
+        for (const option of options.children) {
+            const selected = option === button;
+            option.classList.toggle('is-selected', selected);
+            option.setAttribute('aria-pressed', String(selected));
+        }
+
+        const tail = window.AKEUI.fragment(renderDialogNodes(path.slice(index + 1), dialog, row));
+        const stickers = tail.querySelectorAll('[data-baker-sticker]');
+        while (options.nextElementSibling) options.nextElementSibling.remove();
+        options.after(tail);
+        stickers.forEach(loadSticker);
     });
 
 
     const ready = loadData().then(() => {
         renderContacts();
-        const deepLinkId = pendingRouteId;
-        pendingRouteId = null;
-        if (deepLinkId && !selectChat(deepLinkId, false)) {
-            window.__akeRouter?.onDeepLinkNotFound?.(deepLinkId, false);
+        if (pendingRouteId) {
+            if (!selectChat(pendingRouteId, false)) window.__akeRouter?.onDeepLinkNotFound?.(pendingRouteId, false);
             return;
         }
-        const initial = deepLinkId || state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
+        const initial = state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
         if (initial) selectChat(initial, false);
         else renderConversation();
     }).catch(error => {

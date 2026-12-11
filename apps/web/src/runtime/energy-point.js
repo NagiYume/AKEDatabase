@@ -51,6 +51,11 @@ function locationLink(row, className) {
 function renderHandbook(rows, c) {
     const { EnemyTemplateDisplayInfoTable, ItemTable } = c.tables;
     if (!rows.length) return c.state();
+    const headers = [t('title'), t('handbookEnemy'), t('handbookDrop')];
+    const cell = (label, links) => `<td role="cell">
+        <span class="energy-point-handbook__label" aria-hidden="true">${c.h(label)}</span>
+        <div class="ake-ui-material__items">${links || '—'}</div>
+    </td>`;
     const body = rows.map(({ row, enemyIds, itemIds }) => {
         const enemies = [...enemyIds].map(enemyId => {
             const display = EnemyTemplateDisplayInfoTable[enemyId];
@@ -61,14 +66,12 @@ function renderHandbook(rows, c) {
             if (!ItemTable[id]) c.issue('missing-reference', 'ItemTable', id);
             return renderDropEntry('v3_item', id, ItemTable[id], c.hidden());
         }).join('');
-        return `<tr><th scope="row">${locationLink(row)}</th>
-            <td><div class="ake-ui-material__items">${enemies || '—'}</div></td>
-            <td><div class="ake-ui-material__items">${items || '—'}</div></td></tr>`;
+        return `<tr role="row"><th scope="row" role="rowheader">${locationLink(row)}</th>
+            ${cell(headers[1], enemies)}${cell(headers[2], items)}</tr>`;
     }).join('');
-    const headers = [t('title'), t('handbookEnemy'), t('handbookDrop')];
     return `<div class="ake-ui-table-shell energy-point-handbook-shell" tabindex="0" role="region" aria-label="${c.h(t('handbook'))}">
-        <table class="ake-ui-table energy-point-handbook"><thead><tr>${headers.map(label =>
-            `<th scope="col">${c.h(label)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+        <table class="ake-ui-table energy-point-handbook" role="table"><thead role="rowgroup"><tr role="row">${headers.map(label =>
+            `<th scope="col" role="columnheader">${c.h(label)}</th>`).join('')}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
 }
 
 function renderMatrix(rows, ids, c) {
@@ -108,7 +111,7 @@ function overviewFilterPanel(key, fields, c) {
 function renderOverview(rows, c) {
     if (!rows.length) return c.state();
     const termFields = TERM_FIELDS.map((field, index) => [field, t(`termGroups.${index}`)]);
-    return `<article class="ake-ui-detail">
+    return `<article class="ake-ui-detail" data-energy-point-overview>
         ${section(t('overview'), overviewFilterPanel('term', termFields, c), c, 'h2')}
         ${section(t('handbook'), overviewFilterPanel('material', [['material', t('filters.material')]], c), c, 'h2')}
     </article>`;
@@ -225,7 +228,7 @@ function renderDetail(row, c) {
             label: termName(id, c), element: 'button', className: 'v2i-header-filter',
             attributes: { type: 'button', 'data-energy-filter-field': field, 'data-energy-filter-id': id }
         }).outerHTML);
-        return [c.h(t(`termGroups.${index}`)), labels.join(' ') || '—'];
+        return [c.h(t(`termGroups.${index}`)), `<div class="ake-ui-material__items">${labels.join('') || '—'}</div>`];
     });
     let combat = c.state();
     if (selected) {
@@ -254,7 +257,8 @@ function renderDetail(row, c) {
             enemiesHtml: '<div data-energy-point-enemies></div>'
         });
     }
-    return `${section(t('terms'), c.table([t('termGroup'), t('terms')], terms), c)}
+    const termTable = `<div class="energy-point-term-list">${c.table([t('termGroup'), t('terms')], terms)}</div>`;
+    return `${section(t('terms'), termTable, c)}
         <section class="ake-ui-section v2d-stage" data-card-kind="dungeon" data-energy-point-combat>${combat}</section>`;
 }
 
@@ -422,7 +426,10 @@ export default function mountEnergyPoints(root) {
                 const { energyFilterField: field, energyFilterId: id } = button.dataset;
                 filters[field] = id;
                 catalog.select(null);
-                detail.querySelector('[data-energy-point-filter="term"] select[name="' + CSS.escape(field) + '"]')?.focus();
+                detail.scrollTop = 0;
+                const select = detail.querySelector(`[data-energy-point-filter="term"] select[name="${CSS.escape(field)}"]`);
+                const trigger = select?.closest('.ake-ui-select')?.querySelector('.ake-ui-select__trigger');
+                (trigger ?? select)?.focus({ preventScroll: true });
             };
             detail.addEventListener('click', onFilter);
             return () => {

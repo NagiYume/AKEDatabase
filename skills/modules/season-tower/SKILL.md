@@ -30,6 +30,8 @@ SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gam
 
 周轮换沿用赛季号和周号生成时间键。时段、状态及显示统一使用 `game-time.js` 的国服时钟；赛季首末时间分别取第一周开始与最后一周结束。
 
+800 px 及以下，玩法说明默认收起，赛季称号双列排列，轮换时段按完整时间换行。当前周仍默认展开，战斗详情在主动展开时渲染；宽屏保留当前周最高难度默认展开。关卡奖励使用共用的紧凑物品底板，窄屏站位图居中，敌人卡片单列排列。
+
 专项依据见[轮换时间契约](../../akedatabase-development/references/data-contracts.md)。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -20,6 +20,7 @@ onMounted(() => {
             <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
             <input
                 id="akeArchiveSearch"
+                class="ake-ui-input"
                 type="search"
                 autocomplete="off"
                 spellcheck="false"
@@ -32,12 +33,12 @@ onMounted(() => {
 
         <div class="ake-ui-filter" id="akeArchiveFilterBar">
             <div class="ake-ui-filter__group">
-                <span class="ake-ui-filter__label">地区</span>
-                <div class="ake-ui-filter__options" id="akeArchiveRegionFilter" aria-label="地区筛选"></div>
+                <label class="ake-ui-filter__label" id="akeArchiveRegionLabel" for="akeArchiveRegionFilter" data-i18n="modules.archive.filters.region">地区</label>
+                <select id="akeArchiveRegionFilter" class="ake-ui-control ake-ui-control--select" aria-labelledby="akeArchiveRegionLabel"></select>
             </div>
             <div class="ake-ui-filter__group">
-                <span class="ake-ui-filter__label">档案类型</span>
-                <div class="ake-ui-filter__options" id="akeArchiveTypeFilter" aria-label="档案类型筛选"></div>
+                <span class="ake-ui-filter__label" id="akeArchiveTypeLabel" data-i18n="modules.archive.filters.type">档案类型</span>
+                <div class="ake-ui-filter__options" id="akeArchiveTypeFilter" role="group" aria-labelledby="akeArchiveTypeLabel"></div>
             </div>
         </div>
 

@@ -14,7 +14,7 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" id="buffv3Module" data-ake-module="buff">
-    <DirectoryDrawer title-key="modules.buff.v3.buttons.selectBuff" button-key="modules.buff.v3.buttons.openList" aria-label="Buff 目录" data-i18n-aria-label="modules.buff.v3.list.sidebarAria">
+    <DirectoryDrawer title-key="modules.buff.v3.buttons.selectBuff" aria-label="Buff 目录" data-i18n-aria-label="modules.buff.v3.list.sidebarAria">
         <header class="ake-ui-directory__sidebar-header">
             <h1 data-i18n="modules.buff.title">Buff</h1>
             <div class="ake-ui-directory__meta" id="buffv3ListMeta" aria-live="polite" data-i18n="modules.buff.v3.common.loading">正在读取数据</div>

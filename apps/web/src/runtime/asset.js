@@ -1,4 +1,4 @@
-import { closeDirectoryDrawer } from './directory-drawer.js'
+import { closeDirectoryDrawer, isDirectoryDrawerOpen } from './directory-drawer.js'
 import { assetFileGroups, safeSegmentPath } from './ake-asset-index.js';
 
 export default function initialize() {
@@ -640,6 +640,7 @@ export default function initialize() {
             button.type = 'button';
             button.className = 'asset-browser__crumb';
             button.textContent = item.label;
+            button.title = item.label;
             if (index === paths.length - 1) button.setAttribute('aria-current', 'page');
             button.addEventListener('click', () => navigate(item.value));
             wrapper.appendChild(button);
@@ -745,6 +746,7 @@ export default function initialize() {
         previewTitle.textContent = file.name;
         previewPath.textContent = file.path;
         previewMeta.textContent = [type, fileMetadata(file), 'MD5 ' + file.record.md5].join(' · ');
+        previewContent.parentElement.scrollTop = 0;
         previewActions.append(makeDownload(file), originalLink(file));
         if (!preview.open) preview.showModal();
 
@@ -924,7 +926,6 @@ export default function initialize() {
     function renderPages(target, items) {
         const grid = document.createElement('div');
         grid.className = 'ake-ui-card-grid asset-browser__grid';
-        grid.dataset.cardKind = 'asset-browser';
         if (items.length === 1 && items[0].type === 'directory') grid.dataset.layout = 'single-folder';
 
         const selectedIndex = state.selectedFileKey
@@ -936,11 +937,18 @@ export default function initialize() {
         toolbar.setAttribute('aria-label', t('pagination.title', null, '文件列表分页'));
         const count = ui.element('span', 'asset-browser__range');
         count.setAttribute('role', 'status');
-        const previous = ui.element('button', 'ake-ui-button ake-ui-button--secondary', t('pagination.previous', null, '上一页'));
-        const next = ui.element('button', 'ake-ui-button ake-ui-button--secondary', t('pagination.next', null, '下一页'));
-        previous.type = next.type = 'button';
+        function pageStep(icon, label) {
+            const button = ui.element('button', 'ake-ui-button ake-ui-button--secondary asset-browser__page-step');
+            button.type = 'button';
+            button.setAttribute('aria-label', label);
+            button.append(ui.icon(icon), ui.element('span', null, label));
+            return button;
+        }
+        const previous = pageStep('chevron-left', t('pagination.previous', null, '上一页'));
+        const next = pageStep('chevron-right', t('pagination.next', null, '下一页'));
         const jump = ui.element('input', 'ake-ui-control');
         jump.type = 'number';
+        jump.inputMode = 'numeric';
         jump.min = '1';
         jump.max = String(pageCount);
         jump.step = '1';
@@ -982,6 +990,15 @@ export default function initialize() {
         if (pageCount > 1) target.append(toolbar);
         target.append(grid);
         showPage(page);
+        if (selectedIndex >= 0) {
+            const selected = grid.querySelector(`[data-asset-key="${CSS.escape(state.selectedFileKey)}"]`);
+            const viewport = elements.content.getBoundingClientRect();
+            const selectedBounds = selected?.getBoundingClientRect();
+            const toolbarHeight = toolbar.isConnected ? toolbar.offsetHeight : 0;
+            if (selectedBounds && selectedBounds.bottom > viewport.bottom) {
+                elements.content.scrollTop = selectedBounds.top - viewport.top - toolbarHeight - 8;
+            }
+        }
     }
 
     function renderContent() {
@@ -999,7 +1016,8 @@ export default function initialize() {
 
         const header = document.createElement('header');
         header.className = 'asset-browser__header';
-        header.appendChild(breadcrumb(node));
+        const path = breadcrumb(node);
+        header.appendChild(path);
         const heading = document.createElement('div');
         heading.className = 'asset-browser__heading';
         const title = document.createElement('h2');
@@ -1010,6 +1028,7 @@ export default function initialize() {
         heading.append(title, meta);
         header.appendChild(heading);
         elements.content.appendChild(header);
+        path.scrollLeft = path.scrollWidth;
 
         if (!state.location.length && state.quickJumps.length) {
             const quickSection = document.createElement('section');
@@ -1022,7 +1041,6 @@ export default function initialize() {
             quickHeader.appendChild(quickTitle);
             const quickGrid = document.createElement('div');
             quickGrid.className = 'ake-ui-card-grid';
-            quickGrid.dataset.cardKind = 'asset-quick-jumps';
             state.quickJumps.forEach(jump => {
                 const card = document.createElement('button');
                 card.type = 'button';
@@ -1089,11 +1107,9 @@ export default function initialize() {
         state.newOnly = Boolean(value);
         stopSearch();
         updateNewOnlyControls();
-        if (state.query) performSearch();
-        else {
-            renderDirectoryLists();
-            renderContent();
-        }
+        if (state.query) void performSearch();
+        else renderDirectoryLists();
+        renderContent();
     }
 
     function expandAncestors(location) {
@@ -1103,6 +1119,7 @@ export default function initialize() {
     }
 
     function navigate(path, options = {}) {
+        const focusContent = isDirectoryDrawerOpen(root);
         if (elements.preview.open) elements.preview.close();
         clearSearchState();
         state.location = path.slice();
@@ -1110,7 +1127,8 @@ export default function initialize() {
         expandAncestors(state.location);
         renderDirectoryLists();
         renderContent();
-        closeDirectoryDrawer(root);
+        closeDirectoryDrawer(root, { restoreFocus: !focusContent });
+        if (focusContent) elements.content.focus({ preventScroll: true });
     }
 
     async function performSearch() {
@@ -1141,8 +1159,8 @@ export default function initialize() {
     }
 
     function onSearch(event) {
-        state.query = event.target.value.trim();
-        if (event.target !== elements.search) elements.search.value = event.target.value;
+        if (event.isComposing) return;
+        state.query = elements.search.value.trim();
         stopSearch();
         state.searchTimer = window.setTimeout(performSearch, SEARCH_DELAY);
     }
@@ -1179,6 +1197,8 @@ export default function initialize() {
     elements.home.addEventListener('click', () => navigate([]), listenerOptions);
     elements.up.addEventListener('click', navigateUp, listenerOptions);
     elements.search.addEventListener('input', onSearch, listenerOptions);
+    elements.search.addEventListener('compositionstart', stopSearch, listenerOptions);
+    elements.search.addEventListener('compositionend', onSearch, listenerOptions);
     elements.newOnly.addEventListener('click', () => setNewOnly(!state.newOnly), listenerOptions);
     elements.preview.addEventListener('close', () => {
         if (!elements.preview.open) clearPreview();

@@ -1,5 +1,6 @@
 <script setup>
 import DirectoryDrawer from '../DirectoryDrawer.vue'
+import AkeIcon from '../AkeIcon.vue'
 import { onMounted } from 'vue'
 import initAsset from '../runtime/asset.js'
 
@@ -16,10 +17,10 @@ onMounted(() => {
                 <h1 data-i18n="modules.asset.title">资产</h1>
                 <div class="asset-directory-actions">
                     <button class="ake-ui-icon-button asset-directory-home" id="akeAssetHome" type="button" data-i18n-aria-label="modules.asset.root" data-i18n-title="modules.asset.root" aria-label="根目录" title="根目录">
-                        <svg class="ake-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20H4z"/></svg>
+                        <AkeIcon name="home" />
                     </button>
                     <button class="ake-ui-icon-button asset-directory-up" id="akeAssetUp" type="button" data-i18n-aria-label="modules.asset.parent" data-i18n-title="modules.asset.parent" aria-label="返回上级" title="返回上级">
-                        <svg class="ake-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+                        <AkeIcon name="chevron-left" />
                     </button>
                 </div>
             </div>
@@ -50,12 +51,17 @@ onMounted(() => {
             <header class="ake-ui-section__header asset-preview__header">
                 <h2 class="ake-ui-section__title" id="akeAssetPreviewTitle"></h2>
                 <form method="dialog">
-                    <button class="ake-ui-icon-button" data-i18n-aria-label="modules.asset.preview.close" aria-label="关闭预览" autofocus>&times;</button>
+                    <button class="ake-ui-icon-button" type="submit" data-variant="quiet"
+                        data-i18n-aria-label="modules.asset.preview.close" aria-label="关闭预览" autofocus>
+                        <AkeIcon name="close" />
+                    </button>
                 </form>
             </header>
-            <p class="asset-preview__path" id="akeAssetPreviewPath"></p>
-            <p class="asset-preview__meta" id="akeAssetPreviewMeta"></p>
-            <div class="asset-preview__content" id="akeAssetPreviewContent"></div>
+            <div class="asset-preview__body">
+                <p class="asset-preview__path" id="akeAssetPreviewPath"></p>
+                <p class="asset-preview__meta" id="akeAssetPreviewMeta"></p>
+                <div class="asset-preview__content" id="akeAssetPreviewContent"></div>
+            </div>
             <footer class="ake-ui-card__actions asset-preview__actions" id="akeAssetPreviewActions"></footer>
         </div>
     </dialog>

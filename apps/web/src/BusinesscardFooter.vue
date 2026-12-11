@@ -2,7 +2,7 @@
 import { asset, parts, tr } from './runtime/businesscard-assets.js'
 import { getDirectoryDrawerTrigger } from './runtime/directory-drawer.js'
 
-const props = defineProps({ theme: String, themeLabel: String, interactive: Boolean })
+const props = defineProps({ theme: String, themeLabel: String, interactive: Boolean, compact: Boolean })
 defineEmits(['preview'])
 const image = name => asset(parts + name)
 const unit = value => 'calc(' + value + ' * var(--unit))'
@@ -32,7 +32,12 @@ async function copyLink() {
 </script>
 
 <template>
-    <div class="businesscard-footer">
+    <div v-if="compact" class="businesscard-preview__actions">
+        <button v-if="interactive" class="ake-ui-button ake-ui-button--secondary" type="button" @click="chooseTheme">{{ themeLabel }}</button>
+        <button class="ake-ui-button ake-ui-button--secondary" type="button" aria-haspopup="dialog" @click="$emit('preview')">{{ tr('viewCard') }}</button>
+        <button v-if="interactive" class="ake-ui-button ake-ui-button--secondary" type="button" @click="copyLink">{{ tr('copyThemeLink') }}</button>
+    </div>
+    <div v-else class="businesscard-footer">
         <img v-for="mark in markings" :key="mark.x" class="businesscard-footer__mark"
             :src="image(mark.sprite)" alt="" :style="{left: unit(mark.x), width: unit(mark.width), opacity: mark.opacity}">
         <div class="businesscard-footer__actions" :inert="!interactive">

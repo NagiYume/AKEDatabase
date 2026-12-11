@@ -639,6 +639,16 @@ export default function initialize() {
         return shell;
     }
 
+    function wrapArticleTables(content) {
+        for (const table of content.querySelectorAll('table.ake-ui-table')) {
+            if (table.parentElement?.classList.contains('ake-ui-table-shell')) continue;
+            const shell = element('div', 'ake-ui-table-shell');
+            shell.tabIndex = 0;
+            table.before(shell);
+            shell.append(table);
+        }
+    }
+
     function section(definition = {}) {
         if (!definition.preserveEmpty && !isPresent(definition.content) && !hasItems(definition.items) && !hasItems(definition.rows)) {
             return null;
@@ -1171,6 +1181,7 @@ export default function initialize() {
         }, { once: true });
         anchor.after(dialog);
         dialog.showModal();
+        return dialog;
     }
 
     function openArtworkPreview(trigger) {
@@ -1631,6 +1642,7 @@ export default function initialize() {
         timelineTrack,
         tabs,
         dataTable,
+        wrapArticleTables,
         section,
         card,
         waveCard,

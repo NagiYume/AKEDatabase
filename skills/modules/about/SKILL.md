@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的关于模块（about）。页面展示项目�
 
 # 关于
 
-页面按根 README 整理项目介绍、数据调用、合作、赞助、致谢、联系方式和免责声明。静态区块由 about.html 管理，三主题样式使用共享组件与关于页作用域。
+页面按根 README 整理项目介绍、数据调用、合作、赞助、致谢、联系方式和免责声明。页面内容由 AboutPage.vue 管理，三主题样式使用共享组件与关于页作用域。
 
 ## 从哪里开始
 
@@ -16,16 +16,18 @@ description: 维护 AKEDatabase 的关于模块（about）。页面展示项目�
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 读取名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `loadSponsors` |
-| 名单来源 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) · `AboutPage.vue` |
-| 显示名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `renderSponsor` |
+| 读取与排序 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `sponsors.value` |
+| 名单来源 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) |
+| 显示名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `sponsorGrid` |
 | 联系方式 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `ake-about__facts` |
 | 语言文案 | [i18n.json](../../../apps/web/public/public/CH/i18n.json) · `messages` |
 | 页面样式 | [light.css](../../../apps/web/public/theme/light.css) · `@scope (.ake-about)` |
 
 ## 修改与排查
 
-金额使用 `CNY 30.00` 格式。页面按金额数值降序排列，同金额按日期从新到旧。`time` 使用 `YYYY-MM-DD`，日期未知可省略。B 站充电记录填写实际贝壳收益，`method` 为 `bilibiliCharging`。按需填写 `languages`（如 `CH` 和 `TC`），缺省为各语言可见。排序、卡片或加载状态查 `loadSponsors` 和 `renderSponsor`，界面文案和图片替代文本核对中英文 i18n 的 `modules.about`。
+金额使用 `CNY 30.00` 格式。页面按金额数值降序排列，同金额按日期从新到旧。`time` 使用 `YYYY-MM-DD`，日期未知可省略。B 站充电记录填写实际贝壳收益，`method` 为 `bilibiliCharging`。按需填写 `languages`（如 `CH` 和 `TC`），缺省为各语言可见。界面文案和图片替代文本核对中英文 i18n 的 `modules.about`。
+
+800 px 及以下，入口按钮并排，版本号单列。合作卡片按可用宽度排列，赞助码保持双列，赞助卡片的名称可折行、金额完整显示。致谢与联系方式沿用双栏字段布局。
 
 页面卡片、站外链接和根 README 有各自维护位置。一次名单数据变更以实际来源文件为准。
 

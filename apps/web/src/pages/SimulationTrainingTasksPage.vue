@@ -9,7 +9,7 @@ export default {name: 'SimulationTrainingTasksPage'}
         <div class="ake-ui-detail-copy">
             <div class="ake-ui-detail-eyebrow">选剑演武</div>
             <div class="ake-ui-detail-title-row">
-                <h2 class="ake-ui-detail-title" id="simulationTrainingTasksTitle">演武集算任务</h2>
+                <h2 class="ake-ui-detail-title" id="simulationTrainingTasksTitle" data-i18n="modules.misc.simulationTrainingTasks.title">演武集算任务</h2>
             </div>
         </div>
     </header>

@@ -25,6 +25,8 @@ description: 维护 AKEDatabase 的演武集算任务模块（simulation_trainin
 
 页首活动信息使用 `AKEUI.metaGrid`，分类和任务使用 `AKEUI.section`、`AKEUI.card`。奖励由 [misc-task-rewards.js](../../../../apps/web/src/runtime/misc-task-rewards.js) 统一生成物品链接和数量。任务 ID、排序和原始条件仍由隐藏内容设置控制。
 
+页首把活动属性和开放时段分成两组。桌面端的时段字段使用整列宽度显示日期，窄屏短属性保留双列，日期范围占整行并按日期端点换行。
+
 遇到‘描述正确、分类错误’先读 category(task)：当前分类含本地化描述的文字判断。条件类型和 progressToCompare 则来自结构字段；在其他语言或新类型上需分别核实。
 
 排查积分显示保留条件记录与单位，缺条件时可以显示已取得的任务描述。限时任务活动读取 `SimulationTrainingConst.simulationTrainingLimitedActivityId → ActivityTable.timeId`。玩法和无限模式分别读取常量中的 `startTimeId` 和 `unlimitedModeOpenTimeId`，单条任务可配置 `unlockTimeId`。各时段展示国服时间。

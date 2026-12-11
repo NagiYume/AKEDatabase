@@ -1,4 +1,4 @@
-import { cnRange, formatCnRange } from './game-time.js';
+import { cnRange, formatCnRangeParts } from './game-time.js';
 
 export default function initialize() {
     'use strict';
@@ -154,37 +154,43 @@ export default function initialize() {
     function operatingSchedule(c) {
         const T = c.tables, constants = T.InnManagementConst || {};
         const period = id => {
-            const range = id && cnRange(T.TimeRangeTable, id);
-            return range && (range.open || range.close) ? formatCnRange(range.open, range.close) : '';
+            const range = cnRange(T.TimeRangeTable, id);
+            return formatCnRangeParts(range.open, range.close);
         };
+        const dateParts = parts => c.h(parts.join(' ')).replace(/(?:– )?\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g,
+            timestamp => `<span class="inn-period-part">${timestamp}</span>`);
         const activities = c.values(T.ActivityTable).filter(activity => activity.panelId === 'ActivityInn'
             || (constants.teachingQuestId && activity.introMissionQuestId === constants.teachingQuestId));
         const sections = activities.map(activity => {
             const mainWindow = cnRange(T.TimeRangeTable, activity.timeId);
-            const main = formatCnRange(mainWindow.open, mainWindow.close);
+            const main = formatCnRangeParts(mainWindow.open, mainWindow.close);
             const rows = c.values(T.ActivityConditionalMultiStageTable?.[activity.id]?.stageList)
                 .sort((a, b) => a.sortId - b.sortId)
                 .flatMap(stage => {
                     const active = period(stage.timeId);
-                    if (!active) return [];
-                    const calendar = stage.showTimeId !== stage.timeId && period(stage.showTimeId);
+                    if (!active.length) return [];
+                    const calendar = stage.showTimeId === stage.timeId ? [] : period(stage.showTimeId);
+                    const calendarText = calendar.join(' ');
+                    const calendarNote = calendarText && calendarText !== active.join(' ')
+                        ? c.h(t('calendarPeriod', { value: calendarText })).replace(c.h(calendarText), () => dateParts(calendar))
+                        : '';
                     const label = c.text(stage.phaseName) || t('stageNumber', { value: stage.sortId });
                     const details = c.rich(stage.phaseDesc) || c.rich(stage.desc);
                     return [[`<strong>${c.rich(label)}</strong>${details ? `<div class="ake-ui-card__subtitle">${details}</div>` : ''}`,
-                        c.h(active) + (calendar && calendar !== active ? `<div class="ake-ui-card__subtitle">${c.h(t('calendarPeriod', { value: calendar }))}</div>` : '')]];
+                        dateParts(active) + (calendarNote ? `<div class="ake-ui-card__subtitle">${calendarNote}</div>` : '')]];
                 });
             const name = c.name(activity.name, activity.id);
-            const badge = main ? { label: t(mainWindow.close ? 'limitedEvent' : 'ongoingEvent'), tone: 'muted' } : null;
+            const badge = main.length ? { label: t(mainWindow.close ? 'limitedEvent' : 'ongoingEvent'), tone: 'muted' } : null;
             return ui.card({
                 density: 'regular', attributes: { 'data-inn-schedule': '' },
-                header: { title: name, subtitle: main || undefined, badges: badge ? [badge] : undefined },
+                header: { title: name, subtitle: main.length ? ui.fragment(dateParts(main)) : undefined, badges: badge ? [badge] : undefined },
                 sections: rows.length ? [{ content: ui.fragment(c.table([t('stage'), t('eventPeriod')], rows)) }] : undefined
             }).outerHTML;
         });
         const chefTime = period(constants.privateChefOpenTime);
-        if (chefTime) sections.push(ui.card({
-            density: 'regular',
-            header: { title: t('privateChef'), subtitle: chefTime, badges: constants.privateChefUnlockLevel == null ? undefined : [
+        if (chefTime.length) sections.push(ui.card({
+            density: 'regular', attributes: { 'data-inn-schedule': '' },
+            header: { title: t('privateChef'), subtitle: ui.fragment(dateParts(chefTime)), badges: constants.privateChefUnlockLevel == null ? undefined : [
                 { label: t('level', { value: constants.privateChefUnlockLevel }) }
             ] }
         }).outerHTML);
@@ -289,12 +295,13 @@ export default function initialize() {
                 list.classList.add('ake-ui-card-grid');
                 list.dataset.size = kind === 'topic' ? 'full' : wideKinds.has(kind) ? 'wide' : 'regular';
             }
-            let cursor = 0, timer = 0, cancelled = false, focusTarget = null;
+            let cursor = 0, timer = 0, cancelled = false;
             const appendBatch = () => {
                 if (cancelled) return;
                 let batch = document.createDocumentFragment();
                 const start = performance.now();
                 let count = 0;
+                let focusTarget = null;
                 try {
                     do {
                         const row = members[cursor++];
@@ -312,14 +319,14 @@ export default function initialize() {
                         if (row.id === focusId) focusTarget = card;
                     } while (cursor < members.length && count < 4 && performance.now() - start < 8);
                     grid.appendChild(batch);
+                    if (focusTarget) {
+                        focusTarget.focus({ preventScroll: true });
+                        focusTarget.scrollIntoView({ block: 'start' });
+                    }
                     if (cursor < members.length) timer = window.setTimeout(appendBatch, 16);
                     else {
                         progress.remove();
                         if (!members.length) list.innerHTML = c.state();
-                        if (focusTarget) {
-                            focusTarget.focus({ preventScroll: true });
-                            focusTarget.scrollIntoView({ block: 'start' });
-                        }
                     }
                 } catch (error) {
                     c.issue('render-failed', 'inn', entry.id, error.message);

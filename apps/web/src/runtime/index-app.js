@@ -1,4 +1,5 @@
-import { normalizeGameText } from './game-text.js'
+import { nextTick } from 'vue'
+import { gameImageTagPattern, normalizeGameText } from './game-text.js'
 import { navigation } from '../navigation.js'
 import { loadPageModule, showPage } from '../pages.js'
 import { createModuleController } from './module-controller.js'
@@ -159,7 +160,7 @@ export default function initialize() {
     }
 
     function offerHomeTutorial(replay = false) {
-        if (!isHomeShown() || !tipModal.hidden || !settingsModal.hidden || onboarding.active) return;
+        if (!isHomeShown() || navigation.announcementOpen || navigation.settingsOpen || onboarding.active) return;
         if (!tutorialEnabled) {
             void showUpdatedTip();
             return;
@@ -242,8 +243,6 @@ export default function initialize() {
     const brandHome = document.getElementById('brandHome');
     const themeLink = document.getElementById('theme-style');
     const settingsButton = document.getElementById('settingsButton');
-    const settingsModal = document.getElementById('settingsModal');
-    const closeSettings = document.getElementById('closeSettings');
     const modalThemeSelect = document.getElementById('modalThemeSelect');
     const modalLanguageSelect = document.getElementById('modalLanguageSelect');
     const modalShowHiddenCheck = document.getElementById('modalShowHiddenCheck');
@@ -259,9 +258,7 @@ export default function initialize() {
     const modalEnemyLevels = document.getElementById('modalEnemyLevels');
     const tooltip1 = document.getElementById('hyperlink-tooltip-1');
     const tooltip2 = document.getElementById('hyperlink-tooltip-2');
-    const tipModal = document.getElementById('tipModal');
     const tipModalBody = document.getElementById('tipModalBody');
-    const closeTipModal = document.getElementById('closeTipModal');
 
     function moduleTitle(moduleId) {
         const module = allModules.find(item => item.id === moduleId);
@@ -310,6 +307,7 @@ export default function initialize() {
     if (mobileSettingsBtn) {
         mobileSettingsBtn.addEventListener('click', openSettings);
     }
+    navigation.closeSettings = closeSettingsModal;
     if (mobileExportBtn) {
         mobileExportBtn.addEventListener('click', () => {
             document.getElementById('exportButton')?.click();
@@ -330,7 +328,7 @@ export default function initialize() {
     };
 
     function hideTip() {
-        if (tipModal) tipModal.hidden = true;
+        navigation.announcementOpen = false;
         offerHomeTutorial();
     }
 
@@ -343,8 +341,8 @@ export default function initialize() {
         };
     }
 
-    async function showTip({ automatic = false } = {}) {
-        if (!tipModal || !tipModalBody) return;
+    async function showTip() {
+        if (!tipModalBody) return;
         const { directory, hash, storageKey } = currentTip();
         const url = new URL(`/public/${directory}/tip.md`, window.location.href);
         if (hash) url.searchParams.set('v', hash);
@@ -356,10 +354,12 @@ export default function initialize() {
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const markdown = await response.text();
             const body = await window.akeRenderMarkdown(markdown, url.href, 'tip-heading-');
-            if (onboarding.active || (automatic && (!isHomeShown() || !settingsModal.hidden || !tipModal.hidden))) return;
+            if (!isHomeShown() || navigation.settingsOpen || navigation.announcementOpen || onboarding.active) return;
             tipModalBody.replaceChildren(body);
-            tipModal.hidden = false;
-            closeTipModal?.focus();
+            closeMobileMenu();
+            navigation.announcementOpen = true;
+            await nextTick();
+            tipModalBody.scrollTop = 0;
             if (hash) storage.set(storageKey, hash);
         } catch (error) {
             console.warn(`无法加载网站公告：${url.pathname}`, error);
@@ -372,19 +372,13 @@ export default function initialize() {
         if (!hash || storage.get(storageKey) === hash) return;
         tipCheckStarted = true;
         try {
-            await showTip({ automatic: true });
+            await showTip();
         } finally {
             if (storage.get(storageKey) !== hash) tipCheckStarted = false;
         }
     }
 
-    closeTipModal?.addEventListener('click', hideTip);
-    tipModal?.addEventListener('click', (event) => {
-        if (event.target === tipModal) hideTip();
-    });
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !tipModal?.hidden) hideTip();
-    });
+    navigation.closeAnnouncement = hideTip;
 
     function firstLoadTextTableHint() {
         return tr('common.firstLoadTextTableHint', null, '首次加载需要加载文本映射表，可能速度较慢');
@@ -1135,6 +1129,7 @@ export default function initialize() {
     }
 
     function openSettings() {
+        if (navigation.settingsOpen || navigation.announcementOpen) return;
         settingsSnapshot = JSON.stringify(config);
         renderLanguageOptions();
         renderDataSourceSettings();
@@ -1176,7 +1171,7 @@ export default function initialize() {
 
         ensureLevelSettingsResetButton();
         void renderEnemyAttrSettings();
-        settingsModal.hidden = false;
+        navigation.settingsOpen = true;
     }
 
     function closeSettingsModal({ replayTutorial = false } = {}) {
@@ -1270,7 +1265,7 @@ export default function initialize() {
                 const selection = modalDataVersionSelect.value || 'latest';
                 if (normalizedBase !== current.baseUrl || selection !== current.selection) {
                     window.akeDataSource.configure({ baseUrl: normalizedBase, selection }).then(reload);
-                    settingsModal.hidden = true;
+                    navigation.settingsOpen = false;
                     return;
                 }
             } catch (error) {
@@ -1297,7 +1292,7 @@ export default function initialize() {
         if (settingsSnapshot !== JSON.stringify(config)) {
             window.dispatchEvent(new CustomEvent('globalConfigChanged', { detail: { config } }));
         }
-        settingsModal.hidden = true;
+        navigation.settingsOpen = false;
         if (requiresReload) reload();
         else if (replayTutorial) showHomePage({ replayTutorial: true });
     }
@@ -1363,6 +1358,8 @@ export default function initialize() {
         ['activity/', 'sprites/activity/'],
         ['BuffIcon/', 'sprites/bufficon/'],
         ['bufficon/', 'sprites/bufficon/'],
+        ['Common/', 'sprites/common/'],
+        ['common/', 'sprites/common/'],
         ['dungeon/', 'sprites/dungeon/'],
         ['TermIcon/', 'sprites/termicon/'],
         ['Inn/Type/', 'sprites/inn/type/'],
@@ -1762,17 +1759,17 @@ export default function initialize() {
                 result += '<br>';
                 i++;
             } else if (text[i] === '<') {
-                if (text.substr(i, 6) === '<image') {
+                if (text.slice(i, i + 6).toLowerCase() === '<image') {
                     const endIdx = text.indexOf('>', i);
                     if (endIdx === -1) { result += text[i]; i++; continue; }
-                    const tagContent = text.substring(i + 1, endIdx);
-                    const imgMatch = tagContent.match(/image="([^"]+)"\s*scale=([0-9.]+)/);
-                    if (imgMatch) {
-                        let path = imgMatch[1];
-                        const scale = imgMatch[2];
-                        if (!path.includes('.')) path += '.png';
+                    const image = gameImageTagPattern.exec(text.slice(i, endIdx + 1))?.groups;
+                    if (image) {
+                        const path = image.path.includes('.') ? image.path : image.path + '.png';
                         const source = resolveRichTextImageUrl(`${baseImagePath}${path}`);
-                        result += `<img src="${escapeRichTextAttribute(source)}" style="transform: scale(${scale}); width: auto; height: 1em; display: inline-block; vertical-align: middle;" class="inline-icon" alt="">`;
+                        const sizing = image.scale
+                            ? `style="transform: scale(${image.scale});"`
+                            : `width="${image.width}" height="${image.height}"`;
+                        result += `<img src="${escapeRichTextAttribute(source)}" ${sizing} class="inline-icon" alt="">`;
                     }
                     i = endIdx + 1;
                     continue;
@@ -2204,11 +2201,7 @@ export default function initialize() {
         }
 
         settingsButton.addEventListener('click', openSettings);
-        closeSettings.addEventListener('click', closeSettingsModal);
         document.getElementById('replayTutorialBtn').addEventListener('click', () => closeSettingsModal({ replayTutorial: true }));
-        window.addEventListener('click', (e) => {
-            if (e.target === settingsModal) closeSettingsModal();
-        });
 
         // 重置按钮
         const resetBtn = document.getElementById('resetSettingsBtn');
@@ -2376,7 +2369,7 @@ export default function initialize() {
                         if (globalSidebar) globalSidebar.remove();
                         const leftColumns = clonedDoc.querySelectorAll('.ake-ui-directory__sidebar, .left-column, .weapon-list');
                         leftColumns.forEach(col => col.remove());
-                        const mobileBtns = clonedDoc.querySelectorAll('.ake-ui-mobile-drawer__backdrop, .mobile-module-drawer, .ake-ui-toc__toggle, .mobile-list-btn, [class*="-mobile-btn"], [class*="-mobile-list-button"]');
+                        const mobileBtns = clonedDoc.querySelectorAll('.ake-ui-mobile-drawer__backdrop, .mobile-module-drawer, .research-reading-layout > .ake-ui-toc, .mobile-list-btn, [class*="-mobile-btn"], [class*="-mobile-list-button"]');
                         mobileBtns.forEach(btn => btn.remove());
                     
                         // 调整布局

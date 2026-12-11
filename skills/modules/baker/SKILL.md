@@ -24,6 +24,8 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 
 列表错分查 buildRows / conversationGroups；分支错序查 preContentId、nextContentId 和 dialogOptionIds，再看 renderConversation。一个联系人可有多个独立对话。
 
+窄屏沿用联系人抽屉，并为分支选项保留至少 44 px 的点击高度。切换会话后从对话开头开始。切换分支时保留选项及之前的消息，只重绘后续内容。
+
 表情按资源名与现有分包约定直接请求。文件缺失时显示文字并保留诊断。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

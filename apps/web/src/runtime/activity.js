@@ -1,6 +1,6 @@
 import { gamePlainText, gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js'
+import { cnRange, cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
 
 export default function initialize() {
         let pendingRouteId = window.__deepLinkId;
@@ -32,14 +32,6 @@ export default function initialize() {
 
         function parseText(text) {
             return window.parseText(text, IMAGE_BASE_PATH);
-        }
-
-        function activityPeriodParts(open, close) {
-            const start = formatCnTime(open);
-            const end = formatCnTime(close);
-            if (start && end) return [start, `– ${end}`];
-            const range = formatCnRange(open, close);
-            return range ? [range] : [];
         }
 
         function setGachaMode(active) {
@@ -100,7 +92,7 @@ export default function initialize() {
         }
 
         function renderGachaRecord(row) {
-            const period = activityPeriodParts(row.open, row.close);
+            const period = formatCnRangeParts(row.open, row.close);
             const schedule = period.length
                 ? `<span class="activity-gacha-period-kind">${row.kind}</span><span class="activity-gacha-period">${period.map(value => `<span>${value}</span>`).join(' ')}</span>`
                 : '—';
@@ -119,9 +111,13 @@ export default function initialize() {
         }
 
         function showActivityOverview() {
+            clearActivitySelection();
+            renderActivityList();
+        }
+
+        function clearActivitySelection() {
             activeActivityId = null;
             window.__akeRouter?.updateUrl('v3_activity');
-            renderActivityList();
         }
 
         function getActivityStatus(openTime, closeTime) {
@@ -535,7 +531,7 @@ export default function initialize() {
                     const outlines = { 'status-active': 'status-active', 'status-upcoming': 'status-upcoming', 'status-closed': 'status-closed' };
                     return { ...item, id: item.activityId, name: activityName(item), image: item.tabImg, fallback: t('overview.fallback'), outline: outlines[status.class],
                         tags: (item.tags || []).map(activityTagPresentation),
-                        period: activityPeriodParts(item.openTime, item.closeTime) };
+                        period: formatCnRangeParts(item.openTime, item.closeTime) };
                 })
             });
         }
@@ -578,8 +574,8 @@ export default function initialize() {
                 detailRequest++;
                 window.AKEUI.setState(container, { state: 'empty', message: t('noMatches') });
                 window.AKEUI.setState(detailContainer, { state: 'empty', message: t('noMatches') });
-                if (activeActivityId) window.__akeRouter?.updateUrl('v3_activity');
-                activeActivityId = null;
+                if (activeActivityId) clearActivitySelection();
+                detailContainer.scrollTop = 0;
                 return;
             }
 
@@ -616,8 +612,9 @@ export default function initialize() {
             if (!activeExists && filtered.length > 0) {
                 if (window.AKEModuleOverview?.isActive('activity')) {
                     detailRequest++;
-                    activeActivityId = null;
+                    if (activeActivityId) clearActivitySelection();
                     renderActivityOverview(filtered, detailContainer);
+                    detailContainer.scrollTop = 0;
                     return;
                 }
                 activeActivityId = filtered[0].activityId;
@@ -885,7 +882,13 @@ export default function initialize() {
                 renderActivityList();
             }, listenerOptions);
 
-            window.AKEUI.trackDetailChapters(document.getElementById('activityDetail'));
+            const detail = document.getElementById('activityDetail');
+            detail?.addEventListener('click', event => {
+                const badge = event.target.closest('button:is([data-ake-filter-group="activityTypeFilter"], [data-ake-filter-group="activityStatusFilter"])');
+                // AKEUI applies the filter when the click reaches the document.
+                if (badge) clearActivitySelection();
+            }, listenerOptions);
+            window.AKEUI.trackDetailChapters(detail);
             await refreshModule();
         }
 

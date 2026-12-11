@@ -38,13 +38,12 @@ export function createItemDetailRenderer(itemTypeMap) {
             return `
                 <div class="ake-ui-section">
                     <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.obtainWays')}</h3></div>
-                    ${ways.length ? `<div class="ake-ui-card-grid" data-size="regular">
-                        ${ways.map(w => `
-                            <div class="ake-ui-card has-media" data-ake-component="card" data-card-kind="item-obtain" data-density="compact">
-                                <div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__media"><img src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemtips/${w.iconId}.png" alt=""></div><div class="ake-ui-card__heading"><div class="ake-ui-card__body">${parseText(w.desc?.text || w.id)}</div></div></header></div>
-                            </div>
-                        `).join('')}
-                    </div>` : ''}
+                    ${ways.length ? `<ul class="ake-ui-list ake-ui-item-list v2i-obtain-list">
+                        ${ways.map(way => `<li class="ake-ui-item">
+                            ${way.iconId ? `<img class="ake-ui-item__media" src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemtips/${encodeURIComponent(way.iconId)}.png" alt="" loading="lazy">` : ''}
+                            <div class="ake-ui-item__copy">${parseText(way.desc?.text || way.id)}</div>
+                        </li>`).join('')}
+                    </ul>` : ''}
                     ${enemyLinks ? `<section class="ake-ui-section">
                         <div class="ake-ui-section__header ake-ui-section__header--nested">
                             <h4 class="ake-ui-section__title">${t('sections.enemyDrops')}</h4>
@@ -53,6 +52,15 @@ export function createItemDetailRenderer(itemTypeMap) {
                     </section>` : ''}
                 </div>
             `;
+        }
+
+        function renderPropertySection(title, props) {
+            const ui = window.AKEUI;
+            const grid = ui.metaGrid(props.map(({ label, value, raw, field, wide }) => {
+                const content = field ? ui.fragment(String(valueTip(value, raw, field))) : value;
+                return { label, value: wide ? ui.element('span', 'v2i-property-wide', content) : content };
+            }), { layout: 'auto' });
+            return grid ? ui.section({ title, content: grid }).outerHTML : '';
         }
 
         function renderProperties(it, itt, periods) {
@@ -64,20 +72,11 @@ export function createItemDetailRenderer(itemTypeMap) {
             if (itt.storageSpace !== undefined)
                 props.push({ label: t('properties.storageSpace'), value: itt.storageSpace });
             for (const [key, range] of Object.entries(periods || {})) {
-                if (range?.open || range?.close) props.push({ label: t(key), value: formatCnRange(range.open, range.close) });
+                if (range?.open || range?.close) {
+                    props.push({ label: t(key), value: formatCnRange(range.open, range.close), wide: true });
+                }
             }
-            if (!props.length) return '';
-
-            const grid = window.AKEUI.metaGrid(props.map(({ label, value }) => ({
-                label,
-                value: window.AKEUI.fragment(String(valueTip(value, value, label)))
-            })), { layout: 'auto' });
-            return `
-                <section class="ake-ui-section">
-                    <header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.properties')}</h3></header>
-                    ${grid.outerHTML}
-                </section>
-            `;
+            return renderPropertySection(t('sections.properties'), props.map(prop => ({ ...prop, raw: prop.value, field: prop.label })));
         }
 
         function replaceEffectPlaceholders(desc, useItem, equipItem) {
@@ -225,19 +224,19 @@ export function createItemDetailRenderer(itemTypeMap) {
 
             if (data.itemiconcompositetable) {
                 const c = data.itemiconcompositetable;
-                h += `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.iconComposite')}</h3></div><div class="v2i-props-grid">`;
-                h += `<div class="v2i-prop-item"><span class="v2i-prop-label">${t('iconComposite.type')}</span><span class="v2i-prop-value">${valueTip(c.iconTransType, c.iconTransType, 'iconTransType')}</span></div>`;
-                if (c.showRarity !== undefined) h += `<div class="v2i-prop-item"><span class="v2i-prop-label">${t('iconComposite.showRarity')}</span><span class="v2i-prop-value">${valueTip(c.showRarity ? commonT('yes') : commonT('no'), c.showRarity, 'showRarity')}</span></div>`;
-                if (c.markIcon) h += `<div class="v2i-prop-item"><span class="v2i-prop-label">${t('iconComposite.markIcon')}</span><span class="v2i-prop-value">${c.markIcon}</span></div>`;
-                h += `</div></div>`;
+                const props = [{ label: t('iconComposite.type'), value: c.iconTransType, raw: c.iconTransType, field: 'iconTransType' }];
+                if (c.showRarity !== undefined) props.push({
+                    label: t('iconComposite.showRarity'), value: commonT(c.showRarity ? 'yes' : 'no'), raw: c.showRarity, field: 'showRarity'
+                });
+                if (c.markIcon) props.push({ label: t('iconComposite.markIcon'), value: c.markIcon, wide: true });
+                h += renderPropertySection(t('sections.iconComposite'), props);
             }
 
             if (showHidden && data.wikientrydatatable) {
                 const w = data.wikientrydatatable;
-                h += `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.encyclopediaEntry')}</h3></div><div class="v2i-props-grid">`;
-                h += `<div class="v2i-prop-item"><span class="v2i-prop-label">${t('encyclopedia.entryId')}</span><span class="v2i-prop-value">${w.id}</span></div>`;
-                if (w.groupId) h += `<div class="v2i-prop-item"><span class="v2i-prop-label">${t('encyclopedia.group')}</span><span class="v2i-prop-value">${w.groupId}</span></div>`;
-                h += `</div></div>`;
+                const props = [{ label: t('encyclopedia.entryId'), value: w.id, wide: true }];
+                if (w.groupId) props.push({ label: t('encyclopedia.group'), value: w.groupId, wide: true });
+                h += renderPropertySection(t('sections.encyclopediaEntry'), props);
             }
 
             return h;
@@ -276,6 +275,21 @@ export function createItemDetailRenderer(itemTypeMap) {
                     plugin: entry.plugin, id: entry.id, label, className: 'ake-ui-badge'
                 }));
             }
+            const headerContent = document.createDocumentFragment();
+            if (tags.childElementCount) headerContent.appendChild(tags);
+            if (data.businessCardTopicIds?.length) {
+                const actions = window.AKEUI.element('div', 'v2i-detail-actions');
+                const label = t('viewBusinessCardPreview');
+                for (const topicId of data.businessCardTopicIds) {
+                    actions.appendChild(window.AKEUI.entryLink({
+                        plugin: 'businesscard',
+                        id: topicId,
+                        label,
+                        className: 'ake-ui-button ake-ui-button--secondary'
+                    }));
+                }
+                headerContent.appendChild(actions);
+            }
             const desc = it.desc?.text || '';
             const decoDesc = it.decoDesc?.text || '';
             const showDeco = decoDesc && decoDesc !== desc;
@@ -289,7 +303,7 @@ export function createItemDetailRenderer(itemTypeMap) {
                 iconClassName: 'ake-ui-detail-media ake-ui-detail-media--item',
                 title: name,
                 id: data.itemId || item.itemId,
-                content: tags.childElementCount ? tags : undefined
+                content: headerContent.childElementCount ? headerContent : undefined
             });
 
             let html = `
@@ -304,17 +318,6 @@ export function createItemDetailRenderer(itemTypeMap) {
             html += renderCraftRecipes(data);
             html += renderObtainWays(data);
             html += renderExtraTables(data);
-            const cardTopics = data.businessCardTopicIds || [];
-            if (cardTopics.length) {
-                const label = t('viewBusinessCardPreview');
-                const links = cardTopics.map(topicId => window.AKEUI.entryLinkHtml({
-                    plugin: 'businesscard',
-                    id: topicId,
-                    label,
-                    className: 'ake-ui-button'
-                }));
-                html += '<div>' + links.join(' ') + '</div>';
-            }
             html += '</div>';
             return html;
         }

@@ -13,6 +13,7 @@ description: 维护 AKEDatabase 的角色技能弹窗生成器模块（character
 - 相关脚本包括 [ake-watermark.js](../../../../apps/web/src/runtime/ake-watermark.js)、[misc-character-skill-popup-generator.js](../../../../apps/web/src/runtime/misc-character-skill-popup-generator.js)。
 - 角色和技能选项与图标生成器共用 [misc-character-generator-ui.js](../../../../apps/web/src/runtime/misc-character-generator-ui.js) 的 AKEUI 卡片。技能等级、显示选项和自主编辑区使用通用下拉、开关与表单行。
 - 页首、分节和预览沿用 AKEUI 详情结构。启用自主编辑后，表单显示在默认展开的 [AkeDetails](../../../../apps/web/src/AkeDetails.vue) 中。
+- 窄屏的预览紧跟角色、技能和等级选择，画布按当前构图的宽高比显示。编辑放在预览后方，描述输入框独占整行。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位

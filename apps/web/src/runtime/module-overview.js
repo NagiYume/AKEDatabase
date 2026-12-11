@@ -2,7 +2,7 @@ import { h, render as renderVue } from 'vue'
 import ModuleOverview from '../ModuleOverview.vue'
 
 const roots = new WeakMap();
-export default function initialize() {
+export default function initialize(root = document) {
     const homeIconHtml = '<span class="ake-module-home__icon" aria-hidden="true">&#8962;</span>';
     const searchSelectors = {
         v3_cc: '[data-ake-module="cc"] .ake-ui-directory__search',
@@ -222,16 +222,16 @@ export default function initialize() {
     }
 
     function installHomeButton() {
-        const match = Object.entries(searchSelectors).find(([, selector]) => document.querySelector(selector));
+        const match = Object.entries(searchSelectors).find(([, selector]) => root.querySelector(selector));
         const module = match?.[0];
-        let container = match ? document.querySelector(match[1]) : null;
+        let container = match ? root.querySelector(match[1]) : null;
         if (container) container = normalizeSearchContainer(container);
         if (!container || container.querySelector('.ake-module-home')) return;
         container.classList.add('ake-module-search-row');
         container.querySelector(':scope > .ake-ui-directory__search-icon')?.remove();
 
         const existingButton = container.closest('.ake-ui-directory__sidebar')
-            ?.querySelector('#akeArchiveHome, #missionHomeButton');
+            ?.querySelector('#missionHomeButton');
         if (existingButton) {
             existingButton.classList.add('ake-module-home');
             container.prepend(existingButton);

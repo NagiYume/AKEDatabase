@@ -1,5 +1,5 @@
-import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
-import { mountTaskPeriodPicker } from './misc-task-periods.js';
+import { cnRange, cnTimestamp, formatCnTime } from './game-time.js';
+import { mountTaskPeriodPicker, taskDateRange } from './misc-task-periods.js';
 import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
@@ -90,7 +90,7 @@ export default function createController(context) {
                         const activityRange = cnRange(times, activity?.timeId);
                         const endStage = stageConfigs?.[activityId]?.stageList?.[activityContract.gameplayEndStageId];
                         const challenge = { open: activityRange.open, close: cnRange(times, endStage?.timeId).open };
-                        const interval = range => formatCnRange(range.open, range.close) || tr('unavailable');
+                        const interval = range => taskDateRange(range.open, range.close) || tr('unavailable');
                         meta.replaceChildren(ui.metaGrid([
                             { label: '活动', value: text(activity?.name, '危机合约') },
                             { label: tr('challengeStatus'), value: rangeState(challenge) },
@@ -129,7 +129,9 @@ export default function createController(context) {
                             }
                             const range = cnRange(times, task.unlockTimeId);
                             if (!range.open && !range.close) return showHidden ? `释出时间不可用 · ${task.unlockTimeId}` : '释出时间不可用';
-                            return `${rangeState(range)} · ${interval(range)}`;
+                            const caption = document.createDocumentFragment();
+                            caption.append(`${rangeState(range)} · `, interval(range));
+                            return caption;
                         }
 
                         const groupIds = Array.from(new Set(tasks.map(task => task.taskGroupId || 'ungrouped')));
@@ -138,7 +140,6 @@ export default function createController(context) {
                             const group = groupTable?.[groupId] || {};
                             const suffix = Number(String(groupId).match(/_(\d+)$/)?.[1]);
                             return {
-                                groupId,
                                 sortId: group.sortId ?? suffix ?? index,
                                 name: text(group.name, fallbackGroupNames[(suffix || index + 1) - 1] || `任务组 ${index + 1}`),
                                 canUpdate: group.canUpdate === true,

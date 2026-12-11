@@ -1,7 +1,12 @@
-import { cnRange, formatCnRange } from './game-time.js';
+import initAkeCatalog from './ake-catalog.js';
+import { cnRange } from './game-time.js';
+import initLifeCatalog from './life-catalog.js';
+import { taskDateRange } from './misc-task-periods.js';
 
 export default function createController(context) {
     'use strict';
+    initAkeCatalog();
+    initLifeCatalog();
     return mount(context);
 
     function mount(context) {
@@ -18,8 +23,11 @@ export default function createController(context) {
                 name: ui.fragment(c.number(numbers[index])),
                 icon: icons[index] ? `${sprites}activity/activitygamblebattle/${encodeURIComponent(icons[index])}.png` : '',
                 className: 'gamble-illustration'
-            })));
-            hand?.setAttribute('aria-label', t('fields.showNumber'));
+            })), 'ake-ui-material__items gamble-hand');
+            if (hand) {
+                hand.setAttribute('role', 'group');
+                hand.setAttribute('aria-label', t('fields.showNumber'));
+            }
             return hand;
         }
         function content(entry, c) {
@@ -27,12 +35,71 @@ export default function createController(context) {
             const hand = entry.kind === 'hand' ? handVisual(entry.raw, c) : null;
             if (hand) body.append(hand);
             body.append(ui.fragment(life.renderGamble(entry, c) + c.raw(entry.raw)));
+            for (const image of body.querySelectorAll('.gamble-illustration > img')) {
+                image.dataset.akeImageFallback = 'defer';
+            }
+            if (['pool', 'milestone'].includes(entry.kind)) {
+                for (const table of body.querySelectorAll('.ake-ui-table-shell')) table.tabIndex = 0;
+            }
             return ui.card({
                 header: { title: entry.name, id: c.hidden() ? entry.id : undefined },
-                sections: [{ content: body }],
-                attributes: { 'data-gamble-entry': entry.id, tabindex: '-1' }
+                sections: body.hasChildNodes() ? [{ content: body }] : [],
+                attributes: { 'data-gamble-entry': entry.id, 'data-gamble-kind': entry.kind, tabindex: '-1' }
             }).outerHTML;
         }
+
+        function period(c, id) {
+            const { open, close } = cnRange(c.tables.TimeRangeTable, id);
+            return taskDateRange(open, close) || '—';
+        }
+
+        function renderSchedule(entry, c) {
+            const schedule = ui.element('div', 'gamble-schedule');
+            if (entry.event) {
+                schedule.append(ui.metaGrid([{
+                    label: t('periodDates'),
+                    value: period(c, entry.event.timeId),
+                    note: window.akeI18n.t('gameTime.zone')
+                }]));
+            }
+            const list = entry.stages.length ? ui.progressionList({
+                element: 'ol',
+                className: 'gamble-schedule__stages',
+                rows: entry.stages.map(stage => {
+                    const timing = ui.element('div', 'gamble-schedule__timing');
+                    const name = c.rich(stage.phaseName) || c.h(stage.sortId);
+                    timing.append(ui.element('strong', 'ake-ui-progression__title', ui.fragment(name)), period(c, stage.timeId));
+                    const description = c.rich(stage.phaseDesc);
+                    return { element: 'li', stage: timing, content: description ? ui.fragment(description) : null };
+                })
+            }) : ui.fragment(c.state());
+            schedule.append(ui.section({ title: t('stage'), content: list }));
+            return schedule.outerHTML;
+        }
+
+        function headerOptions(entry, c) {
+            const group = groups.find(group => group.kind === entry.kind);
+            const event = entry.kind === 'schedule' && entry.event;
+            return {
+                title: event ? c.text(event.name) || group.name : group.name,
+                eyebrow: event ? group.name : undefined,
+                icon: undefined,
+                subtitle: undefined,
+                id: undefined
+            };
+        }
+
+        function renderGroup(entry, c) {
+            if (entry.kind === 'schedule') return renderSchedule(entry, c);
+            const members = entries.filter(member => member.kind === entry.kind);
+            if (!members.length) return c.state();
+            const size = ['pool', 'milestone'].includes(entry.kind) ? 'full'
+                : entry.kind === 'hand' ? 'wide' : 'regular';
+            const noticeKey = { hand: 'scoreNotice', pool: 'poolNotice' }[entry.kind];
+            const notice = noticeKey ? ui.element('p', 'gamble-category-note', t(noticeKey)).outerHTML : '';
+            return `${notice}<div class="ake-ui-card-grid gamble-entry-grid" data-size="${size}">${members.map(member => content(member, c)).join('')}</div>`;
+        }
+
         const controller = life.mount('gamble', {
             root: context.root, deepId: context.routeId, navigate: context.navigate,
             showRaw: false,
@@ -52,13 +119,11 @@ export default function createController(context) {
                 // Source routes and coverage stay intact; only the directory is grouped.
                 return [...groups, ...entries];
             },
-            createView({ root, select }) {
+            createView({ root }) {
                 return {
-                    status() {},
                     update({ activeId, ctx }) {
                         if (!ctx) return;
-                        if (!activeId) { select(groups[0].id, false); return; }
-                        const active = [...groups, ...entries].find(e => e.id === activeId);
+                        const active = activeId ? [...groups, ...entries].find(e => e.id === activeId) : groups[0];
                         const target = root.querySelector('[data-catalog-list]');
                         target.replaceChildren(...groups.map(group => ui.directoryItem({
                             layout: 'entity',
@@ -69,40 +134,38 @@ export default function createController(context) {
                     }
                 };
             },
-            render(entry, c) {
-                if (entry.kind === 'schedule') {
-                    const period = id => {
-                        const { open, close } = cnRange(c.tables.TimeRangeTable, id);
-                        return c.h(formatCnRange(open, close)) || '—';
-                    };
-                    const total = entry.event ? c.section(c.name(entry.event.name), period(entry.event.timeId), true) : '';
-                    const table = c.table([t('stage'), t('periodDates'), t('stageContent')], entry.stages.map(stage =>
-                        [c.rich(c.text(stage.phaseName)) || c.h(stage.sortId), period(stage.timeId), c.rich(stage.phaseDesc)]));
-                    return `<div class="ake-ui-list">${total}${table}</div>`;
-                }
-                const members = entries.filter(e => e.kind === entry.kind);
-                if (!members.length) return c.state();
-                const size = ['pool', 'milestone'].includes(entry.kind) ? 'full' : 'wide';
-                return `<div class="ake-ui-card-grid" data-size="${size}">${members.map(e => content(e, c)).join('')}</div>`;
+            detailHeaderOptions: headerOptions,
+            render: renderGroup,
+            renderOverview(_, c) {
+                const entry = groups[0];
+                const header = ui.detailHeader(headerOptions(entry, c));
+                return `<article class="ake-ui-detail">${header.outerHTML}${renderGroup(entry, c)}</article>`;
             },
-            mountDetail(entry, c, detail) {
-                // Search and legacy links open the category and focus the original record.
-                const group = groups.find(g => g.kind === entry.kind);
-                detail.querySelector('.ake-ui-detail').firstElementChild.replaceWith(ui.detailHeader({ title: group.name }));
-                const onError = event => {
-                    if (event.target.matches?.('.gamble-illustration > img')) event.target.hidden = true;
-                };
-                detail.addEventListener('error', onError, true);
-                for (const img of detail.querySelectorAll('.gamble-illustration > img')) if (img.complete && !img.naturalWidth) img.hidden = true;
-                const target = Array.from(detail.querySelectorAll('[data-gamble-entry]')).find(node => node.dataset.gambleEntry === entry.id);
-                if (target) {
-                    target.classList.add('is-target');
-                    target.focus({ preventScroll: true });
-                    target.scrollIntoView({ block: 'start' });
-                } else detail.scrollTop = 0;
-                return () => detail.removeEventListener('error', onError, true);
+            mountDetail(entry, _, detail) {
+                return mountEntries(detail, entry.id);
+            },
+            mountOverview(detail) {
+                return mountEntries(detail);
             }
         });
+
+        function mountEntries(detail, entryId) {
+            const onError = event => {
+                if (event.target.matches?.('.gamble-illustration > img')) event.target.hidden = true;
+            };
+            detail.addEventListener('error', onError, true);
+            for (const img of detail.querySelectorAll('.gamble-illustration > img')) {
+                if (img.complete && !img.naturalWidth) img.hidden = true;
+            }
+            // Search and legacy links open the category and focus the original record.
+            const target = Array.from(detail.querySelectorAll('[data-gamble-entry]')).find(node => node.dataset.gambleEntry === entryId);
+            if (target) {
+                target.classList.add('is-target');
+                target.focus({ preventScroll: true });
+                target.scrollIntoView({ block: 'start', inline: 'nearest' });
+            } else detail.scrollTop = 0;
+            return () => detail.removeEventListener('error', onError, true);
+        }
         return {
             async mount() { await controller.ready; },
             onRoute(id) { return controller.select(id, false); },

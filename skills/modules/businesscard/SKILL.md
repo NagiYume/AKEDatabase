@@ -1,11 +1,13 @@
 ---
 name: businesscard
-description: 维护隐藏名片编辑预览的主题、玩家资料、游戏 Prefab 布局和展示状态。
+description: 维护名片编辑预览的主题、玩家资料、游戏 Prefab 布局和展示状态。
 ---
 
 # 名片预览
 
-名片预览默认位于「杂项」二级菜单，模块入口为 `/?plugin=businesscard`，主题直链为 `/?plugin=businesscard&id=<主题 ID>`。物品详情和全站搜索通过 BusinessCardTopicTable.itemId 定位对应主题。入口 [BusinesscardPage.vue](../../../apps/web/src/pages/BusinesscardPage.vue) 挂载 AKECatalog，[适配器](../../../apps/web/src/runtime/businesscard.js) 从 BusinessCardTopicTable 枚举主题，按 sort 排序，经 itemId 读取 ItemTable.name。全站搜索仍按主题道具归属。编辑用表只供应选择器。
+名片预览默认位于二级菜单，模块入口为 `/?plugin=businesscard`，主题直链为 `/?plugin=businesscard&id=<主题 ID>`。物品详情和全站搜索通过 BusinessCardTopicTable.itemId 定位对应主题。入口 [BusinesscardPage.vue](../../../apps/web/src/pages/BusinesscardPage.vue) 挂载 AKECatalog，[适配器](../../../apps/web/src/runtime/businesscard.js) 从 BusinessCardTopicTable 枚举主题，按 sort 排序，经 itemId 读取 ItemTable.name。全站搜索仍按主题道具归属。编辑用表只供应选择器。
+
+宽度 800px 及以下时，选择主题、放大预览和复制主题链接使用画布下方的 AKE 通用按钮。并排对照在窄屏转为上下排列，每张名片都可单独放大。放大窗口按可用高度和安全区缩放 16:9 画布。
 
 ## 游戏读取路径
 

@@ -1,6 +1,6 @@
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { cnRange, cnTimestamp, formatCnTime } from './game-time.js'
+import { cnRange, cnTimestamp, formatCnRangeParts, formatCnTime } from './game-time.js'
 
 export default function initialize() {
     let pendingRouteId = window.__deepLinkId;
@@ -15,6 +15,7 @@ export default function initialize() {
     const root = document.getElementById('seasonTowerModule');
     const list = document.getElementById('seasonTowerList');
     const detail = document.getElementById('seasonTowerDetail');
+    const compactViewport = window.matchMedia('(max-width: 800px)');
     list.setAttribute('aria-label', t('list'));
     window.__akeSeasonTowerController?.destroy?.();
     const buffCache = {};
@@ -54,8 +55,11 @@ export default function initialize() {
         return String(value || '').replace(/\s+/g, ' ').trim();
     }
 
-    function formatDate(value) {
-        return formatCnTime(value) || t('timeMissing');
+    function renderRange(open, close) {
+        const parts = formatCnRangeParts(open, close);
+        return `<span class="st-time-range">${parts.length
+            ? parts.map(part => `<span>${escapeHtml(part)}</span>`).join(' ')
+            : escapeHtml(t('timeMissing'))}</span>`;
     }
 
     function seasonStatus(season) {
@@ -338,7 +342,7 @@ export default function initialize() {
         const configs = Object.values(dungeon.spawnerConfigs || {});
         const fallbackEnemies = (dungeon.enemyIds || []).map((id, index) => ({ id, level: dungeon.enemyLevels?.[index] || dungeon.recommendLv, buffs: [] }));
         if (!configs.length && !fallbackEnemies.length) return '';
-        return `<details class="ake-ui-details st-combat" data-game-id="${escapeHtml(gameId)}"${isHighestDifficulty ? ' data-default-open="true"' : ''}${openByDefault ? ' open' : ''}><summary><span>${escapeHtml(t('combat'))}${configs.length ? escapeHtml(t('groups', { count: configs.length })) : ''}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="st-combat-body"><span class="st-muted">${escapeHtml(t('combatLoading'))}</span></div></details>`;
+        return `<details class="ake-ui-details st-combat" data-game-id="${escapeHtml(gameId)}"${isHighestDifficulty ? ' data-default-open="true"' : ''}${openByDefault ? ' open' : ''}><summary><span>${escapeHtml(t('combat'))}${configs.length ? escapeHtml(t('groups', { count: configs.length })) : ''}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="ake-ui-details__body st-combat-body"><span class="st-muted">${escapeHtml(t('combatLoading'))}</span></div></details>`;
     }
 
     function renderCombatBody(dungeon, data) {
@@ -398,7 +402,7 @@ export default function initialize() {
     }
 
     function renderDifficulty(entry, data, options) {
-        const { baseId, gameId, star, dungeon, mechanic, rewardId, feature, special } = entry;
+        const { gameId, star, dungeon, mechanic, rewardId, feature, special } = entry;
         const difficultyName = DIFFICULTIES[star] || t('difficulty', { id: star });
         const difficultyTitle = dungeon.dungeonSeriesId
             ? window.AKEUI.entryLinkHtml({ plugin: 'v3_dungeon', id: dungeon.dungeonSeriesId, label: difficultyName, contentHtml: escapeHtml(difficultyName) })
@@ -420,7 +424,6 @@ export default function initialize() {
             const star = Number(starValue);
             const dungeon = data.dungeons[row.gameId] || {};
             return {
-                baseId,
                 gameId: row.gameId,
                 star,
                 dungeon,
@@ -453,14 +456,17 @@ export default function initialize() {
         const open = status.key === 'active';
         const maxStars = week.groupIds.reduce((sum, id) => sum + Math.max(0, ...Object.keys(data.gameGroups[id]?.stars || {}).map(Number)), 0);
         return `<details class="ake-ui-details st-week st-week--${status.key}" data-week-id="${escapeHtml(week.id)}"${open ? ' open' : ''}>
-            <summary class="st-week-head"><div><h2>${gameTextHtml(week.name)}</h2><small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${status.label}</b><span>${formatDate(week.openTime)}</span><i></i><span>${formatDate(week.closeTime)}</span></div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
-            <div class="st-week-body"><div class="ake-ui-card-grid" data-size="full">${week.groupIds.map(id => renderStage(id, data, open)).join('')}</div></div>
+            <summary class="st-week-head"><div><h2>${gameTextHtml(week.name)}</h2><small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${escapeHtml(status.label)}</b>${renderRange(week.openTime, week.closeTime)}</div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body st-week-body"><div class="ake-ui-card-grid" data-size="full">${week.groupIds.map(id => renderStage(id, data, open && !compactViewport.matches)).join('')}</div></div>
         </details>`;
     }
 
     function renderIntro(data) {
         if (!data.introPages.length) return '';
-        return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('instructions'))}</h2></header><div class="ake-ui-card-grid" data-size="regular">${data.introPages.map(page => `<article class="ake-ui-card" data-card-kind="tower-intro" data-density="regular"><b class="ake-ui-card__title">${gameTextHtml(text(page.title, t('instruction', { id: page.pageIndex })))}</b><div class="ake-ui-card__body">${parseGameText(text(page.desc))}</div></article>`).join('')}</div></section>`;
+        return `<details class="ake-ui-details st-intro"${compactViewport.matches ? '' : ' open'}>
+            <summary><span>${escapeHtml(t('instructions'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body"><div class="ake-ui-card-grid" data-size="regular">${data.introPages.map(page => `<article class="ake-ui-card" data-card-kind="tower-intro" data-density="regular"><b class="ake-ui-card__title">${gameTextHtml(text(page.title, t('instruction', { id: page.pageIndex })))}</b><div class="ake-ui-card__body">${parseGameText(text(page.desc))}</div></article>`).join('')}</div></div>
+        </details>`;
     }
 
     function renderSeason(season) {
@@ -476,11 +482,11 @@ export default function initialize() {
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: data.activity.activityId, label: text(data.activity.name, t('title')), content: text(data.activity.name, t('title')) })
                 : null,
             subtitle: text(data.activity.desc),
-            content: window.AKEUI.fragment(`<div class="ake-ui-detail-meta"><span class="ake-ui-badge" data-accent="status" data-accent-value="${status.key}">${status.label}</span><span>${formatDate(season.openTime)} – ${formatDate(season.closeTime)}</span><span>${escapeHtml(window.akeI18n.t('gameTime.zone'))}</span></div>`)
+            content: window.AKEUI.fragment(`<div class="ake-ui-detail-meta"><span class="ake-ui-badge" data-accent="status" data-accent-value="${status.key}">${escapeHtml(status.label)}</span>${renderRange(season.openTime, season.closeTime)}<span>${escapeHtml(window.akeI18n.t('gameTime.zone'))}</span></div>`)
         });
         detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="tower">${detailHeader?.outerHTML || ''}
         ${renderIntro(data)}
-        <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('ranks'))}</h2></header><div class="ake-ui-card-grid" data-size="narrow">${renderRanks(data)}</div></section>
+        <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('ranks'))}</h2></header><div class="ake-ui-card-grid st-rank-grid" data-size="narrow">${renderRanks(data)}</div></section>
         <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('rotations'))}</h2></header>${season.weeks.map((week, index) => renderWeek(week, index, data)).join('')}</section></div>`;
         loadOpenCombats(detail);
         detail.scrollTop = 0;
@@ -489,11 +495,12 @@ export default function initialize() {
     function seasonButton(season) {
         const status = seasonStatus(season);
         const seasonCode = `S${String(season.id).padStart(2, '0')}`;
+        const dates = [season.openTime, season.closeTime].map(value => formatCnTime(value).slice(0, 10));
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: season.name,
             shortcutId: season.id,
-            subtitle: `${formatDate(season.openTime).split(' ')[0]} - ${formatDate(season.closeTime).split(' ')[0]}`,
+            subtitle: dates.every(Boolean) ? dates.join(' – ') : (formatCnRangeParts(season.openTime, season.closeTime).join(' ') || t('timeMissing')),
             icon: window.AKEUI.element('span', 'ake-ui-directory__item-icon is-symbol', seasonCode),
             meta: [{ label: status.label, kind: `status-${status.key}` }],
             accent: { type: 'status', value: status.key },
@@ -679,9 +686,11 @@ export default function initialize() {
     root.addEventListener('toggle', event => {
         if (event.target.matches?.('.st-week')) {
             if (!event.target.open) return;
-            event.target.querySelectorAll('.st-combat[data-default-open="true"]').forEach(combat => {
-                if (combat.dataset.userToggled !== 'true') combat.open = true;
-            });
+            if (!compactViewport.matches) {
+                event.target.querySelectorAll('.st-combat[data-default-open="true"]').forEach(combat => {
+                    if (combat.dataset.userToggled !== 'true') combat.open = true;
+                });
+            }
             loadOpenCombats(event.target);
             return;
         }

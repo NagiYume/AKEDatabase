@@ -1,6 +1,18 @@
-import { cnRange, cnTimestamp } from './game-time.js'
+import { cnRange, cnTimestamp, formatCnRangeParts } from './game-time.js'
 
 const t = (key, fallback) => window.akeI18n?.t(`modules.misc.taskPeriods.${key}`, null, fallback) || fallback
+
+export function taskDateRange(open, close) {
+    const parts = formatCnRangeParts(open, close)
+    if (!parts.length) return null
+    const ui = window.AKEUI
+    const range = ui.element('span', 'misc-task-date-range')
+    parts.forEach((part, index) => {
+        if (index) range.append(' ')
+        range.append(ui.element('span', null, part))
+    })
+    return range
+}
 
 export function rangeState(open, close) {
     const start = cnTimestamp(open)
@@ -15,13 +27,13 @@ export function mountTaskPeriodPicker(context, meta, options, selectedId, onSele
     if (options.length < 2) return
     const ui = window.AKEUI
     const toolbar = ui.element('div', 'ake-ui-toolbar misc-task-period-toolbar')
-    const label = ui.element('label')
+    const label = ui.element('label', null, title)
     const select = ui.element('select', 'ake-ui-control ake-ui-control--select')
-    select.setAttribute('aria-label', title)
+    select.id = `${context.id}-period`
+    label.htmlFor = select.id
     options.forEach(({ id, label }) => select.add(new Option(label, id)))
     select.value = selectedId
-    label.append(ui.element('span', null, title), select)
-    toolbar.append(label)
+    toolbar.append(label, select)
     meta.before(toolbar)
     ui.refreshSelect(select)
     context.on(select, 'change', () => onSelect(select.value))

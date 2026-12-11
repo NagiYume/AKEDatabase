@@ -1,16 +1,21 @@
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { formatCnRange } from './game-time.js';
+import { formatCnRangeParts } from './game-time.js';
 
-export default function initialize() {
-        let pendingRouteId = window.__deepLinkId;
+export default function initialize(root) {
+        const pendingRouteId = window.__deepLinkId;
         window.__deepLinkId = null;
         const t = window.akeI18n.scope('modules.achievement');
+        const list = root.querySelector('#categoryList');
+        const detail = root.querySelector('#achievementDetail');
+        const searchInput = root.querySelector('#achievementSearchInput');
+        const listeners = new AbortController();
+        const { signal } = listeners;
         let allCategories = [];
-        let rawAllCategories = [];
         let activeCategoryId = null;
-        let isInitialized = false;
         let searchTerm = '';
+        let manifestRequest = 0;
+        let detailRequest = 0;
 
         const IMAGE_BASE_PATH = '/public/images/';
         
@@ -20,7 +25,7 @@ export default function initialize() {
                 layout: 'entity',
                 title: category.name,
                 shortcutId: category.categoryId,
-                id: category.categoryId,
+                id: getCurrentShowHidden() ? category.categoryId : '',
                 icon: { src: category.icon || '', alt: '' },
                 meta: [{
                     label: t('overview.achievementCount', { count: category.achievementCount || 0 }),
@@ -54,105 +59,58 @@ export default function initialize() {
             );
         }
 
-        async function loadCategoryManifest(showHidden) {
-            try {
-                const all = await window.AKEV3.manifest('achievement');
-                rawAllCategories = all;
-                let cats = showHidden ? all : all.filter(c => !c.hidden);
-                cats.sort((a, b) => (a.priority || 999) - (b.priority || 999));
-                return cats;
-            } catch (err) {
-                console.error('加载分类清单失败:', err);
-                return [];
-            }
-        }
-
-        function renderAchievementOverview(items, container) {
-            window.AKEModuleOverview.render(container, {
+        function renderAchievementOverview() {
+            window.AKEModuleOverview.render(detail, {
                 title: t('overview.title'), description: t('overview.description'),
                 group: () => ({ id: 'categories', name: t('overview.group'), order: 0 }),
-                onReset: () => { activeCategoryId = null; },
-                onSelect: item => { activeCategoryId = item.categoryId; renderCategoryList(); },
+                onReset: () => {
+                    ++detailRequest;
+                    activeCategoryId = null;
+                    searchTerm = searchInput.value = '';
+                    renderCategoryList();
+                    detail.scrollTop = 0;
+                },
+                onSelect: selectCategory,
                 sidebarSelector: item => `.ake-ui-directory__item[data-cat-id="${CSS.escape(item.categoryId)}"]`,
-                items: items.map(item => ({ ...item, id: item.categoryId, image: item.icon, fallback: t('overview.fallback'),
+                items: allCategories.map(item => ({ ...item, id: item.categoryId, image: item.icon, fallback: t('overview.fallback'),
                     tags: [t('overview.achievementCount', { count: item.achievementCount || 0 }), t('overview.groupCount', { count: item.groupCount || 0 }), item.platedCount ? t('overview.platedCount', { count: item.platedCount }) : ''] }))
             });
         }
 
         function renderCategoryList() {
-            const container = document.getElementById('categoryList');
-            const detailContainer = document.getElementById('achievementDetail');
-            if (!container) return;
-
             const filtered = filterCategoriesBySearch(allCategories);
-
-            container.innerHTML = '';
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
-                if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
-                activeCategoryId = null;
+                window.AKEUI.setState(list, { message: t('noMatches'), density: 'compact' });
                 return;
             }
 
-            filtered.forEach((cat, index) => {
-                const item = createAchievementDirectoryItem(cat, {
-                    active: cat.categoryId === activeCategoryId
-                        || (index === 0 && !activeCategoryId && !window.AKEModuleOverview?.isActive('achievement')),
-                    onSelect: () => {
-                        closeDirectoryDrawer(container);
-                        window.AKEUI.setDirectoryItemActive(container, item);
-                        activeCategoryId = cat.categoryId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('achievement', cat.categoryId);
-                        loadCategoryDetail(cat, detailContainer);
-                    }
-                });
-
-                container.appendChild(item);
-            });
-
-            if (pendingRouteId) {
-                const deepItem = filtered.find(c => c.categoryId === pendingRouteId);
-                if (deepItem) {
-                    activeCategoryId = deepItem.categoryId;
-                } else {
-                    const existsInRaw = rawAllCategories.some(c => c.categoryId === pendingRouteId);
-                    if (window.__akeRouter && window.__akeRouter.onDeepLinkNotFound) {
-                        window.__akeRouter.onDeepLinkNotFound(pendingRouteId, existsInRaw);
-                    }
-                }
-                pendingRouteId = null;
-            }
-            const activeExists = filtered.some(c => c.categoryId === activeCategoryId);
-            if (!activeExists && filtered.length > 0) {
-                if (window.AKEModuleOverview?.isActive('achievement')) {
-                    activeCategoryId = null;
-                    renderAchievementOverview(filtered, detailContainer);
-                    return;
-                }
-                activeCategoryId = filtered[0].categoryId;
-                const firstItem = container.querySelector('.ake-ui-directory__item');
-                if (firstItem) window.AKEUI.setDirectoryItemActive(container, firstItem);
-                if (window.__akeRouter) window.__akeRouter.updateUrl('achievement', activeCategoryId);
-                loadCategoryDetail(filtered[0], detailContainer);
-            } else if (activeExists) {
-                const activeCat = filtered.find(c => c.categoryId === activeCategoryId);
-                if (activeCat) {
-                    const activeItem = container.querySelector(`.ake-ui-directory__item[data-cat-id="${activeCategoryId}"]`);
-                    if (activeItem) window.AKEUI.setDirectoryItemActive(container, activeItem);
-                    if (window.__akeRouter) window.__akeRouter.updateUrl('achievement', activeCategoryId);
-                    loadCategoryDetail(activeCat, detailContainer);
-                }
-            }
+            list.replaceChildren(...filtered.map(category => createAchievementDirectoryItem(category, {
+                active: category.categoryId === activeCategoryId,
+                onSelect: () => selectCategory(category)
+            })));
         }
 
-        async function loadCategoryDetail(category, container) {
-            container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
+        function selectCategory(category, { updateUrl = true } = {}) {
+            activeCategoryId = category.categoryId;
+            closeDirectoryDrawer(list);
+            const item = list.querySelector(`[data-cat-id="${CSS.escape(activeCategoryId)}"]`);
+            window.AKEUI.setDirectoryItemActive(list, item);
+            if (updateUrl) window.__akeRouter?.updateUrl('v3_achievement', activeCategoryId);
+            loadCategoryDetail(category);
+        }
+
+        async function loadCategoryDetail(category) {
+            const request = ++detailRequest;
+            window.AKEUI.setState(detail, { state: 'loading', message: t('loading') });
             try {
                 const data = await window.AKEV3.detail('achievement', category.categoryId);
-                container.innerHTML = renderDetail(data);
-                window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline) : '');
+                if (signal.aborted || request !== detailRequest) return;
+                detail.innerHTML = renderDetail(data);
+                detail.scrollTop = 0;
+                window.AKEModuleOverview?.renderVersionDiff(detail, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline) : '');
             } catch (err) {
-                container.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: err.message })}</div>`;
+                if (signal.aborted || request !== detailRequest) return;
+                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: err.message }) });
             }
         }
 
@@ -219,6 +177,15 @@ export default function initialize() {
             return levelsHtml;
         }
 
+        function renderPeriod(open, close) {
+            const range = document.createDocumentFragment();
+            for (const part of formatCnRangeParts(open, close)) {
+                if (range.childElementCount) range.append(' ');
+                range.append(window.AKEUI.element('span', 'achievement-time', part));
+            }
+            return range;
+        }
+
         function renderGroupAchievements(achvMap, addedAchievementIds) {
             const achvList = Object.entries(achvMap).map(([id, achv]) => ({ id, ...achv }));
             achvList.sort((a, b) => {
@@ -239,10 +206,12 @@ export default function initialize() {
                 const body = document.createElement('div');
                 body.className = 'ake-ui-card__body achievement-levels';
                 body.innerHTML = renderAchievementLevels(achv);
-                const periods = document.createDocumentFragment();
-                if (achv.unownedVisible?.open || achv.unownedVisible?.close) {
+                const periods = window.AKEUI.element('div', 'achievement-periods');
+                const visibility = renderPeriod(achv.unownedVisible?.open, achv.unownedVisible?.close);
+                if (visibility.childElementCount) {
                     const line = document.createElement('div');
-                    line.textContent = t('detail.unownedVisible', { time: formatCnRange(achv.unownedVisible.open, achv.unownedVisible.close) });
+                    const [before, after = ''] = t('detail.unownedVisible', { time: '{time}' }).split('{time}');
+                    line.append(before, visibility, after);
                     periods.append(line);
                 }
                 for (const event of achv.events || []) {
@@ -250,7 +219,8 @@ export default function initialize() {
                     line.innerHTML = window.AKEUI.entryLinkHtml({
                         plugin: 'v3_activity', id: event.id, label: event.name?.text || t('detail.relatedEvent')
                     });
-                    if (event.open || event.close) line.append(' · ' + formatCnRange(event.open, event.close));
+                    const range = renderPeriod(event.open, event.close);
+                    if (range.childElementCount) line.append(' · ', range);
                     periods.append(line);
                 }
                 for (const monument of achv.monuments || []) {
@@ -258,15 +228,19 @@ export default function initialize() {
                     line.append(window.AKEUI.entryLink({ plugin: 'monument', id: monument.seriesId,
                         label: monument.name || window.akeI18n.t('modules.monument.title') }));
                     for (const boss of monument.groups) {
-                        const range = formatCnRange(boss.open, boss.close);
-                        if (!range) continue;
+                        const range = renderPeriod(boss.open, boss.close);
+                        if (!range.childElementCount) continue;
                         const stage = document.createElement('div');
-                        stage.innerHTML = gameTextHtml([boss.name, range].filter(Boolean).join(' · '));
+                        if (boss.name) {
+                            stage.innerHTML = gameTextHtml(boss.name);
+                            stage.append(' · ');
+                        }
+                        stage.append(range);
                         line.append(stage);
                     }
                     periods.append(line);
                 }
-                body.prepend(periods);
+                if (periods.childElementCount) body.prepend(periods);
                 card.querySelector('.ake-ui-card__content').appendChild(body);
                 html += card.outerHTML;
             });
@@ -306,41 +280,53 @@ export default function initialize() {
             }
         }
 
-        async function refreshModule() {
-            const list = document.getElementById('categoryList');
-            const detail = document.getElementById('achievementDetail');
-            if (!list || !detail) return;
-
+        async function refreshModule(deepLinkId) {
+            const request = ++manifestRequest;
+            ++detailRequest;
+            let categories;
+            try {
+                categories = await window.AKEV3.manifest('achievement');
+            } catch (err) {
+                if (signal.aborted || request !== manifestRequest) return;
+                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: err.message }) });
+                return;
+            }
+            if (signal.aborted || request !== manifestRequest) return;
             const showHidden = getCurrentShowHidden();
-            const cats = await loadCategoryManifest(showHidden);
-            allCategories = cats;
+            allCategories = categories.filter(category => showHidden || !category.hidden)
+                .sort((a, b) => (a.priority || 999) - (b.priority || 999));
+            const requestedId = deepLinkId || activeCategoryId;
+            const selected = allCategories.find(category => category.categoryId === requestedId);
+            activeCategoryId = selected?.categoryId || null;
             renderCategoryList();
+            if (selected) {
+                loadCategoryDetail(selected);
+            } else {
+                if (requestedId) {
+                    window.__akeRouter?.onDeepLinkNotFound?.(requestedId, categories.some(category => category.categoryId === requestedId));
+                }
+                renderAchievementOverview();
+            }
         }
 
         async function initModule() {
-            if (isInitialized) return;
-            isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
-
-
-            window.addEventListener('globalConfigChanged', (e) => {
-                searchTerm = '';
-                const searchInput = document.getElementById('achievementSearchInput');
-                if (searchInput) searchInput.value = '';
+            if (signal.aborted) return;
+            window.addEventListener('globalConfigChanged', () => {
+                searchTerm = searchInput.value = '';
                 refreshModule();
-            });
+            }, { signal });
 
-            document.getElementById('achievementSearchInput')?.addEventListener('input', (e) => {
-                searchTerm = e.target.value;
+            searchInput.addEventListener('input', () => {
+                searchTerm = searchInput.value.trim();
                 renderCategoryList();
-            });
+            }, { signal });
 
-            await refreshModule();
+            await refreshModule(pendingRouteId);
         }
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_achievement', id => allCategories.find(entry => entry.categoryId === id), entry => {
-            activeCategoryId = entry.categoryId;
-            closeDirectoryDrawer(document.getElementById('categoryList'));
-            loadCategoryDetail(entry, document.getElementById('achievementDetail'));
+            if (!signal.aborted) selectCategory(entry, { updateUrl: false });
         }, initModule());
+        return () => listeners.abort();
     }

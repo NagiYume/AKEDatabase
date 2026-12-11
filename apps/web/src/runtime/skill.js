@@ -52,7 +52,6 @@ export default function initialize() {
         activeSection: 'graph',
         timelineCollapsed: false,
         graphShare: 70,
-        timelineEvents: [],
         skillCache: new Map(),
         loadToken: 0,
         detailToken: 0,
@@ -1987,8 +1986,8 @@ export default function initialize() {
                 <label id="combatv3LevelLabel" for="combatv3LevelSelect">${escapeHtml(t('metrics.level', null, '等级'))}</label>
                 <select class="ake-ui-control ake-ui-control--select" id="combatv3LevelSelect" aria-labelledby="combatv3LevelLabel">${options}</select>
             </div>` : ''}
-            <span class="combatv3-context-item"><span>${escapeHtml(entityLabel)}</span><strong>${escapeHtml(owner.character.name)}</strong></span>
-            ${isEnemy ? '' : `<span class="combatv3-context-item"><span>${escapeHtml(t('directory.groupLabel', null, '技能组'))}</span><strong>${escapeHtml(owner.group.displayName)}</strong></span>`}
+            <span class="combatv3-context-item"${ownerLink ? ' data-combatv3-repeated' : ''}><span>${escapeHtml(entityLabel)}</span><strong>${escapeHtml(owner.character.name)}</strong></span>
+            ${isEnemy ? '' : `<span class="combatv3-context-item" data-combatv3-repeated><span>${escapeHtml(t('directory.groupLabel', null, '技能组'))}</span><strong>${escapeHtml(owner.group.displayName)}</strong></span>`}
             ${tags.length ? `<div class="ake-ui-detail-badges">${tags.map((tag, index) => `<span class="ake-ui-badge"${index === 0 ? ' data-tone="accent"' : ''}>${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
         </div>${window.AKEUI.tabs({
             layout: 'equal',
@@ -2299,7 +2298,6 @@ export default function initialize() {
 
     function renderTimeline() {
         const events = state.showPerformance ? state.analysis.events : state.analysis.events.filter(event => !isPerformanceEvent(event));
-        state.timelineEvents = events;
         const rows = events.map((event, index) => ({ ...event, label: eventLabel(event, index) }));
         const performanceLabel = t('buttons.showPerformance', null, '含表现事件');
         return `<div class="combatv3-editor__timeline-tools"><h3 class="ake-ui-section__title" id="combatv3TimelineTitle">${escapeHtml(t('tabs.timeline', null, '战斗时间轴'))}</h3>
@@ -2412,7 +2410,7 @@ export default function initialize() {
             <aside class="ake-ui-detail-aside combatv3-editor__inspector" id="combatv3InspectorPanel" hidden
                 aria-label="${escapeHtml(window.akeI18n?.t('actionGraph.parameters'))}">
                 <header class="ake-ui-section__header"><strong>${escapeHtml(window.akeI18n?.t('actionGraph.parameters'))}</strong>
-                    <button type="button" class="ake-ui-icon-button" data-action-graph="closeInspector"
+                    <button type="button" class="ake-ui-icon-button" data-variant="quiet" data-action-graph="closeInspector"
                         aria-label="${escapeHtml(t('buttons.close', null, '关闭'))}">${window.AKEUI.icon('close').outerHTML}</button></header>
                 <div id="combatv3GraphInspector" aria-live="polite"></div>
             </aside>
@@ -2496,6 +2494,7 @@ export default function initialize() {
             }
             highlightTimeline(eventIndex, true);
             const row = elements.detail.querySelector(`#combatv3TimelinePanel [data-graph-event-index="${eventIndex}"]`);
+            if (window.matchMedia('(max-width: 800px)').matches) row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             row?.querySelector('button')?.focus({ preventScroll: true });
         },
         onSelect: eventIndex => highlightTimeline(eventIndex, true)
@@ -2590,7 +2589,6 @@ export default function initialize() {
     }
 
     async function onDetailChange(event) {
-        if (graphView?.change(event.target)) return;
         if (event.target.dataset.combatv3Action === 'toggle-performance') {
             state.showPerformance = event.target.checked;
             elements.detail.querySelector('#combatv3TimelinePanel').innerHTML = renderTimeline();

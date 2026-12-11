@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 # 全局设置
 
-侧栏底部的设置按钮与弹窗主要在 index-app.js。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒在 App.vue 的全局设置弹窗配置，由 module-menu-preferences.js 持久化。
+侧栏和移动底栏的设置入口由 index-app.js 打开。App.vue 的全局设置和网站公告共用 MobileDrawer，窄屏贴底滑入，宽屏居中。设置关闭前沿用 index-app.js 的校验和保存流程。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒由 module-menu-preferences.js 持久化。
 
 ## 从哪里开始
 
@@ -16,7 +16,7 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
-| 首页设置弹窗 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `settingsModal` |
+| 打开和保存全局设置 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `openSettings`、`closeSettingsModal` |
 | 显示隐藏模块 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `modalShowHiddenCheck`、`toggleShowHidden` |
 | 怪物属性项目 | [index-app.js](../../../apps/web/src/runtime/index-app.js) · `modalEnemyAttrEnabled` |
 | 模块内基础控件 | [SettingsPage.vue](../../../apps/web/src/pages/SettingsPage.vue) · `onActivated` |
@@ -29,6 +29,6 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 全局设置弹窗底部的「重读新手教程」由 App.vue 提供，index-app.js 走既有设置保存流程后返回首页并启动 onboarding.js。根 `version.json` 的 `tutorial` 布尔值控制教程，false 时隐藏重读入口并阻止教程启动。首次完成或跳过状态记录在 `akedata-tutorial-v1`。教程中设置项仍使用现有控件、保存及数据版本切换流程，临时展示隐藏的长图导出入口使用独立的界面标记。
 
-例如属性勾选异常，应核对 modalEnemyAttrEnabled 和下游怪物渲染；只改 settings.html 不会更新首页弹窗。
+属性勾选异常时核对 modalEnemyAttrEnabled 和下游怪物渲染。页面共用的抽屉外壳在 MobileDrawer.vue，设置表单在 App.vue。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

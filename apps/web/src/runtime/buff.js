@@ -30,7 +30,6 @@ export default function initialize() {
     const state = {
         rawManifest: [],
         manifest: [],
-        tables: null,
         directory: [],
         buffIndex: new Map(),
         expandedOwners: new Set(),
@@ -551,6 +550,7 @@ export default function initialize() {
         renderDirectories();
         closeDirectoryDrawer(root, { restoreFocus: false });
         elements.detail.innerHTML = loadingHtml(record.item.displayName, t('common.loadingDetail', null, '正在解析 BuffData'));
+        elements.detail.scrollTop = 0;
         if (settings.focusDetail !== false) elements.detail.focus({ preventScroll: true });
         const token = ++state.detailToken;
         if (settings.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, buffId);
@@ -945,7 +945,7 @@ export default function initialize() {
     function performanceToggle() {
         const hasPresentation = state.analysis.events.some(event => event.presentation);
         if (!hasPresentation) return '';
-        return `<label class="buffv3-switch"><input type="checkbox" data-buffv3-action="toggle-performance"${state.showPerformance ? ' checked' : ''}><span aria-hidden="true"></span><strong>${escapeHtml(t('buttons.showPerformance', null, '显示表现动作'))}</strong></label>`;
+        return `<label class="buffv3-performance-toggle"><input type="checkbox" class="ake-ui-switch" data-buffv3-action="toggle-performance"${state.showPerformance ? ' checked' : ''}><span>${escapeHtml(t('buttons.showPerformance', null, '显示表现动作'))}</span></label>`;
     }
 
     function eventGroupTitle(group) {
@@ -967,7 +967,7 @@ export default function initialize() {
             const events = groupEvents(group);
             const count = visibleEventCount(events, children);
             const kind = t(`eventKinds.${enumKey(group.kind || 'buff')}`, null, splitIdentifier(group.kind || 'buff', false));
-            return `<details class="buffv3-event-group"${index === 0 ? ' open' : ''}><summary>${disclosureIcon}<span><small>${escapeHtml(kind)}</small><strong>${escapeHtml(eventGroupTitle(group))}</strong>${group.finishAfterIgnited ? `<em>${escapeHtml(t('values.finishAfterIgnited', null, '点燃后结束'))}</em>` : ''}</span><span>${escapeHtml(t('units.actions', { count }, `${count} 个动作`))}</span></summary><div class="buffv3-action-tree">${renderGroupActions(group)}</div></details>`;
+            return `<details class="ake-ui-details buffv3-event-group"${index === 0 ? ' open' : ''}><summary>${disclosureIcon}<span><small>${escapeHtml(kind)}</small><strong>${escapeHtml(eventGroupTitle(group))}</strong>${group.finishAfterIgnited ? `<em>${escapeHtml(t('values.finishAfterIgnited', null, '点燃后结束'))}</em>` : ''}</span><span>${escapeHtml(t('units.actions', { count }, `${count} 个动作`))}</span></summary><div class="ake-ui-details__body buffv3-action-tree">${renderGroupActions(group)}</div></details>`;
         }).join('')}</div>`;
     }
 
@@ -998,9 +998,9 @@ export default function initialize() {
             const track = window.AKEUI.timelineTrack({
                 start: range.start, end: range.end, max: finiteEnd, openEnded: range.openEnded
             });
-            return `<details class="buffv3-timeline-group"${index === 0 ? ' open' : ''}>
+            return `<details class="ake-ui-details buffv3-timeline-group"${index === 0 ? ' open' : ''}>
                 <summary>${disclosureIcon}<span class="buffv3-timeline-label"><strong>${escapeHtml(t('units.group', { number: groupNumber }, `组 ${groupNumber}`))}</strong><small>${escapeHtml(t('units.frames', { value: range.openEnded ? formatNumber(range.start) : frameRange }, `${frameRange} 帧`))}</small></span>${track.outerHTML}<span class="buffv3-timeline-duration"><strong>${escapeHtml(duration === null ? endLabel : `≈${t('units.seconds', { value: seconds }, `${seconds} 秒`)}`)}</strong></span></summary>
-                <div class="buffv3-action-tree">${renderGroupActions(group)}</div>
+                <div class="ake-ui-details__body buffv3-action-tree">${renderGroupActions(group)}</div>
             </details>`;
         }).join('')}</div>`;
     }
@@ -1133,9 +1133,13 @@ export default function initialize() {
         ];
     }
 
+    function renderActiveTab() {
+        const renderers = { events: renderEventsTab, timeline: renderTimelineTab, links: renderLinksTab, technical: renderTechnicalTab };
+        return renderers[state.activeTab]();
+    }
+
     function renderTabs() {
         const tabs = tabDefinitions();
-        const renderers = { events: renderEventsTab, timeline: renderTimelineTab, links: renderLinksTab, technical: renderTechnicalTab };
         const logicTitle = t('sections.eventLogic', null, '触发与执行逻辑');
         const tabBar = window.AKEUI.tabs({
             label: logicTitle, layout: 'equal', attached: true,
@@ -1145,7 +1149,7 @@ export default function initialize() {
                 attributes: { 'data-buffv3-action': 'switch-tab', 'data-tab': id }
             }))
         });
-        return `<section class="ake-ui-section buffv3-logic-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">ActionData</span><h2 class="ake-ui-section__title">${escapeHtml(logicTitle)}</h2></div></header>${tabBar.outerHTML}<div class="ake-ui-tabs__panel" id="buffv3TabPanel" role="tabpanel" aria-labelledby="buffv3Tab-${state.activeTab}">${renderers[state.activeTab]?.() || renderEventsTab()}</div></section>`;
+        return `<section class="ake-ui-section buffv3-logic-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">ActionData</span><h2 class="ake-ui-section__title">${escapeHtml(logicTitle)}</h2></div></header>${tabBar.outerHTML}<div class="ake-ui-tabs__panel" id="buffv3TabPanel" role="tabpanel" aria-labelledby="buffv3Tab-${state.activeTab}">${renderActiveTab()}</div></section>`;
     }
 
     function renderDetail() {
@@ -1174,7 +1178,7 @@ export default function initialize() {
         });
         elements.detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="buff">
             ${detailHeader?.outerHTML || ''}
-            <section class="ake-ui-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">Config</span><h2 class="ake-ui-section__title">${escapeHtml(t('sections.core', null, '核心指标'))}</h2></div></header>${metrics?.outerHTML || `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noCoreMetrics', null, '没有可展示的核心指标'))}</div>`}</section>
+            <section class="ake-ui-section buffv3-core"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">Config</span><h2 class="ake-ui-section__title">${escapeHtml(t('sections.core', null, '核心指标'))}</h2></div></header>${metrics?.outerHTML || `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noCoreMetrics', null, '没有可展示的核心指标'))}</div>`}</section>
             ${renderEffectsPanel()}
             ${renderTabs()}
         </div>`;
@@ -1203,14 +1207,32 @@ export default function initialize() {
         }
     }
 
+    function selectTab(tab) {
+        const panel = elements.detail.querySelector('#buffv3TabPanel');
+        const bar = panel.previousElementSibling;
+        const section = panel.parentElement;
+        const top = elements.detail.getBoundingClientRect().top;
+        const scrolledPastTabs = bar.getBoundingClientRect().bottom > panel.getBoundingClientRect().top;
+        state.activeTab = tab;
+        const active = bar.querySelector(`#buffv3Tab-${tab}`);
+        for (const button of bar.querySelectorAll('[role="tab"]')) {
+            const selected = button === active;
+            button.setAttribute('aria-selected', String(selected));
+            button.tabIndex = selected ? 0 : -1;
+            button.classList.toggle('is-active', selected);
+        }
+        panel.setAttribute('aria-labelledby', active.id);
+        panel.innerHTML = renderActiveTab();
+        if (scrolledPastTabs) elements.detail.scrollTop += section.getBoundingClientRect().top - top;
+        active.focus({ preventScroll: true });
+    }
+
     function onDetailClick(event) {
         const control = event.target.closest('[data-buffv3-action]');
         if (!control) return;
         const action = control.dataset.buffv3Action;
         if (action === 'switch-tab') {
-            state.activeTab = control.dataset.tab;
-            renderDetail();
-            document.getElementById(`buffv3Tab-${state.activeTab}`)?.focus();
+            selectTab(control.dataset.tab);
         } else if (action === 'toggle-action-fields') {
             const panel = document.getElementById(control.getAttribute('aria-controls'));
             if (!panel) return;
@@ -1229,8 +1251,12 @@ export default function initialize() {
         const control = event.target.closest('[data-buffv3-action="toggle-performance"]');
         if (!control) return;
         state.showPerformance = control.checked;
-        renderDetail();
-        elements.detail.querySelector('[data-buffv3-action="toggle-performance"]')?.focus();
+        const panel = elements.detail.querySelector('#buffv3TabPanel');
+        const groups = '.buffv3-event-group, .buffv3-timeline-group';
+        const open = [...panel.querySelectorAll(groups)].map(group => group.open);
+        panel.innerHTML = renderActiveTab();
+        panel.querySelectorAll(groups).forEach((group, index) => { group.open = open[index]; });
+        panel.querySelector('[data-buffv3-action="toggle-performance"]')?.focus({ preventScroll: true });
     }
 
     function onDetailKeyDown(event) {
@@ -1244,9 +1270,7 @@ export default function initialize() {
         if (event.key === 'ArrowRight') next = (current + 1) % ids.length;
         if (event.key === 'Home') next = 0;
         if (event.key === 'End') next = ids.length - 1;
-        state.activeTab = ids[next];
-        renderDetail();
-        document.getElementById(`buffv3Tab-${state.activeTab}`)?.focus();
+        selectTab(ids[next]);
     }
 
     function onSearchInput(event) {
@@ -1273,7 +1297,6 @@ export default function initialize() {
             state.rawManifest = collection(manifest);
             state.manifest = state.rawManifest.filter(item => !HIDDEN_OWNER_PATTERN.test(String(item.id || ''))
                 && (showHidden() || !item.hidden));
-            state.tables = { characters, growth, enemyDisplay, enemies };
             state.directory = buildDirectory(state.manifest, characters, growth, enemyDisplay, enemies);
             rebuildIndex();
             renderDirectories();

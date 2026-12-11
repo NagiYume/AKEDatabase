@@ -20,7 +20,8 @@ onMounted(() => {
 <div class="ake-ui-directory" data-ake-v3-module="cc" data-ake-module="cc">
   <DirectoryDrawer title-key="modules.cc.select">
     <label class="ake-ui-directory__search">
-      <input id="v2ccSearchInput" class="ake-ui-input" data-i18n-placeholder="modules.cc.search">
+      <input id="v2ccSearchInput" class="ake-ui-input" type="search"
+        data-i18n-placeholder="modules.cc.search" data-i18n-aria-label="modules.cc.search">
     </label>
     <div id="v2ccList" class="ake-ui-directory__list">
     </div>

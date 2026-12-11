@@ -13,7 +13,7 @@ const mobileOpen = ref(false)
 let dispose
 
 onMounted(() => {
-  initModuleOverview()
+  initModuleOverview(root.value)
   initAkeStats()
   initAkeCombatData()
   initAkeEnemyRenderer()

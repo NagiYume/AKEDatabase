@@ -381,9 +381,9 @@ export function createOnboarding({
         case 'export':
             return controls([byId(mobile() ? 'mobileExportBtn' : 'exportButton')], 'export', 'settings', { allowed: [] })
         case 'settings':
-            return byId('settingsModal').hidden
-                ? controls([byId(mobile() ? 'mobileSettingsBtn' : 'settingsButton')], 'settings')
-                : (go('hidden'), describe())
+            return navigation.settingsOpen
+                ? (go('hidden'), describe())
+                : controls([byId(mobile() ? 'mobileSettingsBtn' : 'settingsButton')], 'settings')
         default:
             return guideSettings()
         }

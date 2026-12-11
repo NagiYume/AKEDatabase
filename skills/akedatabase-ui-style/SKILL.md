@@ -69,7 +69,7 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 ## 移动端与交互状态
 
-- 全站模块列表与页面目录共用 [MobileDrawer.vue](../../apps/web/src/MobileDrawer.vue)。窄屏抽屉贴屏幕底部与两侧，只保留顶部圆角，底部为系统安全区留位，抽屉从底边滑入。调用时传入 `title-key`、`trigger-id` 和布尔型 `v-model`，当前层级的返回按钮可放在 `leading` 插槽。抽屉、全局设置与网站公告的关闭入口复用无边框的 `ake-ui-icon-button[data-variant="quiet"]`，移动端点击区域为 44 px。
+- 全站模块列表、页面目录、全局设置与网站公告共用 [MobileDrawer.vue](../../apps/web/src/MobileDrawer.vue)。窄屏抽屉贴屏幕底部与两侧，只保留顶部圆角，底部为系统安全区留位，抽屉从底边滑入。调用时传入 `title-key`、`trigger-id` 和布尔型打开状态，当前层级的返回按钮可放在 `leading` 插槽。需要在宽屏居中显示时使用 `desktop-modal`。如果关闭前需校验并保存，父组件处理 `update:model-value` 后再更新打开状态。关闭入口复用无边框的 `ake-ui-icon-button[data-variant="quiet"]`，点击区域为 44 px。
 - 模块列表使用通用目录行和控件。关闭、返回、搜索等路径型 SVG 可用 [AkeIcon.vue](../../apps/web/src/AkeIcon.vue)，与 `AKEUI.icon` 共用路径。模块业务图标沿用对应的游戏素材。
 - Vue 条目目录使用 [DirectoryDrawer.vue](../../apps/web/src/DirectoryDrawer.vue)。传入 `title-key`，默认插槽放搜索、可选筛选和列表。组件在移动底栏提供「页面目录」入口，桌面直接显示同一份侧栏内容。按需用 `button-key` 指定入口文案，页面主动控制展开时绑定布尔型 `v-model`。页面内的快捷入口可用 `getDirectoryDrawerTrigger(element)` 找到对应按钮。`AKECatalog` 页继续使用 `data-catalog-search`、`data-catalog-list` 和 `data-catalog-detail` 绑定业务。
 - 页面负责搜索条件、筛选条件和当前选中项。输入与筛选保持抽屉打开，确认条目或收到条目深链时关闭。关闭按钮、遮罩和 Escape 关闭后回焦入口。切换到桌面时关闭抽屉，保留搜索和列表状态。

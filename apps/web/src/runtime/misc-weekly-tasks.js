@@ -1,4 +1,5 @@
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
+import { taskDateRange } from './misc-task-periods.js';
 
 export default function createController(context) {
     'use strict';
@@ -20,8 +21,8 @@ export default function createController(context) {
         const milestonesRoot = root.querySelector('#miscWeeklyMilestones');
         const tasksRoot = root.querySelector('#miscWeeklyTasks');
         const countRoot = root.querySelector('#miscWeeklyCount');
-        previous.replaceChildren(window.AKEUI.icon('chevron-right'));
-        next.replaceChildren(window.AKEUI.icon('chevron-right'));
+        previous.replaceChildren(ui.icon('chevron-left'));
+        next.replaceChildren(ui.icon('chevron-right'));
         let selectedWeek = 1;
         let maximumWeek = 1;
         let openedAt = NaN;
@@ -45,7 +46,7 @@ export default function createController(context) {
         function weekRange(week) {
             const open = openedAt + (week - 1) * WEEK_MS;
             const close = Math.min(open + WEEK_MS, Number.isFinite(closedAt) ? closedAt : Infinity);
-            return close > open ? formatCnRange(open, close) : '';
+            return close > open ? taskDateRange(open, close) : null;
         }
 
         function formatDuration(milliseconds) {
@@ -145,11 +146,10 @@ export default function createController(context) {
             const rows = weeklyRows.filter(task => Number((String(task.taskId).match(/^week(\d+)_/) || [])[1]) === selectedWeek)
                 .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
             const totalScore = rows.reduce((sum, task) => sum + Number(task.score || 0), 0);
-            countRoot.textContent = t('taskCount', { count: rows.length, score: totalScore }, `${rows.length} 项 · 可得 ${totalScore} 分`);
+            const summary = t('taskCount', { count: rows.length, score: totalScore }, `${rows.length} 项 · 可得 ${totalScore} 分`);
             const selectedRange = weekRange(selectedWeek);
-            if (selectedRange) {
-                countRoot.textContent += ` · ${selectedRange}`;
-            }
+            countRoot.replaceChildren(summary);
+            if (selectedRange) countRoot.append(' ', selectedRange);
             if (!rows.length) {
                 ui.setState(tasksRoot, { density: 'compact', message: t('noTasks', null, '该周没有任务配置') });
                 return;
@@ -158,11 +158,11 @@ export default function createController(context) {
                 <article class="ake-ui-card" data-card-kind="misc-task"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
                     <div class="ake-ui-card__badges">
                         ${ui.badge({ label: pointsLabel(task.score), tone: Number(task.score || 0) >= 5 ? 'accent' : undefined }).outerHTML}
-                        ${showHidden() ? `<span>${escape(task.taskId)}</span>` : ''}
                     </div>
                     <div class="ake-ui-card__body">${taskDescription(task)}</div>
                     <footer class="ake-ui-card__footer">
                         <span>${escape(t('target', { value: displayTarget(task) }, `目标 ${displayTarget(task)}`))}</span>
+                        ${showHidden() ? `<code>${escape(task.taskId)}</code>` : ''}
                         ${showHidden() && task.jumpId ? `<code>${escape(task.jumpId)}</code>` : ''}
                     </footer>
                 </article>`).join('');

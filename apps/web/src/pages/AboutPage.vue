@@ -20,6 +20,11 @@ onMounted(async () => {
         );
         if (!response.ok) throw new Error("HTTP " + response.status);
         sponsors.value = (await response.json())
+            .filter(
+                (sponsor) =>
+                    !Array.isArray(sponsor.languages) ||
+                    sponsor.languages.includes(language),
+            )
             .sort(
                 (a, b) =>
                     Number(b.money.replace(/^CNY\s+/, "")) -
@@ -236,6 +241,8 @@ onMounted(async () => {
                                     src="/public/images/about/alipay.png"
                                     alt="支付宝赞赏码"
                                     data-i18n-alt="modules.about.sponsor.payment.alipayAlt"
+                                    loading="lazy"
+                                    decoding="async"
                                 />
                                 <figcaption
                                     data-i18n="modules.about.sponsor.payment.alipay"
@@ -248,6 +255,8 @@ onMounted(async () => {
                                     src="/public/images/about/wechat.png"
                                     alt="微信赞赏码"
                                     data-i18n-alt="modules.about.sponsor.payment.wechatAlt"
+                                    loading="lazy"
+                                    decoding="async"
                                 />
                                 <figcaption
                                     data-i18n="modules.about.sponsor.payment.wechat"
@@ -267,7 +276,7 @@ onMounted(async () => {
                     </div>
                     <div
                         id="sponsorGrid"
-                        class="ake-ui-card-grid"
+                        class="ake-ui-card-grid ake-about__sponsor-grid"
                         data-size="narrow"
                     >
                         <div
@@ -293,14 +302,16 @@ onMounted(async () => {
                                     >{{ sponsor.money }}</span
                                 >
                             </header>
-                            <small class="ake-about__sponsor-meta">
+                            <small
+                                v-if="sponsor.time || sponsor.method"
+                                class="ake-about__sponsor-meta"
+                            >
                                 <time
                                     v-if="sponsor.time"
                                     :datetime="sponsor.time"
                                     >{{ sponsor.time }}</time
                                 >
                                 <span
-                                    class="ake-about__sponsor-method"
                                     v-if="sponsor.method"
                                     >{{
                                         t(

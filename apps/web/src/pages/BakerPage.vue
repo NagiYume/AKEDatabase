@@ -21,7 +21,8 @@ onMounted(() => {
         </header>
         <label class="ake-ui-directory__search">
             <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
-            <input id="bakerSearchInput" type="search" autocomplete="off" data-i18n-placeholder="modules.baker.search" placeholder="搜索联系人、群聊或消息">
+            <input id="bakerSearchInput" class="ake-ui-input" type="search" autocomplete="off"
+                data-i18n-placeholder="modules.baker.search" data-i18n-aria-label="modules.baker.search" placeholder="搜索联系人、群聊或消息">
         </label>
         <div class="ake-ui-filter" id="bakerFilterBar">
             <div class="ake-ui-filter__group">

@@ -22,8 +22,8 @@ onMounted(() => {
     <DirectoryDrawer title-key="modules.akegf.sections" button-key="modules.akegf.sections">
         <nav class="ake-ui-directory__list" data-pages data-i18n-aria-label="modules.akegf.sections" aria-label="页面目录"></nav>
     </DirectoryDrawer>
-    <main class="ake-ui-directory__content">
-        <article class="research-article">
+    <main class="ake-ui-directory__content" tabindex="-1">
+        <article class="akegf-article">
             <form class="ake-ui-section akegf-validator" data-variant="surface" aria-labelledby="akegf-validator-title" hidden>
                 <header class="ake-ui-section__header">
                     <h2 id="akegf-validator-title" class="ake-ui-section__title" data-i18n="modules.akegf.validator"></h2>
@@ -42,7 +42,7 @@ onMounted(() => {
                 </div>
                 <label class="akegf-validator__input">
                     <span data-i18n="modules.akegf.input"></span>
-                    <textarea class="ake-ui-control" rows="8" spellcheck="false"></textarea>
+                    <textarea class="ake-ui-control" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
                 </label>
                 <button class="ake-ui-button ake-ui-button--primary" type="submit" data-i18n="modules.akegf.check"></button>
                 <div class="akegf-validator__result" data-validation-result aria-live="polite"></div>
@@ -53,10 +53,10 @@ onMounted(() => {
                 <div data-key-directory-content></div>
             </section>
             <div data-downloads hidden>
-                <a class="ake-ui-button" download data-download="akegf-v1.2.schema.json" data-i18n="modules.akegf.schema"></a>
-                <a class="ake-ui-button" download data-download="akegf-v1.1.schema.json" data-i18n="modules.akegf.unsignedSchema"></a>
-                <a class="ake-ui-button" download data-download="example.json" data-i18n="modules.akegf.example"></a>
-                <a class="ake-ui-button" download data-download="example-signed.json" data-i18n="modules.akegf.exampleSigned"></a>
+                <a class="ake-ui-button ake-ui-button--secondary" download data-download="akegf-v1.2.schema.json" data-i18n="modules.akegf.schema"></a>
+                <a class="ake-ui-button ake-ui-button--secondary" download data-download="akegf-v1.1.schema.json" data-i18n="modules.akegf.unsignedSchema"></a>
+                <a class="ake-ui-button ake-ui-button--secondary" download data-download="example.json" data-i18n="modules.akegf.example"></a>
+                <a class="ake-ui-button ake-ui-button--secondary" download data-download="example-signed.json" data-i18n="modules.akegf.exampleSigned"></a>
             </div>
         </article>
     </main>

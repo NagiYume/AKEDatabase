@@ -103,7 +103,7 @@ export default function initialize() {
             button(filter.label, { 'data-numeric-filter': key, 'data-ake-filter-value': key, style: `--ake-spaceship-filter-color: ${roomColor(room)}` }).outerHTML).join(''), 'spaceshipSkillEffect' + room)).join('');
         root.innerHTML = `<section class="ake-ui-section" data-variant="surface">
                 <div data-skill-toolbar role="search">
-                    <input class="ake-ui-control" type="search" data-skill-search aria-label="${c.h(t('search'))}" placeholder="${c.h(t('search'))}">
+                    <input class="ake-ui-control" type="search" data-skill-search aria-label="${c.h(t('search'))}" placeholder="${c.h(t('searchPlaceholder'))}">
                     <button class="ake-ui-button ake-ui-button--secondary" type="button" data-reset>${c.h(t('reset'))}</button>
                 </div>
                 ${group(t('rooms'), roomButtons, 'spaceshipSkillRooms')}
@@ -188,28 +188,28 @@ export default function initialize() {
                 const identity = character.character ? window.AKEUI.entryLinkHtml({ plugin: 'v3_character', id: character.charId, label: character.name,
                     contentHtml: material(character.name, portrait(character.charId)) }) : c.h(character.name);
                 const highlight = filtering && matched.size < skills.length;
-                return `<tbody>${skills.map((skill, index) => {
+                return `<tbody role="rowgroup">${skills.map((skill, index) => {
                     const numeric = skill.numeric;
                     const rankedValue = comparable && matched.has(skill) && numeric.value !== null;
                     const topRankedValue = rankedValue && numeric.value === score;
                     const badge = hidden ? [c.rich(numeric.label), c.rich(numeric.targetName), effectValue(numeric)].filter(Boolean).join(' · ')
                         : rankedValue ? effectValue(numeric) : '';
-                    return `<tr${highlight && matched.has(skill) ? ' data-skill-match' : ''}>
-                        ${index === 0 ? `<th scope="rowgroup" rowspan="${skills.length}">${identity}${hidden && character.charId ? `<small>${c.h(character.charId)}</small>` : ''}</th>` : ''}
-                        <td>${window.AKEUI.filterBadge('spaceshipSkillRooms', skill.room, { label: skill.roomName })?.outerHTML || ''}</td>
-                        <td><div data-skill-identity>${material(skill.name, skillIcon(skill.row))}${skill.row.level != null
+                    return `<tr role="row"${highlight && matched.has(skill) ? ' data-skill-match' : ''}>
+                        ${index === 0 ? `<th role="rowheader" scope="rowgroup" rowspan="${skills.length}">${identity}${hidden && character.charId ? `<small>${c.h(character.charId)}</small>` : ''}</th>` : ''}
+                        <td role="cell" data-skill-room>${window.AKEUI.filterBadge('spaceshipSkillRooms', skill.room, { label: skill.roomName })?.outerHTML || ''}</td>
+                        <td role="cell"><div data-skill-identity>${material(skill.name, skillIcon(skill.row))}${skill.row.level != null
                             ? `<span class="ake-ui-badge">${c.h(c.t('levelValue', { value: skill.row.level }))}</span>` : ''}</div>
                             ${skill.unlock ? `<div class="ake-ui-section__description">${skill.unlock}</div>` : ''}
                             ${hidden ? `<small>${c.h(skill.id)}</small>` : ''}
                         </td>
-                        <td><div class="ake-ui-section__body">${skill.desc || c.h(c.t('unavailable'))}</div>${badge ? window.AKEUI.filterBadge('spaceshipSkillEffect' + skill.room,
+                        <td role="cell"><div class="ake-ui-section__body">${skill.desc || c.h(c.t('unavailable'))}</div>${badge ? window.AKEUI.filterBadge('spaceshipSkillEffect' + skill.room,
                             JSON.stringify([skill.room, numeric.effect, numeric.target]), {
                                 label: window.AKEUI.fragment(badge), attributes: { 'data-skill-score': topRankedValue }
                             }).outerHTML : ''}</td>
                     </tr>`;
                 }).join('')}</tbody>`;
             });
-            results.innerHTML = bodies.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table" data-table-kind="spaceship-skills" aria-label="${c.h(t('results'))}"><thead><tr>${['character', 'rooms', 'skillAndUnlock', 'effect'].map(key => `<th scope="col">${c.h(t(key))}</th>`).join('')}</tr></thead>${bodies.join('')}</table></div>` : c.state(c.t('noMatches'));
+            results.innerHTML = bodies.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table" role="table" data-table-kind="spaceship-skills" aria-label="${c.h(t('results'))}"><thead role="rowgroup"><tr role="row">${['character', 'rooms', 'skillAndUnlock', 'effect'].map(key => `<th role="columnheader" scope="col">${c.h(t(key))}</th>`).join('')}</tr></thead>${bodies.join('')}</table></div>` : c.state(c.t('noMatches'));
         }
         root.addEventListener('click', event => {
             const node = event.target.closest('button');

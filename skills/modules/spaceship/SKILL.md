@@ -36,6 +36,8 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 
 后勤搜索使用 `ake-ui-control`，重置使用次要按钮，显示选项使用通用开关。效果栏使用原生 `details` 和公共主题提供的双向 160 ms ease 过渡，遵循减少动态效果设置。
 
+窄屏舱室属性用两列，无投入的配方图块横排。后勤筛选结果沿用同一份表格和干员分组，窄屏逐条显示舱室、技能与解锁条件、效果。舱室内的对照表保留独立横向滚动。
+
 专项依据见[后勤技能案例](../../tablecfg-analysis/references/spaceship-skills.md)。
 
 ## 条目标签筛选

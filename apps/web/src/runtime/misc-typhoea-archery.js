@@ -1,4 +1,5 @@
-import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+import { cnRange, cnTimestamp } from './game-time.js';
+import { taskDateRange } from './misc-task-periods.js';
 import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
@@ -88,19 +89,20 @@ export default function createController(context) {
                     const schedule = Object.entries(activities || {})
                         .filter(([id, activity]) => id === limitedId || (limited?.panelId && limited.detailJumpId
                             && activity.panelId === limited.panelId && activity.detailJumpId === limited.detailJumpId))
-                        .map(([id, activity]) => ({ id, activity, ...cnRange(times, activity.timeId) }))
+                        .map(([id, activity]) => ({ id, ...cnRange(times, activity.timeId) }))
                         .filter(row => row.open || row.close)
                         .sort((a, b) => cnTimestamp(a.open || a.close) - cnTimestamp(b.open || b.close))
                         .map(row => {
                             const label = t(row.id === limitedId ? 'limitedTasks' : row.close ? 'eventWindow' : 'permanentRange');
-                            const date = formatCnRange(row.open, row.close);
-                            return { label, value: ui.entryLink({ plugin: 'v3_activity', id: row.id, label: date }) };
+                            const date = taskDateRange(row.open, row.close);
+                            const value = date && ui.entryLink({ plugin: 'v3_activity', id: row.id, label: date.textContent, content: date });
+                            return { label, value: value || date };
                         });
                     meta.replaceChildren(ui.metaGrid([
                         { label: t('region'), value: domainLink },
+                        { label: t('levelCount'), value: t('levelsCount', { count: levelRows.length }) },
                         ...schedule,
-                        { label: t('mapLevel'), value: showHidden ? ui.element('code', null, constants?.shootingRangeLevelId || '-') : '' },
-                        { label: t('levelCount'), value: t('levelsCount', { count: levelRows.length }) }
+                        { label: t('mapLevel'), value: showHidden ? ui.element('code', null, constants?.shootingRangeLevelId || '-') : '' }
                     ], { layout: 'auto' }));
 
                     const warnings = [];

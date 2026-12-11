@@ -35,6 +35,8 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 
 副本、影拓丰碑和淤积点的关卡奖励共用 `dungeon-stage.js` 的紧凑物品底板，组件根据物品稀有度使用当前主题取色。
 
+普通副本的目录搜索仅更新抽屉列表，明确选择系列后才切换详情。窄屏的多关卡系列使用 `AKEUI.detailChapters` 跳转，章节锚点只加在当前详情，版本对比不重复生成。800 px 及以下的双列总览、关卡短数值与开放信息、站位图及敌人卡片布局在 `light.css` 的 `v3_dungeon` 作用域内维护。
+
 关卡开放信息由 `dungeonSchedules` 汇总。活动副本用 `ActivityDungeonTable.gameMap` 的解锁、关闭阶段关联活动阶段时段；设置活动结束时关闭的关卡受活动截止限制。仅在 `ActivityDungeonState` 中关联阶段的关卡显示解锁时间。丰碑 Boss 用 `HighDifficultyBossGroupTable.openTimeId` 与 `HighDifficultyBossGameTable.gameList` 关联。解密用 `ActivityGameEntranceGameTable.gameList[].timeOffset` 显示相对系列开放的小时数。
 
 普通副本详情顶部可复用 `monumentPeriodData` 显示丰碑系列的奖励活动时段，与关卡开放条件分别展示。

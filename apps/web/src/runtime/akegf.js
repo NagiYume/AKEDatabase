@@ -1,8 +1,10 @@
-import { closeDirectoryDrawer } from './directory-drawer.js'
+import { closeDirectoryDrawer, isDirectoryDrawerOpen } from './directory-drawer.js'
 export default function initialize() {
     const root = document.querySelector('.ake-ui-directory[data-ake-module="akegf"]');
     const ui = window.AKEUI;
     const t = window.akeI18n.scope('modules.akegf');
+    const directory = root.querySelector('[data-pages]');
+    const detail = root.querySelector('main');
     const article = root.querySelector('[data-document]');
     const keyDirectory = root.querySelector('[data-key-directory]');
     const keyDirectoryContent = keyDirectory.querySelector('[data-key-directory-content]');
@@ -379,18 +381,18 @@ export default function initialize() {
 
     async function select(page) {
         const request = ++pageRequest;
+        const focusDetail = isDirectoryDrawerOpen(root);
         keyDirectoryRequest?.abort();
         keyDirectory.hidden = true;
         root.dataset.akeCurrentPage = page;
         window.__akeRouter.updateUrl('akegf', page);
-        closeDirectoryDrawer(root);
-        root.querySelectorAll('[data-pages]').forEach(nav => {
-            window.AKEUI.setDirectoryItemActive(nav, nav.querySelector('[data-page="' + page + '"]'));
-        });
-        root.querySelector('main').scrollTop = 0;
+        closeDirectoryDrawer(root, { restoreFocus: !focusDetail });
+        ui.setDirectoryItemActive(directory, directory.querySelector('[data-page="' + page + '"]'));
+        detail.scrollTop = 0;
         form.hidden = true;
         downloads.hidden = true;
-        article.textContent = t('loading');
+        ui.setState(article, { state: 'loading', density: 'compact', message: t('loading') });
+        if (focusDetail) detail.focus({ preventScroll: true });
         try {
             const path = '/public/' + language + '/akegf/' + page + '.md';
             const response = await resource(path);
@@ -398,6 +400,7 @@ export default function initialize() {
             if (request !== pageRequest) return;
             const fragment = await window.akeRenderMarkdown(markdown, path);
             if (request !== pageRequest) return;
+            ui.wrapArticleTables(fragment);
             article.replaceChildren(fragment);
             form.hidden = page !== 'validator';
             downloads.hidden = page !== 'standard';
@@ -412,28 +415,25 @@ export default function initialize() {
             retry.className = 'ake-ui-button';
             retry.textContent = t('retry');
             retry.onclick = () => select(page);
-            article.replaceChildren(t('failed') + ' · ' + error.message + ' ', retry);
+            ui.setState(article, { state: 'error', density: 'compact', title: t('failed'), message: error.message, action: retry });
         }
     }
 
-    root.querySelectorAll('[data-pages]').forEach(nav => {
-        for (const page of pages) {
-            const title = t(page);
-            const item = ui.directoryItem({
-                element: 'a',
-                layout: 'entity',
-                title,
-                attributes: { href: window.__akeRouter.entryUrl('akegf', page), title }
-            });
-            item.dataset.page = page;
-            item.onclick = event => {
-                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                select(page);
-            };
-            nav.append(item);
-        }
-    });
+    for (const page of pages) {
+        const title = t(page);
+        const item = ui.directoryItem({
+            element: 'a',
+            layout: 'entity',
+            title,
+            attributes: { href: window.__akeRouter.entryUrl('akegf', page), title, 'data-page': page }
+        });
+        item.onclick = event => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            select(page);
+        };
+        directory.append(item);
+    }
     root.querySelectorAll('[data-download]').forEach(link => {
         link.href = dataPath + link.dataset.download + suffix;
     });

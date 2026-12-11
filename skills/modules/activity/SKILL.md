@@ -39,6 +39,6 @@ activityManifest 组织目录与时间轴；activityDetail 选中活动后再取
 
 ## 条目标签筛选
 
-侧栏筛选、总览卡片和详情复用 ActivityTagTable 的名称与背景色。总览的标题、摘要和标签由共享 ModuleOverview 渲染游戏富文本，原生提示与无障碍文案使用纯文本。分类按 ActivityTagTable 的标签 ID 筛选，详情分类与状态徽章触发对应侧栏筛选按钮。
+侧栏筛选、总览卡片和详情复用 ActivityTagTable 的名称与背景色。总览的标题、摘要和标签由共享 ModuleOverview 渲染游戏富文本，原生提示与无障碍文案使用纯文本。分类按 ActivityTagTable 的标签 ID 筛选。点击详情的分类或状态徽章时，复用对应侧栏筛选按钮并返回筛选后的总览。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

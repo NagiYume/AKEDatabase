@@ -14,8 +14,6 @@ export default function initialize() {
     const t = (key, params, fallback) => archiveT(key, params, fallback);
     const elements = {
         sidebar: document.getElementById('akeArchiveSidebar'),
-        meta: document.getElementById('akeArchiveMeta'),
-        home: document.getElementById('akeArchiveHome'),
         search: document.getElementById('akeArchiveSearch'),
         regionFilter: document.getElementById('akeArchiveRegionFilter'),
         typeFilter: document.getElementById('akeArchiveTypeFilter'),
@@ -469,49 +467,59 @@ export default function initialize() {
     }
 
     function archiveFilterChanged() {
+        window.AKEVoicePlayer?.stop();
         state.overviewState = null;
         state.activeItemId = '';
         state.activeGroupId = '';
+        state.activeInvestigationId = '';
+        state.investigationListOpen = false;
         renderDirectories();
         renderOverview();
+        elements.content.scrollTop = 0;
         window.__akeRouter?.updateUrl?.(MODULE_ID, '');
     }
 
     function renderArchiveFilters() {
-        const unknownCount = state.groups.filter(group => !group.regionId).length;
+        const hasUnknownRegion = state.groups.some(group => !group.regionId);
         const regionOptions = [
-            { value: '', label: '全部地区' },
-            ...state.regions.map(region => ({ value: region.id, label: region.name || '未命名地区' })),
-            ...(unknownCount ? [{ value: UNKNOWN_REGION_ID, label: '未标注地区' }] : [])
+            { value: '', label: t('filters.allRegions', null, '全部地区') },
+            ...state.regions.map(region => ({ value: region.id, label: region.name || t('investigate.unknownRegion', null, '未标注地区') })),
+            ...(hasUnknownRegion ? [{ value: UNKNOWN_REGION_ID, label: t('investigate.unknownRegion', null, '未标注地区') }] : [])
         ];
+        elements.regionFilter.replaceChildren(...regionOptions.map(option => {
+            const entry = new Option(gamePlainText(option.label), option.value);
+            entry.dataset.akeGameText = option.label;
+            return entry;
+        }));
+        elements.regionFilter.value = state.activeRegionId;
+        window.AKEUI.refreshSelect(elements.regionFilter);
+
         const typeOptions = [
-            { value: '', label: '全部类型' },
+            { value: '', label: t('filters.allTypes', null, '全部类型') },
             ...state.pages.map(page => ({ value: String(page.pageType || ''), label: pageDisplayName(page) }))
         ];
-        const renderButtons = (container, options, activeValue, onChange) => {
-            if (!container) return;
-            container.replaceChildren(...options.map(option => window.AKEUI.filterButton({
-                label: option.label,
-                pressed: activeValue === option.value,
-                mode: 'single',
-                attributes: { 'data-ake-filter-value': option.value },
-                onChange: () => {
-                    onChange(option.value);
-                    renderArchiveFilters();
-                    archiveFilterChanged();
-                }
-            })));
-        };
-        renderButtons(elements.regionFilter, regionOptions, state.activeRegionId, value => {
-            state.activeRegionId = value;
-        });
-        renderButtons(elements.typeFilter, typeOptions, state.activePageType, value => {
-            state.activePageType = value;
-        });
+        elements.typeFilter.replaceChildren(...typeOptions.map(option => window.AKEUI.filterButton({
+            label: option.label,
+            pressed: state.activePageType === option.value,
+            mode: 'single',
+            attributes: { 'data-ake-filter-value': option.value },
+            onChange: () => {
+                state.activePageType = option.value;
+                renderArchiveFilters();
+                archiveFilterChanged();
+            }
+        })));
         const activeCount = Number(Boolean(state.activeRegionId)) + Number(Boolean(state.activePageType));
         window.AKEUI?.updateFilterPanel?.(document.getElementById('akeArchiveFilterBar'), {
-            summary: activeCount ? `筛选（${activeCount}）` : '筛选'
+            summary: activeCount ? window.akeI18n.t('common.filterCount', { count: activeCount }, `筛选（${activeCount}）`)
+                : window.akeI18n.t('common.filter', null, '筛选')
         });
+    }
+
+    function onRegionChange() {
+        state.activeRegionId = elements.regionFilter.value;
+        renderArchiveFilters();
+        archiveFilterChanged();
     }
 
     function pageTypeForCategory(categoryId) {
@@ -1085,8 +1093,7 @@ export default function initialize() {
         prepareInvestigations();
     }
 
-    function filteredGroups(options) {
-        const pageType = options?.pageType || '';
+    function filteredGroups(pageType = '') {
         const result = [];
         state.groups.forEach(group => {
             if (pageType && pageTypeForCategory(group.categoryId) !== pageType) return;
@@ -1094,14 +1101,14 @@ export default function initialize() {
             if (state.activeRegionId && state.activeRegionId !== UNKNOWN_REGION_ID && group.regionId !== state.activeRegionId) return;
             const allItems = itemRowsForGroup(group.firstLvId);
             if (!state.query) {
-                result.push({ group, items: allItems, ownMatch: true });
+                result.push({ group, items: allItems });
                 return;
             }
             const ownMatch = window.AKEModuleSearch.matches(state.groupSearch.get(String(group.firstLvId)), state.query);
             const items = ownMatch
                 ? allItems
                 : allItems.filter(item => window.AKEModuleSearch.matches(state.itemSearch.get(String(item.id)), state.query));
-            if (ownMatch || items.length) result.push({ group, items, ownMatch: Boolean(ownMatch) });
+            if (ownMatch || items.length) result.push({ group, items });
         });
         return result;
     }
@@ -1174,20 +1181,14 @@ export default function initialize() {
     }
 
     function renderDirectories() {
-        const records = filteredGroups();
-        renderDirectoryNode(elements.directory, records);
-        if (!elements.meta) return;
-        if (state.query || state.activeRegionId || state.activePageType) {
-            elements.meta.textContent = tr('counts.results', { count: records.length }, `找到 ${records.length} 项`);
-        } else {
-            elements.meta.textContent = `${tr('counts.groups', { count: state.groups.length }, `${state.groups.length} 组档案`)} · ${tr('counts.entries', { count: state.itemMap.size }, `${state.itemMap.size} 条记录`)}`;
-        }
+        renderDirectoryNode(elements.directory, filteredGroups(state.activePageType));
     }
 
     function renderPageTabs(records) {
         return window.AKEUI.tabs({
             variant: 'media',
             role: 'group',
+            attributes: { class: 'ake-ui-tabs akearchive-category-tabs' },
             label: t('overview.title', null, '档案一览'),
             items: state.pages.map(page => {
                 const type = String(page.pageType || '');
@@ -1522,6 +1523,7 @@ export default function initialize() {
         return window.AKEUI.tabs({
             variant: 'underline',
             role: 'group',
+            attributes: { class: 'ake-ui-tabs akearchive-entry-tabs' },
             label: t('details.entry', null, '条目'),
             items: items.map((item, index) => ({
                 active: item.id === activeItem.id,
@@ -1563,7 +1565,7 @@ export default function initialize() {
             </div>`),
             title: window.AKEUI.fragment(gameHtml(groupName)),
             subtitle: window.AKEUI.fragment(gameHtml(description)),
-            after: headerActions ? window.AKEUI.fragment(headerActions) : null
+            after: headerActions ? window.AKEUI.element('div', 'akearchive-entry-actions', window.AKEUI.fragment(headerActions)) : null
         });
         const entryTabs = renderEntryTabs(group, item);
         const entryContent = item.type === 'map_text' ? renderMapText(item) : item.type === 'multi_media' ? renderTranscript(item, popup) : renderDocument(item, popup);
@@ -1575,7 +1577,14 @@ export default function initialize() {
         </article>`;
         if (!elements.content.querySelector('[data-ake-voice-id]')) {
             elements.content.querySelector('[data-ake-voice-language-control]')?.remove();
+            elements.content.querySelector('.akearchive-entry-actions:empty')?.remove();
         }
+        const entryStrip = elements.content.querySelector('.akearchive-entry-tabs');
+        const activeTab = entryStrip?.querySelector('.is-active');
+        if (!activeTab) return;
+        const stripBounds = entryStrip.getBoundingClientRect();
+        const tabBounds = activeTab.getBoundingClientRect();
+        if (tabBounds.right > stripBounds.right) entryStrip.scrollLeft += tabBounds.right - stripBounds.right;
     }
 
     function renderEmptyGroup(group) {
@@ -1742,12 +1751,19 @@ export default function initialize() {
                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
             }
-            selectItem(target.dataset.entryId, { updateUrl: true, routeItem: true });
+            const inTabStrip = Boolean(target.closest('.akearchive-entry-tabs'));
+            const scrollTop = elements.content.scrollTop;
+            const restoreTabFocus = inTabStrip && target === document.activeElement;
+            if (selectItem(target.dataset.entryId, { updateUrl: true, routeItem: true, focusContent: !inTabStrip }) && inTabStrip) {
+                elements.content.scrollTop = scrollTop;
+                if (restoreTabFocus) elements.content.querySelector('.akearchive-entry-tabs .is-active')?.focus({ preventScroll: true });
+            }
         }
         if (action === 'filter-page') {
             const pageType = String(target.dataset.pageType || '');
             state.activePageType = state.activePageType === pageType ? '' : pageType;
             renderArchiveFilters();
+            renderDirectories();
             renderOverview();
             elements.content.scrollTop = 0;
         }
@@ -1763,12 +1779,10 @@ export default function initialize() {
     function onSearchInput(event) {
         const value = event.currentTarget.value || '';
         state.query = normalizeSearch(value);
-        state.activePageType = '';
         state.overviewState = null;
-        renderArchiveFilters();
-        if (elements.search && elements.search !== event.currentTarget) elements.search.value = value;
         const leftDetail = Boolean(state.activeItemId || state.activeGroupId);
         const inInvestigations = state.investigationListOpen || Boolean(state.activeInvestigationId);
+        if (leftDetail || state.activeInvestigationId) window.AKEVoicePlayer?.stop();
         state.activeItemId = '';
         state.activeGroupId = '';
         state.activeInvestigationId = '';
@@ -1905,7 +1919,7 @@ export default function initialize() {
                 if (ids.length) indexedPoints.set(item.id, [...new Set([...(indexedPoints.get(item.id) || []), ...ids])]);
             });
             indexedPoints.forEach((ids, prtsId) => state.oemPoints.set(prtsId, ids.sort((a, b) => a - b)));
-            renderDirectories();
+            renderArchiveFilters();
             if (pendingDeepId) {
                 if (pendingDeepId === 'investigations') {
                     showInvestigationList({ updateUrl: false, focusContent: false });
@@ -1917,11 +1931,10 @@ export default function initialize() {
                 if (selected) return;
                 window.__akeRouter?.onDeepLinkNotFound?.(pendingDeepId, false);
             }
-            showOverview({ updateUrl: false, focusContent: false });
+            showOverview({ updateUrl: false, focusContent: false, resetPage: false });
         } catch (error) {
             if (state.disposed || token !== state.loadToken) return;
             console.error('Failed to load archive data', error);
-            if (elements.meta) elements.meta.textContent = t('errors.loadFailed', null, '加载失败');
             elements.directory.innerHTML = '';
             elements.content.innerHTML = errorHtml(error);
         }
@@ -1932,6 +1945,7 @@ export default function initialize() {
     elements.content.addEventListener('click', onContentClick);
     root.addEventListener('error', onImageError, true);
     elements.search?.addEventListener('input', onSearchInput);
+    elements.regionFilter.addEventListener('change', onRegionChange);
     window.addEventListener('ake:module-deactivate', onModuleDeactivate);
     window.addEventListener('globalConfigChanged', onGlobalConfigChanged);
 
@@ -1946,6 +1960,7 @@ export default function initialize() {
             elements.content.removeEventListener('click', onContentClick);
             root.removeEventListener('error', onImageError, true);
             elements.search?.removeEventListener('input', onSearchInput);
+            elements.regionFilter.removeEventListener('change', onRegionChange);
             window.removeEventListener('ake:module-deactivate', onModuleDeactivate);
             window.removeEventListener('globalConfigChanged', onGlobalConfigChanged);
         },

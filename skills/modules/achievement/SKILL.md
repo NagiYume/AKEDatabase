@@ -30,4 +30,6 @@ achievementManifest 读 AchievementTypeTable.achievementGroupData 与 Achievemen
 
 镀层条件和图标曾单独修复。改动时分别核对普通奖章、同组多级与限时镀层，分类有新增也需保留具体新奖章身份。
 
+目录搜索只筛分类列表；确认条目后关闭移动抽屉并切换详情。800 px 及以下采用双列分类总览、单列奖章详情。等级与镀层共用较小的图标列，来源和时段在条件下方独立显示。时间段复用 `game-time.js`，日期和时分作为整体换行。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

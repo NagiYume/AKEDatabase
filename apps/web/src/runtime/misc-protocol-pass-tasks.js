@@ -1,4 +1,5 @@
-import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
+import { cnRange, cnTimestamp } from './game-time.js';
+import { taskDateRange } from './misc-task-periods.js';
 
 export default function createController(context) {
     'use strict';
@@ -32,13 +33,16 @@ export default function createController(context) {
         const timelineRoot = root.querySelector('#miscPassTimeline');
         const tasksRoot = root.querySelector('#miscPassTasks');
         const countRoot = root.querySelector('#miscPassCount');
-        const levelContent = root.querySelector('#miscPassLevelContent');
-        root.querySelector('#miscPassLevels > summary').append(ui.icon('disclosure'));
+        const levelDetails = root.querySelector('#miscPassLevels');
+        const levelContent = levelDetails.querySelector('#miscPassLevelContent');
+        levelDetails.querySelector('summary').append(ui.icon('disclosure'));
+        if (window.matchMedia('(max-width: 560px)').matches) levelDetails.open = false;
         let tables;
         let selectedSeason = '';
         let selectedCategory = '';
         let selectedWeek = '';
         let query = '';
+        let renderedRewardSeason;
 
         function showHidden() {
             return window.akeData?.getConfig?.().showHidden === true;
@@ -159,10 +163,13 @@ export default function createController(context) {
             const season = tables.seasons?.[selectedSeason] || {};
             const range = rangeFor(`time_${selectedSeason}`);
             const state = stateFor(range);
-            statusRoot.innerHTML = `
-                ${ui.badge(statusBadge(state)).outerHTML}
-                <span class="misc-task-status__time">${escape(formatCnRange(range.open, range.close) || t('unknownTime', null, '时间未知'))} · ${escape(window.akeI18n.t('gameTime.zone'))}</span>
-                ${ui.badge(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`)).outerHTML}`;
+            const period = ui.element('span', 'misc-task-status__time');
+            period.append(taskDateRange(range.open, range.close) || t('unknownTime', null, '时间未知'), ' · ', window.akeI18n.t('gameTime.zone'));
+            statusRoot.replaceChildren(
+                ui.badge(statusBadge(state)),
+                period,
+                ui.badge(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`))
+            );
         }
 
         function renderTabs(categories) {
@@ -205,8 +212,8 @@ export default function createController(context) {
             const weeks = labels.map((label, index) => {
                 const range = labelTime(label.labelId, seasonRange);
                 const state = stateFor(range);
-                const date = formatCnRange(range.open, range.close);
-                const period = date && (range.hasLabelRange ? date : t('seasonPeriod', { time: date }, `赛季时段 ${date}`));
+                const date = taskDateRange(range.open, range.close);
+                const period = date && (range.hasLabelRange ? date : t('seasonPeriod', { time: date.textContent }, `赛季时段 ${date.textContent}`));
                 const fallback = labels.length === 1 ? t('taskCategory', null, '任务类别') : t('week', { week: index + 1 }, `第 ${index + 1} 周`);
                 return { title: text(label.name, fallback), period, state, id: label.labelId };
             });
@@ -216,6 +223,7 @@ export default function createController(context) {
                 return;
             }
             timelineRoot.replaceChildren(weekButton({ title: t('allWeeks', null, '全部周次'), id: '' }), ...weeks.map(weekButton));
+            timelineRoot.scrollLeft = 0;
         }
 
         function renderTasks() {
@@ -308,7 +316,17 @@ export default function createController(context) {
             renderTabs(categories);
             renderTimeline();
             renderTasks();
+            if (renderedRewardSeason !== selectedSeason) {
+                levelContent.replaceChildren();
+                renderedRewardSeason = undefined;
+            }
+            renderLevelsWhenOpen();
+        }
+
+        function renderLevelsWhenOpen() {
+            if (!levelDetails.open || renderedRewardSeason === selectedSeason) return;
             renderLevels();
+            renderedRewardSeason = selectedSeason;
         }
 
         try {
@@ -335,6 +353,7 @@ export default function createController(context) {
             ui.refreshSelect(seasonSelect);
             searchInput.placeholder = showHidden() ? t('searchPlaceholder', null, '任务名称或 ID') : t('searchNamePlaceholder', null, '任务名称');
             renderSeason();
+            context.on(levelDetails, 'toggle', renderLevelsWhenOpen);
             context.on(seasonSelect, 'change', () => {
                 selectedSeason = seasons[Number(seasonSelect.value)]?.id || selectedSeason;
                 selectedCategory = '';

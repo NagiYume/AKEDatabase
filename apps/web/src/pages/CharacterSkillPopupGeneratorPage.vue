@@ -23,7 +23,7 @@ export default {name: 'CharacterSkillPopupGeneratorPage', components: { AkeDetai
     </header>
 
     <div class="misc-icon-generator__workspace">
-        <div class="misc-icon-generator__controls">
+        <div class="misc-icon-generator__controls misc-icon-generator__picker">
             <section class="ake-ui-section" aria-labelledby="miscSkillPopupCharacterLabel">
                 <header class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title" id="miscSkillPopupCharacterLabel" data-i18n="modules.misc.characterSkillPopupGenerator.character">角色</h3>
@@ -68,7 +68,22 @@ export default {name: 'CharacterSkillPopupGeneratorPage', components: { AkeDetai
                     <input id="miscSkillPopupLizhiyanWisd" class="ake-ui-control" type="number" min="0" step="1" value="500">
                 </div>
             </section>
+        </div>
 
+        <section class="ake-ui-section misc-icon-generator__preview" aria-labelledby="miscSkillPopupPreviewLabel">
+            <header class="ake-ui-section__header misc-icon-generator__preview-heading">
+                <h3 class="ake-ui-section__title" id="miscSkillPopupPreviewLabel" data-i18n="modules.misc.characterSkillPopupGenerator.preview">预览</h3>
+                <button id="miscSkillPopupDownload" class="ake-ui-button ake-ui-button--primary" type="button" disabled>
+                    <span data-i18n="modules.misc.characterSkillPopupGenerator.downloadPng">下载 PNG</span>
+                </button>
+            </header>
+            <p class="misc-icon-generator__selection" id="miscSkillPopupSelection"></p>
+            <div class="misc-icon-generator__canvas-stage">
+                <canvas id="miscSkillPopupCanvas" width="1428" height="1280" role="img"></canvas>
+            </div>
+        </section>
+
+        <div class="misc-icon-generator__controls misc-icon-generator__options">
             <section class="ake-ui-section" aria-labelledby="miscSkillPopupOptionsLabel">
                 <header class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title" id="miscSkillPopupOptionsLabel">显示选项</h3>
@@ -117,19 +132,6 @@ export default {name: 'CharacterSkillPopupGeneratorPage', components: { AkeDetai
                 </section>
             </AkeDetails>
         </div>
-
-        <section class="ake-ui-section misc-icon-generator__preview" aria-labelledby="miscSkillPopupPreviewLabel">
-            <header class="ake-ui-section__header misc-icon-generator__preview-heading">
-                <h3 class="ake-ui-section__title" id="miscSkillPopupPreviewLabel" data-i18n="modules.misc.characterSkillPopupGenerator.preview">预览</h3>
-                <button id="miscSkillPopupDownload" class="ake-ui-button ake-ui-button--primary" type="button" disabled>
-                    <span data-i18n="modules.misc.characterSkillPopupGenerator.downloadPng">下载 PNG</span>
-                </button>
-            </header>
-            <p class="misc-icon-generator__selection" id="miscSkillPopupSelection"></p>
-            <div class="misc-icon-generator__canvas-stage">
-                <canvas id="miscSkillPopupCanvas" width="1428" height="1280" role="img"></canvas>
-            </div>
-        </section>
     </div>
 </section>
 </template>

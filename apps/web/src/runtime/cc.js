@@ -1,6 +1,6 @@
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { formatCnRange, formatCnTime } from './game-time.js';
+import { formatCnRange, formatCnRangeParts, formatCnTime } from './game-time.js';
 
 export default function initialize() {
     let pendingRouteId = window.__deepLinkId;
@@ -240,8 +240,15 @@ export default function initialize() {
         return total;
     }
 
-    function formatAvailability(game) {
-        return formatCnRange(game.openTime, game.closeTime);
+    function renderDateRange(open, close) {
+        const parts = formatCnRangeParts(open, close);
+        if (!parts.length) return null;
+        const range = window.AKEUI.element('span', 'v2cc-date-range');
+        for (const part of parts) {
+            if (range.childElementCount) range.append(' ');
+            range.append(window.AKEUI.element('span', null, part));
+        }
+        return range;
     }
 
     function displayGameName(game) {
@@ -265,8 +272,16 @@ export default function initialize() {
             title: t('overview.title'), description: t('overview.description'),
             variant: 'landscape',
             group: item => ({ id: String(item.statusOrder ?? 3), name: t(STATUS_NAMES[item.statusOrder] || 'statuses.permanent'), order: item.statusOrder ?? 3 }),
-            onReset: () => { activeGameId = null; },
-            onSelect: item => { activeGameId = item.gameId; renderGameList(); },
+            onReset: () => {
+                ++detailRequestId;
+                activeGameId = null;
+                searchTerm = '';
+                document.getElementById('v2ccSearchInput').value = '';
+                renderGameList({ updateDetail: false });
+                container.scrollTop = 0;
+                closeDirectoryDrawer(document.getElementById('v2ccList'));
+            },
+            onSelect: item => selectGame(item),
             sidebarSelector: item => `.ake-ui-directory__item[data-game-id="${CSS.escape(item.gameId)}"]`,
             items: items.map(item => {
                 const status = STATUS_ACCENTS[item.statusOrder] || 'permanent';
@@ -275,7 +290,7 @@ export default function initialize() {
                 const scale = `${t('counts.indicatorGroups', { count: groups })} · ${t('counts.terms', { count: terms })}`;
                 return { ...item, id: item.gameId, name: displayGameName(item), image: item.image, fallback: 'CC',
                     outline: status === 'permanent' ? '' : `status-${status}`,
-                    tags: [scale, formatAvailability(item)] };
+                    tags: [scale], period: formatCnRangeParts(item.openTime, item.closeTime) };
             })
         });
     }
@@ -303,7 +318,7 @@ export default function initialize() {
     }
 
 
-    function renderGameList() {
+    function renderGameList({ updateDetail = true } = {}) {
         const container = document.getElementById('v2ccList');
         const detailContainer = document.getElementById('v2ccDetail');
         if (!container) return;
@@ -313,8 +328,11 @@ export default function initialize() {
 
         if (filtered.length === 0) {
             container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
-            if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
-            activeGameId = null;
+            if (updateDetail) {
+                ++detailRequestId;
+                if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
+                activeGameId = null;
+            }
             return;
         }
 
@@ -322,17 +340,13 @@ export default function initialize() {
             const item = createGameDirectoryItem(game, {
                 active: game.gameId === activeGameId
                     || (!activeGameId && index === 0 && !window.AKEModuleOverview?.isActive('cc')),
-                onSelect: () => {
-                    closeDirectoryDrawer(container);
-                    window.AKEUI.setDirectoryItemActive(container, item);
-                    activeGameId = game.gameId;
-                    if (window.__akeRouter) window.__akeRouter.updateUrl('v2_cc', game.gameId);
-                    loadGameDetail(game, detailContainer);
-                }
+                onSelect: () => selectGame(game)
             });
 
             container.appendChild(item);
         });
+
+        if (!updateDetail) return;
 
         if (pendingRouteId) {
             const deepGame = filtered.find(g => g.gameId === pendingRouteId);
@@ -346,27 +360,23 @@ export default function initialize() {
             }
             pendingRouteId = null;
         }
-        const activeExists = filtered.some(g => g.gameId === activeGameId);
-        if (!activeExists && filtered.length > 0) {
-            if (window.AKEModuleOverview?.isActive('cc')) {
-                activeGameId = null;
-                renderGameOverview(filtered, detailContainer);
-                return;
-            }
-            activeGameId = filtered[0].gameId;
-            if (window.__akeRouter) window.__akeRouter.updateUrl('v2_cc', activeGameId);
-            const f = container.querySelector('.ake-ui-directory__item');
-            if (f) window.AKEUI.setDirectoryItemActive(container, f);
-            loadGameDetail(filtered[0], detailContainer);
-        } else if (activeExists) {
-            const ag = filtered.find(g => g.gameId === activeGameId);
-            if (ag) {
-                if (window.__akeRouter) window.__akeRouter.updateUrl('v2_cc', activeGameId);
-                const ad = container.querySelector(`.ake-ui-directory__item[data-game-id="${activeGameId}"]`);
-                if (ad) window.AKEUI.setDirectoryItemActive(container, ad);
-                loadGameDetail(ag, detailContainer);
-            }
+        const activeGame = filtered.find(game => game.gameId === activeGameId);
+        if (!activeGame && window.AKEModuleOverview?.isActive('cc')) {
+            activeGameId = null;
+            renderGameOverview(filtered, detailContainer);
+            return;
         }
+        selectGame(activeGame || filtered[0]);
+    }
+
+    function selectGame(game, { updateUrl = true } = {}) {
+        const list = document.getElementById('v2ccList');
+        activeGameId = game.gameId;
+        const item = list.querySelector(`[data-game-id="${CSS.escape(activeGameId)}"]`);
+        window.AKEUI.setDirectoryItemActive(list, item);
+        closeDirectoryDrawer(list);
+        if (updateUrl) window.__akeRouter?.updateUrl('v3_cc', activeGameId);
+        loadGameDetail(game, document.getElementById('v2ccDetail'));
     }
 
     async function loadGameDetail(game, container) {
@@ -432,6 +442,8 @@ export default function initialize() {
             window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, game) : '');
             bindTagEvents();
             updateSelectedSummary(data.cctagtable || {});
+            container.scrollTop = 0;
+            window.AKEUI.updateDetailChapters(container);
         } catch (err) {
             if (requestId !== detailRequestId) return;
             container.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: escapeHtml(err.message) })}</div>`;
@@ -529,7 +541,7 @@ export default function initialize() {
                     <span class="v2cc-score-panel-value">${total}</span>
                     <span class="ake-ui-badge v2cc-score-panel-count">${t('score.selectedTerms', { count })}</span>
                 </div>
-                <button type="button" id="v2ccResetBtn">${t('score.reset')}</button>
+                <button type="button" class="ake-ui-button ake-ui-button--secondary" id="v2ccResetBtn">${t('score.reset')}</button>
             </div>
         `;
     }
@@ -544,10 +556,10 @@ export default function initialize() {
         for (const [index, stage] of Object.values(schedule.stageTimes).entries()) {
             const name = stage.name || t('schedule.stage', { number: index + 1 });
             const range = stage.range;
-            if (range.open || range.close) lines.push({ label: name, value: formatCnRange(range.open, range.close) });
+            if (range.open || range.close) lines.push({ label: name, value: renderDateRange(range.open, range.close) });
             if (stage.calendar && (stage.calendar.open || stage.calendar.close)
                 && (stage.calendar.open !== range.open || stage.calendar.close !== range.close)) {
-                lines.push({ label: t('schedule.calendar', { name }), value: formatCnRange(stage.calendar.open, stage.calendar.close) });
+                lines.push({ label: t('schedule.calendar', { name }), value: renderDateRange(stage.calendar.open, stage.calendar.close) });
             }
         }
         if (!lines.length) return '';
@@ -1447,26 +1459,34 @@ export default function initialize() {
             beforeTitle: game.activityId
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: game.activityId, label: t('detail.activityLink'), content: t('detail.activityLink') })
                 : null,
-            subtitle: data.schedule ? formatCnRange(data.schedule.activityTime.open, data.schedule.activityTime.close) : formatAvailability(game),
+            subtitle: renderDateRange(data.schedule?.activityTime.open, data.schedule?.activityTime.close)
+                || renderDateRange(game.openTime, game.closeTime),
             content: counts,
             visual: game.image ? { src: game.image, alt: '', frame: true } : null
         });
 
-        let html = `
+        const enemies = currentDungeonData || currentDungeonError
+            ? `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.dungeonEnemies')}</h3></div>
+                ${currentDungeonData ? renderDungeonSection(currentDungeonData) : `<div class="ake-ui-state" data-state="error">${t('dungeon.loadFailed', { message: escapeHtml(currentDungeonError.message) })}</div>`}</div>`
+            : '';
+        const terms = renderContractGroups(cct, tagTable, data.schedule);
+        const chapters = [
+            [renderSchedule(data), 'v2ccSchedule', t('schedule.title')],
+            [terms && `${terms}<div class="ake-ui-section" id="v2ccSelectedSummary"></div>`, 'v2ccTerms', t('sections.contractTerms')],
+            [enemies, 'v2ccEnemies', t('sections.dungeonEnemies')],
+            [renderLevelRewards(data), 'v2ccRewards', t('sections.levelRewards')],
+            [renderShopSection(data), 'v2ccShop', window.akeI18n.t('modules.shop.title')],
+            [renderTaskGroups(data), 'v2ccTasks', t('sections.tasks')]
+        ];
+        const navigation = window.AKEUI.detailChapters(displayGameName(game), chapters);
+        return `
             <div class="ake-ui-detail" data-detail-kind="cc">
                 ${detailHeader?.outerHTML || ''}
                 ${renderActivityInfo(acc)}
-                ${renderSchedule(data)}
-                ${renderContractGroups(cct, tagTable, data.schedule)}
-                <div class="ake-ui-section" id="v2ccSelectedSummary"></div>
-                ${currentDungeonData ? `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.dungeonEnemies')}</h3></div>${renderDungeonSection(currentDungeonData)}</div>` : ''}
-                ${currentDungeonError ? `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.dungeonEnemies')}</h3></div><div class="ake-ui-state" data-state="error">${t('dungeon.loadFailed', { message: escapeHtml(currentDungeonError.message) })}</div></div>` : ''}
-                ${renderLevelRewards(data)}
-                ${renderShopSection(data)}
-                ${renderTaskGroups(data)}
+                ${navigation?.outerHTML || ''}
+                ${chapters.map(([content, id]) => content ? `<div class="v2cc-chapter" id="${id}">${content}</div>` : '').join('')}
             </div>
         `;
-        return html;
     }
 
     function updateSelectedSummary(tagTable) {
@@ -1807,7 +1827,19 @@ export default function initialize() {
 
         document.getElementById('v2ccSearchInput')?.addEventListener('input', (e) => {
             searchTerm = e.target.value;
-            renderGameList();
+            renderGameList({ updateDetail: false });
+        });
+
+        const detail = document.getElementById('v2ccDetail');
+        window.AKEUI.trackDetailChapters(detail);
+        detail?.addEventListener('click', event => {
+            const link = event.target.closest('.ake-ui-detail-chapters a');
+            if (!link) return;
+            const chapter = detail.querySelector(link.hash);
+            if (!chapter) return;
+            event.preventDefault();
+            chapter.scrollIntoView({ block: 'start' });
+            window.AKEUI.updateDetailChapters(detail);
         });
 
         function adjustTipPosition(spot, map) {
@@ -1943,9 +1975,6 @@ export default function initialize() {
         await refreshModule();
     }
 
-    window.__akeRouter?.registerDirectoryEntrySelector('v3_cc', id => allGames.find(entry => entry.gameId === id), entry => {
-        activeGameId = entry.gameId;
-        closeDirectoryDrawer(document.getElementById('v2ccList'));
-        loadGameDetail(entry, document.getElementById('v2ccDetail'));
-    }, initModule());
+    window.__akeRouter?.registerDirectoryEntrySelector('v3_cc', id => allGames.find(entry => entry.gameId === id),
+        entry => selectGame(entry, { updateUrl: false }), initModule());
 }

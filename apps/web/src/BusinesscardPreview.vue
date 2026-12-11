@@ -176,7 +176,8 @@ function layerStyle(layer) {
         <figcaption v-if="caption" class="ake-ui-section__title">{{ tr(expanded ? 'expanded' : 'collapsed') }}</figcaption>
         <dialog ref="previewDialog" class="businesscard-preview__dialog" :aria-label="tr('viewCard')" @close="enlarged = false">
             <div ref="dialogBody"></div>
-            <button type="button" class="ake-ui-icon-button businesscard-preview__dismiss" :aria-label="tr('closePreview')" @click="previewDialog.close()"><AkeIcon name="close" /></button>
+            <button type="button" class="ake-ui-icon-button businesscard-preview__dismiss" data-variant="quiet" autofocus
+                :aria-label="tr('closePreview')" @click="previewDialog.close()"><AkeIcon name="close" /></button>
         </dialog>
         <Teleport :to="dialogBody || 'body'" :disabled="!enlarged">
             <div class="businesscard-preview__frame">
@@ -310,5 +311,6 @@ function layerStyle(layer) {
                 </div>
             </div>
         </Teleport>
+        <BusinesscardFooter compact :theme="row.id" :theme-label="p.labels.changeTheme" :interactive="!caption" @preview="previewCard" />
     </figure>
 </template>

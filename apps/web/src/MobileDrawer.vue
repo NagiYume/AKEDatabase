@@ -6,7 +6,9 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps({
   titleKey: { type: String, required: true },
   triggerId: { type: String, required: true },
-  sidebar: Boolean
+  desktopTriggerId: String,
+  sidebar: Boolean,
+  desktopModal: Boolean
 })
 const open = defineModel({ type: Boolean, required: true })
 const titleId = computed(() => `${props.triggerId}-drawer-title`)
@@ -25,7 +27,11 @@ function close(event) {
 
 function updateViewport(event) {
   wide.value = event.matches
-  if (event.matches) close()
+  if (event.matches && !props.desktopModal) close()
+}
+
+function onModuleDeactivate(event) {
+  if (!props.desktopModal) close(event)
 }
 
 function handleKeys(event) {
@@ -49,23 +55,26 @@ function handleKeys(event) {
 
 watch(open, value => {
   if (value) closeButton.value?.focus({ preventScroll: true })
-  else if (restoreFocus && !wide.value) document.getElementById(props.triggerId)?.focus({ preventScroll: true })
+  else if (restoreFocus && (!wide.value || props.desktopModal)) {
+    const trigger = wide.value ? props.desktopTriggerId || props.triggerId : props.triggerId
+    document.getElementById(trigger)?.focus({ preventScroll: true })
+  }
   restoreFocus = true
 }, { flush: 'post' })
 
 onMounted(() => {
   desktop.addEventListener('change', updateViewport)
-  window.addEventListener('ake:module-deactivate', close)
+  window.addEventListener('ake:module-deactivate', onModuleDeactivate)
 })
 onUnmounted(() => {
   desktop.removeEventListener('change', updateViewport)
-  window.removeEventListener('ake:module-deactivate', close)
+  window.removeEventListener('ake:module-deactivate', onModuleDeactivate)
 })
 </script>
 
 <template>
   <component :is="sidebar ? 'aside' : 'section'" ref="panel" v-bind="$attrs" class="ake-ui-mobile-drawer"
-    :class="{ 'ake-ui-mobile-drawer--sidebar': sidebar }"
+    :class="{ 'ake-ui-mobile-drawer--sidebar': sidebar, 'ake-ui-mobile-drawer--desktop-modal': desktopModal }"
     :data-open="open || undefined" :role="open ? 'dialog' : undefined"
     :aria-modal="open || undefined" :aria-labelledby="open ? titleId : $attrs['aria-labelledby']"
     :inert="!open && (!sidebar || !wide) || undefined" @keydown="handleKeys" @ake-close-directory="close">
@@ -81,5 +90,6 @@ onUnmounted(() => {
     </header>
     <slot />
   </component>
-  <div class="ake-ui-mobile-drawer__backdrop" :data-open="open || undefined" aria-hidden="true" @click="close"></div>
+  <div class="ake-ui-mobile-drawer__backdrop" :class="{ 'ake-ui-mobile-drawer__backdrop--desktop-modal': desktopModal }"
+    :data-open="open || undefined" aria-hidden="true" @click="close"></div>
 </template>

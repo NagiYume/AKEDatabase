@@ -1,5 +1,5 @@
-import { cnRange, formatCnRange } from './game-time.js';
-import { rangeState } from './misc-task-periods.js';
+import { cnRange } from './game-time.js';
+import { rangeState, taskDateRange } from './misc-task-periods.js';
 import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
@@ -56,23 +56,30 @@ export default function createController(context) {
                     const taskMap = taskConfigs?.[activityId]?.TaskConfigMap;
                     const range = cnRange(times, activity?.timeId);
                     const activityName = text(activity?.name, '演武集算');
-                    const periodText = id => {
+                    const periodFor = id => {
                         const { open, close } = cnRange(times, id);
-                        return formatCnRange(open, close);
+                        return taskDateRange(open, close);
                     };
                     const playLimit = Number(constants?.playTimesLimit);
                     const rotation = Number(constants?.rotationInterval);
-                    meta.replaceChildren(ui.metaGrid([
+                    const overview = ui.metaGrid([
                         { label: '活动', value: activityName },
                         { label: t('limitedStatus', '限时活动状态'), value: rangeState(range.open, range.close) },
-                        { label: t('limitedPeriod', '限时活动'), value: periodText(activity?.timeId) },
-                        { label: t('modePeriod', '玩法开放'), value: periodText(constants?.startTimeId) },
-                        { label: t('unlimitedPeriod', '无限模式开放'), value: periodText(constants?.unlimitedModeOpenTimeId) },
                         { label: t('timeZone', '时区'), value: window.akeI18n.t('gameTime.zone') },
                         { label: '任务数量', value: `${Object.keys(taskMap || {}).length} 项` },
                         { label: '奖励演算次数', value: Number.isFinite(playLimit) ? `每日 ${playLimit} 次` : '' },
                         { label: '铭牌轮换间隔', value: Number.isFinite(rotation) ? rotation : '' }
-                    ], { layout: 'auto' }));
+                    ], { columns: 3 });
+                    const schedule = ui.metaGrid([
+                        { label: t('limitedPeriod', '限时活动'), value: periodFor(activity?.timeId) },
+                        { label: t('modePeriod', '玩法开放'), value: periodFor(constants?.startTimeId) },
+                        { label: t('unlimitedPeriod', '无限模式开放'), value: periodFor(constants?.unlimitedModeOpenTimeId) }
+                    ], { layout: 'auto' });
+                    meta.replaceChildren(overview);
+                    if (schedule) {
+                        schedule.classList.add('misc-activity-meta__schedule');
+                        meta.append(schedule);
+                    }
                     if (!taskMap || !Object.keys(taskMap).length) {
                         const missing = !Object.keys(taskConfigs || {}).length;
                         content.replaceChildren(ui.stateView({
@@ -91,8 +98,11 @@ export default function createController(context) {
                     if (!Object.keys(times || {}).length) warnings.push(t('missingTime', '活动时间不可用。'));
 
                     function taskPeriod(task) {
-                        const value = task.unlockTimeId && periodText(task.unlockTimeId);
-                        return value ? `${t('taskPeriod', '任务开放')} · ${value}` : '';
+                        const value = task.unlockTimeId && periodFor(task.unlockTimeId);
+                        if (!value) return '';
+                        const parts = document.createDocumentFragment();
+                        parts.append(t('taskPeriod', '任务开放'), ' · ', value);
+                        return parts;
                     }
 
                     function conditionView(task) {

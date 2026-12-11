@@ -12,6 +12,7 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 - `worldLevel2GameMechanicsIdMap` 关联 `WorldEnergyPointTable` 对应记录。默认选最高世界等级。描述、敌人和等级读取所选记录的 `desc`、`enemyIds` 与同序的 `enemyLevels`。
 - 基质总览下方的「简制手册刷取一图流」每个重度淤积点一行。敌人取各世界等级的 `enemyIds`，按 `EnemyTable.templateId` 去重。掉落取 `WikiEnemyDropTable`，优先读具体敌人，无对应记录时读模板。用 `FactoryManualCraftFormulaUnlockTable.itemId` 判定手册材料，按物品 ID 去重。材料筛选只列出可掉落该材料的淤积点，并在每行显示对应的敌人。两个总览筛选状态独立，从详情返回时恢复。
 - 世界等级选择与推荐等级、理智消耗共用一行。奖励按首通、通关、可能掉落的基质三个整行展示。首通用组的 `firstPassRewardId`。常规奖励用 `GameMechanicTable.rewardId → RewardTable.itemBundles`，缺少奖励引用时用 `regularItemIds / regularItemCount`。奖励引用存在时，可能掉落一行同时读取 `RewardTable.probItemBundles` 和 `WorldEnergyPointTable.probGemItemIds`。只有 `RewardDropTable[rewardId].itemIds` 明确列出的奖励池才按已知 gold/purple 命名映射为无瑕/高纯基质。数量沿用奖励包。
+- 800 px 及以下，词条筛选逐项排开，基质矩阵在表内滚动并固定地点列和表头。简制手册按地点纵向重排，敌人和掉落物分别显示。世界等级独占首行，推荐等级和理智消耗并排。词条和奖励物品名称可换行，数量保持完整。站位图居中，敌人卡片单列，窄屏规则限于淤积点。
 
 ## 刷怪链路
 
@@ -23,6 +24,6 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 
 ## 条目标签筛选
 
-详情点击词条徽章回到总览并预选该词条所在筛选维度。
+详情点击词条徽章回到总览顶部，预选该词条所在筛选维度，并聚焦对应的 AKEUI 下拉按钮。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -62,6 +62,9 @@ onMounted(async () => {
             </div>
         </div>
         <div class="recipe-flow-actions">
+            <button class="ake-ui-button ake-ui-button--secondary recipe-flow-interaction" type="button"
+                data-flow-interaction data-i18n="modules.misc.recipeFlowViewer.touchControls"
+                aria-pressed="false" disabled>Pan and zoom</button>
             <button id="recipeFlowViewerFullscreen" class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button"
                 data-i18n-aria-label="modules.misc.recipeFlowViewer.fullscreen" aria-label="Full screen" disabled></button>
             <button id="recipeFlowViewerExport" class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" type="button"

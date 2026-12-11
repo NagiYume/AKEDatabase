@@ -74,6 +74,7 @@ export default function initialize() {
             return rows;
         },
         mountDetail(entry, c, detail) {
+            detail.scrollTop = 0;
             if (entry.kind === 'logistics') return window.AKESpaceshipSkills.mount(detail.querySelector('[data-spaceship-skills]'), c, roomIcons);
             const levelNav = detail.querySelector('[data-room-level-nav]');
             if (!levelNav) return;
@@ -164,7 +165,7 @@ export default function initialize() {
             for (const [levelIndex, level] of entry.levels.entries()) {
                 const upgrade = T.SpaceshipRoomLvTable[level.key];
                 const recipes = c.list(level.unlockRecipe);
-                const recipeGrid = recipes.length ? `<div class="ake-ui-card-grid" data-size="narrow">${recipes.map(formula).join('')}</div>` : '';
+                const recipeGrid = recipes.length ? `<div class="ake-ui-card-grid" data-room-recipes data-size="narrow">${recipes.map(formula).join('')}</div>` : '';
                 const costs = c.list(upgrade?.costItems).length
                     ? section(c.t('cost'), c.items(upgrade.costItems, { layout: 'wrap' }), nested) : '';
                 const properties = window.AKEUI.metaGrid(levelFields.filter(key => level[key] != null).map(key => ({

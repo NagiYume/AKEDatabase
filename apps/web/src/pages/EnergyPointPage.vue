@@ -23,10 +23,11 @@ onUnmounted(() => controller?.destroy())
   <div ref="root" class="ake-ui-directory" data-ake-module="energy_point">
     <DirectoryDrawer title-key="modules.energy_point.title">
       <label class="ake-ui-directory__search">
+        <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
         <input class="ake-ui-input" type="search" data-catalog-search
           data-i18n-placeholder="modules.catalog.search" data-i18n-aria-label="modules.catalog.search">
       </label>
-      <button class="ake-ui-button energy-point-overview-button" type="button" data-catalog-overview
+      <button class="ake-ui-button ake-ui-button--secondary energy-point-overview-button" type="button" data-catalog-overview
         data-i18n="modules.energy_point.overview"></button>
       <div class="ake-ui-directory__list" data-catalog-list></div>
     </DirectoryDrawer>
