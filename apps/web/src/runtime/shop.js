@@ -91,7 +91,10 @@ export default function initialize() {
             if (isFirst) {
                 html += `<div class="akeshop-pool-rarity"><span>${escapeHtml(label)}</span><div class="akeshop-pool-items">${rows}</div></div>`;
             } else {
-                html += `<details class="akeshop-pool-rarity"><summary>${escapeHtml(label)} <i>(${items.length})</i></summary><div class="akeshop-pool-items">${rows}</div></details>`;
+                html += `<details class="ake-ui-details akeshop-pool-rarity">
+                    <summary><span>${escapeHtml(label)} <small>(${items.length})</small></span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+                    <div class="ake-ui-details__body"><div class="akeshop-pool-items">${rows}</div></div>
+                </details>`;
             }
         });
         html += '</div>';
@@ -527,21 +530,38 @@ export default function initialize() {
             .filter(([, row]) => row.shopGroupId === group.shopGroupId);
         if (!channels.length) return '';
         const hasTime = channels.some(([, channel]) => Object.values(channel.channelLevelMap || {}).some(row => configuredRange(row.timeId)));
+        const labels = {
+            point: t('channel.point', null, 'Dispatch Point'),
+            level: t('channel.level', null, 'Level'),
+            ...(hasTime ? { time: t('context.openTime') } : {}),
+            cost: t('channel.upgradeCost', null, 'Upgrade Cost')
+        };
+        const cell = (key, html) => `<td role="cell"${html ? '' : ' data-empty'}><span class="akeshop-channel-label" aria-hidden="true">${escapeHtml(labels[key])}</span>${html || '—'}</td>`;
         const rows = channels.flatMap(([channelId, channel]) =>
             Object.entries(channel.channelLevelMap || {})
                 .sort(([left], [right]) => Number(left) - Number(right))
                 .map(([level, levelRow]) => {
                     const costs = (levelRow.costItemIdList || []).map((itemId, index) => {
                         const item = itemInfo(itemId);
-                        return linkedMaterial(itemId, item, levelRow.costItemNumList?.[index], 'akeshop-channel-cost');
+                        return linkedMaterial(itemId, item, levelRow.costItemNumList?.[index]);
                     });
                     const channelName = gameText(channel.channelName, showIds() ? channel.levelId || channelId : t('unknown'));
-                    return `<tr><td><b>${escapeHtml(channelName)}</b>${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(channelId)}</small>` : ''}</td>
-                        <td>${escapeHtml(level)}</td>${hasTime ? `<td>${escapeHtml(configuredRange(levelRow.timeId))}</td>` : ''}<td><div class="ake-ui-material__items">${costs.length ? costs.join('') : escapeHtml(t('channel.none', null, 'None'))}</div></td></tr>`;
+                    return `<tr role="row"><th scope="row" role="rowheader">${escapeHtml(channelName)}${showIds() ? `<small class="akeshop-shop-id">${escapeHtml(channelId)}</small>` : ''}</th>
+                        ${cell('level', escapeHtml(level))}
+                        ${hasTime ? cell('time', escapeHtml(configuredRange(levelRow.timeId))) : ''}
+                        ${cell('cost', `<div class="ake-ui-material__items">${costs.length ? costs.join('') : escapeHtml(t('channel.none', null, 'None'))}</div>`)}
+                    </tr>`;
                 }));
-        return `<details class="ake-ui-section akeshop-channel-details">
-            <summary><strong>${escapeHtml(t('channel.title', null, 'Regional Dispatch Levels'))}</strong><span>${escapeHtml(t('channel.count', { count: channels.length }, `${channels.length} dispatch points`))}</span><span class="akeshop-details-chevron" aria-hidden="true"></span></summary>
-            <div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${escapeHtml(t('channel.point', null, 'Dispatch Point'))}</th><th>${escapeHtml(t('channel.level', null, 'Level'))}</th>${hasTime ? `<th>${escapeHtml(t('context.openTime'))}</th>` : ''}<th>${escapeHtml(t('channel.upgradeCost', null, 'Upgrade Cost'))}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`;
+        return `<details class="ake-ui-details akeshop-channel-details">
+            <summary><span class="akeshop-channel-heading">${escapeHtml(t('channel.title', null, 'Regional Dispatch Levels'))}
+                <small>${escapeHtml(t('channel.count', { count: channels.length }, `${channels.length} dispatch points`))}</small>
+            </span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body"><div class="ake-ui-table-shell" data-variant="embedded">
+                <table class="ake-ui-table" role="table"><thead role="rowgroup"><tr role="row">
+                    ${Object.values(labels).map(label => `<th scope="col" role="columnheader">${escapeHtml(label)}</th>`).join('')}
+                </tr></thead><tbody role="rowgroup">${rows.join('')}</tbody></table>
+            </div></div>
+        </details>`;
     }
 
     function matches(product) {
@@ -764,12 +784,11 @@ export default function initialize() {
 
     function renderRotationSection(products, sectionKey, nextProducts, deadline, label, periodSummary = '') {
         const sectionTitle = t(`rotation.${sectionKey}`);
-        const cdClass = sectionKey === 'weekly' ? 'akeshop-cd-weekly' : 'akeshop-cd-daily';
         const hasNext = nextProducts && nextProducts.length;
         return `<div class="akeshop-rotation-section">
             <div class="akeshop-rotation-head">
                 <h3 class="akeshop-rotation-title">${escapeHtml(sectionTitle)}</h3>
-                ${Number.isFinite(deadline) ? `<span class="akeshop-countdown-inline"><span class="akeshop-cd-label">${escapeHtml(t(label))}</span> <strong class="${cdClass}" data-deadline="${deadline}"></strong></span>` : ''}
+                ${Number.isFinite(deadline) ? `<span class="akeshop-countdown-inline"><span class="akeshop-cd-label">${escapeHtml(t(label))}</span> <strong data-deadline="${deadline}"></strong></span>` : ''}
             </div>
             ${periodSummary ? `<div class="akeshop-note">${escapeHtml(periodSummary)}</div>` : ''}
             <div class="ake-ui-card-grid" data-size="wide">${products.map(renderProduct).join('')}</div>
@@ -911,16 +930,15 @@ export default function initialize() {
                 const weapons = DAILY_ROTATION[day % DAILY_ROTATION.length];
                 return `<td class="akeshop-rot-day${day === rot.dayIndex ? ' is-active' : ''}">${weapons.map(id => weaponIconCell(id, range)).join('')}</td>`;
             });
-            const active = firstDay <= rot.dayIndex && rot.dayIndex < firstDay + 7;
-            rows.push(`<tr class="${active ? 'is-active' : ''}"><td>${week + 1}</td><td>${dateLabel(firstDay)}</td><td>${dateLabel(firstDay + 6)}</td>${weeklyCells.join('')}${dailyCells.join('')}</tr>`);
+            rows.push(`<tr><th scope="row">${week + 1}</th><td>${dateLabel(firstDay)}</td><td>${dateLabel(firstDay + 6)}</td>${weeklyCells.join('')}${dailyCells.join('')}</tr>`);
         }
 
         return `<details class="ake-ui-details akeshop-rotation-full">
-            <summary><span>${escapeHtml(t('rotation.fullTable'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
-            <div class="ake-ui-details__body"><div class="ake-ui-table-shell" data-variant="embedded"><table class="ake-ui-table"><thead>
+            <summary><span id="akeShopRotationTableTitle">${escapeHtml(t('rotation.fullTable'))}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body"><div class="ake-ui-table-shell" data-variant="embedded" tabindex="0" role="region" aria-labelledby="akeShopRotationTableTitle"><table class="ake-ui-table"><thead>
             <tr><th colspan="${3 + columns.length}">${escapeHtml(t('rotation.weekly'))}</th><th colspan="7">${escapeHtml(t('rotation.dailyTitle'))}</th></tr>
-            <tr><th>${escapeHtml(t('rotation.weekNumber'))}</th><th>${escapeHtml(t('rotation.startDate'))}</th><th>${escapeHtml(t('rotation.endDate'))}</th>
-                ${columns.map(rarity => `<th>${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th>${escapeHtml(t(key))}</th>`).join('')}</tr>
+            <tr><th scope="col">${escapeHtml(t('rotation.weekNumber'))}</th><th scope="col">${escapeHtml(t('rotation.startDate'))}</th><th scope="col">${escapeHtml(t('rotation.endDate'))}</th>
+                ${columns.map(rarity => `<th scope="col">${escapeHtml(rarityTitle(rarity))}</th>`).join('')}${DAY_LABELS.map(key => `<th scope="col">${escapeHtml(t(key))}</th>`).join('')}</tr>
             </thead><tbody>${rows.join('')}</tbody></table></div></div>
         </details>`;
     }
@@ -958,6 +976,7 @@ export default function initialize() {
         const activeShop = shops.find(shop => shop.id === state.activeShopId);
         const contextRows = groupContext(group);
         const total = shops.reduce((sum, shop) => sum + shop.products.length, 0);
+        const groupName = gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown'));
         const packageValueLink = group.shopGroupId === 'shop_pay_gift_pack'
             ? `<a class="akeshop-package-value-link" href="${PACKAGE_VALUE_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('packageValueLink', null, 'View package value on Endfield Yituliu'))}</a>`
             : '';
@@ -965,13 +984,15 @@ export default function initialize() {
             className: 'akeshop-group-header',
             titleElement: 'h1',
             eyebrow: groupType(group),
-            title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
+            title: groupName,
             id: showIds() ? group.shopGroupId : '',
             badges: [{ label: t('goodsCount', { count: total }) }]
         });
         if (packageValueLink) groupHeader.insertAdjacentHTML('beforeend', packageValueLink);
         const shopTabs = shops.length > 1 ? window.AKEUI.tabs({
             variant: 'underline',
+            role: 'group',
+            label: groupName,
             items: shops.map(shop => ({
                 label: shop.name,
                 count: shop.products.length,
@@ -979,6 +1000,7 @@ export default function initialize() {
                 attributes: { 'data-shop-id': shop.id }
             }))
         }) : null;
+        shopTabs?.classList.add('akeshop-shop-tabs');
         shopTabs?.querySelectorAll('[data-shop-id]').forEach(button => {
             const shop = shops.find(row => row.id === button.dataset.shopId);
             if (shop?.changeType) button.insertAdjacentHTML('beforeend', changeTabBadge(shop.changeType));
@@ -1001,10 +1023,12 @@ export default function initialize() {
 
     function selectGroup(groupId, updateUrl) {
         if (!state.groups.some(group => group.shopGroupId === groupId)) return false;
+        const changed = state.activeGroupId !== groupId;
         state.activeGroupId = groupId;
         state.activeShopId = '';
         renderGroupLists();
         renderDetail();
+        if (changed) content.scrollTop = 0;
         closeDirectoryDrawer(root);
         if (updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, groupId);
         return true;
@@ -1105,9 +1129,16 @@ export default function initialize() {
     list.addEventListener('click', onGroupClick);
     content.addEventListener('click', event => {
         const button = event.target.closest('[data-shop-id]');
-        if (!button) return;
+        if (!button || button.dataset.shopId === state.activeShopId) return;
+        const restoreFocus = document.activeElement === button;
+        const scrollLeft = button.parentElement.scrollLeft;
         state.activeShopId = button.dataset.shopId;
         renderDetail();
+        const activeButton = content.querySelector('.akeshop-shop-tabs .is-active');
+        if (activeButton) {
+            activeButton.parentElement.scrollLeft = scrollLeft;
+            if (restoreFocus) activeButton.focus({ preventScroll: true });
+        }
     });
     search.addEventListener('input', () => {
         state.query = search.value.trim().toLowerCase();

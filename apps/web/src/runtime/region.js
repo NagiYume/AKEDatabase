@@ -14,7 +14,11 @@ export default function initialize() {
     const showTechnicalIds = () => window.akeData?.getConfig?.().showHidden === true;
 
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-    const formatNumber = value => Number.isInteger(Number(value)) ? String(Number(value)) : Number(value || 0).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    const locale = window.akeI18n.getLanguageInfo().htmlLang;
+    const displayNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const dimensionNumber = new Intl.NumberFormat(locale);
+    const formatNumber = value => value == null || value === '' || !Number.isFinite(Number(value)) ? '–' : displayNumber.format(value);
+    const formatOutput = value => `${formatNumber(value)}/min`;
     const itemIcon = (id, itemTable) => {
         const iconId = itemTable?.[id]?.iconId || (showTechnicalIds() ? id : '');
         return iconId ? `${IMAGE_BASE_PATH}assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png` : '';
@@ -23,8 +27,6 @@ export default function initialize() {
     const levelIdFromPath = path => String(path || '').match(/(?:^|\/)LevelData\/([^/]+)/i)?.[1] || '';
     const factoryT = (key, params) => t(`factory.${key}`, params);
     const tableText = (ref, id, fallback = factoryT('unavailable')) => window.AKEV3.text(ref, (showTechnicalIds() && id) || fallback);
-    const localizedNumber = new Intl.NumberFormat(window.akeI18n.getLanguageInfo().htmlLang);
-    const factoryNumber = value => localizedNumber.format(value);
     function availability(tables, id) {
         if (!id) return '';
         const range = cnRange(tables.timeRanges, id);
@@ -34,7 +36,19 @@ export default function initialize() {
         const value = availability(tables, id);
         return value ? `<div class="ake-ui-card__meta">${escapeHtml(t('availability', { value }))}</div>` : '';
     }
-    const factoryTable = (label, headers, rows) => `<div class="ake-ui-table-wrap"><table class="ake-ui-table" aria-label="${escapeHtml(label)}"><thead><tr>${headers.map(header => `<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    function regionTable(layout, label, headers, rows, { embedded = false, showCaption = false } = {}) {
+        const headings = headers.map(header => `<th scope="col" role="columnheader">${escapeHtml(header)}</th>`).join('');
+        const body = rows.map(([heading, ...values]) => `<tr role="row">
+            <th scope="row" role="rowheader">${heading}</th>
+            ${values.map((value, index) => `<td role="cell"><span class="region-table-label" aria-hidden="true">${escapeHtml(headers[index + 1])}</span>${value}</td>`).join('')}
+        </tr>`).join('');
+        return `<div class="ake-ui-table-shell region-table-shell"${embedded ? ' data-variant="embedded"' : ''}>
+            <table class="ake-ui-table" data-region-layout="${layout}" role="table" aria-label="${escapeHtml(label)}">
+                ${showCaption ? `<caption class="region-table-caption">${escapeHtml(label)}</caption>` : ''}
+                <thead role="rowgroup"><tr role="row">${headings}</tr></thead><tbody role="rowgroup">${body}</tbody>
+            </table>
+        </div>`;
+    }
 
     function parseDensity(mine) {
         const values = Array.isArray(mine?.densityLevel) ? mine.densityLevel : [];
@@ -81,23 +95,31 @@ export default function initialize() {
         return [...(reward.itemBundles || []), ...(reward.probItemBundles || [])];
     }
 
-    function renderItemLink(id, itemTable, { count, suffix = '', className } = {}) {
+    function renderItemLink(id, itemTable, { count, suffix = '', output, className } = {}) {
         const ui = window.AKEUI;
         const name = itemName(id, itemTable);
+        const content = ui.materialItem({
+            variant: 'compact', icon: itemIcon(id, itemTable), rarity: itemTable?.[id]?.rarity,
+            name: name + suffix, count
+        });
+        if (output != null) content.appendChild(ui.element('strong', 'region-output-rate', formatOutput(output)));
         return ui.entryLinkHtml({
             plugin: 'v3_item', id, label: name, className,
-            content: ui.materialItem({
-                variant: 'compact', icon: itemIcon(id, itemTable), rarity: itemTable?.[id]?.rarity,
-                name: name + suffix, count
-            })
+            content
         });
     }
 
-    function renderItems(items, itemTable, empty = '-', displayNumber = formatNumber) {
+    function renderItems(items, itemTable, empty = '-') {
         if (!items?.length) return empty;
         return items.map(item => renderItemLink(item.id, itemTable, {
-            count: item.count == null ? null : displayNumber(item.count), className: 'ake-ui-badge'
+            count: item.count == null ? null : formatNumber(item.count), className: 'ake-ui-badge'
         })).join(' ');
+    }
+
+    function renderDomainMoney(domain, value) {
+        const id = domain.domainGoldItemId;
+        if (!domain.itemTable?.[id] || value == null || value === '' || !Number.isFinite(Number(value))) return formatNumber(value);
+        return renderItems([{ id, count: value }], domain.itemTable);
     }
 
     function renderItemLines(items, itemTable, empty = '-') {
@@ -126,9 +148,9 @@ export default function initialize() {
             const name = levelNames[levelId] || (showTechnicalIds() ? levelId : t('unknownFacility', null, '未命名设施'));
             const changes = [];
             if (effect.isMineOutputUp) changes.push(t('effects.mineOutput', null, '矿物产量与纯度提升'));
-            if (!previous || Number(effect.bandwidth) !== Number(before.bandwidth)) changes.push(t('effects.bandwidth', { value: effect.bandwidth }, `协议容量上限 ${effect.bandwidth}`));
-            if (!previous || Number(effect.battleBuildingLimit) !== Number(before.battleBuildingLimit)) changes.push(t('effects.battleBuilding', { value: effect.battleBuildingLimit }, `战斗设施上限 ${effect.battleBuildingLimit}`));
-            if (!previous || Number(effect.travelPoleLimit) !== Number(before.travelPoleLimit)) changes.push(t('effects.travelPole', { value: effect.travelPoleLimit }, `滑索架上限 ${effect.travelPoleLimit}`));
+            if (!previous || Number(effect.bandwidth) !== Number(before.bandwidth)) changes.push(t('effects.bandwidth', { value: formatNumber(effect.bandwidth) }));
+            if (!previous || Number(effect.battleBuildingLimit) !== Number(before.battleBuildingLimit)) changes.push(t('effects.battleBuilding', { value: formatNumber(effect.battleBuildingLimit) }));
+            if (!previous || Number(effect.travelPoleLimit) !== Number(before.travelPoleLimit)) changes.push(t('effects.travelPole', { value: formatNumber(effect.travelPoleLimit) }));
             if (changes.length) facilities.push({ name, changes });
         });
         return { general, facilities };
@@ -184,18 +206,22 @@ export default function initialize() {
         });
     }
 
+    function matchesRegionSearch(domain) {
+        return !searchTerm || window.AKEModuleSearch.matches(`${domain.name} ${domain.domainId}`, searchTerm);
+    }
+
     function renderLists() {
-        const filtered = domains.filter(domain => !searchTerm || window.AKEModuleSearch.matches(`${domain.name} ${domain.domainId}`, searchTerm));
+        const filtered = domains.filter(matchesRegionSearch);
         const list = document.getElementById('regionList');
         if (!list) return;
         list.replaceChildren(...filtered.map(domain => domainListItem(domain, domain.domainId === activeDomainId)));
-        if (activeDomainId && !filtered.some(domain => domain.domainId === activeDomainId)) {
-            selectDomain(filtered[0]?.domainId, { keepDrawerOpen: true });
-        }
+        if (!filtered.length) window.AKEUI.setState(list, { state: 'empty', message: commonT('none') });
     }
 
-    function renderCollapsibleSection(title, content, id = '') {
-        return `<details class="ake-ui-section region-mine-details"${id ? ` id="${id}"` : ''}><summary class="region-section-summary"><span class="ake-ui-section__title">${title}</span><span class="region-section-summary__chevron" aria-hidden="true"></span></summary><div class="region-mine-details__body">${content}</div></details>`;
+    function renderCollapsibleSection(id, title, content) {
+        return `<details class="ake-ui-section ake-ui-details" id="${id}"><summary class="region-section-summary">
+            <span class="ake-ui-section__title">${escapeHtml(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}
+        </summary><div class="ake-ui-details__body region-section-body">${content}</div></details>`;
     }
 
     async function loadFactoryAreas(domain) {
@@ -280,16 +306,16 @@ export default function initialize() {
         const geometry = new Map((area.levelData || []).map(level => [level.level, level.levelBounds]));
         const bounds = level => {
             const sizes = (geometry.get(level) || []).map(bound => bound.size).filter(size => size?.x > 0 && size?.z > 0);
-            return sizes.length ? sizes.map(({ x, z }) => `${factoryNumber(x)} × ${factoryNumber(z)} = ${factoryNumber(x * z)} m²`) : [factoryT('unavailable')];
+            return sizes.length ? sizes.map(({ x, z }) => `${dimensionNumber.format(x)} × ${dimensionNumber.format(z)} = ${dimensionNumber.format(x * z)} m²`) : [factoryT('unavailable')];
         };
         const sizeStages = new Set();
         const counts = new Map();
         const upgradeRows = (good, effectLines, totalLines) => {
             const name = factoryUpgradeName(good);
             const cost = good.currencyType && Number.isFinite(good.cost)
-                ? renderItems([{ id: good.currencyType, count: good.cost }], domain.itemTable, '–', factoryNumber) : '–';
-            const result = totalLines ? `<td>${lines(totalLines)}</td>` : '';
-            return `<tr><th scope="row">${escapeHtml(name)}</th><td>${cost}</td><td>${lines(effectLines)}</td>${result}<td>${lines(factoryConditionLines(good, tables))}</td></tr>`;
+                ? renderItems([{ id: good.currencyType, count: good.cost }], domain.itemTable) : '–';
+            return [escapeHtml(name), cost, lines(effectLines),
+                ...(totalLines ? [lines(totalLines)] : []), lines(factoryConditionLines(good, tables))];
         };
         const areaRows = [];
         const busRows = [];
@@ -315,7 +341,7 @@ export default function initialize() {
                     const name = tableText(tables.FactoryFreeBusTable[device]?.name, device);
                     const change = Number(params[3]);
                     const before = good.busFreeShowCounts?.[index] ?? counts.get(device)?.total;
-                    effects.push(`${name} ${change >= 0 ? '+' : ''}${factoryNumber(change)}`);
+                    effects.push(`${name} ${change >= 0 ? '+' : ''}${formatNumber(change)}`);
                     counts.set(device, { name, total: Number.isFinite(before) ? before + change : null });
                     changesFreeBus = true;
                 } else if (type === 5114 && params[0] === area.main.id && params[1]) {
@@ -327,26 +353,27 @@ export default function initialize() {
                     console.warn('Unsupported factory upgrade action', good.id, type, params);
                 }
             });
-            const totals = changesFreeBus ? Array.from(counts.values(), ({ name, total }) => `${name} ${total == null ? '–' : factoryNumber(total)}`) : [];
+            const totals = changesFreeBus ? Array.from(counts.values(), ({ name, total }) => `${name} ${formatNumber(total)}`) : [];
             if (good.goodType === 1) areaRows.push(upgradeRows(good, effects, dimensions));
             else if (good.goodType === 2) busRows.push({ good, effects, totals });
             else otherRows.push(upgradeRows(good, effects, [...dimensions, ...totals]));
         }
         const levels = geometry.size ? [...geometry.keys()].sort((a, b) => a - b) : [1];
         const baseRows = levels.filter(level => !sizeStages.has(level)).map(level =>
-            `<tr><th scope="row">${escapeHtml(level === 1 ? factoryT('initial') : `Lv.${level}`)}</th><td>–</td><td>–</td><td>${lines([`Lv.${level}`, ...bounds(level)])}</td><td>–</td></tr>`);
+            [escapeHtml(level === 1 ? factoryT('initial') : `Lv.${level}`), '–', '–', lines([`Lv.${level}`, ...bounds(level)]), '–']);
         const headers = [factoryT('stage'), factoryT('cost'), factoryT('effect')];
-        const areaTable = factoryTable(factoryT('area'), [...headers, factoryT('area'), factoryT('conditions')], [...baseRows, ...areaRows].join(''));
+        const options = { showCaption: true };
+        const areaTable = regionTable('factory', factoryT('area'), [...headers, factoryT('area'), factoryT('conditions')], [...baseRows, ...areaRows], options);
         const hasBusTotals = busRows.some(row => row.totals.length);
         const busHeaders = [factoryT('bus'), ...headers.slice(1), ...(hasBusTotals ? [factoryT('freeLimit')] : []), factoryT('conditions')];
-        const busTable = busRows.length ? factoryTable(factoryT('bus'), busHeaders, busRows.map(({ good, effects, totals }) =>
-            upgradeRows(good, effects, hasBusTotals ? totals : null)).join('')) : '';
-        const otherTable = otherRows.length ? factoryTable(factoryT('other'), [...headers, factoryT('result'), factoryT('conditions')], otherRows.join('')) : '';
+        const busTable = busRows.length ? regionTable('factory', factoryT('bus'), busHeaders, busRows.map(({ good, effects, totals }) =>
+            upgradeRows(good, effects, hasBusTotals ? totals : null)), options) : '';
+        const otherTable = otherRows.length ? regionTable('factory', factoryT('other'), [...headers, factoryT('result'), factoryT('conditions')], otherRows, options) : '';
         return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h4 class="ake-ui-card__title">${escapeHtml(levelName)}</h4>${subtitle ? `<div class="ake-ui-card__id">${escapeHtml(subtitle)}</div>` : ''}</div></header>${areaTable}${busTable}${otherTable}</div></article>`;
     }
 
     function bindFactorySection(section, domain) {
-        const body = section.querySelector('.region-mine-details__body');
+        const body = section.querySelector('.region-section-body');
         section.addEventListener('toggle', async () => {
             if (!section.open || !section.isConnected || section.dataset.loaded) return;
             section.dataset.loaded = 'true';
@@ -379,16 +406,18 @@ export default function initialize() {
 
     function renderLevelOutput(domain) {
         const rows = domain.levels.map(level => {
-            const production = level.outputs.length ? `<div class="region-cell-list">${level.outputs.map(item => `<div>${renderItemLink(item.id, domain.itemTable, { className: 'ake-ui-badge', suffix: ` ${formatNumber(item.output)}/min` })}</div>`).join('')}</div>` : '-';
+            const production = level.outputs.length ? `<div class="region-cell-list">${level.outputs.map(item => `<div>${renderItemLink(item.id, domain.itemTable, { className: 'ake-ui-badge', output: item.output })}</div>`).join('')}</div>` : '-';
             const general = level.effects.general.map(description => `<div class="region-level-effects__key">${escapeHtml(description)}</div>`).join('');
             const facilities = level.effects.facilities;
-            const facilityDetails = facilities.length ? `<details class="region-level-effects"><summary>${escapeHtml(t('facilityChanges', { count: facilities.length }))}<span class="region-level-effects__chevron" aria-hidden="true"></span></summary><div class="region-level-effects__list">${facilities.map(facility => `<div class="region-level-effects__facility"><strong>${escapeHtml(facility.name)}</strong><ul>${facility.changes.map(change => `<li>${escapeHtml(change)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
+            const facilityDetails = facilities.length ? `<details class="region-level-effects"><summary>${escapeHtml(t('facilityChanges', { count: facilities.length }))}${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="region-level-effects__list">${facilities.map(facility => `<div class="region-level-effects__facility"><strong>${escapeHtml(facility.name)}</strong><ul>${facility.changes.map(change => `<li>${escapeHtml(change)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
             const descriptions = general || facilityDetails ? `${general}${facilityDetails}` : '-';
             const rewards = renderItemLines(level.rewards, domain.itemTable);
             const growth = Number(level.growth) < 0 ? t('maxLevel', null, '满级') : formatNumber(level.growth);
-            return `<tr><th scope="row">${level.level}${levelTime(domain.tables, level.row.timeId)}</th><td>${growth}</td><td>${production}</td><td>${descriptions}</td><td>${rewards}</td></tr>`;
-        }).join('');
-        return renderCollapsibleSection(t('levelOutput'), `<div class="ake-ui-table-shell" data-variant="embedded"><table class="ake-ui-table region-level-table"><thead><tr><th>${commonT('level')}</th><th>${t('growth')}</th><th>${t('output')}</th><th>${t('levelDescription', null, '等级说明')}</th><th>${t('levelRewards', null, '等级奖励')}</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+            return [`Lv.${level.level}${levelTime(domain.tables, level.row.timeId)}`, growth, production, descriptions, rewards];
+        });
+        const title = t('levelOutput');
+        const headers = [commonT('level'), t('growth'), t('output'), t('levelDescription'), t('levelRewards')];
+        return renderCollapsibleSection('regionLevelOutput', title, regionTable('level', title, headers, rows, { embedded: true }));
     }
 
     function renderMineDetails(domain) {
@@ -409,16 +438,19 @@ export default function initialize() {
             });
             const rows = Array.from(configurations.values()).map(({ mine, stages, count }) => {
                 const mineral = renderItemLink(mine.itemId, domain.itemTable);
-                const intervals = stages.length ? `<div class="region-mine-intervals">${stages.map((stage, index) => `<div class="region-mine-interval"><span>${escapeHtml(stageRangeText(stages, index))}</span><strong>${formatNumber(outputPerMinute(stage.purity, mine.itemId, domain.tables))}/min</strong><span>${formatNumber(stage.purity)}%</span></div>`).join('')}</div>` : '-';
+                const intervals = stages.length ? `<div class="region-mine-intervals">${stages.map((stage, index) => `<div class="region-mine-interval"><span>${escapeHtml(stageRangeText(stages, index))}</span><strong class="region-output-rate">${formatOutput(outputPerMinute(stage.purity, mine.itemId, domain.tables))}</strong><span>${formatNumber(stage.purity)}%</span></div>`).join('')}</div>` : '-';
                 const oemUrl = showIds ? window.AKEV3?.pointShareUrl?.(mine.logicMineDataId) || '' : '';
-                const oemLink = oemUrl ? `<a class="v2eq-oem-link" href="${escapeHtml(oemUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(equipT('acquisition.oemMapLink', null, '在 OEM 查看'))}</a>` : '';
-                const idCell = showIds ? `<td class="region-mine-id">${escapeHtml(mine.logicMineDataId)}${mine.isNew ? ` <span class="ake-ui-badge">${t('new', null, '新增')}</span>` : ''}${oemLink}</td>` : '';
-                return `<tr><td>${mineral}</td>${showIds ? idCell : `<td>${count}</td>`}<td>${intervals}</td></tr>`;
-            }).join('');
-            const label = `${escapeHtml(area.name)} <span class="region-mine-group__count">${escapeHtml(t('mineCount', { count: area.mines.length }))}</span>`;
-            return `<details class="region-mine-group"${areaIndex === 0 ? ' open' : ''}><summary><strong>${label}</strong><span class="region-section-summary__chevron" aria-hidden="true"></span></summary><div class="ake-ui-table-wrap"><table class="ake-ui-table region-mine-table"><thead><tr><th>${t('mineral')}</th><th>${showIds ? t('mineId') : t('minePoints')}</th><th>${t('stageIntervals', null, '地区等级区间、产量与纯度')}</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+                const oemLink = oemUrl ? `<a class="ake-ui-link" href="${escapeHtml(oemUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(equipT('acquisition.oemMapLink', null, '在 OEM 查看'))}</a>` : '';
+                const identity = showIds
+                    ? `<div class="region-mine-id">${escapeHtml(mine.logicMineDataId)}${mine.isNew ? ` <span class="ake-ui-badge">${t('new')}</span>` : ''}${oemLink}</div>`
+                    : formatNumber(count);
+                return [mineral, identity, intervals];
+            });
+            const label = `${escapeHtml(area.name)} <span class="region-mine-group__count">${escapeHtml(t('mineCount', { count: formatNumber(area.mines.length) }))}</span>`;
+            const headers = [t('mineral'), showIds ? t('mineId') : t('minePoints'), t('stageIntervals')];
+            return `<details class="ake-ui-details region-mine-group"${areaIndex === 0 ? ' open' : ''}><summary><strong>${label}</strong>${window.AKEUI.icon('disclosure').outerHTML}</summary>${regionTable(showIds ? 'mine-ids' : 'mine', area.name, headers, rows, { embedded: true })}</details>`;
         }).join('');
-        return renderCollapsibleSection(t('mineDetails'), `<div class="region-mine-groups">${groups}</div>`);
+        return renderCollapsibleSection('regionMineDetails', t('mineDetails'), `<div class="region-mine-groups">${groups}</div>`);
     }
 
     function renderSettlementSection(domain) {
@@ -428,6 +460,7 @@ export default function initialize() {
         const cards = settlements.map(settlement => {
             const traits = (settlement.wantTagIdGroup || []).map(id => domain.tables.settlementTagTable?.[id]).filter(Boolean)
                 .map(tag => `<span class="ake-ui-badge">${escapeHtml(tag.settlementTagName?.text || (showIds ? tag.settlementTagId : t('unknownTag', null, '未命名标签')))}${tag.desc?.text ? `：${escapeHtml(tag.desc.text)}` : ''}</span>`).join(' ');
+            const title = settlement.settlementName?.text || (showIds ? settlement.settlementId : t('unknownSettlement', null, '未命名据点'));
             const levels = Object.entries(settlement.settlementLevelMap || {}).sort(([a], [b]) => Number(a) - Number(b)).map(([levelKey, level]) => {
                 const trades = Object.values(level.settlementTradeItemMap || {});
                 const tradeLines = trades.length ? `<div class="region-cell-list">${trades.map(item => {
@@ -435,12 +468,14 @@ export default function initialize() {
                     const suffix = ` → ${formatNumber(item.rewardMoneyCount)} ${t('dispatchCoupon', null, '调度券')} / ${formatNumber(item.stmExp)} ${t('developmentValue', null, '发展值')}`;
                     return `<div>${renderItemLink(item.itemId, domain.itemTable, { className: 'ake-ui-badge', suffix })}${tradeTime}</div>`;
                 }).join('')}</div>` : '-';
-                const capacity = Number.isFinite(level.bandwidth) ? factoryNumber(level.bandwidth) : '–';
-                return `<tr><th scope="row">Lv.${escapeHtml(levelKey)}${levelTime(domain.tables, level.timeId)}</th><td>${level.isFinalMaxLevel || Number(level.levelUpExp) <= 0 ? t('maxLevel', null, '满级') : formatNumber(level.levelUpExp)}</td><td>${capacity}</td><td>${tradeLines}</td><td>${escapeHtml(level.desc?.text || '-')}</td></tr>`;
-            }).join('');
-            return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h4 class="ake-ui-card__title">${escapeHtml(settlement.settlementName?.text || (showIds ? settlement.settlementId : t('unknownSettlement', null, '未命名据点')))}</h4><div class="ake-ui-card__badges">${traits}</div></div></header><div class="ake-ui-table-wrap"><table class="ake-ui-table region-settlement-table"><thead><tr><th>${commonT('level')}</th><th>${t('requiredDevelopment', null, '升级所需发展值')}</th><th>${escapeHtml(factoryT('settlementBandwidth'))}</th><th>${t('materialExchange', null, '物资兑换调度券')}</th><th>${t('traitDescription', null, '等级说明')}</th></tr></thead><tbody>${levels}</tbody></table></div></div></article>`;
+                const capacity = Number.isFinite(level.bandwidth) ? formatNumber(level.bandwidth) : '–';
+                const growth = level.isFinalMaxLevel || Number(level.levelUpExp) <= 0 ? t('maxLevel') : formatNumber(level.levelUpExp);
+                return [`Lv.${escapeHtml(levelKey)}${levelTime(domain.tables, level.timeId)}`, growth, capacity, tradeLines, escapeHtml(level.desc?.text || '-')];
+            });
+            const headers = [commonT('level'), t('requiredDevelopment'), factoryT('settlementBandwidth'), t('materialExchange'), t('traitDescription')];
+            return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h4 class="ake-ui-card__title">${escapeHtml(title)}</h4><div class="ake-ui-card__badges">${traits}</div></div></header>${regionTable('settlement', title, headers, levels)}</div></article>`;
         }).join('');
-        return renderCollapsibleSection(t('settlements', null, '据点'), `<div class="ake-ui-card-grid" data-size="wide">${cards}</div>`);
+        return renderCollapsibleSection('regionSettlements', t('settlements'), `<div class="ake-ui-card-grid" data-size="wide">${cards}</div>`);
     }
 
     function shopGoodsItems(goodsId, tables) {
@@ -450,7 +485,8 @@ export default function initialize() {
 
     function facilityCard(title, subtitle, rows, effectTitle = null, route = null) {
         const heading = route?.plugin ? window.AKEUI.entryLinkHtml({ plugin: route.plugin, id: route.id, moduleOnly: !route.id, label: title, className: 'ake-ui-card__title', contentHtml: escapeHtml(title) }) : `<h4 class="ake-ui-card__title">${escapeHtml(title)}</h4>`;
-        return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading">${heading}${subtitle ? `<div class="ake-ui-card__id">${escapeHtml(subtitle)}</div>` : ''}</div></header><div class="ake-ui-table-wrap"><table class="ake-ui-table"><thead><tr><th>${commonT('level')}</th><th>${t('upgradeCost', null, '升级消耗调度券')}</th><th>${effectTitle || t('facilityEffect', null, '说明、奖励或解锁内容')}</th></tr></thead><tbody>${rows}</tbody></table></div></div></article>`;
+        const headers = [commonT('level'), factoryT('cost'), effectTitle || t('facilityEffect')];
+        return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading">${heading}${subtitle ? `<div class="ake-ui-card__id">${escapeHtml(subtitle)}</div>` : ''}</div></header>${regionTable('facility', title, headers, rows)}</div></article>`;
     }
 
     function renderFacilitySection(domain) {
@@ -460,30 +496,39 @@ export default function initialize() {
             const rows = Object.entries(channel.channelLevelMap || {}).sort(([a], [b]) => Number(a) - Number(b)).map(([level, data]) => {
                 const costs = (data.costItemIdList || []).map((id, index) => ({ id, count: data.costItemNumList?.[index] || 0 }));
                 const goods = (data.newGoodsList || []).flatMap(shopGoodsId => shopGoodsItems(shopGoodsId, tables));
-                return `<tr><th scope="row">Lv.${level}${levelTime(tables, data.timeId)}</th><td>${renderItems(costs, domain.itemTable)}</td><td>${escapeHtml(data.channelDesc?.text || data.upgradeDesc?.text || '')}${goods.length ? `<br>${renderItemLines(goods, domain.itemTable)}` : ''}</td></tr>`;
-            }).join('');
+                const description = escapeHtml(data.channelDesc?.text || data.upgradeDesc?.text || '');
+                return [`Lv.${escapeHtml(level)}${levelTime(tables, data.timeId)}`, renderItems(costs, domain.itemTable),
+                    description + (goods.length ? renderItemLines(goods, domain.itemTable) : '')];
+            });
             cards.push(facilityCard(channel.channelName?.text || (showTechnicalIds() ? channel.levelId || channel.shopGroupId : t('unknownFacility', null, '未命名设施')), t('facilityTypes.shop', null, '物资调度'), rows, null, { plugin: 'v3_shop', id: channel.shopGroupId }));
         });
         Object.values(tables.domainDepotTable || {}).filter(row => row.domainId === domain.domainId).forEach(depot => {
             const levels = tables.domainDepotLevelTable?.[depot.domainDepotId]?.levelList || {};
-            const rows = Object.values(levels).sort((a, b) => Number(a.level) - Number(b.level)).map(data => `<tr><th scope="row">Lv.${data.level}</th><td>${data.isFinalMaxLevel ? t('maxLevel', null, '满级') : formatNumber(data.costDomainMoney)}</td><td>${escapeHtml(data.levelDesc?.text || '-')}</td></tr>`).join('');
+            const rows = Object.values(levels).sort((a, b) => Number(a.level) - Number(b.level)).map(data =>
+                [`Lv.${data.level}`, data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney), escapeHtml(data.levelDesc?.text || '-')]);
             cards.push(facilityCard(depot.depotName?.text || (showTechnicalIds() ? depot.domainDepotId : t('unknownFacility', null, '未命名设施')), t('facilityTypes.depot', null, '仓储节点'), rows));
         });
         Object.values(tables.kiteStationTable || {}).filter(row => row.domainId === domain.domainId).forEach(station => {
-            const rows = Object.values(station.list || {}).sort((a, b) => Number(a.level) - Number(b.level)).map(data => `<tr><th scope="row">Lv.${data.level}</th><td>${data.isFinalMaxLevel ? t('maxLevel', null, '满级') : formatNumber(data.costItemCount?.[0] || 0)}</td><td>${escapeHtml(data.levelDesc?.text || '-')}</td></tr>`).join('');
+            const rows = Object.values(station.list || {}).sort((a, b) => Number(a.level) - Number(b.level)).map(data =>
+                [`Lv.${data.level}`, data.isFinalMaxLevel ? t('maxLevel') : formatNumber(data.costItemCount?.[0] || 0), escapeHtml(data.levelDesc?.text || '-')]);
             cards.push(facilityCard(station.name?.text || (showTechnicalIds() ? station.kiteStation : t('unknownFacility', null, '未命名设施')), t('facilityTypes.kite', null, '环境监测'), rows));
         });
         Object.values(tables.recycleBinTable || {}).filter(row => row.domainId === domain.domainId).forEach(bin => {
-            const rows = Object.values(bin.levelData || {}).sort((a, b) => Number(a.lv) - Number(b.lv)).map(data => `<tr><th scope="row">Lv.${data.lv}</th><td>${Number(data.lvUpCost) < 0 ? t('maxLevel', null, '满级') : formatNumber(data.lvUpCost)}</td><td>${escapeHtml(data.desc?.text || '')}${data.rewardId ? `<br>${renderItems(rewardItems(data.rewardId, tables), domain.itemTable)}` : ''}</td></tr>`).join('');
+            const rows = Object.values(bin.levelData || {}).sort((a, b) => Number(a.lv) - Number(b.lv)).map(data => {
+                const reward = data.rewardId ? `<div>${renderItems(rewardItems(data.rewardId, tables), domain.itemTable)}</div>` : '';
+                return [`Lv.${data.lv}`, Number(data.lvUpCost) < 0 ? t('maxLevel') : formatNumber(data.lvUpCost), escapeHtml(data.desc?.text || '') + reward];
+            });
             cards.push(facilityCard(`${t('facilityTypes.recycle', null, '资源回收站')}${showTechnicalIds() ? ` #${bin.serialId}` : ''}`, showTechnicalIds() ? bin.levelId : '', rows));
         });
         Object.values(tables.sewageTable || {}).filter(row => row.domainId === domain.domainId).forEach(plant => {
-            const rows = (plant.levelList || []).map(data => `<tr><th scope="row">Lv.${data.level}</th><td>${Number(data.cost) <= 0 ? '-' : formatNumber(data.cost)}</td><td>${escapeHtml(data.levelTitle?.text || '')}${data.levelDesc?.text ? `<br>${escapeHtml(data.levelDesc.text)}` : ''}</td></tr>`).join('');
+            const rows = (plant.levelList || []).map(data => [`Lv.${data.level}`, Number(data.cost) <= 0 ? '-' : formatNumber(data.cost),
+                escapeHtml(data.levelTitle?.text || '') + (data.levelDesc?.text ? `<br>${escapeHtml(data.levelDesc.text)}` : '')]);
             cards.push(facilityCard(plant.name?.text || (showTechnicalIds() ? plant.id : t('unknownFacility', null, '未命名设施')), t('facilityTypes.sewage', null, '净水节点'), rows));
         });
         if ((domain.domainPoiTypeGroup || []).includes(130)) {
-            const rows = Object.values(tables.simulationTable || {}).sort((a, b) => Number(a.gamblingBattleLevel) - Number(b.gamblingBattleLevel)).map(data => `<tr><th scope="row">Lv.${data.gamblingBattleLevel}</th><td>${data.isFinalMaxLevel ? t('maxLevel', null, '满级') : formatNumber(data.costDomainMoney)}</td><td>${escapeHtml(data.desc?.text || '-')}</td></tr>`).join('');
-            if (rows) cards.push(facilityCard(t('facilityTypes.simulation', null, '选剑演武'), t('facilityTypes.simulationTraining', null, '演武平台'), rows));
+            const rows = Object.values(tables.simulationTable || {}).sort((a, b) => Number(a.gamblingBattleLevel) - Number(b.gamblingBattleLevel)).map(data =>
+                [`Lv.${data.gamblingBattleLevel}`, data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney), escapeHtml(data.desc?.text || '-')]);
+            if (rows.length) cards.push(facilityCard(t('facilityTypes.simulation', null, '选剑演武'), t('facilityTypes.simulationTraining', null, '演武平台'), rows));
         }
         if (domain.archery) {
             const archery = domain.archery;
@@ -492,38 +537,54 @@ export default function initialize() {
                 const cost = Number(row.costItemCount) > 0 && archery.costItemId
                     ? renderItems([{ id: archery.costItemId, count: row.costItemCount }], domain.itemTable)
                     : '-';
-                return `<tr><th scope="row">Lv.${formatNumber(row.level)}</th><td>${cost}</td><td>${renderItems(rewardItems(rewardId, tables), domain.itemTable)}</td></tr>`;
-            }).join('');
+                return [`Lv.${formatNumber(row.level)}`, cost, renderItems(rewardItems(rewardId, tables), domain.itemTable)];
+            });
             const limited = tables.activityTable?.[tables.typhoeaConst?.shootingRangeLimitedActivityId];
             const period = availability(tables, limited?.timeId);
             const subtitle = [period && t('limitedActivity', { value: period }), showTechnicalIds() && archery.mapLevel && t('archery.mapLevel', { level: archery.mapLevel })].filter(Boolean).join(' · ');
-            if (rows) cards.push(facilityCard(t('archery.title', null, '提弗洛斯的靶场'), subtitle, rows, t('levelRewards', null, '等级奖励'), { plugin: 'typhoea_archery' }));
+            if (rows.length) cards.push(facilityCard(t('archery.title', null, '提弗洛斯的靶场'), subtitle, rows, t('levelRewards'), { plugin: 'typhoea_archery' }));
         }
         if (!cards.length) return '';
-        return renderCollapsibleSection(t('facilities', null, '地区设施等级'), `<div class="ake-ui-card-grid" data-size="wide">${cards.join('')}</div>`);
+        return renderCollapsibleSection('regionFacilities', t('facilities'), `<div class="ake-ui-card-grid" data-size="wide">${cards.join('')}</div>`);
     }
 
     function renderDetail(domain) {
         const detail = document.getElementById('regionDetail');
         if (!detail) return;
-        const header = window.AKEUI.detailHeader({ className: 'region-detail-hero', icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png' }, title: domain.name, badges: [t('mineCount', { count: domain.mines.length })] });
-        const factorySection = renderCollapsibleSection(escapeHtml(factoryT('title')), '', 'regionFactoryAreas');
-        detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="region">${header?.outerHTML || ''}${factorySection}${renderLevelOutput(domain)}${renderMineDetails(domain)}${renderSettlementSection(domain)}${renderFacilitySection(domain)}</article>`;
+        const ui = window.AKEUI;
+        const header = ui.detailHeader({ className: 'region-detail-hero', icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png' }, title: domain.name, badges: [t('mineCount', { count: formatNumber(domain.mines.length) })] });
+        const sections = [
+            [renderCollapsibleSection('regionFactoryAreas', factoryT('title'), ''), 'regionFactoryAreas', factoryT('title')],
+            [renderLevelOutput(domain), 'regionLevelOutput', t('levelOutput')],
+            [renderMineDetails(domain), 'regionMineDetails', t('mineDetails')],
+            [renderSettlementSection(domain), 'regionSettlements', t('settlements')],
+            [renderFacilitySection(domain), 'regionFacilities', t('facilities')]
+        ];
+        const chapters = ui.detailChapters(domain.name, sections);
+        detail.scrollTop = 0;
+        detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="region">${header?.outerHTML || ''}${chapters?.outerHTML || ''}${sections.map(([content]) => content).join('')}</article>`;
         bindFactorySection(detail.querySelector('#regionFactoryAreas'), domain);
+        ui.updateDetailChapters(detail);
     }
 
-    function selectDomain(id, { updateUrl = false, keepDrawerOpen = false } = {}) {
+    function selectDomain(id, { updateUrl = false } = {}) {
         const domain = domains.find(item => item.domainId === id);
         if (!domain) return false;
+        const changed = id !== activeDomainId;
         activeDomainId = id;
-        if (!keepDrawerOpen) closeDirectoryDrawer(document.getElementById('regionList'));
+        if (!matchesRegionSearch(domain)) {
+            searchTerm = '';
+            const search = document.getElementById('regionSearchInput');
+            if (search) search.value = '';
+        }
+        closeDirectoryDrawer(document.getElementById('regionList'));
         renderLists();
-        renderDetail(domain);
+        if (changed) renderDetail(domain);
         if (updateUrl) window.__akeRouter?.updateUrl?.('region', domain.domainId);
         return true;
     }
 
-    async function load() {
+    async function load(detail) {
         const tableNames = {
             domainTable: 'DomainDataTable', itemTable: 'ItemTable', rewardTable: 'RewardTable', levelDescTable: 'LevelDescTable',
             settlementTable: 'SettlementBasicDataTable', settlementTagTable: 'SettlementTagTable', shopChannelTable: 'ShopChannelDevelopmentTable',
@@ -548,6 +609,7 @@ export default function initialize() {
             }
             entries.push({ ...buildDomain(domain, levelEntries, currentVersion, tables), tables, factoryFiles });
         }
+        if (!detail?.isConnected) return;
         domains = entries.sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
         const deepId = pendingRouteId;
         pendingRouteId = null;
@@ -556,13 +618,21 @@ export default function initialize() {
         activeDomainId = deepDomain?.domainId || domains[0]?.domainId || null;
         renderLists();
         if (activeDomainId) renderDetail(deepDomain || domains[0]);
+        else window.AKEUI.setState(detail, { state: 'empty', message: commonT('none') });
     }
 
     function init() {
+        const detail = document.getElementById('regionDetail');
+        window.AKEUI.trackDetailChapters(detail);
+        detail?.addEventListener('click', event => {
+            const link = event.target.closest?.('.ake-ui-detail-chapters a');
+            if (!link) return;
+            const panel = detail.querySelector(link.hash);
+            if (panel instanceof HTMLDetailsElement) panel.open = true;
+        });
         document.getElementById('regionSearchInput')?.addEventListener('input', event => { searchTerm = event.target.value; renderLists(); });
-        return load().catch(error => {
-            const detail = document.getElementById('regionDetail');
-            if (detail) detail.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: error.message })}</div>`;
+        return load(detail).catch(error => {
+            if (detail?.isConnected) window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }) });
         });
     }
 

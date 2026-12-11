@@ -55,10 +55,13 @@ function select(event,item) {
             </div>
             <div class="ake-ui-card__id">{{ item.id }}</div>
             <p v-if="options.showSummary && item.summary" class="ake-ui-card__summary">{{ item.summary }}</p>
-            <div v-if="!options.showSummary || item.isForesight || item.changeType || item.tags?.some(Boolean)" class="ake-ui-card__badges">
+            <div v-if="!options.showSummary || item.isForesight || item.changeType || item.tags?.some(Boolean) || item.period?.length" class="ake-ui-card__badges">
               <span v-if="item.isForesight" class="ake-ui-badge ake-ui-badge--change ake-ui-badge--foresight">{{ item.cornerTag || '前瞻' }}</span>
               <span v-else-if="item.changeType" class="ake-ui-badge ake-ui-badge--change" :data-tone="item.changeType">{{ t(item.changeType === 'added' ? 'versionDiff.added' : 'versionDiff.modified') }}</span>
               <span v-for="(tag,i) in (item.tags || []).filter(Boolean)" :key="i" class="ake-ui-badge">{{ tag }}</span>
+              <span v-if="item.period?.length" class="ake-ui-badge ake-ui-card__period">
+                <span v-for="(part,i) in item.period" :key="i">{{ part }}</span>
+              </span>
             </div>
           </div>
         </button>

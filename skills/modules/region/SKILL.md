@@ -27,11 +27,17 @@ buildDomain 以地区为单位聚合建设等级、据点、设施、矿点和�
 
 renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负责不同数据。日期或矿点版本问题先核对所选数据基线，再改显示。
 
-`renderItemLink` 使用紧凑物品底板展示产量、矿物、据点交易和建设奖励。产量保留每分钟单位，奖励数量沿用原来的格式。
+`renderItemLink` 使用紧凑物品底板展示产量、矿物、据点交易和建设奖励。数值按界面语言分组，地区总产量和单矿点产量共用每分钟格式。区域面积继续沿用既有的小数精度。
+
+基建和设施共用「花费」文案。仓储节点及选剑演武用 `costDomainMoney` 表示当前地区货币的数量，通过 `DomainDataTable.domainGoldItemId → ItemTable` 显示。环境监测、资源回收站和净水节点的等级行当前只读取数值；已核对数据版 `1.7.2@12286495-6`，对应行未提供物品外键。缺少可识别币种时保留数值，满级判断沿用各表的约定。
 
 建设等级按 DomainDataTable.domainDevelopmentLevel[].timeId，对应据点等级与交易条目分别使用 settlementLevelMap[].timeId 与 settlementTradeItemMap[].timeId，物资调度按 channelLevelMap[].timeId。交易条目和等级共用同一时段时在等级行展示一次。靶场通过 TyphoeaArcheryConst.shootingRangeLimitedActivityId 找限时活动，设施等级与常驻挑战独立展示。
 
-地区等级产量使用嵌入式表格外壳，由折叠栏提供外框，窄窗口仍在表格内横向滚动。
+地区等级产量和矿点明细使用嵌入式表格外壳，由折叠栏提供外框。产量、矿点、据点、地区设施和基建区域统一由 `regionTable` 输出桌面表格。800 px 及以下用同一组单元格按行重排，字段名取自表头。矿点沿用所在区域分组，默认按矿物和各阶段纯度合并，隐藏模式显示逐条 ID 和适用的 OEM 链接。
+
+窄屏详情使用 `AKEUI.detailChapters`，点章节时先展开相应折叠栏。基建区域仍由第一次展开触发取数。搜索只筛选目录，确认条目后关闭抽屉并切换地区；选回当前地区时保留已有展开状态。
+
+基建升级行使用 `data-region-layout="factory"`。窄屏标题和花费各占整行。地区建设与设施的等级行统一使用 `Lv.`，窄屏以无底色的短文字显示，时段与等级一起展示。有明确币种的消耗复用紧凑物品底板，数量保持完整。桌面折叠标题悬停通过外框和文字颜色反馈，复用主题过渡并遵循减少动态效果设置。
 
 ## 基建区域
 

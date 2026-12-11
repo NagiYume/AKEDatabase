@@ -35,6 +35,31 @@ export default function initialize() {
         return grid?.outerHTML || '';
     }
 
+    function renderDetailTable(layout, columns, rows) {
+        const ui = window.AKEUI;
+        const shell = ui.dataTable({ columns, rows: rows.map(row => row.map(value => ui.fragment(value))) });
+        const table = shell.querySelector('table');
+        table.dataset.factoryLayout = layout;
+        table.setAttribute('role', 'table');
+        for (const group of [table.tHead, ...table.tBodies]) {
+            group.setAttribute('role', 'rowgroup');
+            for (const row of group.rows) {
+                row.setAttribute('role', 'row');
+                for (const cell of row.cells) {
+                    if (cell.tagName === 'TH') {
+                        cell.setAttribute('role', 'columnheader');
+                        continue;
+                    }
+                    cell.setAttribute('role', 'cell');
+                    const label = ui.element('span', 'factory-table-label', columns[cell.cellIndex]);
+                    label.setAttribute('aria-hidden', 'true');
+                    cell.prepend(label);
+                }
+            }
+        }
+        return shell.outerHTML;
+    }
+
     window.AKECatalog.mount({
         id: 'factory',
         itemIcons: true,
@@ -102,7 +127,9 @@ export default function initialize() {
         render(entry, c) {
             const T = c.tables, r = entry.raw;
             const section = (title, html) => html ? window.AKEUI.section({ title, content: window.AKEUI.fragment(html) }).outerHTML : '';
-            const itemLinks = (ids, label) => `<div class="ake-ui-material__items">${label ? `<span>${c.h(label)}</span>` : ''}${ids.map(id => c.item(id)).join('')}</div>`;
+            const itemLinks = (ids, label) => ids.length
+                ? `<div class="ake-ui-material__items">${label ? `<span class="factory-material-label">${c.h(label)}</span>` : ''}${ids.map(id => c.item(id)).join('')}</div>`
+                : '—';
             const relatedItems = [...entry.itemIds].filter(id => id !== entry.identityItem?.id);
             const links = relatedItems.length ? section(c.t('buildingItems'), itemLinks(relatedItems)) : '';
             if (entry.kind !== 'building') {
@@ -126,10 +153,10 @@ export default function initialize() {
                     if (ids?.length) content += itemLinks(ids, c.t('supportedItems'));
                 }
                 if (data.mineable?.length) content += c.table([c.t('item'), c.t('productionPerCycle'), c.t('consumes')], data.mineable.map(row => [c.item(row.miningItemId), c.number(row.produceRate), row.consumeItem?.id ? c.items([row.consumeItem]) : '—']));
-                if (data.modeMap?.length) content += c.table([c.t('mode'), c.t('description'), c.t('initiallyUnlocked'), c.t('cycleMs')], data.modeMap.map(mode => {
+                if (data.modeMap?.length) content += renderDetailTable('mode', [c.t('mode'), c.t('description'), c.t('initiallyUnlocked'), c.t('cycleMs')], data.modeMap.map(mode => {
                     const modeInfo = T.FactoryMachineCraftModeTable[mode.modeName];
                     if (!modeInfo) c.issue('unmapped-mode', 'FactoryMachineCraftModeTable', mode.modeName, entry.key);
-                    return [c.h(c.name(modeInfo?.machineModeTypeName, mode.modeName)), c.rich(modeInfo?.machineModeTypeDes),
+                    return [c.h(c.name(modeInfo?.machineModeTypeName, mode.modeName)), c.rich(modeInfo?.machineModeTypeDes) || '—',
                         c.h(data.modeUnlockDefaultMap?.[mode.modeName] === undefined ? c.t('unavailable') : c.t(data.modeUnlockDefaultMap[mode.modeName] ? 'yes' : 'no')),
                         c.number(T.FactoryMachineCraftGroupTable[mode.groupName]?.msPerRound)];
                 }));
@@ -150,7 +177,7 @@ export default function initialize() {
                 c.h(c.domain(row.domainId)), c.number(row.baseLimit), c.link('tech_tree', `node:${id}`, c.name(T.FacSTTNodeTable[id]?.name, id)), c.number(row.stepLimits?.[index])
             ]))));
             const recipes = c.values(T.FactoryMachineCraftTable).filter(row => row.machineId === entry.key);
-            if (recipes.length) html += section(c.t('recipes'), `<p>${c.h(c.t('recipeDetailsHint'))}</p>` + c.table([c.t('description'), c.t('products')], recipes.map(row => [
+            if (recipes.length) html += section(c.t('recipes'), `<p>${c.h(c.t('recipeDetailsHint'))}</p>` + renderDetailTable('recipe', [c.t('description'), c.t('products')], recipes.map(row => [
                 c.rich(row.formulaDesc) || '—', itemLinks((row.outcomes || []).flatMap(group => group.group || []).map(output => output.id))
             ])));
             if (c.hidden()) html += c.raw({ FactoryBuildingTable: r, specializations: entry.specs.map(({ source, raw }) => ({ table: source, data: raw })) });

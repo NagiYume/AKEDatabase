@@ -15,7 +15,8 @@ onMounted(() => {
     <DirectoryDrawer title-key="modules.shop.selectGroup">
         <label class="ake-ui-directory__search">
             <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
-            <input id="akeShopSearch" type="search" data-i18n-placeholder="modules.shop.search" placeholder="搜索商店或商品">
+            <input id="akeShopSearch" class="ake-ui-input" type="search" data-i18n-placeholder="modules.shop.search"
+                data-i18n-aria-label="modules.shop.search" placeholder="搜索商店或商品" aria-label="搜索商店或商品">
         </label>
         <nav class="ake-ui-directory__list" id="akeShopGroupList" data-i18n-aria-label="modules.shop.groupList" aria-label="商店组列表"></nav>
     </DirectoryDrawer>

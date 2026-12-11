@@ -60,7 +60,7 @@ export default function initialize() {
                     rarity: row?.rarity,
                     name: label,
                     icon: row ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${row.iconId || id}.png` : undefined,
-                    count: count === undefined || count === null ? undefined : number(count)
+                    count
                 });
                 return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: String(id), label, content });
             }

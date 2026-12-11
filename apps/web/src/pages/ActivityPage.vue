@@ -1,13 +1,15 @@
 <script setup>
 import DirectoryDrawer from '../DirectoryDrawer.vue'
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import initModuleOverview from '../runtime/module-overview.js'
 import initActivity from '../runtime/activity.js'
 
+let disposeActivity
 onMounted(() => {
   initModuleOverview()
-  initActivity()
+  disposeActivity = initActivity()
 })
+onUnmounted(() => disposeActivity?.())
 </script>
 
 <template>
