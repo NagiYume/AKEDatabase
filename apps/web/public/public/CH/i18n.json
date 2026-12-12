@@ -150,6 +150,88 @@
         "data": { "independentEquipment": "独立装备" },
         "modules": {
             "missionTimes": {"recommended":"推荐时段","importance":"重要度调整时段","event":"活动","related":"关联活动","relation":"关联内容","stage":"阶段 {value}","eventPeriod":"活动或阶段时段","stepPeriod":"目标时间条件 · {value}","intro":"活动引导任务","ending":"活动结束任务"},
+            "missionFlow": {
+                "trigger": "任务触发",
+                "steps": "任务流程",
+                "method": "接取方式",
+                "mode": {
+                    "Automatic": "自动接取",
+                    "ExternalSystem": "由其他玩法或系统接取",
+                    "NPC": "与 NPC 交谈",
+                    "NotDefinedAddNPCHeadLable": "NPC 任务标记",
+                    "EnterArea": "进入指定区域",
+                    "ScriptAction": "场景脚本触发",
+                    "Interaction": "交互接取"
+                },
+                "area": "触发区域",
+                "npc": "相关 NPC",
+                "intro": "接取对话与关联通讯",
+                "unknownNpc": "未命名 NPC",
+                "unknownMap": "未知区域",
+                "map": "关联场景",
+                "radius": "球形半径 {value}",
+                "box": "长方体 {value}",
+                "rotation": "旋转 {value}",
+                "locating": "正在读取位置…",
+                "warning": "数据提示",
+                "missingMeta": "接取配置加载失败",
+                "missingScripts": "部分场景脚本未能读取，条件和剧情可能不完整。",
+                "unavailable": "暂无数据",
+                "enter": "进入范围",
+                "exit": "离开范围",
+                "scriptChecks": "相关脚本条件",
+                "uncertain": "脚本中的状态检查可能用于剧情、场景变化或任务推进，尚未确认哪些是接取要求。",
+                "step": "第 {value} 步",
+                "previous": "前置步骤",
+                "next": "后续步骤",
+                "otherStep": "关联步骤",
+                "otherMission": "关联任务",
+                "state": {
+                    "Processing": "进行中",
+                    "Completed": "已完成",
+                    "Available": "可接取",
+                    "Failed": "已失败",
+                    "None": "无",
+                    "Any": "任意状态"
+                },
+                "kind": {
+                    "Optional": "可选",
+                    "Block": "阻断"
+                },
+                "hidden": "隐藏目标",
+                "join": "分支汇合",
+                "transition": "流程衔接",
+                "conditionStep": "条件检查",
+                "unresolved": "顺序未确定",
+                "objective": "目标 {value}",
+                "condition": "目标条件",
+                "failure": "失败条件",
+                "and": "且",
+                "or": "或",
+                "not": "非",
+                "combination": "组合条件",
+                "server": "服务端判定，具体条件未知",
+                "reach": "到达",
+                "inMap": "玩家位于指定地图",
+                "dynamic": "动态条件",
+                "talk": "完成对话",
+                "dialogEnd": "对话结束标记",
+                "level": "权限等阶",
+                "scriptValue": "场景脚本变量",
+                "otherCondition": "其他条件",
+                "phase": {
+                    "start": "步骤开始",
+                    "processing": "进行中",
+                    "completed": "步骤完成",
+                    "changed": "状态变化",
+                    "failed": "步骤失败",
+                    "steps": "关联步骤 {steps}",
+                    "chapter": "章节提示",
+                    "cutscene": "剧情过场",
+                    "guide": "引导教学",
+                    "mission": "任务状态"
+                }
+            },
             "akegf": {
                 "title": "AKEGF",
                 "home": "首页",
@@ -1113,6 +1195,9 @@
                 }
             },
             "dungeon": {
+                "combatIncomplete": "部分战斗配置未能读取",
+                "sceneScoped": "以下为场景刷怪配置，实际触发取决于任务进度。",
+                "trainingCandidate": "原刷怪器引用失效。以下候选配置与引导组、敌人和等级相符，尚未确认实际触发。",
                 "unlockSchedule": "关卡开放", "seriesStart": "随系列开放", "seriesOffset": "系列开放 {hours} 小时后",
                 "title": "副本", "search": "搜索副本系列（名称/ID）", "loading": "加载副本数据...", "select": "选择副本系列", "noMatches": "无匹配系列", "loadFailed": "加载失败：{message}", "noData": "该系列下没有副本数据", "attributeFallback": "属性{type}", "enemyDetails": "敌人详情", "stamina": "理智：{value}",
                 "overview": { "title": "副本总览", "description": "按副本类型分组，展示系列与所含关卡数量", "fallback": "副本", "stageCount": "{count} 个关卡" },
@@ -1123,7 +1208,7 @@
                 "flags": { "dangerous": "危险", "globalEffect": "全局特效", "pinnedHealthBar": "置顶血条" },
                 "goals": { "main": "主要目标：", "extra": "额外目标：" },
                 "rewards": { "fixed": "固定奖励", "random": "随机奖励", "hunterMode": "深潜模式奖励", "firstClear": "首通奖励" },
-                "waves": { "repeatable": "无限刷新", "aliveLimit": "上限{count}只", "externallyControlled": "该波次的生成受其他因素控制", "number": "波次 {number}", "summaryLabel": "波次统计", "summary": "{waves}波 | 共{enemies}只" },
+                "waves": { "repeatable": "无限刷新", "aliveLimit": "上限{count}只", "externallyControlled": "该波次的生成受其他因素控制", "number": "波次 {number}", "spawner": "刷怪器 {number}", "summaryLabel": "波次统计", "summary": "{waves}波 | 共{enemies}只" },
                 "meta": { "staminaCost": "消耗理智", "recommendedLevel": "推荐等级", "category": "类型" }
             },
             "activity": {
@@ -1206,7 +1291,13 @@
                 "spawnConditions": { "partKilled": "组{group}击杀{count}只后", "allKilled": "组{group}全灭后", "partKilledSpawn": "组{group}击杀{count}只后生成", "allKilledSpawn": "组{group}全灭后生成", "defeatedSpawn": "组{group}全部击杀后生成" },
                 "spawn": { "randomRadius": " ±{radius}", "delay": "延迟 {seconds}s", "interval": "间隔 {seconds}s", "preWarning": "预告 {seconds}s", "faceMainCharacter": "面向主控", "coordinates": "生成坐标 {position}{radius}", "groupMode": "组{group} · {mode}{condition}", "groupCondition": "组{group} · {condition}" },
                 "dungeon": { "recommendedLevel": "推荐{label} {level}", "loadFailed": "副本数据加载失败：{message}" },
-                "waves": { "repeatable": "无限刷新", "aliveLimit": "上限{count}只", "externallyControlled": "该波次的生成受其他因素控制", "number": "波次 {number}", "configuration": "配置 {number}", "brief": "{waves}波 · {enemies}只" },
+                "waves": {
+                    "repeatable": "无限刷新", "aliveLimit": "上限{count}只", "externallyControlled": "该波次的生成受其他因素控制", "number": "波次 {number}", "configuration": "配置 {number}", "brief": "{waves}波 · {enemies}只",
+                    "defaultCondition": "默认主线 · 未选「{tag}」",
+                    "alternateCondition": "替换主线 · 选中「{tag}」",
+                    "additionalCondition": "附加刷怪 · 选中「{tag}」",
+                    "active": "当前生效", "inactive": "未生效", "inferred": "关联推定"
+                },
                 "detail": { "subtitle": "{activity} · {groups} 个分组 · {terms} 个词条", "activityLink": "查看关联活动", "unnamed": "未命名合约" }
             },
             "research": {

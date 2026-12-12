@@ -4,6 +4,7 @@ import { weeklyShopTimeId } from './shop-rotation.js';
 import { cnRange, cnTimestamp } from './game-time.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { energyPointFromJump, energyPointStages } from './energy-point-data.js';
+import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 
 export default function initialize() {
@@ -15,9 +16,6 @@ export default function initialize() {
     const tableDiagnostics = new Map();
     const itemT = window.akeI18n.scope('modules.item');
     const dungeonT = window.akeI18n.scope('modules.dungeon');
-    let originalAkeFetch = window.akeFetch || window.fetch.bind(window);
-
-
     // TextTable keys: stable, humidty, acid, and xiranite factory environments.
     const FACTORY_ENVIRONMENT_TEXT_IDS = {
         1: '4749896721646405651',
@@ -430,15 +428,6 @@ export default function initialize() {
         } catch (error) {
             console.warn(`无法计算 ${module}/${id} 的字段差异`, error);
             return attachAddedEntityIds(await buildDetail(id));
-        }
-    }
-
-    async function optionalJson(url, optional404 = true) {
-        try {
-            const response = await originalAkeFetch(url, { akeMissingOptional404: optional404 });
-            return response.ok ? response.json() : null;
-        } catch {
-            return null;
         }
     }
 
@@ -1213,129 +1202,56 @@ export default function initialize() {
     async function monumentDetail(id, version) {
         const [series, highDifficulty] = await Promise.all([table('DungeonSeriesTable', version), table('HighDifficultySeriesTable', version)]);
         const ids = monumentGroups(series, highDifficulty).get(highDifficulty[id]?.hdId || id) || [id];
-        return dungeonDetail(ids[0], version, ids, false);
+        return dungeonDetail(ids[0], version, { seriesIds: ids, includeSchedules: false });
     }
 
-    function highDifficultyBattle(row, runtime) {
-        const titleKey = `dungeon_hard_${row.dungeonId}_title`;
-        const stages = Object.values(runtime.battleLevelData?.levelScriptBriefDataDict || {});
-        const titleMatches = stages.filter(stage => (stage.properties || []).some(({ key, value }) =>
-            (key === 'subgame_Title' || key === 'task_title') && value?.type === 'LangKey' &&
-            value.valueArray?.some(entry => entry.valueString === titleKey)));
-        const scriptIds = new Set(runtime.battleStartScripts?.get(row.dungeonId));
-        titleMatches.forEach(stage => scriptIds.add(stage.scriptId));
-        if (scriptIds.size !== 1) return null;
-        const [scriptId] = scriptIds;
-        const matchingStages = stages.filter(stage => stage.scriptId === scriptId);
-        if (matchingStages.length !== 1) return null;
-        return matchingStages[0];
-    }
-
-    function battleSpawnerConfigIds(row, stage, runtime) {
-        if (!stage) return [];
-        const placements = runtime.battleLevelData?.spawners || [];
-        const configBySpawnerId = new Map(placements.map(spawner => [spawner.spawnerId, spawner.configId]));
-        const ownedConfigs = placements.filter(spawner => spawner.belongLevelScriptId === stage.scriptId)
-            .map(spawner => spawner.configId);
-        const referencedConfigs = (stage.properties || []).filter(({ value }) => value?.type === 'SpawnerPtr')
-            .flatMap(({ value }) => value.valueArray || [])
-            .map(entry => entry.valueBit64).filter(Boolean)
-            .map(id => configBySpawnerId.get(id) || window.AKECombatData.configId(row.sceneId, id));
-        const ids = [...new Set([...ownedConfigs, ...referencedConfigs])];
-        return ids.every(id => Object.hasOwn(runtime.spawners, id)) ? ids : [];
-    }
-
-    async function dungeonDetail(id, version, seriesIds = [id], includeSchedules = true) {
+    async function dungeonDetail(id, version, { seriesIds = [id], includeSchedules = true, gameId } = {}) {
         const [series, dungeons, rewards, items, enemies, display, attrs, schedules] = await Promise.all([
             table('DungeonSeriesTable', version), table('DungeonTable', version), table('RewardTable', version), table('ItemTable', version),
             table('EnemyTable', version), table('EnemyTemplateDisplayInfoTable', version), table('EnemyAttributeTemplateTable', version),
             includeSchedules ? dungeonSchedules(version) : {}
         ]);
-        const seriesRow = seriesIds.length > 1 ? { ...series[id], includeDungeonIds: [...new Set(seriesIds.flatMap(key => series[key]?.includeDungeonIds || []))] } : series[id] || {};
-        const dungeonRows = pick(dungeons, seriesRow.includeDungeonIds || []);
+        const ids = [...new Set(seriesIds.flatMap(key => series[key]?.includeDungeonIds || []))];
+        const includeDungeonIds = gameId == null ? ids : ids.filter(key => key === gameId);
+        const seriesRow = { ...series[id], includeDungeonIds };
+        const dungeonRows = pick(dungeons, includeDungeonIds);
+        const combat = await loadDungeonCombat(Object.values(dungeonRows));
         const rewardIds = new Set();
-        const enemyIds = new Set();
-        const spawnerByDungeon = {};
-        const scriptBuffsByDungeon = {};
-        const scriptEnemiesByDungeon = {};
-        const levelDataByDungeon = {};
-        const sceneRuntimeCache = new Map();
-        const highDifficultyScenes = new Set();
-        Object.values(dungeonRows).forEach(row => {
-            ['rewardId', 'firstPassRewardId', 'extraRewardId', 'customRewardId', 'hunterModeRewardId'].forEach(key => { if (row[key]) rewardIds.add(row[key]); });
-            (row.enemyIds || []).forEach(enemyId => enemyIds.add(enemyId));
-            if (row.dungeonCategory === 'dungeon_highdifficulty') highDifficultyScenes.add(row.sceneId);
-        });
-        await Promise.all(Object.entries(dungeonRows).map(async ([dungeonId, row]) => {
-            if (!row.sceneId) return;
-            const mainLevelData = await optionalJson(`/public/Json/LevelData/${row.sceneId}/${row.sceneId}_lv_data.json`);
-            levelDataByDungeon[dungeonId] = mainLevelData ? { [`${row.sceneId}_lv_data`]: mainLevelData } : {};
-            if (!sceneRuntimeCache.has(row.sceneId)) {
-                sceneRuntimeCache.set(row.sceneId, (async () => {
-                    const spawnerManifest = await window.akeAssetIndex.listJsonFiles(`SpawnerConfig/${row.sceneId}`);
-                    const spawnerBase = `/public/Json/SpawnerConfig/${row.sceneId}`;
-                    const loadEntries = (manifest, base) => Array.isArray(manifest)
-                        ? Promise.all(manifest.filter(entry => !entry.hidden).sort((a, b) =>
-                            (a.priority || 999) - (b.priority || 999) || String(a.id || '').localeCompare(String(b.id || ''), 'en'))
-                            .map(entry => optionalJson(entry.contentFile || `${base}/${entry.id}.json`, false)))
-                        : Promise.resolve([]);
-                    const isHighDifficulty = highDifficultyScenes.has(row.sceneId);
-                    const [configs, scriptBuffs, scriptEnemies, battleLevelData, battleStartScripts] = await Promise.all([
-                        loadEntries(spawnerManifest, spawnerBase),
-                        window.AKECombatData?.loadSceneScriptBuffs(row.sceneId) || {},
-                        window.AKECombatData?.loadSceneScriptEnemies(row.sceneId) || [],
-                        isHighDifficulty
-                            ? optionalJson(`/public/Json/LevelData/${row.sceneId}/${row.sceneId}_lv_data_sub_battle.json`)
-                            : null,
-                        isHighDifficulty ? window.AKECombatData?.loadSceneBattleStartScripts?.(row.sceneId) : null
-                    ]);
-                    const spawners = {};
-                    configs.filter(Boolean).forEach(config => { spawners[config.configId] = config; });
-                    return { spawners, scriptBuffs, scriptEnemies, battleLevelData, battleStartScripts };
-                })());
+        for (const row of Object.values(dungeonRows)) {
+            for (const key of ['rewardId', 'firstPassRewardId', 'extraRewardId', 'customRewardId', 'hunterModeRewardId']) {
+                if (row[key]) rewardIds.add(row[key]);
             }
-            const runtime = await sceneRuntimeCache.get(row.sceneId);
-            const isHighDifficulty = row.dungeonCategory === 'dungeon_highdifficulty';
-            const stage = isHighDifficulty ? highDifficultyBattle(row, runtime) : null;
-            const expectedEnemyIds = new Set(row.enemyIds || []);
-            const expectedTemplates = new Set([...expectedEnemyIds].map(enemyId => enemies[enemyId]?.templateId || enemyId));
-            Object.entries(enemies).forEach(([enemyId, enemy]) => {
-                if (expectedTemplates.has(enemy.templateId)) expectedEnemyIds.add(enemyId);
-            });
-            const scriptEnemies = isHighDifficulty
-                ? runtime.scriptEnemies.filter(enemy => stage && enemy.scriptId === stage.scriptId)
-                : runtime.scriptEnemies;
-            row.stageSpawnerConfigIds = isHighDifficulty ? battleSpawnerConfigIds(row, stage, runtime) : null;
-            const entityLevelData = isHighDifficulty && runtime.battleLevelData
-                ? runtime.battleLevelData
-                : mainLevelData;
-            row.LevelDataEnemies = window.AKECombatData?.extractLevelDataEnemies(entityLevelData, stage, expectedEnemyIds) || [];
-            Object.values(runtime.spawners).forEach(config =>
-                (config.enemyLibrary || []).forEach(enemy => enemyIds.add(enemy.enemyId)));
-            spawnerByDungeon[dungeonId] = runtime.spawners;
-            scriptBuffsByDungeon[dungeonId] = runtime.scriptBuffs;
-            scriptEnemiesByDungeon[dungeonId] = scriptEnemies;
-            row.LevelDataEnemies.forEach(enemy => enemyIds.add(enemy.enemyId));
-            scriptEnemies.forEach(enemy => enemyIds.add(enemy.enemyId));
-        }));
+        }
         const rewardRows = pick(rewards, Array.from(rewardIds));
         const itemIds = Object.values(rewardRows).flatMap(row => [
             ...(row.itemBundles || []),
             ...(row.probItemBundles || [])
         ].map(bundle => bundle.id));
-        const enemyRows = pick(enemies, Array.from(enemyIds));
-        const templateIds = Object.values(enemyRows).map(row => row.templateId);
-        const attrIds = Object.values(enemyRows).map(row => row.attrTemplateId);
-        Object.values(dungeonRows).forEach(row => {
-            row.enemyTable = enemyRows; row.enemyTemplateDisplayInfoTable = pick(display, templateIds);
-            row.enemyAttributeTemplateTable = pick(attrs, attrIds); row.rewardTable = rewardRows; row.itemTable = pick(items, itemIds);
-        });
-        Object.entries(dungeonRows).forEach(([dungeonId, row]) => {
-            row.LevelData = levelDataByDungeon[dungeonId] || {};
-            row.SpawnerConfig = spawnerByDungeon[dungeonId] || {};
-            row.ScriptBuffsBySpawner = scriptBuffsByDungeon[dungeonId] || {};
-            row.LevelScriptEnemies = scriptEnemiesByDungeon[dungeonId] || [];
-        });
+        const itemRows = pick(items, itemIds);
+        for (const [dungeonId, row] of Object.entries(dungeonRows)) {
+            const runtime = combat.get(dungeonId);
+            const spawners = runtime?.spawners || {};
+            const scriptEnemies = runtime?.scriptEnemies || [];
+            const levelEnemies = runtime?.levelDataEnemies || [];
+            const enemyIds = new Set(row.enemyIds || []);
+            for (const config of Object.values(spawners)) {
+                for (const enemy of config.enemyLibrary || []) enemyIds.add(enemy.enemyId);
+            }
+            for (const enemy of [...levelEnemies, ...scriptEnemies]) enemyIds.add(enemy.enemyId);
+            const enemyTable = pick(enemies, [...enemyIds]);
+            const instances = Object.values(enemyTable);
+            dungeonRows[dungeonId] = {
+                ...row, enemyTable, rewardTable: rewardRows, itemTable: itemRows,
+                enemyTemplateDisplayInfoTable: pick(display, instances.map(enemy => enemy.templateId)),
+                enemyAttributeTemplateTable: pick(attrs, instances.map(enemy => enemy.attrTemplateId)),
+                LevelData: runtime?.mainLevelData ? { [`${runtime.sceneId}_lv_data`]: runtime.mainLevelData } : {},
+                SpawnerConfig: spawners, ScriptBuffsBySpawner: runtime?.scriptBuffs || {},
+                LevelDataEnemies: levelEnemies, LevelScriptEnemies: scriptEnemies,
+                contractScript: gameId != null ? runtime?.contractScript : undefined,
+                trainingCandidate: Boolean(runtime?.trainingCandidate),
+                combatIncomplete: Boolean(runtime?.incomplete), sceneScoped: Boolean(runtime?.sceneScoped)
+            };
+        }
         return { dungeonSeriesId: id, dungeonseriestable: seriesRow, dungeontable: dungeonRows, schedules: pick(schedules, Object.keys(dungeonRows)) };
     }
 
@@ -1826,8 +1742,8 @@ export default function initialize() {
         async detail(module, id) {
             return structuredClone(await detailWithVersionDiff(module, id));
         },
-        async dungeonSeries(id) {
-            return structuredClone(await dungeonDetail(id));
+        async dungeonSeries(id, gameId) {
+            return structuredClone(await dungeonDetail(id, undefined, { gameId, includeSchedules: gameId == null }));
         },
         preloadTextTable: () => loadI18n(),
         table,

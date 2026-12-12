@@ -20,12 +20,15 @@ monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameI
 | 期次 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `monumentPeriodData` |
 | 专题系列 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `monumentManifest` |
 | 共用详情 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonDetail` |
+| 关卡战斗数据 | [dungeon-combat-data.js](../../../apps/web/src/runtime/dungeon-combat-data.js) · `loadDungeonCombat` |
 
 ## 修改与排查
 
 期次或排序不对时查活动阶段的 `timeId` 及活动结束时间。条件参数中的关卡用 HighDifficultyGameIdToSeriesIdTable 或 DungeonTable.dungeonSeriesId 映射。专题按 HighDifficultySeriesTable.hdId 合并系列，取字典序首个系列为目录 ID，其余系列 ID 仍能深链；普通副本保持原始系列。可选的 HighDifficultyBossGroupTable.openTimeId 和 HighDifficultyBossGameTable.gameList 决定详情内各 Boss 的开放时间和关卡顺序。关卡、奖励、怪物卡或横幅则查 dungeon.js 中的丰碑分支。
 
-丰碑复用副本的高难关卡关联。没有刷怪器出怪记录时，以唯一战斗脚本的 `refWorldEntityIdList` 关联 `LevelData.enemies[].levelLogicId`，让属性卡采用实际场景实体、等级和出生 Buff；脚本或实体关联缺失时回退入口表。
+丰碑复用[副本的关卡关联](../dungeon/SKILL.md#修改与排查)。用 `SubGameInstanceDataTable.dataTable[dungeonId].bindScriptId` 区分同场景的各难度。例如 `indie_group_h08` 的“受缚之影”中，`indie_hard030` 与 `indie_hard030_s` 分别绑定 `55100010001` 和 `55100010002`。核对每关的场景脚本、刷怪器指针和出生 Buff，避免按推荐等级或场景标题猜测所属难度。
+
+聂菲斯等关卡可直接引用静态敌人。按绑定脚本的 `refWorldEntityIdList` 关联 `LevelData.enemies[].levelLogicId`，与脚本自身的实体一起提供属性卡。不同等级或出生 Buff 单独展示，静态实体不计入刷怪波次。无可用战斗记录时回退入口表。
 
 站位图也复用副本控制器的 `renderSpawnMap`。要排查网格或标记的位置，查看[副本模块的站位换算](../dungeon/SKILL.md#修改与排查)。
 

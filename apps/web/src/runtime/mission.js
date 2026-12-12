@@ -1,6 +1,9 @@
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
+import { questEntries, questFlow, constant, conditionType, loadMissionLocations } from './mission-flow.js';
+import { missionDetails } from './mission-details.js';
+import { sharedLoad } from './shared-request.js';
 
 export default function initialize() {
     'use strict';
@@ -11,6 +14,7 @@ export default function initialize() {
     if (!root || root.dataset.initialized === 'true') return;
     root.dataset.initialized = 'true';
     const timeText = window.akeI18n.scope('modules.missionTimes');
+    const flowText = window.akeI18n.scope('modules.missionFlow');
 
     const TYPE_DEFS = {
         0: { name: '主线', enumName: 'Main', view: 'main' },
@@ -30,7 +34,6 @@ export default function initialize() {
     );
     const IMPORTANCE = { 1: '高', 2: '中', 3: '低', High: '高', Mid: '中', Low: '低' };
     const IMPORTANCE_LEVEL = { 1: '1', 2: '2', 3: '3', High: '1', Mid: '2', Low: '3' };
-    const QUEST_TYPES = { 0: '普通', 1: '阻断', 2: '可选' };
     const TABLE_NAMES = {
         auxiliary: ['RewardTable', 'ItemTable', 'LevelDescTable', 'CharacterTable', 'MissionExtraInfoTable', 'EnemyTemplateDisplayInfoTable',
             'TimeRangeTable', 'ActivityTable', 'ActivityConditionalMultiStageTable', 'ActivitySnapshotChallengeTable'],
@@ -62,7 +65,6 @@ export default function initialize() {
         avatarCache: new Map(),
         dialogueChoices: new Map(),
         levelScriptScenes: new Map(),
-        missionScriptCache: new Map(),
         missionOwnedScripts: new Map(),
         levelDataScenes: new Map(),
         spawnerConfigs: new Map(),
@@ -137,154 +139,6 @@ export default function initialize() {
         return '未分章';
     }
 
-    function questEntries(mission) {
-        const entries = Object.entries(mission?.questDic || {}).map(([id, quest]) => ({ id, ...quest }));
-        const byId = new Map(entries.map(entry => [entry.id, entry]));
-        const indegree = new Map(entries.map(entry => [entry.id, 0]));
-        const next = new Map(entries.map(entry => [entry.id, []]));
-        entries.forEach(entry => (entry.prevQuestIdList || []).forEach(previous => {
-            if (!byId.has(previous)) return;
-            indegree.set(entry.id, (indegree.get(entry.id) || 0) + 1);
-            next.get(previous).push(entry.id);
-        }));
-        const sortQueue = queue => queue.sort((a, b) => (a.flowIndex || 0) - (b.flowIndex || 0) || naturalCompare(a.id, b.id));
-        const queue = sortQueue(entries.filter(entry => indegree.get(entry.id) === 0));
-        const result = [];
-        while (queue.length) {
-            const entry = queue.shift();
-            result.push(entry);
-            (next.get(entry.id) || []).forEach(id => {
-                indegree.set(id, indegree.get(id) - 1);
-                if (indegree.get(id) === 0) queue.push(byId.get(id));
-            });
-            sortQueue(queue);
-        }
-        entries.filter(entry => !result.includes(entry)).sort((a, b) => naturalCompare(a.id, b.id)).forEach(entry => result.push(entry));
-        return result;
-    }
-
-    function mainPathQuestEntries(mission) {
-        const quests = mission?.questDic || {};
-        const path = (mission?.mainPathQuests || []).filter(id => quests[id]).map(id => ({ id, ...quests[id] }));
-        return path.length ? path : questEntries(mission);
-    }
-
-    function questFlow(mission) {
-        const path = mainPathQuestEntries(mission);
-        const pathIds = new Set(path.map(quest => quest.id));
-        let segments = [];
-        let current = null;
-        let gap = [];
-        path.forEach(quest => {
-            if (!(quest.objectiveList || []).length) {
-                current = null;
-                gap.push(quest);
-                return;
-            }
-            quest.objectiveList.forEach((objective, index) => {
-                const key = objective.description?.key || `${quest.id}:${index}`;
-                if (!current || current.key !== key) {
-                    current = { key, objectives: [], quests: [], gapBefore: gap, branch: false };
-                    segments.push(current);
-                    gap = [];
-                }
-                current.objectives.push(objective);
-                if (!current.quests.includes(quest)) current.quests.push(quest);
-            });
-        });
-
-        const pathIndex = new Map(path.map((quest, index) => [quest.id, index]));
-        const optionalStarts = new Set();
-        questEntries(mission).filter(quest => !pathIds.has(quest.id) && quest.questType === 'Optional').forEach(quest => {
-            const queue = [...(quest.prevQuestIdList || [])];
-            const seen = new Set();
-            while (queue.length) {
-                const id = queue.shift();
-                if (seen.has(id)) continue;
-                seen.add(id);
-                if (pathIndex.has(id)) {
-                    optionalStarts.add(pathIndex.get(id) + 1);
-                    break;
-                }
-                queue.push(...(mission.questDic?.[id]?.prevQuestIdList || []));
-            }
-        });
-        // A repeated objective starts a parallel phase only when an optional path opens at its preceding step.
-        segments.forEach((segment, index) => {
-            const next = segments[index + 1];
-            const preceding = segments[index - 1];
-            if (next?.key === segment.key && next.gapBefore.some(quest => quest.showMode === 'AlwaysHide') &&
-                preceding && optionalStarts.has(pathIndex.get(preceding.quests[0].id))) {
-                segment.branch = true;
-            }
-        });
-        const consolidated = [];
-        segments.forEach(segment => {
-            const previous = consolidated[consolidated.length - 1];
-            if (previous && !previous.branch && !segment.branch && previous.key === segment.key) {
-                previous.objectives.push(...segment.objectives);
-                segment.quests.forEach(quest => { if (!previous.quests.includes(quest)) previous.quests.push(quest); });
-            } else {
-                consolidated.push(segment);
-            }
-        });
-        segments = consolidated;
-        const steps = segments.filter(segment => !segment.branch);
-        const branches = segments.filter(segment => segment.branch).map(segment => ({
-            ...segment, anchor: steps.findLastIndex(step => segments.indexOf(step) < segments.indexOf(segment))
-        }));
-        const findMainPredecessor = quest => {
-            const queue = [...(quest.prevQuestIdList || [])];
-            const seen = new Set();
-            while (queue.length) {
-                const id = queue.shift();
-                if (seen.has(id)) continue;
-                seen.add(id);
-                const index = steps.findIndex(step => step.quests.some(item => item.id === id));
-                if (index >= 0) return index;
-                queue.push(...(mission.questDic?.[id]?.prevQuestIdList || []));
-            }
-            return -1;
-        };
-        if ((mission.mainPathQuests || []).length) {
-            questEntries(mission).filter(quest => !pathIds.has(quest.id)).forEach(quest => {
-                (quest.objectiveList || []).forEach((objective, index) => {
-                    const key = objective.description?.key || `${quest.id}:${index}`;
-                    const equivalent = steps.find(step => step.key === key && step.quests.some(item =>
-                        (item.prevQuestIdList || []).some(id => (quest.prevQuestIdList || []).includes(id))
-                    ));
-                    if (equivalent) {
-                        equivalent.objectives.push(objective);
-                        if (!equivalent.quests.includes(quest)) equivalent.quests.push(quest);
-                        return;
-                    }
-                    const predecessor = findMainPredecessor(quest);
-                    const concurrent = quest.questType === 'Optional' || Number(quest.flowIndex) > 0;
-                    const anchor = predecessor < 0 ? -1 : Math.min(predecessor + (concurrent ? 1 : 0), steps.length - 1);
-                    branches.push({ key, objectives: [objective], quests: [quest], branch: true, anchor });
-                });
-            });
-        }
-        const ordered = [];
-        steps.forEach((step, index) => {
-            step.number = index + 1;
-            step.label = `第 ${step.number} 步`;
-            ordered.push(step);
-            branches.filter(branch => branch.anchor === index).forEach((branch, branchIndex) => {
-                branch.number = index + 1;
-                branch.label = `${step.label} · 并行目标 ${String.fromCharCode(65 + branchIndex)}${branch.quests.some(quest => quest.questType === 'Optional') ? '（可选）' : ''}`;
-                branch.marker = String.fromCharCode(65 + branchIndex);
-                ordered.push(branch);
-            });
-        });
-        branches.filter(branch => branch.anchor < 0).forEach(branch => {
-            branch.number = null;
-            branch.label = '其他分支目标';
-            branch.marker = '?';
-            ordered.push(branch);
-        });
-        return { steps, ordered };
-    }
 
     function walk(value, visitor, path = '$', seen = new WeakSet()) {
         if (!value || typeof value !== 'object' || seen.has(value)) return;
@@ -294,10 +148,6 @@ export default function initialize() {
         else Object.entries(value).forEach(([key, child]) => walk(child, visitor, `${path}.${key}`, seen));
     }
 
-    function objectiveDescription(objective) {
-        const key = objective?.description?.key;
-        return textByKey(key, state.textTable, key || '未配置目标文本');
-    }
 
     function buildSearchText(entry, name) {
         return [entry.id, name, entry.missionName?.key, typeDefinition(missionTypeId(entry.missionType)).name]
@@ -334,17 +184,13 @@ export default function initialize() {
         return response.json();
     }
 
-    function valueOf(field) {
-        return field && typeof field === 'object' && Object.hasOwn(field, 'constValue') ? field.constValue : field;
-    }
-
     function collectLevelScriptSceneIds(row) {
         const sceneIds = new Set();
         const inspect = value => {
-            ['sceneId', 'levelId', 'levelIdOverride'].forEach(key => {
-                const sceneId = valueOf(value?.[key]);
+            for (const key of ['sceneId', 'levelId', 'levelIdOverride', '_mapId', '_levelId']) {
+                const sceneId = typeof value[key] === 'string' ? value[key] : constant(value[key]);
                 if (typeof sceneId === 'string' && sceneId.trim()) sceneIds.add(sceneId.trim());
-            });
+            }
         };
         walk(row?.mission, inspect);
         walk(row?.meta, inspect);
@@ -352,41 +198,32 @@ export default function initialize() {
     }
 
     async function loadLevelScriptScene(sceneId) {
-        if (!state.levelScriptScenes.has(sceneId)) {
-            const request = (async () => {
-                const manifest = await window.akeAssetIndex.listJsonFiles(`LevelScriptData/${sceneId}`);
-                const base = `/public/Json/LevelScriptData/${encodeURIComponent(sceneId)}`;
-                const scripts = await Promise.all(manifest.filter(entry => !entry.hidden).map(async entry => {
-                    try {
-                        const script = await fetchJson(entry.contentFile || `${base}/${encodeURIComponent(entry.id)}.json`);
-                        return { sceneId, scriptId: String(entry.id), script };
-                    } catch (error) {
-                        console.warn(`LevelScriptData ${sceneId}/${entry.id} 加载失败。`, error);
-                        return null;
-                    }
-                }));
-                return scripts.filter(Boolean);
-            })().catch(error => {
-                state.levelScriptScenes.delete(sceneId);
-                throw error;
-            });
-            state.levelScriptScenes.set(sceneId, request);
-        }
-        return state.levelScriptScenes.get(sceneId);
+        return sharedLoad(state.levelScriptScenes, sceneId, async () => {
+            const manifest = await window.akeAssetIndex.listJsonFiles(`LevelScriptData/${sceneId}`);
+            const scripts = await Promise.all(manifest.map(async entry => {
+                try {
+                    const script = await window.akeDataLoader.loadJson(entry.contentFile, { priority: 'dependency' });
+                    if (String(script.scriptId) !== String(entry.id)) throw new Error('Level script ID mismatch');
+                    return { sceneId, scriptId: String(entry.id), script };
+                } catch (error) {
+                    console.warn(`LevelScriptData ${sceneId}/${entry.id} 加载失败。`, error);
+                    return null;
+                }
+            }));
+            return { scripts: scripts.filter(Boolean), incomplete: scripts.includes(null) };
+        }, undefined, result => result.incomplete);
     }
 
     async function ensureMissionLevelScripts(row) {
-        if (!state.missionScriptCache.has(row.id)) {
-            state.missionScriptCache.set(row.id, Promise.all(collectLevelScriptSceneIds(row).map(async sceneId => {
-                try {
-                    return await loadLevelScriptScene(sceneId);
-                } catch (error) {
-                    console.warn(`任务 ${row.id} 的 LevelScriptData 场景 ${sceneId} 加载失败。`, error);
-                    return [];
-                }
-            })).then(groups => groups.flat()));
-        }
-        return state.missionScriptCache.get(row.id);
+        const groups = await Promise.all(collectLevelScriptSceneIds(row).map(async sceneId => {
+            try {
+                return await loadLevelScriptScene(sceneId);
+            } catch (error) {
+                console.warn(`任务 ${row.id} 的 LevelScriptData 场景 ${sceneId} 加载失败。`, error);
+                return { scripts: [], incomplete: true };
+            }
+        }));
+        return { scripts: groups.flatMap(group => group.scripts), incomplete: groups.some(group => group.incomplete) };
     }
 
     async function missionOwnedScriptIds(row) {
@@ -449,14 +286,10 @@ export default function initialize() {
         return state.spawnerConfigs.get(key);
     }
 
-    async function stepEnemies(row, step, scripts) {
-        const questIds = new Set(step.quests.map(quest => quest.id));
-        const related = scripts.filter(entry => actionNodes(entry.script).some(action =>
-            actionType(action) === 'OnQuestStateChanged' && questIds.has(String(valueOf(action._filtedQuestId) || ''))
-        ));
+    async function stepEnemies(row, scripts) {
         const fixed = new Map();
         const waves = [];
-        for (const entry of related) {
+        for (const entry of scripts) {
             const levelFiles = await levelDataForScript(entry.sceneId, row.id, entry.scriptId);
             for (const level of levelFiles) {
                 const worldIds = new Set((level.levelScriptBriefDataDict?.[entry.scriptId]?.refWorldEntityIdList || []).map(String));
@@ -492,12 +325,13 @@ export default function initialize() {
     function actionNextIds(action, nodeMap) {
         const ids = [];
         const add = value => {
+            if (value == null || value === '') return;
             const id = Number(value);
             if (Number.isFinite(id) && nodeMap.has(id) && !ids.includes(id)) ids.push(id);
         };
         const addList = value => (Array.isArray(value) ? value : []).forEach(add);
         add(action?._nextID);
-        add(action?.m_nextID);
+        if (action?.m_nextID) add(action.m_nextID);
         addList(action?._idList);
         addList(action?._caseIDList);
         addList(action?.m_extraThreadIDList);
@@ -510,18 +344,20 @@ export default function initialize() {
     }
 
     function actionDialogId(action) {
-        return valueOf(action?._dialogId) || valueOf(action?.dialogId) || '';
+        const field = action?._dialogId ?? action?.dialogId;
+        const id = typeof field === 'string' ? field : constant(field);
+        return typeof id === 'string' ? id : '';
     }
 
     function actionType(action) {
-        return shortType(action?.$type).split('.').pop();
+        return conditionType(action);
     }
 
     function downstreamDialogs(startId, nodeMap) {
         const targets = new Set();
         const queue = [Number(startId)];
         const visited = new Set();
-        while (queue.length && visited.size < 200) {
+        while (queue.length) {
             const id = queue.shift();
             if (!Number.isFinite(id) || visited.has(id)) continue;
             visited.add(id);
@@ -542,11 +378,11 @@ export default function initialize() {
         const flow = new Map();
         scriptEntries.forEach(entry => {
             const nodes = actionNodes(entry.script);
-            const nodeMap = new Map(nodes.map(action => [Number(action?._ID), action]).filter(([id]) => Number.isFinite(id)));
+            const nodeMap = new Map((entry.script.actionMap?.dataMap?.actionList || []).map(action => [Number(action._ID), action]));
             nodes.filter(action => actionType(action) === 'OnDialogExit').forEach(action => {
-                const dialogId = String(valueOf(action?._filteredDialogId) || '');
+                const dialogId = constant(action._filteredDialogId);
                 if (!dialogId) return;
-                const finishId = Number(valueOf(action?._filteredFinishId));
+                const finishId = Number(constant(action._filteredFinishId));
                 const targets = downstreamDialogs(action?._nextID, nodeMap);
                 const transition = {
                     finishId: Number.isFinite(finishId) ? finishId : -1,
@@ -563,86 +399,93 @@ export default function initialize() {
         return flow;
     }
 
+    function eventFromAction(action) {
+        const type = actionType(action);
+        let kind, id, titleKey;
+        if (PLAY_DIALOG_ACTIONS.has(type)) {
+            id = actionDialogId(action);
+            kind = id.startsWith('sns_') ? 'sns' : 'dialog';
+        } else if (type.startsWith('PlayRadio')) {
+            id = constant(action._radioId);
+            kind = 'radio';
+        } else if (['PlayCutsceneAction', 'PlayFmvAction'].includes(type)) {
+            id = constant(action._cutsceneId) || constant(action._moviePath) || action._ID;
+            kind = 'cutscene';
+        } else if (['ShowLimitedGuide', 'ManuallyStartGuideGroup', 'ManuallyAcceptClientGuideGroup'].includes(type)) {
+            titleKey = constant(action._textId);
+            id = constant(action._mediaGuideGroupId) || constant(action._guideGroupId) || constant(action._groupId) || titleKey || action._ID;
+            kind = 'guide';
+        } else if (['ShowChapterCompletedPanel', 'ShowChapterPanelWaitForFinish'].includes(type)) {
+            id = constant(action._chapterId) ?? action._ID;
+            kind = 'chapter';
+        }
+        return kind && id != null && id !== '' ? { kind, id: String(id), titleKey, actionId: action._ID } : null;
+    }
+
+    function visitActions(first, nodeMap, visit) {
+        const visited = new Set();
+        const queue = [...first];
+        for (const id of queue) {
+            if (visited.has(id) || !nodeMap.has(id)) continue;
+            visited.add(id);
+            const action = nodeMap.get(id);
+            visit(action);
+            queue.push(...actionNextIds(action, nodeMap));
+        }
+    }
+
     function missionScriptEvents(row, scriptEntries, ownedScriptIds = new Set()) {
-        const questIds = new Set(Object.keys(row.mission?.questDic || {}));
-        const questsByScript = new Map();
-        questEntries(row.mission).forEach(quest => walk(quest, value => {
-            [value?.scriptId, value?._scriptId].forEach(field => {
-                const reference = valueOf(field);
-                const scriptId = reference && typeof reference === 'object' ? reference.scriptId : reference;
-                if (scriptId === undefined || scriptId === null || scriptId === '' || scriptId === 0) return;
-                const id = String(scriptId);
-                if (!questsByScript.has(id)) questsByScript.set(id, new Set());
-                questsByScript.get(id).add(quest.id);
-            });
-        }));
         const events = [];
-        scriptEntries.forEach(entry => {
-            const nodes = actionNodes(entry.script);
-            const nodeMap = new Map(nodes.map(action => [Number(action?._ID), action]).filter(([id]) => Number.isFinite(id)));
-            const anchors = new Map();
-            nodes.filter(action => actionType(action) === 'OnQuestStateChanged').forEach(header => {
-                const questId = String(valueOf(header._filtedQuestId) || '');
-                if (!questIds.has(questId)) return;
-                const queue = actionNextIds(header, nodeMap);
-                const visited = new Set();
-                while (queue.length && visited.size < 500) {
-                    const id = queue.shift();
-                    if (visited.has(id)) continue;
-                    visited.add(id);
-                    if (!anchors.has(id)) anchors.set(id, new Set());
-                    anchors.get(id).add(questId);
-                    actionNextIds(nodeMap.get(id), nodeMap).forEach(next => queue.push(next));
-                }
-            });
-            nodes.forEach(action => {
-                const type = actionType(action);
-                const dialogId = String(actionDialogId(action) || '');
-                const radioId = String(valueOf(action?._radioId) || '');
-                const questAnchors = [...(anchors.get(Number(action?._ID)) || questsByScript.get(entry.scriptId) || [])];
-                const ownedDialog = dialogId.startsWith(`dlg_${row.id}_`) || dialogId.startsWith(`sns_${row.id}_`);
-                const ownedRadio = radioId.startsWith(`radio_${row.id}_`);
-                let kind = '', id = '';
-                if (PLAY_DIALOG_ACTIONS.has(type) && (ownedDialog || questAnchors.length)) {
-                    kind = dialogId.startsWith('sns_') ? 'sns' : 'dialog'; id = dialogId;
-                } else if (type.startsWith('PlayRadio') && (ownedRadio || questAnchors.length)) {
-                    kind = 'radio'; id = radioId;
-                } else if ((questAnchors.length || ownedScriptIds.has(entry.scriptId)) && ['PlayCutsceneAction', 'PlayFmvAction'].includes(type)) {
-                    kind = 'cutscene'; id = String(valueOf(action._cutsceneId) || valueOf(action._moviePath) || action._ID);
-                } else if ((questAnchors.length || ownedScriptIds.has(entry.scriptId)) && ['ShowLimitedGuide', 'ManuallyStartGuideGroup'].includes(type)) {
-                    kind = 'guide'; id = String(valueOf(action._mediaGuideGroupId) || valueOf(action._guideGroupId) || action._ID);
-                }
-                if (!kind || !id) return;
-                events.push({ kind, id, questAnchors, sceneId: entry.sceneId, scriptId: entry.scriptId,
-                    actionId: action._ID, position: entry.script?.activeShapeList?.[0]?.offset || null });
-            });
-        });
+        for (const { script, sceneId, scriptId } of scriptEntries) {
+            const graph = script.actionMap?.dataMap;
+            if (!graph?.actionList?.length) continue;
+            const actions = new Map(graph.actionList.map(action => [Number(action._ID), action]));
+            const triggers = new Map();
+            for (const header of graph.headerList || []) {
+                const type = actionType(header);
+                const questId = constant(header._filtedQuestId);
+                const questMatch = type === 'OnQuestStateChanged' && row.mission.questDic?.[questId];
+                const missionMatch = type === 'OnMissionStateChanged' && constant(header._filtedMissionId) === row.id;
+                if (header._filterMode === false || (!questMatch && !missionMatch)) continue;
+                const nextState = constant(header._filtedNewState);
+                const phase = missionMatch ? 'mission' : ({
+                    Processing: 'processing', Completed: 'completed', Failed: 'failed'
+                })[nextState] || 'changed';
+                visitActions(actionNextIds(header, actions), actions, action => {
+                    if (!triggers.has(action)) triggers.set(action, []);
+                    triggers.get(action).push({ questId: questMatch ? questId : null, phase, nextState });
+                });
+            }
+            for (const action of actions.values()) {
+                const event = eventFromAction(action);
+                if (!event) continue;
+                const bindings = triggers.get(action) || [];
+                const inMission = ['dialog', 'sns', 'radio'].includes(event.kind) &&
+                    event.id.startsWith(`${event.kind === 'dialog' ? 'dlg' : event.kind}_${row.id}_`);
+                if (!bindings.length && !inMission && !ownedScriptIds.has(scriptId)) continue;
+                events.push({ ...event, sceneId, scriptId, bindings });
+            }
+        }
         return events;
     }
 
     function missionClientEvents(row) {
         const mission = row.mission || {};
         const actions = new Map((mission.actionMapRaw?.dataMap?.actionList || []).map(action => [Number(action._ID), action]));
-        return (mission.clientActionMapKey || []).flatMap((binding, index) => {
-            const action = actions.get(Number(mission.clientActionMapValue?.[index]));
-            if (!action || !mission.questDic?.[binding.questId]) return [];
-            const type = actionType(action);
-            const dialogId = String(actionDialogId(action) || '');
-            const radioId = String(valueOf(action._radioId) || '');
-            let kind = '', id = '', titleKey = '';
-            if (PLAY_DIALOG_ACTIONS.has(type) && dialogId) {
-                kind = dialogId.startsWith('sns_') ? 'sns' : 'dialog'; id = dialogId;
-            } else if (type.startsWith('PlayRadio') && radioId) {
-                kind = 'radio'; id = radioId;
-            } else if (['PlayCutsceneAction', 'PlayFmvAction'].includes(type)) {
-                kind = 'cutscene'; id = String(valueOf(action._cutsceneId) || valueOf(action._moviePath) || action._ID);
-            } else if (['ShowLimitedGuide', 'ManuallyStartGuideGroup'].includes(type)) {
-                kind = 'guide'; id = String(valueOf(action._mediaGuideGroupId) || valueOf(action._guideGroupId) || action._ID);
-                titleKey = String(valueOf(action._textId) || '');
-            }
-            return kind && id ? [{ kind, id, titleKey, questAnchors: [binding.questId],
-                sceneId: mission.levelId, scriptId: '', position: null }] : [];
+        const events = new Map();
+        (mission.clientActionMapKey || []).forEach((binding, index) => {
+            if (!mission.questDic?.[binding.questId]) return;
+            const phase = ({ OnStartClientAction: 'start', OnSucceedClientAction: 'completed', OnFailClientAction: 'failed' })[binding.action];
+            const first = mission.clientActionMapValue?.[index];
+            if (first == null) return;
+            visitActions([Number(first)], actions, action => {
+                const event = eventFromAction(action);
+                if (!event) return;
+                if (!events.has(action)) events.set(action, { ...event, sceneId: mission.levelId, scriptId: '', bindings: [] });
+                events.get(action).bindings.push({ questId: binding.questId, phase });
+            });
         });
+        return [...events.values()];
     }
 
     async function loadCore() {
@@ -839,7 +682,11 @@ export default function initialize() {
             if (state.selectedId === id) elements.detail.innerHTML = `<div class="ake-ui-state" data-state="error">任务数据加载失败：${escapeHtml(error.message)}</div>`;
             return;
         }
-        await loadMeta(row).catch(error => console.warn(`任务 ${id} 的 Meta 加载失败。`, error));
+        row.metaFailed = false;
+        await loadMeta(row).catch(error => {
+            row.metaFailed = true;
+            console.warn(`任务 ${id} 的 Meta 加载失败。`, error);
+        });
         if (state.selectedId === id) renderSelectedMission(row);
     }
 
@@ -870,12 +717,10 @@ export default function initialize() {
         const level = auxiliary?.LevelDescTable?.[mission.levelId];
         const character = auxiliary?.CharacterTable?.[mission.charId];
         const extraInfo = auxiliary?.MissionExtraInfoTable?.[row.id];
-        const acceptMode = { Automatic: '自动接取', EnterArea: '进入区域', Interaction: '交互接取' };
         const cells = [
             ['类型', row.typeDef.name],
             ['重要度', IMPORTANCE[row.importance] ?? '未配置'], ['章节', chapterName(row.chapter)],
             ['地图', level?.showName?.text || (state.showHidden ? mission.levelId : '未配置')], ['关联角色', character?.name?.text || (state.showHidden ? mission.charId : '无')],
-            ['领取方式', acceptMode[row.meta?.acceptMode?.mode] || row.meta?.acceptMode?.mode || '未配置'],
             ['额外说明', extraInfo?.extraInfoDesc?.text || '无']
         ];
         const recommended = conditionPeriods(mission.recommendedCondition, auxiliary);
@@ -934,9 +779,9 @@ export default function initialize() {
     function conditionSummary(objective) {
         const condition = objective?.condition || {};
         const parts = [shortType(condition.$type)];
-        if (condition._progressToCompare?.constValue !== undefined) parts.push(`目标 ${condition._progressToCompare.constValue}`);
-        if (condition._itemId?.constValue) parts.push(condition._itemId.constValue);
-        if (condition._dialogId?.constValue) parts.push(condition._dialogId.constValue);
+        const progress = constant(condition._progressToCompare);
+        if (progress != null) parts.push(`目标 ${progress}`);
+        for (const id of [constant(condition._itemId), constant(condition._dialogId)]) if (id) parts.push(id);
         const tracking = (objective.trackingInfoList || []).map(item => shortType(item.$type)).filter(Boolean);
         if (tracking.length) parts.push(`追踪：${tracking.join(' / ')}`);
         return parts.join(' · ');
@@ -955,6 +800,47 @@ export default function initialize() {
         }).join('') || `<div class="mission-reward"><b>${state.showHidden ? escapeHtml(rewardId) : '未配置奖励物品'}</b></div>`}</div>`;
     }
 
+    function bindStepEnemies(panel, scripts, row, steps, token, auxiliary) {
+        const byQuest = new Map();
+        for (const entry of scripts) {
+            for (const header of entry.script.actionMap?.dataMap?.headerList || []) {
+                if (actionType(header) !== 'OnQuestStateChanged' || header._filterMode === false) continue;
+                const id = constant(header._filtedQuestId);
+                if (!id) continue;
+                if (!byQuest.has(id)) byQuest.set(id, new Set());
+                byQuest.get(id).add(entry);
+            }
+        }
+        panel.querySelectorAll('[data-mission-step]').forEach((details, index) => {
+            const related = byQuest.get(steps[index].id);
+            if (!related) return;
+            const load = async () => {
+                if (!details.open || details.dataset.enemyLoaded) return;
+                details.dataset.enemyLoaded = 'loading';
+                const target = details.querySelector('.mission-quest__body');
+                const marker = document.createElement('div');
+                marker.className = 'mission-objective__meta';
+                marker.textContent = '正在读取敌人配置…';
+                target.append(marker);
+                try {
+                    const enemies = await stepEnemies(row, related);
+                    if (token === state.renderToken && details.isConnected) {
+                        const html = renderStepEnemies(enemies, auxiliary);
+                        if (html) marker.innerHTML = html;
+                        else marker.remove();
+                    }
+                    details.dataset.enemyLoaded = 'done';
+                } catch (error) {
+                    details.dataset.enemyLoaded = '';
+                    if (details.isConnected) marker.textContent = '敌人配置暂不可用';
+                    console.warn(`任务 ${row.id} 的敌人配置加载失败。`, error);
+                }
+            };
+            details.addEventListener('toggle', load);
+            if (details.open) load();
+        });
+    }
+
     async function renderQuestPanel(row, panel, token) {
         const auxiliary = await ensureAuxiliary().catch(() => ({}));
         if (token !== state.renderToken || state.selectedId !== row.id) return;
@@ -966,28 +852,60 @@ export default function initialize() {
             const name = auxiliary.ItemTable?.[itemId]?.name?.text || (state.showHidden ? itemId : '未命名物品');
             return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, contentHtml: escapeHtml(name) });
         }).join('、');
-        panel.innerHTML = `${renderInfoGrid(row, auxiliary)}${renderRelatedEvents(row, auxiliary)}<div class="mission-quest-list">${steps.map((step, index) => {
-            const itemIds = [...new Set(step.quests.flatMap(quest => quest.needItemIds || []))];
-            const sceneIds = [...new Set(step.objectives.flatMap(objective => (objective.trackingInfoList || []).map(track => track.sceneId).filter(Boolean)))];
-            const sceneNames = sceneIds.map(id => auxiliary.LevelDescTable?.[id]?.showName?.text || (state.showHidden ? id : '未命名区域'));
-            const details = state.showHidden ? `<div class="mission-objective__meta">${step.quests.map(quest => escapeHtml(quest.id)).join(' · ')}</div>` : '';
-            const periods = [...new Set(step.objectives.map(objective => conditionPeriods(objective.condition, auxiliary)).filter(Boolean))];
-            return `<details class="mission-quest" data-mission-step="${index}" ${renderedSteps.length ? (openSteps.has(String(index)) ? 'open' : '') : (index === 0 ? 'open' : '')}><summary><span class="mission-objective__index">${escapeHtml(step.branch ? step.marker : step.number)}</span><span class="mission-quest__desc">${step.branch ? `${escapeHtml(step.label)} · ` : ''}${richText(objectiveDescription(step.objectives[0]))}</span></summary><div class="mission-quest__body">
-                ${sceneNames.length ? `<div class="mission-objective__meta">区域：${sceneNames.map(escapeHtml).join('、')}</div>` : ''}
-                ${itemIds.length ? `<div class="mission-objective__meta">需要：${renderItems(itemIds)}</div>` : ''}
-                ${periods.map(value => `<div class="mission-objective__meta">${escapeHtml(timeText('stepPeriod', { value }))}</div>`).join('')}
-                ${state.showHidden ? `${details}${step.objectives.map(objective => `<div class="mission-objective__meta">${escapeHtml(conditionSummary(objective))}</div>`).join('')}` : ''}
-                ${step.quests.filter(quest => quest.rewardId).map(quest => rewardHtml(quest.rewardId, auxiliary)).join('')}
-            </div></details>`;
-        }).join('')}</div>${row.mission.rewardId ? `<div class="mission-description"><b>任务完成奖励</b>${rewardHtml(row.mission.rewardId, auxiliary)}</div>` : ''}`;
+        const view = missionDetails({ row, flow, state, auxiliary, t: flowText, escapeHtml, missionPeriod });
+        const current = () => token === state.renderToken && state.selectedId === row.id && panel.isConnected;
+        const acquisitionOpen = panel.querySelector('[data-mission-intro]')?.open;
+        panel.innerHTML = `${renderInfoGrid(row, auxiliary)}${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
+            <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('steps')}</h2></header>
+            <div class="mission-quest-list">${steps.map((step, index) => {
+                const { quest, objectives } = step;
+                const sceneIds = new Set(objectives.flatMap(o => (o.trackingInfoList || []).map(track => track.sceneId).filter(Boolean)));
+                if (quest.overrideLevelId && quest.levelIdOverride) sceneIds.add(quest.levelIdOverride);
+                const scenes = [...sceneIds].map(id => auxiliary.LevelDescTable?.[id]?.showName?.text || (state.showHidden ? id : flowText('unknownMap')));
+                const periods = [...new Set(objectives.map(o => conditionPeriods(o.condition, auxiliary)).filter(Boolean))];
+                const extras = `
+                    ${scenes.length ? `<div class="mission-objective__meta">区域：${scenes.map(escapeHtml).join('、')}</div>` : ''}
+                    ${quest.needItemIds?.length ? `<div class="mission-objective__meta">需要：${renderItems(quest.needItemIds)}</div>` : ''}
+                    ${periods.map(value => `<div class="mission-objective__meta">${escapeHtml(timeText('stepPeriod', { value }))}</div>`).join('')}
+                    ${state.showHidden ? `<div class="mission-objective__meta">${escapeHtml(step.id)}${objectives.map(o => `<br>${escapeHtml(conditionSummary(o))}`).join('')}</div>` : ''}
+                    ${rewardHtml(quest.rewardId, auxiliary)}`;
+                return view.stepHtml(step, renderedSteps.length ? openSteps.has(String(index)) : index === 0, extras);
+            }).join('')}</div></section>${row.mission.rewardId ? `<div class="mission-description"><b>任务完成奖励</b>${rewardHtml(row.mission.rewardId, auxiliary)}</div>` : ''}`;
+        panel.onclick = event => {
+            const button = event.target.closest('[data-mission-jump]');
+            if (!button || !current()) return;
+            const target = panel.querySelector(`[data-mission-step="${button.dataset.missionJump}"]`);
+            if (!target) return;
+            target.open = true;
+            target.querySelector('summary').focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'nearest' });
+        };
+        const locations = loadMissionLocations(row).catch(error => {
+            console.warn('Mission locations unavailable', error);
+            return {};
+        });
+        locations.then(data => {
+            if (current()) view.fillLocations(panel, data);
+        });
         try {
-            const [tables, scripts, ownedScriptIds] = await Promise.all([ensureDialogue(), ensureMissionLevelScripts(row), missionOwnedScriptIds(row)]);
-            if (token !== state.renderToken || state.selectedId !== row.id) return;
-            const data = dialogueData(row, tables, scripts);
+            const [{ scripts, incomplete }, owned] = await Promise.all([ensureMissionLevelScripts(row), missionOwnedScriptIds(row).catch(error => {
+                console.warn('Mission subscene unavailable', row.id, error);
+                return null;
+            })]);
+            if (!current()) return;
+            const ownedScriptIds = owned || new Set();
+            bindStepEnemies(panel, scripts, row, steps, token, auxiliary);
+            const checks = panel.querySelector('[data-mission-checks]');
+            const warning = incomplete || !owned ? `<div class="mission-objective__meta">${flowText('missingScripts')}</div>` : '';
+            checks.innerHTML = warning + view.scriptChecks(scripts, ownedScriptIds);
+            if (checks.querySelector('[data-mission-area]')) {
+                locations.then(data => data.MissionAreaTable ? data : loadMissionLocations(row, true))
+                    .then(data => { if (current()) view.fillLocations(panel, data); });
+            }
+            const tables = await ensureDialogue();
+            if (!current()) return;
+            const data = dialogueData(row, tables, scripts, flow, ownedScriptIds);
             const groups = new Map(data.groups.map(group => [group.id, group]));
-            const stepByQuest = new Map(steps.flatMap((step, index) =>
-                [...(step.gapBefore || []), ...step.quests].map(quest => [quest.id, index])
-            ));
             const unresolved = [];
             const shownGroups = new Set();
             const appendEvent = (html, stepIndex) => {
@@ -995,7 +913,13 @@ export default function initialize() {
                 if (target) target.insertAdjacentHTML('beforeend', html);
                 else unresolved.push(html);
             };
-            [...missionClientEvents(row), ...missionScriptEvents(row, scripts, ownedScriptIds)].forEach(event => {
+            const intro = data.groups.filter(group => group.acquisition);
+            if (intro.length) {
+                panel.querySelector('[data-mission-accept-dialog]').innerHTML = `<details class="ake-ui-details" data-mission-intro${acquisitionOpen ? ' open' : ''}>
+                    <summary>${flowText('intro')}</summary><div class="ake-ui-details__body">${intro.map(renderDialogueGroup).join('')}</div></details>`;
+                intro.forEach(group => shownGroups.add(group.id));
+            }
+            data.events.forEach(event => {
                 const group = groups.get(event.id);
                 if (group) {
                     if (shownGroups.has(group.id)) return;
@@ -1003,45 +927,14 @@ export default function initialize() {
                     appendEvent(renderMissionEvent(event, groups, auxiliary), group.stepOrder);
                     return;
                 }
-                const anchors = [...new Set(event.questAnchors.map(id => stepByQuest.get(id)).filter(Number.isInteger))];
+                const anchors = [...new Set(event.questAnchors.map(id => flow.byId.get(id)?.index).filter(Number.isInteger))];
                 appendEvent(renderMissionEvent(event, groups, auxiliary), anchors.length === 1 ? anchors[0] : null);
             });
             data.groups.filter(group => !shownGroups.has(group.id)).forEach(group =>
                 appendEvent(renderDialogueGroup(group), group.stepOrder)
             );
             if (unresolved.length) panel.insertAdjacentHTML('beforeend', `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">未定位到具体步骤的剧情</h2></header>${unresolved.join('')}</section>`);
-            bindDialogueActions(panel, data, () => renderQuestPanel(row, panel, token));
-            panel.querySelectorAll('[data-mission-step]').forEach((details, index) => {
-                const step = steps[index];
-                const questIds = new Set(step.quests.map(quest => quest.id));
-                if (!scripts.some(entry => actionNodes(entry.script).some(action =>
-                    actionType(action) === 'OnQuestStateChanged' && questIds.has(String(valueOf(action._filtedQuestId) || ''))
-                ))) return;
-                const load = async () => {
-                    if (!details.open || details.dataset.enemyLoaded) return;
-                    details.dataset.enemyLoaded = 'loading';
-                    const target = details.querySelector('.mission-quest__body');
-                    const marker = document.createElement('div');
-                    marker.className = 'mission-objective__meta';
-                    marker.textContent = '正在读取敌人配置…';
-                    target.append(marker);
-                    try {
-                        const enemies = await stepEnemies(row, step, scripts);
-                        if (token === state.renderToken && details.isConnected) {
-                            const html = renderStepEnemies(enemies, auxiliary);
-                            if (html) marker.innerHTML = html;
-                            else marker.remove();
-                        }
-                        details.dataset.enemyLoaded = 'done';
-                    } catch (error) {
-                        details.dataset.enemyLoaded = '';
-                        if (details.isConnected) marker.textContent = '敌人配置暂不可用';
-                        console.warn(`任务 ${row.id} 的敌人配置加载失败。`, error);
-                    }
-                };
-                details.addEventListener('toggle', load);
-                if (details.open) load();
-            });
+            bindDialogueActions(panel, data, () => renderQuestPanel(row, panel, ++state.renderToken));
         } catch (error) {
             console.warn(`任务 ${row.id} 的剧情事件加载失败。`, error);
             if (token === state.renderToken && panel.isConnected) {
@@ -1051,15 +944,15 @@ export default function initialize() {
     }
 
     function visitDialogueRefs(value, add) {
-        const dialogId = value?._dialogId?.constValue || value?.dialogId;
-        const radioId = value?._radioId?.constValue;
+        const dialogId = actionDialogId(value);
+        const radioId = constant(value?._radioId);
         if (dialogId && String(dialogId).startsWith('dlg_')) add('dialog', dialogId);
         if (value?.snsDialogId) add('sns', value.snsDialogId);
         if (dialogId && String(dialogId).startsWith('sns_')) add('sns', dialogId);
         if (radioId) add('radio', radioId);
     }
 
-    function collectRuntimeDialogueRefs(mission, scriptEntries = []) {
+    function collectRuntimeDialogueRefs(mission, scriptEntries = [], events) {
         const refs = { dialog: new Set(), sns: new Set(), radio: new Set(), order: new Map() };
         let sequence = 0;
         const add = (kind, id) => {
@@ -1069,20 +962,12 @@ export default function initialize() {
             if (!refs.order.has(normalized)) refs.order.set(normalized, sequence++);
         };
         const inspect = value => visitDialogueRefs(value, add);
-        questEntries(mission).forEach(quest => walk(quest, inspect));
+        Object.values(mission?.questDic || {}).forEach(quest => walk(quest, inspect));
         Object.entries(mission || {}).filter(([key]) => key !== 'questDic').forEach(([, value]) => walk(value, inspect));
-        const missionId = mission?.missionId;
-        scriptEntries.forEach(entry => {
-            const nodes = actionNodes(entry.script);
-            const hasQuest = nodes.some(action => mission?.questDic?.[valueOf(action?._filtedQuestId)]);
-            nodes.forEach(action => {
-                const dialogId = String(actionDialogId(action) || '');
-                const radioId = String(valueOf(action?._radioId) || '');
-                if (dialogId?.startsWith(`dlg_${missionId}_`) || (hasQuest && dialogId?.startsWith('dlg_'))) add('dialog', dialogId);
-                if (dialogId?.startsWith(`sns_${missionId}_`) || (hasQuest && dialogId?.startsWith('sns_'))) add('sns', dialogId);
-                if (radioId?.startsWith(`radio_${missionId}_`) || (hasQuest && radioId?.startsWith('radio_'))) add('radio', radioId);
-            });
-        });
+        const linked = events || missionScriptEvents({ id: mission.missionId, mission }, scriptEntries);
+        for (const event of linked) {
+            if (['dialog', 'sns', 'radio'].includes(event.kind)) add(event.kind, event.id);
+        }
         return refs;
     }
 
@@ -1113,29 +998,39 @@ export default function initialize() {
     }
 
     function standardDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission), scriptFlow = new Map()) {
-        const escapedId = missionId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const keyPattern = new RegExp(`^(dlg_${escapedId}_.+)_\\d{3}$`);
-        Object.keys(tables.DialogTextTable || {}).forEach(key => {
-            const match = key.match(keyPattern);
-            if (match) refs.dialog.add(match[1]);
-        });
+        const linesById = new Map();
+        for (const key of Object.keys(tables.DialogTextTable || {})) {
+            const match = key.match(/^(dlg_.+)_(\d+)$/);
+            if (!match) continue;
+            const id = match[1];
+            if (id.startsWith(`dlg_${missionId}_`)) refs.dialog.add(id);
+            if (!refs.dialog.has(id)) continue;
+            if (!linesById.has(id)) linesById.set(id, []);
+            linesById.get(id).push(key);
+        }
         return Array.from(refs.dialog).sort(naturalCompare).map(dialogId => {
-            const lines = Object.entries(tables.DialogTextTable || {}).filter(([key]) => key.startsWith(`${dialogId}_`)).sort(([a], [b]) => naturalCompare(a, b)).map(([id, line]) => ({
-                id, speaker: line.actorName?.text || line.actorNameId || '旁白', avatar: dialogueAvatar(line.actorNameId, tables), text: line.dialogText?.text || '', hint: line.hint?.text || '', audio: line.audioOverride || ''
-            }));
-            const optionPattern = new RegExp(`^option_${dialogId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}_(\\d+)_(\\d+)$`);
-            const options = Object.entries(tables.DialogOptionTable || {}).filter(([key]) => key.startsWith(`option_${dialogId}_`)).sort(([a], [b]) => naturalCompare(a, b)).map(([id, option]) => {
-                const match = id.match(optionPattern);
-                return { id, text: option.optionText?.text || '', iconType: option.iconType || '', group: Number(match?.[1]), index: Number(match?.[2]) };
+            const lines = (linesById.get(dialogId) || []).sort(naturalCompare).map(id => {
+                const line = tables.DialogTextTable[id];
+                return { id, speaker: line.actorName?.text || (state.showHidden && line.actorNameId) || '旁白',
+                    avatar: dialogueAvatar(line.actorNameId, tables), text: line.dialogText?.text || '', hint: line.hint?.text || '', audio: line.audioOverride || '' };
             });
-            const optionGroups = Array.from(new Set(options.map(option => option.group).filter(Number.isFinite))).sort((a, b) => a - b).map(group => ({
-                group,
-                options: options.filter(option => option.group === group)
+            const options = [];
+            for (const [id, option] of Object.entries(tables.DialogOptionTable || {})) {
+                if (!id.startsWith(`option_${dialogId}_`)) continue;
+                const match = id.match(/^option_(.+)_(\d+)_(\d+)$/);
+                if (match?.[1] !== dialogId) continue;
+                options.push({ id, text: option.optionText?.text || '', iconType: option.iconType || '', group: Number(match[2]), index: Number(match[3]) });
+            }
+            options.sort((a, b) => a.group - b.group || a.index - b.index);
+            const optionGroups = Array.from(new Set(options.map(option => option.group))).map(group => ({
+                group, options: options.filter(option => option.group === group)
             }));
             const summaryPrefix = `summary_${dialogId.replace(/^dlg_/, '')}_`;
-            const summaries = Object.entries(tables.DialogSummaryTable || {}).filter(([key]) => key.startsWith(summaryPrefix)).sort(([a], [b]) => naturalCompare(a, b)).map(([id, summary]) => ({ id, text: summary.text || '' }));
+            const summaries = Object.entries(tables.DialogSummaryTable || {})
+                .filter(([key]) => key.startsWith(summaryPrefix) && /^\d+$/.test(key.slice(summaryPrefix.length)))
+                .sort(([a], [b]) => naturalCompare(a, b)).map(([id, summary]) => ({ id, text: summary.text || '' }));
             return { kind: 'dialog', id: dialogId, lines, options, optionGroups, summaries, transitions: scriptFlow.get(dialogId) || [] };
-        }).filter(group => group.lines.length || group.options.length || refs.dialog.has(group.id));
+        });
     }
 
     function snsSpeaker(value, tables) {
@@ -1160,7 +1055,7 @@ export default function initialize() {
                 contentId: key,
                 speaker: snsSpeaker(node.speaker, tables),
                 avatar: dialogueAvatar(node.speaker, tables),
-                text: node.content?.text || '',
+                text: node.content?.text || (node.linkMissionId === missionId ? flowText('otherMission') : ''),
                 contentType: node.contentType,
                 optionIds: node.dialogOptionIds || [],
                 nextContentId: node.nextContentId
@@ -1197,36 +1092,78 @@ export default function initialize() {
         return ids;
     }
 
-    function dialogueData(row, tables, scriptEntries = []) {
-        const refs = collectRuntimeDialogueRefs(row.mission, scriptEntries);
+    function dialogueData(row, tables, scriptEntries = [], flow = questFlow(row.mission), ownedScriptIds = new Set()) {
+        const events = [...missionClientEvents(row), ...missionScriptEvents(row, scriptEntries, ownedScriptIds)];
+        const refs = collectRuntimeDialogueRefs(row.mission, scriptEntries, events);
+        const acquisition = new Set();
+        const mode = row.meta?.acceptMode;
+        if (mode?.mode === 'NPC' && mode.modeInfo?.dialogId) {
+            const id = mode.modeInfo.dialogId;
+            acquisition.add(id);
+            (id.startsWith('sns_') ? refs.sns : refs.dialog).add(id);
+        }
+        for (const [id, dialog] of Object.entries(tables.SNSDialogTable || {})) {
+            if (Object.values(dialog.dialogContentData || {}).some(node => node.linkMissionId === row.id)) {
+                refs.sns.add(id);
+                acquisition.add(id);
+            }
+        }
+
         const scriptFlow = levelScriptDialogFlow(scriptEntries);
         const standard = standardDialogGroups(row.id, row.mission, tables, refs, scriptFlow);
         const sns = snsDialogGroups(row.id, row.mission, tables, refs);
-        const stepByQuest = new Map();
-        const directStages = new Map();
-        questFlow(row.mission).ordered.forEach((step, index) => {
-            const placement = { number: step.number, label: step.label, order: index };
-            [...(step.gapBefore || []), ...step.quests].forEach(quest => {
-                stepByQuest.set(quest.id, placement);
-                questDialogueIds(quest).forEach(id => {
-                    if (!directStages.has(id)) directStages.set(id, new Map());
-                    directStages.get(id).set(index, placement);
-                });
-            });
-        });
         const stages = new Map();
-        [...missionClientEvents(row), ...missionScriptEvents(row, scriptEntries)].forEach(event => {
-            if (!['dialog', 'sns', 'radio'].includes(event.kind)) return;
-            const steps = [...new Set(event.questAnchors.map(id => stepByQuest.get(id)).filter(Boolean))];
-            if (!stages.has(event.id)) stages.set(event.id, new Map());
-            steps.forEach(step => stages.get(event.id).set(step.label, step));
-        });
+        const link = (id, questId) => {
+            if (!flow.byId.has(questId)) return;
+            if (!stages.has(id)) stages.set(id, new Set());
+            stages.get(id).add(questId);
+        };
+        for (const step of flow.ordered) {
+            questDialogueIds(step.quest).forEach(id => link(id, step.id));
+        }
+        // Keep every binding even when several branches lead to the same dialogue.
+        const grouped = new Map();
+        const distinct = [];
+        for (const event of events) {
+            if (['dialog', 'sns', 'radio'].includes(event.kind)) {
+                event.bindings.forEach(binding => link(event.id, binding.questId));
+                const earlier = grouped.get(event.id);
+                if (earlier) {
+                    earlier.bindings.push(...event.bindings);
+                    if (earlier.sceneId !== event.sceneId) earlier.sceneId = '';
+                    continue;
+                }
+                grouped.set(event.id, event);
+            }
+            distinct.push(event);
+        }
+        const markers = ids => [...ids].map(id => flow.byId.get(id)).filter(Boolean).sort((a, b) => a.index - b.index);
+        const phaseRank = { start: 0, processing: 1, completed: 3, failed: 3 };
+        for (const event of distinct) {
+            event.questAnchors = [...new Set(event.bindings.map(binding => binding.questId).filter(Boolean))];
+            event.stepMarkers = markers(event.questAnchors).map(step => step.marker);
+            const phases = [...new Set(event.bindings.map(binding => binding.phase).filter(Boolean))];
+            event.phase = phases.length === 1 ? phases[0] : '';
+            event.timing = phases.map(phase => {
+                const ids = new Set(event.bindings.filter(binding => binding.phase === phase).map(binding => binding.questId));
+                const labels = markers(ids).map(step => step.marker);
+                const label = flowText(`phase.${phase}`);
+                if (phase === 'mission') {
+                    const states = event.bindings.filter(binding => binding.phase === phase && binding.nextState)
+                        .map(binding => flowText(`state.${binding.nextState}`, {}, binding.nextState));
+                    return [label, ...new Set(states)].join(' · ');
+                }
+                return phases.length > 1 && labels.length ? `${labels.join(' / ')} · ${label}` : label;
+            }).join(' · ');
+        }
+        distinct.sort((a, b) => (phaseRank[a.phase] ?? 2) - (phaseRank[b.phase] ?? 2));
         const groups = [...standard, ...sns, ...radioGroups(refs, tables)].map(group => {
-            const linked = [...(directStages.get(group.id)?.values() || stages.get(group.id)?.values() || [])];
+            const linked = markers(stages.get(group.id) || []);
             const step = linked.length === 1 ? linked[0] : null;
-            return { ...group, stepNumber: step?.number ?? null, stepLabel: step?.label || '', stepOrder: step?.order ?? Infinity };
+            return { ...group, acquisition: acquisition.has(group.id), stepMarkers: linked.map(item => item.marker),
+                stepNumber: step?.marker ?? null, stepLabel: step?.marker || '', stepOrder: step?.index ?? Infinity };
         }).sort((a, b) => a.stepOrder - b.stepOrder || naturalCompare(a.id, b.id));
-        return { groups };
+        return { groups, events: distinct };
     }
 
     function renderDialogueLine(line) {
@@ -1280,6 +1217,12 @@ export default function initialize() {
     }
 
     function renderDialogueGroup(group) {
+        const related = group.stepMarkers?.length > 1
+            ? `<div class="mission-objective__meta">${escapeHtml(flowText('phase.steps', { steps: group.stepMarkers.join(' / ') }))}</div>` : '';
+        return related + renderDialogueContent(group);
+    }
+
+    function renderDialogueContent(group) {
         if (group.kind === 'sns') return renderSnsDialogueGroup(group);
         if (group.kind === 'radio') return `<section class="mission-dialog-group"><h2 class="mission-dialog-group__title"><span class="ake-ui-badge">广播</span>${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}</h2>${group.lines.map(renderDialogueLine).join('') || '<div class="mission-dialog-empty">未找到广播台词。</div>'}</section>`;
         const summaries = (group.summaries || []).map(item => `<div class="mission-description">${richText(item.text)}</div>`).join('');
@@ -1301,14 +1244,14 @@ export default function initialize() {
 
     function renderMissionEvent(event, groups, auxiliary) {
         const group = groups.get(event.id);
-        const position = event.position && ['x', 'y', 'z'].every(axis => Number.isFinite(Number(event.position[axis])))
-            ? ` · ${['x', 'y', 'z'].map(axis => Number(event.position[axis]).toFixed(1)).join(', ')}` : '';
-        const scene = auxiliary.LevelDescTable?.[event.sceneId]?.showName?.text || (state.showHidden ? event.sceneId : '场景');
-        const label = event.kind === 'cutscene' ? '剧情过场' : '引导教学';
+        const scene = auxiliary.LevelDescTable?.[event.sceneId]?.showName?.text || (state.showHidden ? event.sceneId : '');
         const title = event.titleKey ? (state.textTable?.[event.titleKey]?.text || (state.showHidden ? event.titleKey : '')) : '';
         const content = group ? renderDialogueGroup(group)
-            : `<div class="mission-dialog-group"><span class="ake-ui-badge">${label}</span>${title ? ` ${richText(title)}` : ''}${state.showHidden ? ` <code>${escapeHtml(event.id)}</code>` : ''}</div>`;
-        return `<div class="mission-objective__meta">${escapeHtml(scene)}${escapeHtml(position)}</div>${content}`;
+            : `<div class="mission-dialog-group"><span class="ake-ui-badge">${escapeHtml(flowText(`phase.${event.kind}`))}</span>${title ? ` ${richText(title)}` : ''}${state.showHidden ? ` <code>${escapeHtml(event.id)}</code>` : ''}</div>`;
+        const related = !group && event.stepMarkers.length > 1
+            ? flowText('phase.steps', { steps: event.stepMarkers.join(' / ') }) : '';
+        const timing = [event.timing, related, scene].filter(Boolean).join(' · ');
+        return (timing ? `<div class="mission-objective__meta">${escapeHtml(timing)}</div>` : '') + content;
     }
 
     function renderStepEnemies(enemies, auxiliary) {
@@ -1353,7 +1296,7 @@ export default function initialize() {
         panel.querySelectorAll('[data-dialog-target]').forEach(button => button.addEventListener('click', () => {
             const target = document.getElementById(`mission-dialog-${button.dataset.dialogTarget}`);
             if (!target) return;
-            const step = target.closest('[data-mission-step]');
+            const step = target.closest('details');
             if (step) step.open = true;
             target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }));
@@ -1387,10 +1330,13 @@ export default function initialize() {
                 standardByMission.get(missionId).push(line.actorName?.text, line.dialogText?.text);
             });
             Object.values(tables.SNSDialogTable || {}).forEach(dialog => {
-                const missionId = dialog.relatedMissionId || missionIdFromPrefixedKey(dialog.dialogId, 'sns_');
-                if (!missionId) return;
-                if (!standardByMission.has(missionId)) standardByMission.set(missionId, []);
-                Object.values(dialog.dialogContentData || {}).forEach(node => standardByMission.get(missionId).push(node.content?.text));
+                const nodes = Object.values(dialog.dialogContentData || {});
+                const linked = new Set([dialog.relatedMissionId, missionIdFromPrefixedKey(dialog.dialogId, 'sns_'), ...nodes.map(node => node.linkMissionId)]);
+                for (const id of linked) {
+                    if (!rowById.has(id)) continue;
+                    if (!standardByMission.has(id)) standardByMission.set(id, []);
+                    for (const node of nodes) standardByMission.get(id).push(node.content?.text);
+                }
             });
             state.rows.forEach(row => {
                 if (standardByMission.has(row.id)) row.searchText += `\n${standardByMission.get(row.id).filter(Boolean).join('\n').toLowerCase()}`;
@@ -1406,7 +1352,13 @@ export default function initialize() {
         elements.search.addEventListener('input', () => { state.search = elements.search.value; renderList(); });
         elements.type.addEventListener('change', () => { state.type = elements.type.value; updateFilterSummary(); renderList(); });
         elements.chapter.addEventListener('change', () => { state.chapter = elements.chapter.value; updateFilterSummary(); renderList(); });
-        elements.hidden.addEventListener('change', () => { state.showHidden = elements.hidden.checked; updateFilterSummary(); renderList(); });
+        elements.hidden.addEventListener('change', () => {
+            state.showHidden = elements.hidden.checked;
+            updateFilterSummary();
+            renderList();
+            const row = state.rows.find(item => item.id === state.selectedId);
+            if (row?.mission && elements.detail.querySelector('#missionPanel')) renderSelectedMission(row);
+        });
         elements.home.addEventListener('click', renderOverview);
     }
 

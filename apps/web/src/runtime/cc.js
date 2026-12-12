@@ -1,4 +1,5 @@
 import { gameTextHtml, gamePlainText } from './game-text.js';
+import { ccSpawnerConditions } from './cc-spawner-conditions.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange, formatCnRangeParts, formatCnTime } from './game-time.js';
 
@@ -390,54 +391,38 @@ export default function initialize() {
             const diagnostics = getCcDiagnostics(data);
             if (diagnostics.missingTags.length || diagnostics.missingTaskGroups.length || diagnostics.unmappedTerms.length) console.warn('CC data relations', game.gameId, diagnostics);
             else if (diagnostics.missingTerms.length) console.debug('CC effect parameters unavailable', game.gameId, diagnostics.missingTerms);
-            currentData = data;
-            currentGame = game;
-            currentDungeonData = null;
-            currentDungeonError = null;
-            selectedTagIds.clear();
-
-            if (data.buffdata) {
-                Object.entries(data.buffdata).forEach(([id, buff]) => {
-                    ccBuffCache[id] = buff;
-                });
-            }
-
+            let dungeonData = null;
+            let dungeonError = null;
+            const buffs = { ...data.buffdata };
             if (game.dungeonSeriesId) {
                 try {
-                    await loadCcMaps();
-                    const seriesData = await window.AKEV3.dungeonSeries(game.dungeonSeriesId);
-                    const dungeon = seriesData.dungeontable?.[game.gameId];
-                    if (!dungeon) console.warn('CC dungeon relation missing', game.gameId, seriesData.dungeonSeriesId);
-                    const dgData = {
-                        ...seriesData,
-                        dungeontable: dungeon ? { [game.gameId]: dungeon } : {}
-                    };
-                    await window.AKECombatData?.enrichDungeonScripts(dgData);
-                    const embeddedBuffData = {};
-                    Object.values(dgData.dungeontable || {}).forEach(dg => {
-                        if (dg.BuffData) Object.assign(embeddedBuffData, dg.BuffData);
-                    });
-                    const buffIds = new Set();
-                    Object.values(dgData.dungeontable || {}).forEach(dg => {
-                        Object.values(dg.enemyTable || {}).forEach(e => (e.bornBuffs || []).forEach(id => buffIds.add(id)));
-                        Object.values(dg.SpawnerConfig || {}).forEach(sc => {
-                            (sc.enemyLibrary || []).forEach(lib => (lib.bornBuffList || []).forEach(b => buffIds.add(b.buffId)));
-                        });
-                        (window.AKECombatData?.collectScriptBuffIds(dg) || []).forEach(id => buffIds.add(id));
-                    });
-                    Object.values(data.cctagtable || {}).forEach(tag => (tag.tagTerms || []).forEach(term => {
-                        if (term.termType === 1 && term.buffId) buffIds.add(term.buffId);
-                    }));
-                    await Promise.all(Array.from(buffIds).map(id => loadCcBuff(id, embeddedBuffData)));
+                    const [seriesData] = await Promise.all([
+                        window.AKEV3.dungeonSeries(game.dungeonSeriesId, game.gameId), loadCcMaps()
+                    ]);
                     if (requestId !== detailRequestId) return;
-                    currentDungeonData = dgData;
+                    const dungeon = seriesData.dungeontable?.[game.gameId];
+                    if (!dungeon || dungeon.dungeonId !== game.gameId) {
+                        throw new Error(window.akeI18n.t('modules.dungeon.noData'));
+                    }
+                    dungeon.spawnerConditions = ccSpawnerConditions(
+                        dungeon, data.cctagtable || {}, getAllContractTags(data.contingencycontracttable)
+                    );
+                    await loadCcBuffs(dungeon, data, buffs);
+                    dungeonData = { dungeontable: { [game.gameId]: dungeon } };
                 } catch (dgErr) {
                     if (requestId !== detailRequestId) return;
-                    currentDungeonError = dgErr;
-                    console.error('加载副本数据失败:', dgErr);
+                    dungeonError = dgErr;
+                    console.error('加载副本数据失败:', game.gameId, dgErr);
                 }
             }
 
+            if (requestId !== detailRequestId) return;
+            currentData = data;
+            currentGame = game;
+            currentDungeonData = dungeonData;
+            currentDungeonError = dungeonError;
+            ccBuffCache = buffs;
+            selectedTagIds.clear();
             container.innerHTML = renderDetail(data, game);
             window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, game) : '');
             bindTagEvents();
@@ -873,16 +858,27 @@ export default function initialize() {
         } catch {}
     }
 
-    async function loadCcBuff(buffId, embeddedBuffData) {
-        if (ccBuffCache[buffId] !== undefined) return ccBuffCache[buffId];
-        if (embeddedBuffData && embeddedBuffData[buffId]) {
-            ccBuffCache[buffId] = embeddedBuffData[buffId];
-            return ccBuffCache[buffId];
+    async function loadCcBuffs(dungeon, data, buffs) {
+        const ids = new Set(window.AKECombatData.collectScriptBuffIds(dungeon));
+        Object.values(dungeon.enemyTable || {}).forEach(enemy => (enemy.bornBuffs || []).forEach(id => ids.add(id)));
+        Object.values(dungeon.SpawnerConfig || {}).forEach(config => {
+            (config.enemyLibrary || []).forEach(lib => (lib.bornBuffList || []).forEach(buff => ids.add(buff.buffId)));
+        });
+        for (const tagId of Object.keys(getAllContractTags(data.contingencycontracttable))) {
+            for (const term of data.cctagtable?.[tagId]?.tagTerms || []) {
+                if (term.termType === 1 && term.buffId) ids.add(term.buffId);
+            }
         }
-        try {
-            ccBuffCache[buffId] = await window.akeDataLoader.loadJson(`/public/Json/BuffData/${encodeURIComponent(buffId)}.json`, { revalidate: true });
-            return ccBuffCache[buffId];
-        } catch { return null; }
+        await Promise.all([...ids].map(async id => {
+            if (!id || buffs[id]) return;
+            try {
+                buffs[id] = dungeon.BuffData?.[id] || await window.akeDataLoader.loadJson(
+                    `/public/Json/BuffData/${encodeURIComponent(id)}.json`, { revalidate: true });
+            } catch (error) {
+                dungeon.combatIncomplete = true;
+                console.warn('CC buff unavailable', dungeon.dungeonId, id, error);
+            }
+        }));
     }
 
     function getBuffModifiers(buffId, blackboardOverrides) {
@@ -1067,7 +1063,7 @@ export default function initialize() {
         const iconSrc = `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${templateId}.png`;
 
         const ownBuffs = enemyConfig.bornBuffs || [];
-        const libBuffs = [...(libraryBuffs || []), ...(window.AKECombatData?.staticEnemyBuffs(dungeonData, enemyId, enemyLevel) || [])];
+        const libBuffs = libraryBuffs || [];
         const ownBuffModifiers = ownBuffs.flatMap(id => getBuffModifiers(id, []));
         const libraryBuffModifiers = libBuffs.flatMap(b => getBuffModifiers(b.buffId, b.blackboard));
         const buffModifiers = [...ownBuffModifiers, ...libraryBuffModifiers];
@@ -1287,6 +1283,58 @@ export default function initialize() {
         return '<svg class="v2cc-spawner-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     }
 
+    function contractTagLabel(tag, tagId) {
+        const name = tag?.name?.text || (getCurrentShowHidden() ? `Tag ${tagId}` : t('contract.unnamedTerm'));
+        return name + (tag?.romanNumSuffix || '');
+    }
+
+    function spawnerTagIds(condition) {
+        return condition.role === 'default' && condition.tagIds?.length ? condition.tagIds : [condition.tagId];
+    }
+
+    function isSpawnerActive(condition) {
+        const selected = spawnerTagIds(condition).some(tagId => selectedTagIds.has(String(tagId)));
+        return selected === condition.activeWhenSelected;
+    }
+
+    function renderSpawnerCondition(condition, active) {
+        const tag = spawnerTagIds(condition).map(id => contractTagLabel(currentData.cctagtable?.[id], id)).join(' / ');
+        const label = t(`waves.${condition.role}Condition`, { tag });
+        return `<span class="ake-ui-badge" data-v2cc-spawner-status data-active="${active}" data-tone="${active ? 'accent' : 'muted'}">${t(active ? 'waves.active' : 'waves.inactive')}</span>
+            ${gameTextHtml(label)}
+            ${condition.inferred ? `<span class="ake-ui-badge" data-tone="muted">${t('waves.inferred')}</span>` : ''}`;
+    }
+
+    function refreshSpawnerConditions() {
+        const dungeon = currentDungeonData?.dungeontable?.[currentGame.gameId];
+        if (!dungeon?.spawnerConditions) return;
+        document.querySelectorAll('#v2ccEnemies [data-v2cc-spawner-id]').forEach(block => {
+            const condition = dungeon.spawnerConditions[block.dataset.v2ccSpawnerId];
+            if (!condition) return;
+            const active = isSpawnerActive(condition);
+            const status = block.querySelector('[data-v2cc-spawner-status]');
+            // Preserve manual expansion when an unrelated tag changes.
+            if (!status || status.dataset.active === String(active)) return;
+            status.dataset.active = String(active);
+            status.dataset.tone = active ? 'accent' : 'muted';
+            status.textContent = t(active ? 'waves.active' : 'waves.inactive');
+            block.classList.toggle('collapsed', !active);
+            block.querySelector('[data-v2cc-spawner-toggle]').setAttribute('aria-expanded', String(active));
+        });
+    }
+
+    function renderCcEnemyList(dungeon, enemies, scriptedBuffs = []) {
+        // The same enemy and level can have different spawn buffs within one wave.
+        const unique = new Map();
+        for (const { enemyId, level, buffs = [] } of enemies) {
+            unique.set(JSON.stringify([enemyId, level, buffs]), { enemyId, level, buffs });
+        }
+        if (!unique.size) return '';
+        return `<div class="v2d-enemy-list">${[...unique.values()].map(enemy =>
+            renderCcEnemyCard(enemy.enemyId, enemy.level, dungeon.dungeonId, dungeon, enemy.buffs, scriptedBuffs)
+        ).join('')}</div>`;
+    }
+
     function renderDungeonSection(dungeonData) {
         if (!dungeonData || !dungeonData.dungeontable) return '';
         const dungeons = dungeonData.dungeontable;
@@ -1308,6 +1356,7 @@ export default function initialize() {
                 <div class="ake-ui-section__header">
                     <h4 class="ake-ui-section__title">${seriesId ? window.AKEUI.entryLinkHtml({ plugin: 'v3_dungeon', id: seriesId, label: name, contentHtml: escapeHtml(name) }) : escapeHtml(name)}</h4>
                     <span class="ake-ui-badge">${t('dungeon.recommendedLevel', { label: commonT('level'), level: recommendLv })}</span>
+                    ${dg.combatIncomplete ? `<span class="ake-ui-badge" data-tone="danger">${window.akeI18n.t('modules.dungeon.combatIncomplete')}</span>` : ''}
                 </div>
                 ${desc ? `<div class="ake-ui-section__body">${desc}</div>` : ''}
                 ${featureDesc ? `<div class="v2cc-dungeon-feature">${featureDesc}</div>` : ''}`;
@@ -1356,44 +1405,22 @@ export default function initialize() {
                     const mergedSpawner = { ...sp, waves: mergedWaves };
                     const spawnMapHtml = renderSpawnMap(mergedSpawner);
 
-                    const enemyLibBuffs = {};
                     const scriptedBuffs = dg.ScriptBuffsBySpawner?.[sp.configId] || [];
-                    sp.waves.forEach(wave => {
-                        wave.enemies.forEach(e => {
-                            if (!enemyLibBuffs[e.instanceId]) enemyLibBuffs[e.instanceId] = [];
-                            e.bornBuffList.forEach(b => {
-                                if (!enemyLibBuffs[e.instanceId].find(x => x.buffId === b.buffId))
-                                    enemyLibBuffs[e.instanceId].push(b);
-                            });
-                        });
-                    });
+                    const entries = sp.waves.flatMap(wave => wave.enemies.map(enemy => ({
+                        enemyId: enemy.instanceId, level: enemy.level, buffs: enemy.bornBuffList
+                    })));
+                    const enemiesHtml = renderCcEnemyList(dg, entries, scriptedBuffs);
 
-                    const seenEnemies = new Set();
-                    const uniqueEnemies = [];
-                    sp.waves.forEach(wave => {
-                        wave.enemies.forEach(e => {
-                            if (!seenEnemies.has(e.instanceId)) {
-                                seenEnemies.add(e.instanceId);
-                                uniqueEnemies.push(e);
-                            }
-                        });
-                    });
-
-                    let enemiesHtml = '';
-                    if (uniqueEnemies.length > 0) {
-                        enemiesHtml = '<div class="v2d-enemy-list">';
-                        uniqueEnemies.forEach(e => {
-                            enemiesHtml += renderCcEnemyCard(e.instanceId, e.level, dgId, dg, enemyLibBuffs[e.instanceId] || [], scriptedBuffs);
-                        });
-                        enemiesHtml += '</div>';
-                    }
-
-                    const collapsed = spIdx > 0 ? ' collapsed' : '';
-                    html += `<div class="v2cc-spawner-block${collapsed}">
-                        <button class="v2cc-spawner-title" type="button" data-v2cc-spawner-toggle aria-expanded="${spIdx === 0}">
+                    const condition = dg.spawnerConditions?.[sp.configId];
+                    const expanded = condition ? isSpawnerActive(condition) : spIdx === 0;
+                    html += `<div class="v2cc-spawner-block${expanded ? '' : ' collapsed'}" data-v2cc-spawner-id="${escapeHtml(sp.configId)}">
+                        <button class="v2cc-spawner-title" type="button" data-v2cc-spawner-toggle aria-expanded="${expanded}">
                             ${renderSpawnerChevron()}
-                            ${t('waves.configuration', { number: spIdx + 1 })}
-                            ${getCurrentShowHidden() ? `<span class="v2cc-spawner-id">${escapeHtml(sp.configId)}</span>` : ''}
+                            <span>
+                                ${t('waves.configuration', { number: spIdx + 1 })}
+                                ${getCurrentShowHidden() ? `<span class="v2cc-spawner-id">${escapeHtml(sp.configId)}</span>` : ''}
+                                ${condition ? `<br>${renderSpawnerCondition(condition, expanded)}` : ''}
+                            </span>
                             <span class="v2cc-spawner-brief">${t('waves.brief', { waves: totalWaves, enemies: totalEnemies })}</span>
                         </button>
                         <div class="v2cc-spawner-body">
@@ -1407,16 +1434,15 @@ export default function initialize() {
                         </div>
                     </div>`;
                 });
-            } else {
-                const enemyIds = dg.enemyIds || [];
-                const enemyLevels = dg.enemyLevels || [];
-                if (enemyIds.length > 0) {
-                    html += `<div class="v2d-enemy-list">`;
-                    enemyIds.forEach((eid, idx) => {
-                        html += renderCcEnemyCard(eid, enemyLevels[idx] || recommendLv, dgId, dg, [], []);
-                    });
-                    html += '</div>';
-                }
+            }
+
+            const placed = [...(dg.LevelDataEnemies || []), ...(dg.LevelScriptEnemies || [])];
+            if (placed.length) {
+                html += renderCcEnemyList(dg, placed);
+            } else if (!waveSpawners) {
+                html += renderCcEnemyList(dg, (dg.enemyIds || []).map((enemyId, index) => ({
+                    enemyId, level: dg.enemyLevels?.[index] ?? '?'
+                })));
             }
 
             html += '<div class="v2cc-cc-tags"></div></section>';
@@ -1500,7 +1526,7 @@ export default function initialize() {
         const items = Array.from(selectedTagIds).map(tid => {
             const td = tagTable[tid];
             if (!td) return '';
-            const name = td.name?.text || (getCurrentShowHidden() ? `Tag ${tid}` : t('contract.unnamedTerm'));
+            const name = contractTagLabel(td, tid);
             const bbMap = buildBlackboardValueMap(td.tagTerms, td.serverBlackboards);
             const desc = replacePlaceholders(td.desc?.text || '', bbMap, allValueMaps);
             const score = td.score ?? 0;
@@ -1526,7 +1552,7 @@ export default function initialize() {
         selectedTagIds.forEach(tid => {
             const td = tagTable[tid];
             if (!td || !td.tagTerms) return;
-            const tagName = td.name?.text || `Tag ${tid}`;
+            const tagName = contractTagLabel(td, tid);
             td.tagTerms.forEach(term => {
                 if (term.termType !== 1) return;
                 if (term.enemyIdPrefix && !String(enemyId || '').startsWith(term.enemyIdPrefix)) return;
@@ -1585,11 +1611,11 @@ export default function initialize() {
 
         enemyLists.forEach(list => {
             list.querySelectorAll('[data-card-kind="enemy"]').forEach(card => {
-                const dg = dungeons[card.dataset.dungeonId] || dungeons[Object.keys(dungeons)[0]];
+                const dg = dungeons[card.dataset.dungeonId];
                 if (!dg) return;
                 const enemyId = card.dataset.enemyId;
-                const enemyLevel = parseInt(card.dataset.enemyLevel, 10) || 60;
-                if (!enemyId) return;
+                const enemyLevel = Number(card.dataset.enemyLevel);
+                if (!enemyId || !Number.isFinite(enemyLevel)) return;
                 const { modifiers: tagModifiers } = getSelectedTagEnemyModifiers(enemyId);
                 const applicableTagBuffs = ccTagBuffs.filter(buff => !buff.enemyIdPrefix || enemyId.startsWith(buff.enemyIdPrefix));
 
@@ -1657,7 +1683,7 @@ export default function initialize() {
             if (!td || !td.tagTerms) return;
             const hasEnemyTerm = td.tagTerms.some(t => t.termType === 1);
             if (!hasEnemyTerm) return;
-            const tagName = td.name?.text || `Tag ${tid}`;
+            const tagName = contractTagLabel(td, tid);
             const bbMap = buildBlackboardValueMap(td.tagTerms, td.serverBlackboards);
             const desc = replacePlaceholders(td.desc?.text || '', bbMap, allValueMaps);
             ccTagDescs.push({ tagName, desc });
@@ -1720,6 +1746,7 @@ export default function initialize() {
         });
 
         updateSelectedSummary(tagTable);
+        refreshSpawnerConditions();
         refreshDungeonEnemyStats();
     }
 

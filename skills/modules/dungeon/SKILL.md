@@ -19,17 +19,23 @@ dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 
 | --- | --- |
 | 系列范围 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonManifest` |
 | 系列内关卡与资源 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonDetail` |
+| 战斗脚本与刷怪器 | [dungeon-combat-data.js](../../../apps/web/src/runtime/dungeon-combat-data.js) · `loadDungeonCombat` |
+| 额外刷怪器 | [dungeon-extra-spawners.js](../../../apps/web/src/runtime/dungeon-extra-spawners.js) · `extraSpawnerIds` |
 | 关卡详情 | [dungeon.js](../../../apps/web/src/runtime/dungeon.js) · `renderDungeonCard` |
 
 ## 修改与排查
 
 关卡缺失先查系列到关卡的外键。怪物、等级或出生 Buff 缺失时同时查场景的 SpawnerConfig 与 LevelScriptData，脚本中可直接定义敌人或附加条件。
 
-高难关卡共用场景时，用战斗子场景的 `subgame_Title` 或 `task_title`（`dungeon_hard_<dungeonId>_title`），或者旧脚本按当前副本 ID 分派的 `BattleStart`，定位唯一战斗脚本。刷怪器按 `belongLevelScriptId` 和脚本的 `SpawnerPtr` 取数，保留同一脚本的多个刷怪器。归属冲突或刷怪资源缺失时回退到副本表的敌人及等级。脚本直接配置的怪物 Buff 只在所属脚本已确认时读取。
+训练任务的唯一刷怪器指针失效时，核对同场景战斗脚本的刷怪器指针、`teamConfigId` 对应引导组和实际生成的敌人、等级。仅展示唯一吻合的候选，并保留原指针失效提示。目前 `dung_train10`、`dung_train11` 属于此类。
 
-当关卡没有刷怪器出怪记录时，还要用已唯一定位的战斗脚本 `refWorldEntityIdList` 关联 `LevelData.enemies[].levelLogicId`，读取脚本实际引用的场景实体、等级和出生 Buff。属性卡应使用这些实体的 `entityDataIdKey`，避免退回入口表的普通变种。关联不到脚本或实体时保留副本表回退。
+按 `GameplayConfig/SubGameInstanceDataTable.dataTable[dungeonId].bindScriptId` 找战斗脚本。用 `LevelBasicInfoTable` 的场景编号定位候选场景，按 `LevelConfig.levelDataPaths` 读取场景数据，在 `levelScriptBriefDataDict` 和其 `dataPath` 指向的脚本中核对 ID。普通副本、影拓丰碑、战争回响和危机合约均走这条关联。不要从资产索引枚举文件、按标题猜脚本或按推荐等级筛怪。
 
-`renderDungeonCard` 与影拓丰碑共用。[关卡渲染器](../../../apps/web/src/runtime/dungeon-stage.js) 还为淤积点提供波次、出怪、奖励和敌人详情。危机合约在自己的控制器按 gameId 筛关，不要在共享 dungeonDetail 裁掉同系列其他关卡。
+按 `belongLevelScriptId`、`SpawnerPtr` 和脚本模块的 `spawnerId` 找刷怪器放置记录，再按 `configId` 读取配置。主脚本开启附加脚本时，需核对实际监听、额外刷怪指针及关卡敌人。剧情独占场景只有场景级刷怪记录时保留来源提示。读取不完整的关卡单独标记。不同刷怪器的波次分别编号，序号相同也不能据此推断同时触发。
+
+静态敌人包含绑定脚本的 `enemies`，以及 `refWorldEntityIdList` 或击杀目标 `CheckMonsterKilled._enemyIds` 指向的 `LevelData.enemies[].levelLogicId` 实体。属性卡使用实际变种、等级、出生 Buff 和条件性脚本 Buff，独立于波次展示，避免把同种敌人的不同强化叠加。无可用战斗记录时保留入口表敌人和对应等级。
+
+`renderDungeonCard` 与影拓丰碑共用。[关卡渲染器](../../../apps/web/src/runtime/dungeon-stage.js) 还为淤积点提供波次、出怪、奖励和敌人详情。危机合约通过 `AKEV3.dungeonSeries(seriesId, gameId)` 在读取战斗配置前筛出当前关卡。未指定 `gameId` 时保留全系列。逐关构造详情对象，不向共享的 `DungeonTable` 记录写入派生字段。
 
 副本与影拓丰碑的关卡规则和目标在正文区用留白和分隔线区分。同一模式内的奖励共用一个外框，各类奖励在框内分组。
 

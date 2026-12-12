@@ -285,12 +285,14 @@ export default function initialize(moduleRoot, closeDirectory) {
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const data = await window.AKEV3.detail(moduleId, seriesItem.templateId);
-                await window.AKECombatData?.enrichDungeonScripts(data);
-                const buffIds = collectBuffIds(data);
-                if (buffIds.length > 0) await loadAllBuffs(buffIds);
+                if (signal.aborted || revision !== detailRequest) return;
+                const buffIds = new Set(collectBuffIds(data));
+                const baseline = data.__versionDiff?.baseline;
+                if (baseline) collectBuffIds(baseline).forEach(id => buffIds.add(id));
+                if (buffIds.size) await loadAllBuffs([...buffIds]);
                 if (signal.aborted || revision !== detailRequest) return;
                 container.innerHTML = renderDetail(data, seriesItem);
-                window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, data.__versionDiff.baselineSeries || seriesItem) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, data, baseline ? renderDetail(baseline, data.__versionDiff.baselineSeries || seriesItem) : '');
                 addStageChapters(container);
                 container.scrollTop = 0;
                 window.AKEUI.updateDetailChapters(container);
@@ -382,6 +384,7 @@ export default function initialize(moduleRoot, closeDirectory) {
                     ${dungeonIconHtml}
                     <h3 class="ake-ui-section__title">${escH(name)}</h3>
                     ${level && level !== name ? `<span class="ake-ui-badge">${escH(level)}</span>` : ''}
+                    ${dungeon.combatIncomplete ? `<span class="ake-ui-badge" data-tone="danger">${t('combatIncomplete')}</span>` : ''}
                     ${getCurrentShowHidden() ? `<small class="ake-ui-section__meta">${escH(dungeonId)}</small>` : ''}
                     ${stageArt}
                 </div>
@@ -390,7 +393,9 @@ export default function initialize(moduleRoot, closeDirectory) {
                     mainHtml: `${desc ? `<div class="ake-ui-section__body v2d-stage-desc">${desc}</div>` : ''}
                         ${featureDesc ? `<div class="ake-ui-section__body v2d-stage-feature">${featureDesc}</div>` : ''}
                         ${goalsHtml}
-                        ${meta?.outerHTML || ''}`
+                        ${meta?.outerHTML || ''}
+                        ${dungeon.sceneScoped ? `<div class="ake-ui-section__body">${t('sceneScoped')}</div>` : ''}
+                        ${dungeon.trainingCandidate ? `<div class="ake-ui-section__body">${t('trainingCandidate')}</div>` : ''}`
                 })}
             </section>`;
         }

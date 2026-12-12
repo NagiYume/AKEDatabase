@@ -18,11 +18,17 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 | --- | --- |
 | 资产目录与基础索引 | [mission.js](../../../apps/web/src/runtime/mission.js) · `loadCore` |
 | 任务运行文件 | [mission.js](../../../apps/web/src/runtime/mission.js) · `loadMission` |
+| 步骤前置、场景和条件关联 | [mission-flow.js](../../../apps/web/src/runtime/mission-flow.js) · `questFlow`、`relatedScriptChecks`、`loadMissionLocations` |
+| 接取、步骤与失败条件 | [mission-details.js](../../../apps/web/src/runtime/mission-details.js) · `missionDetails` |
 | 运行时对话引用 | [mission.js](../../../apps/web/src/runtime/mission.js) · `collectRuntimeDialogueRefs` |
 
 ## 修改与排查
 
-先区分任务、Quest、Objective 与事件。mainPathQuests 给出主线路径；可选任务和前置关系不能只按字典枚举顺序排。还原对话时查 collectRuntimeDialogueRefs 与场景脚本。
+`questDic` 中的每个 Quest 保留独立目标、奖励及 `failedCondition`。按 `prevQuestIdList` 分层拓扑排序，同层先查 `mainPathQuests`、`flowIndex` 再按 ID 自然排序。并行分支标记字母，不能把同层顺序当作强制先后。缺少前置或出现环时保留未定位步骤。可用 `e2m8d5` 核对主路径之前的前置及可选分支。
+
+接取方式查 `_meta.acceptMode`。`EnterArea` 按 `useMultiArea` 取单个区域或 `areas`，结合 `GameplayConfig/LevelBasicInfoTable.idNum → MissionAreaTable.m_areas` 读取位置、形状和范围。`ReachDestination` 目标同样按地图、区域定位。NPC 查 `NpcProxyTable` 和 `NpcProxyExDataTable`。接取对话、指定结束标记与 SNS 的 `linkMissionId` 单独保留。
+
+任务客户端事件从 `clientActionMapKey` 与 `clientActionMapValue` 同下标的绑定开始。场景事件沿任务或步骤状态监听器的可达动作查找，保留多个关联和触发时机。`taskMap.conditionDict` 中有关联的检查和专属脚本中的触发范围仅作线索。组合条件按表达式保留逻辑，只有同一种与或运算且操作数完整时才合并无索引映射的同级项。动态参数不取占位常量，服务端占位明确标注未知。
 
 若全目录为空先检查索引中的任务基础字段，再查单文件。调整叙事收录同时对照档案库和搜索，记录任务独有与共用的内容来源。
 

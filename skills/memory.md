@@ -1,5 +1,9 @@
 # 正式站与测试站
 
+- **副本战斗配置和任务流程（1.4.5-1-pre20，2026-12-12，`beta` 工作区）**　[副本](modules/dungeon/SKILL.md)、[影拓丰碑](modules/monument/SKILL.md)、[战争回响](modules/season-tower/SKILL.md)和[危机合约](modules/cc/SKILL.md)按 `SubGameInstanceDataTable.bindScriptId` 和 `LevelConfig.levelDataPaths` 查找脚本及刷怪器。静态核对 480 个关卡，受缚之影两档分别对应 `55100010001` 和 `55100010002`。18 个场景级来源标明触发不确定，训练 10、11 原指针失效，单独标注候选。历史 TableCfg 对比仍用当前可读取的 Json。
+  - 合约按选择展开对应配置。一期有两档替换分支。二期默认 13 只，犼群Ⅲ替换为 14 只，滑行爱好独立增加 2 只场边山犼兽。客户端脚本未包含服务端事件处理，配对标为推定。没有为 `112303` 补造 Buff 参数。
+  - [任务](modules/mission/SKILL.md)用全部前置关系分层，展示分支、合流、失败条件、区域、NPC、脚本检查及事件时机。任务清单和场景脚本枚举仍用资产索引。客户端无法还原全部服务端条件。仅核对数据、源码和差异，未运行测试、构建或浏览器。
+
 - **一级模块预加载（1.4.5-1-pre19，2026-12-12，`beta` 提交 `8b9f926c`）**　[全局设置](modules/settings/SKILL.md)的「加载全部数据」共用 PrimaryPreload.vue 和 primary-preload.js。按用户实际菜单导入页面代码，不挂载。依赖由 search-index.js 提供；补齐百趣演武、配方查看器和两个生成器用表，区分当前版本与首屏对比基线。公共加载器接受后台优先级和独立失败处理。静态核对默认公开一级菜单及本地表目录，样本 26 个站内页面、256 张当前表，数字不是收录限制。补充 data-runtime.spec.js 用例；未运行测试、构建或浏览器。仍需实测首开耗时、内存和移动端体验，详情资源继续按需加载。
   - 构建修复（`beta` 未提交）：用户提供的 Vite 日志在 `apps/web/src/runtime/ake-data-loader.js:220` 报 EOF。移除内部立即执行函数时遗漏了外层 initialize 的结束括号，现已补回。仅核对源码与差异，未重新构建。
 

@@ -1,4 +1,5 @@
 import { gameTextHtml } from './game-text.js';
+import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRangeParts, formatCnTime } from './game-time.js'
 
@@ -72,30 +73,32 @@ export default function initialize() {
         return { key: 'active', label: t('active') };
     }
 
-    async function loadSpawners(sceneId) {
-        const manifest = await window.akeAssetIndex.listJsonFiles(`SpawnerConfig/${sceneId}`);
-        const configs = await Promise.all(manifest.filter(entry => !entry.hidden)
-            .map(entry => window.akeDataLoader.loadJson(entry.contentFile, { priority: 'dependency' })));
-        return Object.fromEntries(configs.map(config => [config.configId, config]));
-    }
-
-    function spawnersForDungeon(dungeon, allSpawners) {
-        const expectedIds = new Set(dungeon.enemyIds || []);
-        const level = Number(dungeon.recommendLv || 0);
-        return Object.fromEntries(Object.entries(allSpawners).filter(([, config]) => {
-            const library = config.enemyLibrary || [];
-            return library.length > 0 && library.every(enemy => Number(enemy.enemyLevel) === level && expectedIds.has(enemy.enemyId));
+    function fallbackEnemies(dungeon) {
+        const entities = [...(dungeon.combat?.levelDataEnemies || []), ...(dungeon.combat?.scriptEnemies || [])];
+        if (entities?.length) return entities;
+        return (dungeon.enemyIds || []).map((enemyId, index) => ({
+            enemyId, level: dungeon.enemyLevels?.[index], buffs: []
         }));
     }
 
     async function loadBuffs(data) {
         const ids = new Set();
-        const enemyIds = new Set(Object.values(data.dungeons).flatMap(dungeon => dungeon.enemyIds || []));
-        Object.values(data.spawners).forEach(config => (config.enemyLibrary || []).forEach(enemy => enemyIds.add(enemy.enemyId)));
+        const enemyIds = new Set();
+        for (const dungeon of Object.values(data.dungeons)) {
+            const combat = dungeon.combat;
+            for (const config of Object.values(combat?.spawners || {})) {
+                for (const enemy of config.enemyLibrary || []) {
+                    enemyIds.add(enemy.enemyId);
+                    for (const buff of enemy.bornBuffList || []) ids.add(buff.buffId);
+                }
+                for (const buff of combat.scriptBuffs?.[config.configId] || []) ids.add(buff.buffId);
+            }
+            for (const enemy of fallbackEnemies(dungeon)) {
+                enemyIds.add(enemy.enemyId);
+                for (const buff of enemy.buffs || []) ids.add(buff.buffId);
+            }
+        }
         enemyIds.forEach(id => (data.enemies[id]?.bornBuffs || []).forEach(buffId => ids.add(buffId)));
-        Object.values(data.spawners).forEach(config => (config.enemyLibrary || []).forEach(enemy =>
-            (enemy.bornBuffList || []).forEach(buff => ids.add(buff.buffId))));
-        Object.values(data.scriptBuffs).forEach(scene => Object.values(scene).forEach(buffs => buffs.forEach(buff => ids.add(buff.buffId))));
         await Promise.all(Array.from(ids).map(async id => {
             if (Object.prototype.hasOwnProperty.call(buffCache, id)) return;
             if (!buffRequests.has(id)) {
@@ -339,22 +342,22 @@ export default function initialize() {
     }
 
     function renderCombat(gameId, dungeon, openByDefault, isHighestDifficulty) {
-        const configs = Object.values(dungeon.spawnerConfigs || {});
-        const fallbackEnemies = (dungeon.enemyIds || []).map((id, index) => ({ id, level: dungeon.enemyLevels?.[index] || dungeon.recommendLv, buffs: [] }));
-        if (!configs.length && !fallbackEnemies.length) return '';
-        return `<details class="ake-ui-details st-combat" data-game-id="${escapeHtml(gameId)}"${isHighestDifficulty ? ' data-default-open="true"' : ''}${openByDefault ? ' open' : ''}><summary><span>${escapeHtml(t('combat'))}${configs.length ? escapeHtml(t('groups', { count: configs.length })) : ''}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="ake-ui-details__body st-combat-body"><span class="st-muted">${escapeHtml(t('combatLoading'))}</span></div></details>`;
+        const configs = Object.values(dungeon.combat?.spawners || {});
+        const warning = dungeon.combat?.incomplete
+            ? `<span class="ake-ui-badge" data-tone="danger">${escapeHtml(window.akeI18n.t('modules.dungeon.combatIncomplete'))}</span>` : '';
+        if (!configs.length && !fallbackEnemies(dungeon).length) return warning;
+        return `<details class="ake-ui-details st-combat" data-game-id="${escapeHtml(gameId)}"${isHighestDifficulty ? ' data-default-open="true"' : ''}${openByDefault ? ' open' : ''}><summary><span>${escapeHtml(t('combat'))}${configs.length ? escapeHtml(t('groups', { count: configs.length })) : ''}${warning}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="ake-ui-details__body st-combat-body"><span class="st-muted">${escapeHtml(t('combatLoading'))}</span></div></details>`;
     }
 
     function renderCombatBody(dungeon, data) {
-        const configs = Object.values(dungeon.spawnerConfigs || {});
-        const fallbackEnemies = (dungeon.enemyIds || []).map((id, index) => ({ id, level: dungeon.enemyLevels?.[index] || dungeon.recommendLv, buffs: [] }));
+        const configs = Object.values(dungeon.combat?.spawners || {});
         const configHtml = configs.map(config => {
             const waves = parseWaves(config, data);
+            if (!waves.length) return '';
             const total = waves.reduce((sum, wave) => sum + wave.enemies.reduce((count, enemy) => count + enemy.count, 0), 0);
-            const libraryBuffs = {};
-            (config.enemyLibrary || []).forEach(enemy => { libraryBuffs[enemy.enemyId] = enemy.bornBuffList || []; });
-            const scriptedBuffs = data.scriptBuffs[dungeon.sceneId]?.[config.configId] || [];
-            const unique = [...new Map(waves.flatMap(wave => wave.enemies).map(enemy => [enemy.id, enemy])).values()];
+            const scriptedBuffs = dungeon.combat.scriptBuffs?.[config.configId] || [];
+            const unique = [...new Map(waves.flatMap(wave => wave.enemies)
+                .map(enemy => [JSON.stringify([enemy.id, enemy.level, enemy.buffs]), enemy])).values()];
             const mapHtml = renderSpawnMap(waves, data);
             const waveCards = waves.map((wave, waveIndex) => window.AKEUI.waveCard({
                 index: waveIndex,
@@ -377,11 +380,11 @@ export default function initialize() {
             return `<div class="st-config">
                 <div class="st-config-title"><span>${escapeHtml(t('waveSummary', { waves: waves.length, count: total }))}</span>${window.akeData?.getConfig?.().showHidden === true ? `<code class="st-config-id">${escapeHtml(config.configId)}</code>` : ''}</div>
                 <div class="v2d-wave-map-row"><div class="v2d-wave-section"><div class="v2d-wave-detail v2d-wave-detail--cards">${waveCards}</div></div>${mapHtml}</div>
-                <div class="ake-ui-card-grid" data-size="wide">${unique.map(enemy => renderEnemy(enemy.id, enemy.level, libraryBuffs[enemy.id] || [], scriptedBuffs, data)).join('')}</div>
+                <div class="ake-ui-card-grid" data-size="wide">${unique.map(enemy => renderEnemy(enemy.id, enemy.level, enemy.buffs, scriptedBuffs, data)).join('')}</div>
             </div>`;
         }).join('');
-        const fallbackHtml = configs.length ? '' : `<div class="ake-ui-card-grid" data-size="wide">${fallbackEnemies.map(enemy => renderEnemy(enemy.id, enemy.level, [], [], data)).join('')}</div>`;
-        return configHtml || fallbackHtml;
+        return configHtml || `<div class="ake-ui-card-grid" data-size="wide">${fallbackEnemies(dungeon)
+            .map(enemy => renderEnemy(enemy.enemyId, enemy.level, enemy.buffs || [], [], data)).join('')}</div>`;
     }
 
     function itemReward(bundle, items) {
@@ -469,9 +472,8 @@ export default function initialize() {
         </details>`;
     }
 
-    function renderSeason(season) {
+    function renderSeason(season, data = season.data) {
         const status = seasonStatus(season);
-        const data = season.data;
         activeData = data;
         const detailHeader = window.AKEUI.detailHeader({
             icon: {
@@ -522,24 +524,11 @@ export default function initialize() {
             const dungeons = Object.fromEntries([...dungeonIds]
                 .filter(id => seasonBase.allDungeons[id])
                 .map(id => [id, { ...seasonBase.allDungeons[id] }]));
-            const sceneIds = [...new Set(Object.values(dungeons).map(row => row.sceneId).filter(Boolean))];
-            const sceneData = await Promise.all(sceneIds.map(async id => ({
-                id,
-                spawners: await loadSpawners(id),
-                buffs: await window.AKECombatData.loadSceneScriptBuffs(id)
-            })));
-            const spawnersByScene = Object.fromEntries(sceneData.map(scene => [scene.id, scene.spawners]));
-            Object.values(dungeons).forEach(dungeon => {
-                dungeon.spawnerConfigs = spawnersForDungeon(dungeon, spawnersByScene[dungeon.sceneId] || {});
-            });
-            const data = {
-                ...seasonBase,
-                dungeons,
-                spawners: Object.fromEntries(sceneData.flatMap(scene => Object.entries(scene.spawners).map(([id, row]) => [`${scene.id}:${id}`, row]))),
-                scriptBuffs: Object.fromEntries(sceneData.map(scene => [scene.id, scene.buffs]))
-            };
+            const combat = await loadDungeonCombat(Object.values(dungeons));
+            for (const [id, dungeon] of Object.entries(dungeons)) dungeon.combat = combat.get(id);
+            const data = { ...seasonBase, dungeons };
             await loadBuffs(data);
-            season.data = data;
+            if (!destroyed && Object.values(dungeons).every(dungeon => dungeon.combat && !dungeon.combat.incomplete)) season.data = data;
             return data;
         })();
         seasonLoads.set(season.id, request);
@@ -559,8 +548,8 @@ export default function initialize() {
             renderSeason(season);
         } else {
             detail.innerHTML = `<div class="ake-ui-state" data-state="loading">${escapeHtml(t('loading'))}</div>`;
-            loadSeasonData(season).then(() => {
-                if (!destroyed && generation === selectionGeneration) renderSeason(season);
+            loadSeasonData(season).then(data => {
+                if (!destroyed && generation === selectionGeneration) renderSeason(season, data);
             }).catch(error => {
                 if (!destroyed && generation === selectionGeneration) {
                     detail.innerHTML = `<div class="ake-ui-state" data-state="error"><div><b>${escapeHtml(t('loadFailed'))}</b><span>${escapeHtml(error.message)}</span></div></div>`;

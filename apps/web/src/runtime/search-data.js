@@ -595,6 +595,23 @@ export default function initialize() {
             }
         }
         if (source === 'SNSDialogTable' && has('baker')) add('baker', row.dialogId || key, title((await table('SNSChatTable'))[row.chatId]));
+        if (has('v3_mission') && window.akeAssetIndex &&
+            ((source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
+             (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc'))) {
+            const ids = source === 'MissionExtraInfoTable' ? [key] :
+                [row.relatedMissionId, ...Object.values(row.dialogContentData || {}).map(node => node.linkMissionId)].filter(Boolean);
+            if (ids.length) {
+                const missions = await once('missionEntries', async () => new Map(
+                    (await wait(window.akeAssetIndex.listJsonFiles('MissionRuntimeAsset'), signal))
+                        .filter(entry => entry.missionName?.key).map(entry => [entry.id, entry.missionName.key])
+                ));
+                const texts = await table('TextTable');
+                for (const id of new Set(ids)) {
+                    const name = texts[missions.get(id)];
+                    if (name?.text) add('v3_mission', id, name);
+                }
+            }
+        }
         if (source === 'SNSChatTable' && has('baker')) {
             const dialogs = entries(await table('SNSDialogTable')).filter(([, dialog]) => dialog.chatId === key);
             if (!dialogs.length) add('baker', key, title(row));

@@ -1,6 +1,5 @@
 export default function initialize() {
     if (window.AKECombatData) return;
-    const sceneScriptCache = new Map();
 
     function constValue(parameter) {
         if (!parameter || typeof parameter !== 'object' || !Object.prototype.hasOwnProperty.call(parameter, 'constValue')) return undefined;
@@ -130,50 +129,13 @@ export default function initialize() {
         })).filter(enemy => enemy.enemyId);
     }
 
-    function extractLevelDataEnemies(levelData, stage, allowedEnemyIds = []) {
-        const scriptRefs = stage?.refWorldEntityIdList
-            || Object.values(levelData?.levelScriptBriefDataDict || {}).flatMap(script => script.refWorldEntityIdList || []);
-        const worldEntityIds = new Set(scriptRefs.map(String));
-        const allowed = new Set(allowedEnemyIds);
-        return (levelData?.enemies || []).filter(enemy =>
-            enemy.entityDataIdKey && worldEntityIds.has(String(enemy.levelLogicId)) &&
-            (!allowed.size || allowed.has(enemy.entityDataIdKey))
-        )
+    function extractLevelDataEnemies(enemies, worldEntityIds) {
+        return enemies.filter(enemy => enemy.entityDataIdKey && worldEntityIds.has(enemy.levelLogicId))
             .map(enemy => ({
                 enemyId: enemy.entityDataIdKey,
                 level: enemy.level,
                 buffs: enemy.buffs || []
             }));
-    }
-
-    function battleStartScripts(scripts) {
-        const byDungeon = new Map();
-        for (const script of scripts) {
-            const nodes = actionNodes(script);
-            const byId = new Map(nodes.map(node => [Number(node._ID), node]));
-            for (const node of script.actionMap?.dataMap?.actionList || []) {
-                if (node.$type !== 'Beyond.Gameplay.Actions.SwitchString, Gameplay.Beyond') continue;
-                const source = targetNode(node._value, byId);
-                if (source?.$type !== 'Beyond.Gameplay.Actions.GetCurDungeonId, Gameplay.Beyond') continue;
-                (node._caseValueList || []).forEach((dungeonId, index) => {
-                    const action = byId.get(Number(node._caseIDList?.[index]));
-                    if (action?.$type !== 'Beyond.Gameplay.Actions.RaiseCustomScriptEvent, Gameplay.Beyond' ||
-                        constValue(action._eventKey) !== 'BattleStart') return;
-                    const scriptId = constValue(action._receiver)?.scriptId;
-                    if (!scriptId) return;
-                    if (!byDungeon.has(dungeonId)) byDungeon.set(dungeonId, new Set());
-                    byDungeon.get(dungeonId).add(scriptId);
-                });
-            }
-        }
-        return byDungeon;
-    }
-
-    function staticEnemyBuffs(dungeon, enemyId, level) {
-        const matches = (dungeon?.LevelScriptEnemies || []).filter(enemy => enemy.enemyId === enemyId);
-        const exact = matches.filter(enemy => Number(enemy.level) === Number(level));
-        const selected = exact.length ? exact : (matches.length === 1 ? matches : []);
-        return selected.flatMap(enemy => enemy.buffs || []);
     }
 
     function collectScriptBuffIds(dungeon) {
@@ -184,49 +146,5 @@ export default function initialize() {
         ];
     }
 
-    async function loadSceneScriptBuffs(sceneId) {
-        if (!sceneId) return {};
-        if (!sceneScriptCache.has(sceneId)) {
-            sceneScriptCache.set(sceneId, (async () => {
-                const manifest = await window.akeAssetIndex.listJsonFiles(`LevelScriptData/${sceneId}`);
-                const scripts = await Promise.all(manifest.filter(entry => !entry.hidden).map(async entry => {
-                    if (window.akeDataLoader?.loadJson) return window.akeDataLoader.loadJson(entry.contentFile, { priority: 'dependency' });
-                    const response = await (window.akeFetch || fetch)(entry.contentFile);
-                    if (!response.ok) throw new Error(`LevelScript ${entry.id}: HTTP ${response.status}`);
-                    return response.json();
-                }));
-                return { scripts, scriptBuffs: indexScriptBuffs(sceneId, scripts), enemies: scripts.flatMap(extractScriptEnemies) };
-            })().catch(error => {
-                sceneScriptCache.delete(sceneId);
-                throw error;
-            }));
-        }
-        return (await sceneScriptCache.get(sceneId)).scriptBuffs;
-    }
-
-    async function loadSceneScriptEnemies(sceneId) {
-        if (!sceneId) return [];
-        await loadSceneScriptBuffs(sceneId);
-        return (await sceneScriptCache.get(sceneId)).enemies;
-    }
-
-    async function loadSceneBattleStartScripts(sceneId) {
-        await loadSceneScriptBuffs(sceneId);
-        return battleStartScripts((await sceneScriptCache.get(sceneId)).scripts);
-    }
-
-    async function enrichDungeonScripts(detail) {
-        await Promise.all(Object.values(detail?.dungeontable || {}).map(async dungeon => {
-            if (!dungeon.sceneId) return;
-            const [scriptBuffs, enemies] = await Promise.all([
-                dungeon.ScriptBuffsBySpawner ? dungeon.ScriptBuffsBySpawner : loadSceneScriptBuffs(dungeon.sceneId),
-                dungeon.LevelScriptEnemies ? dungeon.LevelScriptEnemies : loadSceneScriptEnemies(dungeon.sceneId)
-            ]);
-            dungeon.ScriptBuffsBySpawner = scriptBuffs;
-            dungeon.LevelScriptEnemies = enemies;
-        }));
-        return detail;
-    }
-
-    window.AKECombatData = { blackboardValue, collectScriptBuffIds, configId, enrichDungeonScripts, extractLevelDataEnemies, extractScriptBuffs, extractScriptEnemies, indexScriptBuffs, loadSceneBattleStartScripts, loadSceneScriptBuffs, loadSceneScriptEnemies, spawnMapProjection, staticEnemyBuffs };
+    window.AKECombatData = { blackboardValue, collectScriptBuffIds, configId, extractLevelDataEnemies, extractScriptBuffs, extractScriptEnemies, indexScriptBuffs, spawnMapProjection };
 }

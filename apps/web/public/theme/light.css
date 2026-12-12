@@ -6048,6 +6048,40 @@ a.module-item:focus-visible {
 @media(max-width:999px){.ake-ui-directory[data-ake-module="mission"] {min-height:calc(100vh - 95px)}.mission-dialog-line {grid-template-columns:1fr}.mission-dialog-line__id {grid-column:1}.mission-dialog-line.has-avatar {grid-template-columns:44px 1fr}.mission-dialog-line__avatar {width:44px;height:44px}.mission-dialog-line.has-avatar .mission-dialog-line__speaker {grid-column:2}.mission-dialog-line.has-avatar .mission-dialog-line__text,
 .mission-dialog-line.has-avatar .mission-dialog-line__id {grid-column:1/-1}}
 @media(max-width:520px){.mission-dialog-choice__button {width:100%}}
+#missionPanel .mission-quest-list { margin-top: 0; gap: 8px; }
+#missionPanel .mission-quest { border-radius: var(--ake-ui-radius, 8px); }
+#missionPanel .mission-quest__desc { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+#missionPanel .mission-objective__index { width: auto; min-width: 30px; padding: 0 6px; border-radius: 6px; flex-shrink: 0; }
+#missionPanel .mission-flow-field {
+    display: grid;
+    grid-template-columns: minmax(5em, 16%) minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+    font-size: .88rem;
+    line-height: 1.6;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+#missionPanel .mission-flow-field > b { color: var(--desc-color); font-weight: 500; }
+#missionPanel .mission-flow-link {
+    border: 0;
+    padding: 0 3px;
+    min-height: 28px;
+    font: inherit;
+    cursor: pointer;
+    background: transparent;
+    color: var(--accent-color);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+#missionPanel .mission-flow-link:focus-visible { outline: 2px solid currentColor; }
+#missionPanel .mission-accept details { margin-top: 10px; }
+#missionPanel .mission-flow-script { margin-top: 12px; overflow-wrap: anywhere; }
+#missionPanel .mission-flow-check { margin: 6px 0; border-inline-start: 2px solid var(--border-color); padding-inline-start: 10px; line-height: 1.7; }
+@media(max-width: 600px) {
+    #missionPanel .mission-flow-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    #missionPanel .mission-flow-link { min-height: 44px; }
+}
 }/* ==================== AKEUI template library ==================== */
 :root {
     --sidebar-bg: #f2f4f8;

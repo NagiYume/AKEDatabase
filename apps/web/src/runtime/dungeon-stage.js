@@ -103,22 +103,11 @@ export function createDungeonCombatRenderer() {
         const enemyTable = dungeon.enemyTable || {};
         const displayTable = dungeon.enemyTemplateDisplayInfoTable || {};
         const attrTable = dungeon.enemyAttributeTemplateTable || {};
-        const stageSpawnerIds = spawnerIds || (dungeon.dungeonCategory === 'dungeon_highdifficulty'
-            ? new Set(dungeon.stageSpawnerConfigIds)
-            : null);
-        const dungeonLv = dungeon.recommendLv || 0;
         const allSpawners = [];
         Object.entries(sc).forEach(([configId, spawner]) => {
-            if (stageSpawnerIds && !stageSpawnerIds.has(configId)) return;
-            const libMap = {};
-            const libLevels = new Set();
-            (spawner.enemyLibrary || []).forEach(lib => {
-                libMap[lib.key] = lib;
-                libLevels.add(lib.enemyLevel);
-            });
-            if (libLevels.size === 1 && libLevels.has(0)) return;
-            if (!stageSpawnerIds && dungeonLv > 0 && !libLevels.has(dungeonLv)) return;
-            if (!Object.keys(libMap).length) return;
+            if (spawnerIds && !spawnerIds.has(configId)) return;
+            const libMap = new Map((spawner.enemyLibrary || []).map(lib => [lib.key, lib]));
+            if (!libMap.size) return;
             const waves = [];
             Object.entries(spawner.waveMap || {}).forEach(([waveIdx, wave]) => {
                 const enemies = [];
@@ -143,8 +132,8 @@ export function createDungeonCombatRenderer() {
                     Object.values(group.actionMap || {}).forEach(action => {
                         if (action.$type && action.$type.includes('Pause')) { hasPause = true; return; }
                         if (!action.libraryKey) return;
-                        const lib = libMap[action.libraryKey];
-                        if (!lib) return;
+                        const lib = libMap.get(action.libraryKey);
+                        if (!lib?.enemyId) return;
                         const eid = lib.enemyId;
                         const cfg = enemyTable[eid] || {};
                         const templateId = cfg.templateId || findTemplateId(eid, displayTable);
@@ -154,7 +143,7 @@ export function createDungeonCombatRenderer() {
                         const count = action.spawnCount || 1;
                         groupInfo.spawns.push({
                             instanceId: eid, templateId, attrTemplateId, name, count,
-                            level: lib.enemyLevel, bornBuffList: lib.bornBuffList || [],
+                            level: lib.enemyLevel ?? '?', bornBuffList: lib.bornBuffList || [],
                             timestamp: action.timestamp || 0,
                             spawnInterval: action.spawnInterval || 0,
                             position: action.position || { x: 0, y: 0, z: 0 },
@@ -263,6 +252,7 @@ export function createDungeonCombatRenderer() {
     }
 
     function getEnemyStatDetailsAtLevel(attrTemplateData, enemyLevel, modifiers, variantModifiers = []) {
+        if (!(enemyLevel > 0)) return null;
         const displayOrder = getEnemyAttrDisplayOrder();
         return window.AKEStats.getEnemyStatDetailsAtLevel(attrTemplateData, enemyLevel, modifiers, {
             displayOrder,
@@ -295,7 +285,7 @@ export function createDungeonCombatRenderer() {
         const iconSrc = `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${templateId}.png`;
 
         const ownBuffs = enemyConfig.bornBuffs || [];
-        const libBuffs = [...(libraryBuffs || []), ...(window.AKECombatData?.staticEnemyBuffs(dungeonData, enemyId, enemyLevel) || [])];
+        const libBuffs = libraryBuffs || [];
         const ownBuffModifiers = ownBuffs.flatMap(id => getBuffModifiers(id, []));
         const libraryBuffModifiers = libBuffs.flatMap(b => getBuffModifiers(b.buffId, b.blackboard));
         const buffModifiers = [...ownBuffModifiers, ...libraryBuffModifiers];
@@ -391,7 +381,12 @@ export function createDungeonCombatRenderer() {
     }
 
     function renderCombat(dungeon, options = {}) {
-        const recommendLv = dungeon.recommendLv || '?';
+        // A single enemy can have different levels or spawn buffs in the same stage.
+        const uniqueEnemies = new Map();
+        function addEnemy(enemyId, level = '?', buffs = [], scriptedBuffs = []) {
+            const key = JSON.stringify([enemyId, level, buffs, scriptedBuffs]);
+            uniqueEnemies.set(key, { enemyId, level, buffs, scriptedBuffs });
+        }
         const waveSpawners = parseDungeonWaves(dungeon, options.spawnerIds);
 
         let waveHtml = '';
@@ -399,110 +394,56 @@ export function createDungeonCombatRenderer() {
         let enemiesHtml = '';
 
         if (waveSpawners) {
+            // Wave keys belong to one spawner. Matching numbers do not imply a shared trigger.
             const allWaves = [];
-            waveSpawners.forEach(sp => {
-                sp.waves.forEach(w => {
-                    const existing = allWaves.find(aw => aw.waveIdx === w.waveIdx);
-                    if (existing) {
-                        existing.groups.push(...w.groups);
-                        existing.enemies.push(...w.enemies);
-                        existing.maxAlive += w.maxAlive;
-                        if (w.hasPause) existing.hasPause = true;
-                        if (w.repeatable) existing.repeatable = true;
-                    } else {
-                        allWaves.push({ ...w, groups: [...w.groups], enemies: [...w.enemies] });
-                    }
-                });
-            });
-            allWaves.sort((a, b) => (a.waveIdx || 0) - (b.waveIdx || 0));
-
-            let totalWaves = allWaves.length, totalEnemies = 0;
-            allWaves.forEach(w => w.enemies.forEach(e => totalEnemies += e.count));
-
+            let totalEnemies = 0;
             let waveDetailHtml = '';
-            allWaves.forEach((wave, wIdx) => {
-                waveDetailHtml += window.AKEUI.waveCard({
-                    index: wIdx,
-                    label: t('waves.number', { number: wave.waveIdx }),
-                    active: wIdx === 0,
-                    flags: [
-                        ...(options.waveFlags?.(wave, allWaves) || []),
-                        wave.repeatable && t('waves.repeatable'),
-                        wave.maxAlive > 0 && t('waves.aliveLimit', { count: wave.maxAlive }),
-                        wave.hasPause && t('waves.externallyControlled')
-                    ],
-                    enemies: wave.enemies.map(e => ({
-                        id: e.instanceId,
-                        name: e.name,
-                        count: e.count,
-                        level: e.level,
-                        iconSrc: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${e.templateId}.png`
-                    }))
-                }).outerHTML;
+            waveSpawners.forEach((spawner, index) => {
+                const scriptedBuffs = dungeon.ScriptBuffsBySpawner?.[spawner.configId] || [];
+                for (const wave of spawner.waves) {
+                    const waveIndex = allWaves.length;
+                    allWaves.push(wave);
+                    for (const enemy of wave.enemies) {
+                        addEnemy(enemy.instanceId, enemy.level, enemy.bornBuffList, scriptedBuffs);
+                        totalEnemies += enemy.count;
+                    }
+                    waveDetailHtml += window.AKEUI.waveCard({
+                        index: waveIndex,
+                        label: t('waves.number', { number: wave.waveIdx }),
+                        active: waveIndex === 0,
+                        flags: [
+                            waveSpawners.length > 1 && t('waves.spawner', { number: index + 1 }),
+                            ...(options.waveFlags?.(wave, spawner.waves) || []),
+                            wave.repeatable && t('waves.repeatable'),
+                            wave.maxAlive > 0 && t('waves.aliveLimit', { count: wave.maxAlive }),
+                            wave.hasPause && t('waves.externallyControlled')
+                        ],
+                        enemies: wave.enemies.map(e => ({
+                            id: e.instanceId,
+                            name: e.name,
+                            count: e.count,
+                            level: e.level,
+                            iconSrc: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig/${e.templateId}.png`
+                        }))
+                    }).outerHTML;
+                }
             });
 
-            const spawnMapHtml = renderSpawnMap(allWaves, t, escH);
-
-            waveHtml = `<div class="v2d-wave-section"><h4 class="v2d-stage-subtitle">${t('waves.summaryLabel')} <small>${t('waves.summary', { waves: totalWaves, enemies: totalEnemies })}</small></h4><div class="v2d-wave-detail v2d-wave-detail--cards">${waveDetailHtml}</div></div>`;
-            mapHtml = spawnMapHtml;
-
-            const enemyLibBuffs = {};
-            const enemyScriptBuffs = {};
-            waveSpawners.forEach(sp => {
-                const scriptedBuffs = dungeon.ScriptBuffsBySpawner?.[sp.configId] || [];
-                sp.waves.forEach(wave => {
-                    wave.enemies.forEach(e => {
-                        if (!enemyLibBuffs[e.instanceId]) enemyLibBuffs[e.instanceId] = [];
-                        e.bornBuffList.forEach(b => {
-                            if (!enemyLibBuffs[e.instanceId].find(x => x.buffId === b.buffId))
-                                enemyLibBuffs[e.instanceId].push(b);
-                        });
-                        if (!enemyScriptBuffs[e.instanceId]) enemyScriptBuffs[e.instanceId] = [];
-                        scriptedBuffs.forEach(b => {
-                            if (!enemyScriptBuffs[e.instanceId].find(x => x.buffId === b.buffId && x.scriptId === b.scriptId)) enemyScriptBuffs[e.instanceId].push(b);
-                        });
-                    });
-                });
-            });
-
-            const seenEnemies = new Set();
-            const uniqueEnemies = [];
-            waveSpawners.forEach(sp => {
-                sp.waves.forEach(wave => {
-                    wave.enemies.forEach(e => {
-                        if (!seenEnemies.has(e.instanceId)) {
-                            seenEnemies.add(e.instanceId);
-                            uniqueEnemies.push(e);
-                        }
-                    });
-                });
-            });
-
-            if (uniqueEnemies.length > 0) {
-                enemiesHtml = `<h4 class="v2d-enemies-title">${t('enemyDetails')}</h4><div class="v2d-enemy-list">`;
-                uniqueEnemies.forEach(e => {
-                    enemiesHtml += renderEnemyCard(e.instanceId, e.level, dungeon, enemyLibBuffs[e.instanceId] || [], enemyScriptBuffs[e.instanceId] || []);
-                });
-                enemiesHtml += '</div>';
+            mapHtml = renderSpawnMap(allWaves, t, escH);
+            waveHtml = `<div class="v2d-wave-section"><h4 class="v2d-stage-subtitle">${t('waves.summaryLabel')} <small>${t('waves.summary', { waves: allWaves.length, enemies: totalEnemies })}</small></h4><div class="v2d-wave-detail v2d-wave-detail--cards">${waveDetailHtml}</div></div>`;
+        }
+        for (const enemy of [...(dungeon.LevelDataEnemies || []), ...(dungeon.LevelScriptEnemies || [])]) {
+            addEnemy(enemy.enemyId, enemy.level, enemy.buffs);
+        }
+        if (!uniqueEnemies.size) {
+            (dungeon.enemyIds || []).forEach((id, index) => addEnemy(id, dungeon.enemyLevels?.[index]));
+        }
+        if (uniqueEnemies.size) {
+            enemiesHtml = `<h4 class="v2d-enemies-title">${t('enemyDetails')}</h4><div class="v2d-enemy-list">`;
+            for (const enemy of uniqueEnemies.values()) {
+                enemiesHtml += renderEnemyCard(enemy.enemyId, enemy.level, dungeon, enemy.buffs, enemy.scriptedBuffs);
             }
-        } else {
-            const levelDataEnemies = dungeon.LevelDataEnemies || [];
-            const enemies = levelDataEnemies.length
-                ? levelDataEnemies
-                : (dungeon.enemyIds || []).map((enemyId, index) => ({
-                    enemyId,
-                    level: dungeon.enemyLevels?.[index] || recommendLv
-                }));
-            if (enemies.length > 0) {
-                enemiesHtml = `<h4 class="v2d-enemies-title">${t('enemyDetails')}</h4><div class="v2d-enemy-list">`;
-                const uniqueEnemies = new Map(enemies.map(enemy =>
-                    [`${enemy.enemyId}:${enemy.level}`, enemy]
-                ));
-                uniqueEnemies.forEach(enemy => {
-                    enemiesHtml += renderEnemyCard(enemy.enemyId, enemy.level, dungeon, enemy.buffs || [], []);
-                });
-                enemiesHtml += '</div>';
-            }
+            enemiesHtml += '</div>';
         }
 
         if (!waveHtml) waveHtml = options.emptyWaveHtml || '';

@@ -390,7 +390,11 @@ window.AKESearchIndex = {
       "ContingencyContractKeyLockTable",
       "ContingencyContractLevelTable",
       "ContingencyContractTable",
+      "DungeonSeriesTable",
       "DungeonTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
       "ItemTable",
       "RewardTable",
       "ShopGoodsTable",
@@ -404,6 +408,9 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/cc.js",
+      "apps/web/src/runtime/cc-spawner-conditions.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/table-data.js#dungeon",
       "apps/web/src/runtime/table-data.js#cc",
       "apps/web/src/pages/CcPage.vue"
     ]
@@ -433,6 +440,8 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/season-tower.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-extra-spawners.js",
       "apps/web/src/pages/SeasonTowerPage.vue"
     ]
   },
@@ -465,6 +474,8 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/dungeon.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-stage.js",
       "apps/web/src/runtime/table-data.js#monument",
       "apps/web/src/pages/MonumentPage.vue"
     ]
@@ -495,6 +506,7 @@ window.AKESearchIndex = {
       "EnemyAttributeTemplateTable",
       "EnemyTable",
       "EnemyTemplateDisplayInfoTable",
+      "GameMechanicTable",
       "ItemTable",
       "RewardTable",
       "ActivityConditionalMultiStageCompleteConditionTable",
@@ -515,6 +527,8 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/dungeon.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-extra-spawners.js",
       "apps/web/src/runtime/dungeon-stage.js",
       "apps/web/src/runtime/dungeon-spawn-map.js",
       "apps/web/src/runtime/table-data.js#dungeon",
@@ -694,10 +708,12 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/mission.js",
+      "apps/web/src/runtime/mission-flow.js",
+      "apps/web/src/runtime/mission-details.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/pages/MissionPage.vue"
     ],
-    "coverage": "MissionRuntimeAsset and its asset index determine mission membership; listed tables provide auxiliary text."
+    "coverage": "MissionRuntimeAsset defines mission membership and quest dependencies. MissionAreaTable, NPC proxies and level scripts supply trigger context. Dialogue and SNS tables provide linked text."
   },
   "v3_activity": {
     "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable"],

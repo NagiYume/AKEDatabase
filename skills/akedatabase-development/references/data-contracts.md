@@ -9,7 +9,8 @@
 | 活动特殊结构 | 无 activity ID 的生日阶段表仍按对应 panel 分派；`dungeon_fighting` 的专有表没有通用归属字段，不推测其他活动归属 |
 | 装备配方 | `EquipFormulaTable.level -> EquipFormulaChainTable.chainList`；一个配方可有多条材料组合，两个页面共用 `AKEV3.equipmentRecipeVariants` |
 | 工业环境 | `FactoryEnvDisplayTable.GenEnv`、`EnvIconAtlas`；两个页面共用 `AKEV3.factoryEnvironment` |
-| 战争回响 | `SeasonTowerTable.weeks.includeGameIdList -> SeasonTowerGameGroupTable.stars.gameId -> DungeonTable.sceneId`；按场景读取资产索引，不固定系列/场景/星数 |
+| 副本战斗配置 | 普通副本、影拓丰碑、战争回响和危机合约按 `DungeonTable.dungeonId → GameplayConfig/SubGameInstanceDataTable.dataTable[id].bindScriptId` 取主脚本。`LevelBasicInfoTable.idNum` 仅定位候选场景，按 `LevelConfig.levelDataPaths → LevelData.levelScriptBriefDataDict[id].dataPath` 核对归属及脚本 ID。刷怪器按放置记录的 `configId` 读取，不枚举资产索引。 |
+| 战争回响 | `SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gameId → DungeonTable`。按实际星级读取主脚本及启用的附加脚本。多难度共享附加脚本时核对事件、组内后缀与实际出怪名单和等级，归属不明保留主配置并标记不完整。 |
 | 资产 | 已知路径直接请求。枚举文件或读取业务元数据时使用 `akeAssetIndex` |
 
 主表默认必需。仅显式 `{ optional: true }` 的表允许 HTTP 404 返回空对象；网络、其他 HTTP 状态、解析和结构错误仍失败。可选模式与必需模式分别缓存。历史基线必需表失败时，由差分调用方降级为不标记差分。
@@ -22,7 +23,8 @@
 - `cc.js` 的 `attachContractValues` 按 `gameId` 直接读取数据域 `public/<gameId>.json` 并通过 HTTP 重新验证缓存；本地 `public/cc_data/` 不纳入 Git。schema 1 的 `tags` 同时兼容第一期 `tagTerms` 和第二期服务端 `text.name`、`text.desc` 多语言数组及 `serverBlackboards`。文件和索引的游戏版本与网站版本、其他资产 revision 独立。
 - 本会话对 1.6 的游戏二进制分析和实际抓包表明：消息 2550 `ScSyncMultiLangConfig` 的 repeated bytes 字段 1 是多语言正文；当次数据采用 `lz4:<解压长度>:<Base64>`，解压为文本 ID 到 14 语言字符串数组，简中下标 0、英文下标 1。消息 2551 `ScSyncClientConfig` 的 `config_type=1` 下发词条黑板；当次块经 Protobuf 解析得到 `tagId` 和有序黑板，不应把 bytes 在 JSON 里显示成 Base64 误认为内部格式就是 JSON。不能由黑板值反推效果类型或 Buff ID。
 - 描述可能以 `{key:格式}` 或 `{@其他tagId@表达式:格式}` 引用值。`buildBlackboardValueMap` 优先读取服务端有序黑板，再用已知 `tagTerms` 补充，重复键保留首个值；`replacePlaceholders` 处理跨词条引用。未找到的值保持未解析，不能把缺失当成 0，也不能把 Buff 默认参数当作正式合约值。实际敌人计算另需可靠的 Buff 映射，`mappingUnavailable` 是明确缺口，不因抓到文本和黑板就自动补全。
-- 合约副本关系为 `gameId → DungeonTable.dungeonSeriesId`，同一系列可包含多个 `gameId`。共用的系列详情返回系列内全部关卡，合约页应在 `cc.js` 按当前 `gameId` 选出关卡，再消费场景刷怪数据；不能改成让所有副本调用方只收到一个关卡。
+- 合约按 `gameId → DungeonTable.dungeonSeriesId` 查系列。合约页调用 `dungeonSeries(seriesId, gameId)` 在加载战斗配置前限定当期。未传 `gameId` 的调用方仍读取完整系列。
+- `cc-spawner-conditions.js` 从脚本启动时的全局 Buff 非零检查、事件及 `ResumeSpawner` 分支识别词条与配置。只匹配当期可选词条。经过 `CallServer` 的事件不能证明服务端具体赋值。二期 `112303` 的额外半血敌人仅用于推定替换配置，不生成 `tagTerms` 或修改属性。额外场边敌人独立判断。没有匹配结果时保留所有刷怪器。
 
 ## 怪物变种与属性计算
 

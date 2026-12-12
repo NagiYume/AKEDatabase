@@ -25,6 +25,8 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 
 活动阶段、解锁任务和启用的推送标题按所属活动归入详情，牌局使用的预告标题可定位开放时间页。通行证赛季名称通过主题外键定位名片。纯日期字段没有本地化文本 ID，无需为 TimeRangeTable 的每个键建立搜索条目。
 
+任务模块可见时，`MissionExtraInfoTable.extraInfoDesc` 按任务 ID、SNS 内容按 `relatedMissionId` 和 `dialogContentData[].linkMissionId` 关联任务。只为当前 `MissionRuntimeAsset` 清单中存在且可读取标题的条目提供跳转。
+
 现金商品名称和提示文本共用商店的渠道可见性，并且只按商品在所选版本 TimeRangeTable 中的国服截止时间判断下架。普通模式在截止时自动更新已打开的搜索结果，开启「显示隐藏内容」可查历史商品。
 
 查不到先区分远端接口无命中、版本不符、候选模块不可见、命中未归属四种情况。精确跳转应同时满足文本 ID、源记录路径和业务外键。
