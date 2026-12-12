@@ -5,11 +5,14 @@ Uses the tool cryptography dependency; no JVM, OpenSSL command or downloads.
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import struct
 import subprocess
 import sys
 import tempfile
@@ -18,6 +21,7 @@ import traceback
 
 from .schemas import DATASETS, route
 from .vfs import Vfs
+from ..extract_cache import ExtractCache, fingerprint, parser_identity
 
 RESULT_PREFIX = 'PERLICA_PYTHON_JSON_RESULT '
 _HOST_LIFETIME = []
@@ -56,6 +60,7 @@ def make_parser():
     parser.add_argument('--list-types', action='store_true')
     parser.add_argument('--worker-index', type=nonnegative, help=argparse.SUPPRESS)
     parser.add_argument('--worker-count', type=positive, default=1, help=argparse.SUPPRESS)
+    parser.add_argument('--staged-export', action='store_true', help=argparse.SUPPRESS)
     return parser
 
 
@@ -69,11 +74,19 @@ def selected_datasets(args):
     return selected or (set(DATASETS) if args.include_lip_sync else set(DATASETS) - {'LipSync'})
 
 
-def select_entries(vfs, datasets, limit):
+def select_entries(vfs, datasets, limit, unsupported=None, auxiliary=None):
+    unsupported = [] if unsupported is None else unsupported
+    auxiliary = [] if auxiliary is None else auxiliary
     counts, result = {}, []
     for entry in vfs.block('JsonData'):
         schema = route(entry.name)
-        if schema is None or schema.dataset not in datasets:
+        if schema is None:
+            if entry.name.casefold().startswith('data/json/stringpool/'):
+                auxiliary.append(entry.name)
+            else:
+                unsupported.append(entry.name)
+            continue
+        if schema.dataset not in datasets:
             continue
         if limit is not None and counts.get(schema.dataset, 0) >= limit:
             continue
@@ -121,7 +134,11 @@ def resolve_runtime(args):
 
 def worker(args):
     from .runtime import Host
-    host = Host(resolve_runtime(args), args.output.resolve() / '.runtime' / str(args.worker_index))
+    runtime = resolve_runtime(args)
+    output = args.output.expanduser().resolve()
+    if args.staged_export and (args.worker_count != 1 or (output / 'data').exists()):
+        raise ValueError('Staged export requires a fresh single-worker output')
+    host = Host(runtime, output / '.runtime' / str(args.worker_index))
     _HOST_LIFETIME.append(host)  # Native callbacks must survive until os._exit.
     print('Initializing GameAssembly.dll in Python', flush=True)
     host.initialize(args.arg)
@@ -131,46 +148,60 @@ def worker(args):
     vfs = Vfs(args.vfs_root.expanduser().resolve(), key)
     unsupported = []
     auxiliary = []
-    for entry in vfs.block('JsonData'):
-        if route(entry.name) is None:
-            if entry.name.casefold().startswith('data/json/stringpool/'):
-                auxiliary.append(entry.name)
-            else:
-                unsupported.append(entry.name)
+    all_entries = select_entries(vfs, selected_datasets(args), args.limit_per_type, unsupported, auxiliary)
     for name in unsupported:
         print(f'UNSUPPORTED {name}', flush=True)
-    all_entries = select_entries(vfs, selected_datasets(args), args.limit_per_type)
-    entries = all_entries[args.worker_index::args.worker_count]
-    output = args.output.expanduser().resolve()
+    entries = []
     seen = set()
-    for entry, _ in all_entries:
-        target = str(output_path(output, entry.name)).casefold()
-        if target in seen:
+    for index, (entry, schema) in enumerate(all_entries):
+        target = output_path(output, entry.name)
+        normalized = str(target).casefold()
+        if normalized in seen:
             raise ValueError(f'Output path collision: {entry.name}')
-        seen.add(target)
-    pending = [(entry, schema) for entry, schema in entries
-               if not (schema.preserve and output_path(output, entry.name).is_file())]
+        seen.add(normalized)
+        if index % args.worker_count == args.worker_index:
+            entries.append((entry, schema, target))
+    pending = [(entry, schema) for entry, schema, target in entries
+               if not (schema.preserve and target.is_file())]
+    main = initial = const = pool_id = None
     if any(schema.encoding != 'raw' for _, schema in pending):
         main = vfs.read('ExtendData', 'Data/ExtendData/Main/StringPathHash.bin', optional=True)
         initial = vfs.read('InitialExtendData', 'Data/ExtendData/Initial/InitStringPathHash.bin', optional=True)
         host.initialize_hashes(main, initial)
         if any(schema.dataset == 'LevelScriptData' for _, schema in pending):
-            host.initialize_global_const(vfs.read('Table', 'Data/TableCfg/GlobalConst.bytes'))
+            const = vfs.read('Table', 'Data/TableCfg/GlobalConst.bytes')
+            host.initialize_global_const(const)
         if any(schema.encoding == 'memorypack' for _, schema in pending):
             host.init_formatters()
         host.klass('UnityEngine.CoreModule.dll', 'UnityEngine', 'Keyframe')
         host.json_settings()
     counts = {}
     failed = []
-    with tempfile.TemporaryDirectory(prefix='perlica-python-json-') as directory:
+    cache_root = args.vfs_root if args.staged_export else None
+    with ExitStack() as handles, ExtractCache(cache_root, 'json', print) as cache, \
+            tempfile.TemporaryDirectory(prefix='perlica-python-json-') as directory:
         if any(schema.encoding == 'memorypack' for _, schema in pending):
             pool = Path(directory) / 'string-pool'
             print('Staging MemoryPack string pool', flush=True)
             vfs.stage_string_pool(pool)
+            if cache.db is not None:
+                pool_id = parser_identity(*sorted(pool.iterdir()))
             host.initialize_pool(pool)
-        for entry, schema in entries:
+        scopes = {}
+        if cache.db is not None:
+            module = Path(__file__).parent
+            parser = parser_identity(*sorted(module.glob('*.py')), module / 'icalls.json',
+                                     *(runtime / name for name in REQUIRED_RUNTIME))
+            hashes = [hashlib.sha256(data).hexdigest() if data is not None else None
+                      for data in (main, initial, const)]
+            for schema in {schema for _, schema in pending}:
+                scopes[schema] = fingerprint(parser, repr(schema), args.arg,
+                                             hashes if schema.encoding != 'raw' else None,
+                                             pool_id if schema.encoding == 'memorypack' else None)
+        created = set()
+        streams = {}
+        for entry, schema, target in entries:
             count = counts.setdefault(schema.dataset, {'written': 0, 'preserved': 0, 'failure': 0})
-            target = output_path(output, entry.name)
             error_file = output / '.perlica/endfield-json-errors' / target.relative_to(output)
             error_file = error_file.with_name(error_file.name + '.error.txt')
             if schema.preserve and target.is_file():
@@ -180,11 +211,26 @@ def worker(args):
             # Existing host retries managed failures once before recording them.
             for attempt in range(2):
                 try:
-                    data = (vfs.read('JsonData', schema.source) if schema.source else entry.read(key))
-                    if schema.encoding == 'raw':
+                    source = vfs.find('JsonData', schema.source) if schema.source else entry
+                    if source is None:
+                        raise FileNotFoundError(f'Missing JsonData source: {schema.source}')
+                    identity = None
+                    if cache.db is not None and len(source.md5) == 16 and any(source.md5):
+                        identity = scopes[schema] + struct.pack('<Q', source.length) + source.md5
+                    result = cache.get(entry.name, identity) if identity is not None else None
+                    if result is None:
+                        if source.chunk not in streams:
+                            streams[source.chunk] = handles.enter_context(source.chunk.open('rb'))
+                        data = source.read(key, stream=streams[source.chunk])
+                        # Only store under a BLC signature confirmed against plaintext.
+                        if cache.db is not None and (identity is None or hashlib.md5(data).digest() != source.md5):
+                            identity = scopes[schema] + hashlib.sha256(data).digest()
+                            result = cache.get(entry.name, identity)
+                    reused = result is not None
+                    if not reused and schema.encoding == 'raw':
                         json.loads(data.decode('utf-8-sig'))
                         result = data
-                    else:
+                    elif not reused:
                         with host.deserialize(schema, data) as value:
                             if schema.post:
                                 host.call(value, schema.post)
@@ -199,12 +245,23 @@ def worker(args):
                     atomic_write(error_file, traceback.format_exc().encode('utf-8'))
                     print(f'FAILED {entry.name}: see {error_file}', file=sys.stderr, flush=True)
                 else:
-                    atomic_write(target, result)
-                    error_file.unlink(missing_ok=True)
+                    if args.staged_export:
+                        # The parent promotes the entire new directory only after
+                        # checking the worker report. Never overwrite existing files.
+                        if target.parent not in created:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            created.add(target.parent)
+                        with target.open('xb') as stream:
+                            stream.write(result)
+                    else:
+                        atomic_write(target, result)
+                        error_file.unlink(missing_ok=True)
+                    if not reused and identity is not None:
+                        cache.put(entry.name, identity, result)
                     count['written'] += 1
                     print(f'OK {entry.name}', flush=True)
                     break
-    report = {'datasets': counts, 'failed': failed, 'selected': len(entries),
+    report = {'datasets': counts, 'failed': failed, 'selected': len(entries), 'reused': cache.hits,
               'unsupported': unsupported, 'auxiliary': auxiliary,
               'gameAssembly': str(host.root / 'GameAssembly.dll')}
     atomic_write(output / f'export-report-{args.worker_index}.json',

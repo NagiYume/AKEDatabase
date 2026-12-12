@@ -23,10 +23,28 @@
 
 delta 临时文件以资源路径、目标名、补丁路径组合的 SHA-256 命名，避免复用候选时互相覆盖及 Windows 长路径问题；规范化目标路径不得重复。异常或取消停止派发，等待活动线程退出后再清理或提升；可恢复的补丁失败留给完整下载。改变调度时同时检查两端调用方，当前副本已有后续差异，勿整文件互相覆盖。
 
+## 桌面增量解包
+
+- 工具的 `ake_tool/extract_cache.py` 在工作根 `.ake-cache/` 下按数据集保存 SQLite 缓存。每个逻辑名称保留一个结果，缓存不是 VFS 校验或发布凭证。首次运行需要生成缓存；可用进程环境变量 `AKE_DISABLE_EXTRACT_CACHE=1` 禁用该缓存做对照。它不关闭历史 Map 差分，也不改变 VFS 下载策略。工具完全退出后可重建缓存，无需迁移现有 VFS。
+- `unpacker.py` 与 `json_host/export_json.py` 先按索引中的正文长度、MD5 和解析上下文查缓存。首次写入该键前要核对解密正文，摘要缺失或不符则用正文 SHA-256。Json 使用实际来源条目，另比较 Schema、Python 宿主及运行时指纹，非 raw 还纳入已加载路径哈希和 GlobalConst，MemoryPack 还纳入字符串池。仍然枚举全部输入、重建独立完整输出并重试失败项。GUI 汇总进度，逐文件日志查 `json-output/parser.log`，报告中 `reused` 是写出数的子集。
+- 图片按 profile 隔离缓存。`image_bundle_cache.py` 比较当前根 Bundle、依赖闭包、匹配路径、配置、解析器、运行时与内置资源，按逻辑归属重新填入当前 CHK 和偏移。依赖缺失、部分失败的结果不写缓存；历史 Map 仍需新 PNG 时由 worker 解析；忽略 Map 时绕过图片对象缓存。共享历史哈希文件仅在本次运行的临时目录内使用。
+- 远端 manifest 校验通过后，历史 Map 缓存未命中可复用以前运行目录中大小和 SHA-256 一致的候选。不要依据文件名或版本猜测。增量 Map 不等于 PNG 清单：按 `native_asset_map.validate_delta_outputs` 核对纹理路径，非纹理差分允许零 PNG，缺少或多出 PNG 仍拒绝。发布始终以已授权的 `deltaExportPaths` 为范围，不删除历史图片。解析器摘要变化后按受影响的 profile 重新解析、发布本地并重建比较计划。
+- 验证由用户决定。离线回归入口 `tools/ake-data-tool/tests/test_incremental_export.py`。实测分冷缓存、同版复用、热更新、停用解析缓存四类，在隔离目录对照逐文件摘要、Map 字节、跳过和失败清单、取消重跑结果及日志阶段耗时。不得把命中条目数换算成耗时提升。
+
+## Linux 服务端增量解包
+
+- `vendor/tablecfg_parser.py` 读取 BLC 逐表的正文 MD5。只有正文首次解密核对一致后才能把结果存入按解析器、路径、长度及 MD5 匹配的缓存。后续命中时跳过对应表的 CHK 区段读取和解密。摘要不可用时回退到按正文 SHA-256 判断。VFS 准备和任务快照仍然按块执行。
+- 任何表都以当前版本的完整计划为准。普通发布可按文件大小和 MD5 从历史目录复制独立对象，失败则本地上传。源和目标分别使用 `CopySourceIfMatch` 与 R2 专用的 `cf-copy-destination-if-none-match`。见 [R2 条件写入](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)。禁止跨版本引用代替本版文件。缺失、冲突、多余对象均不得提交清单。登录后可分别查看本地上传、桶内复制和回退数。
+
+- `tools/ake-server-tool/ake_server/worker.py` 将本任务工作根作为 `--cache-root` 传给 `tablecfg_extract.py`。常驻任务跨版本使用 `.ake-cache/tables.sqlite3`，模拟任务使用其独立工作根。单独调用解析器时省略该参数即可关闭缓存。仅同步 TableCfg 相关代码，服务端的 `vendor` 可独立部署。
+- 同步 `vendor/tablecfg_parser.py`、`vendor/unpacker.py` 与 `vendor/extract_cache.py` 时保留服务端逐表进度的 `file_name/size/md5/sha256` 和末条进度的 `cache_hits/total`。导出时直接对内存中的写出字节计算摘要，由 worker 汇成计划。正常发布及重传不再回读所有表、验证 JSON 根节点或检查必需表。仍保留上传路径限制、Content-MD5、远端冲突检查和条件写入。
+- 任务状态的 `table_cache_hits` 是命中表数，`parser_seconds` 是解析子进程用时，`extraction_seconds` 还包含计划落盘。已完成版本的自动检查可能直接跳过解析，不能计作解析缓存命中。
+- `parser_digest()` 绑定 Python、cryptography 和解析依赖。摘要变化后恢复监听会重新核对当前版本。不要手改完成记录绕过核对。上线前用隔离输出比对对应版本计划中每个文件的名称、大小、MD5 和 SHA-256。暂停监听后检查 `watch_enabled` 与 `watch_state`，页面可能同时显示上一次模拟任务。
+
 ## 小样本诊断入口与证据限制
 
 获得验证授权后，先用隔离基线、输出和状态做小样本。已验证的官方样本：TableCfg 旧文件 `42A8FCA6/0E700A084A75431674C44490772CA79A.chk`，旧 MD5 `ca36ffb2445212cba08286cac3c4b75c`；目标 `42A8FCA6/6293F2DEACBD94B42D66CE749689D160.chk`，44 字节补丁生成 68,316 字节，目标 MD5 `9d8f4f564cc1afa4854cc0a3c703e4ee`，目标 Hotfix `11343132-9`。历史 CDN 路径可从 `tools/ake-data-tool/logs` 查版本响应；临时 fixture 是否仍存在需先确认。
 
 串行版七项覆盖成功、同版复用、坏补丁回退、跨大版本游戏复制、跨大版本服务器下载、错误基线、应用阶段取消。Linux 曾因工具下载超时回退完整文件而未进入取消注入点；复用已校验的 hpatchz 后才实际覆盖该路径。诊断必须确认走到了待测分支，不能把 fallback 成功当作 patch 成功。
 
-并行实现尚缺本会话运行验收，后续优先检查多个目标共用旧文件、补丁失败混合成功、取消及重跑、两端差异。少量真实补丁成功只证明样本与更新器分支，不证明完整 TableCfg/Json 解析或吞吐提升；清单估算节省量也不包含未覆盖文件、重试和工具下载。
+Linux 端已用隔离样本验证同一基线的并行补丁和损坏补丁回退。取消及重跑、Windows 端并行行为、真实 CDN 补丁吞吐仍需分别验证。清单估算节省量不包含未覆盖文件、重试和工具下载。

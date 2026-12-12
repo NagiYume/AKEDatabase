@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import sys
@@ -10,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from .common import atomic_json, digest, identity, now, read_json, version
+from .common import atomic_json, identity, now, read_json, version
 from .storage import Storage
 from .tablecfg_extract import parser_digest
 from .vendor.downloader import DownloadManager, entries_for_blocks
@@ -116,7 +115,8 @@ class Worker:
                         "upload_concurrency", "download_concurrency", "active_files",
                         "task_mode", "task_id", "task_status", "updated_at", "error", "official_version",
                         "healthy", "table_count", "last_success_at", "download_bytes", "download_seconds", "extraction_seconds",
-                        "upload_bytes", "uploaded_files", "upload_seconds"):
+                        "parser_seconds", "table_cache_hits", "upload_bytes", "uploaded_files", "upload_seconds",
+                        "copied_files", "copied_bytes", "copy_fallbacks"):
                 if key in external:
                     result[key] = external[key]
         result["disk_free_bytes"] = shutil.disk_usage(self.root).free
@@ -199,9 +199,10 @@ class Worker:
             raise ValueError("Saved publication plan identity mismatch")
         if existing and existing.get("parser_sha256") == self.parser_digest:
             table = job / "output" / "data" / "TableCfg"
-            current = self.inventory(table)
-            if current == existing["files"]:
-                self.emit("validate", "Reusing validated TableCfg artifacts")
+            if table.is_dir() and not table.is_symlink() and existing.get("files"):
+                self.emit("unpack", "Reusing saved TableCfg publication plan",
+                          table_count=len(existing["files"]), table_cache_hits=None,
+                          parser_seconds=0, extraction_seconds=0)
                 return job, table, existing
         if shutil.disk_usage(self.root).free < self.config["minimum_free_bytes"]:
             raise ValueError("Insufficient disk reserve; retaining unfinished jobs")
@@ -251,16 +252,20 @@ class Worker:
                 raise ValueError("Unsafe output path")
             shutil.rmtree(output)
         output.mkdir()
-        command = [sys.executable, "-u", "-m", "ake_server.tablecfg_extract", str(source), str(output)]
-        self.emit("unpack", "Running Python TableCfg parser under service memory limit")
+        command = [sys.executable, "-u", "-m", "ake_server.tablecfg_extract", str(source), str(output),
+                   "--cache-root", str(self.root)]
+        self.emit("unpack", "Running Python TableCfg parser under service memory limit",
+                  table_cache_hits=None, parser_seconds=None, extraction_seconds=None)
         started = time.monotonic()
         last_progress = started
         completed_tables = 0
+        exported_total = None
+        files = []
         idle_timeout = self.config.get("extraction_idle_timeout", 180)
         with (job / "parser.log").open("w", encoding="utf-8") as log, (job / "parser.log").open(encoding="utf-8", errors="replace") as tail:
             process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
             def consume_parser_output():
-                nonlocal last_progress, completed_tables
+                nonlocal last_progress, completed_tables, exported_total
                 while True:
                     position = tail.tell()
                     line = tail.readline()
@@ -278,12 +283,17 @@ class Worker:
                         self.emit("unpack", clean[:500])
                         continue
                     current, total = event.get("current", 0), event.get("total", 0)
+                    if "cache_hits" in event:
+                        exported_total = total
+                    if event.get("file_name"):
+                        files.append({"name": event["file_name"], "size": event["size"],
+                                      "md5": event["md5"], "sha256": event["sha256"]})
                     if current > completed_tables:
                         completed_tables = current
                         last_progress = time.monotonic()
                     self.emit("unpack", event["message"][:500], current=current, total=total,
                               progress_unit="files", file_index=current, file_total=total,
-                              file_name=event.get("file_name"))
+                              file_name=event.get("file_name"), table_cache_hits=event.get("cache_hits"))
             try:
                 while process.poll() is None:
                     consume_parser_output()
@@ -305,53 +315,22 @@ class Worker:
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
+        parser_seconds = round(time.monotonic() - started, 3)
+        # A truncated progress stream must never become a partial publication plan.
+        if not files or len(files) != exported_total:
+            raise RuntimeError("Incomplete TableCfg export metadata; see job parser.log")
+        files.sort(key=lambda item: item["name"])
         table = output / "data" / "TableCfg"
-        files = self.inventory(table)
         version_id, prefix = version(latest)
         plan = {"schema_version": 2, "identity": identity(latest), "version": version_id,
                 "prefix": prefix, "bucket": self.config["bucket"], "parser_sha256": self.parser_digest,
                 "files": files, "delete_paths": [], "created_at": now()}
         atomic_json(plan_file, plan)
-        self.emit("validate", "All TableCfg JSON files validated; publication plan saved",
+        self.emit("unpack", "TableCfg export complete; publication plan saved",
+                  parser_seconds=parser_seconds,
                   table_count=len(files), table_bytes=sum(v["size"] for v in files),
                   extraction_seconds=round(time.monotonic() - started, 3))
         return job, table, plan
-
-    def inventory(self, table):
-        if not table.is_dir() or table.is_symlink():
-            raise ValueError("TableCfg output missing")
-        result = []
-        paths = sorted(path for path in table.rglob("*") if path.is_file() or path.is_symlink())
-        self.emit("validate", "开始逐表校验 / Validating all tables", current=0, total=len(paths), progress_unit="files")
-        for index, path in enumerate(paths, 1):
-            self.token.raise_if_cancelled()
-            if path.is_symlink():
-                raise ValueError("Linked TableCfg output refused")
-            if not path.is_file():
-                continue
-            if path.suffix != ".json" or path.stat().st_nlink > 1:
-                raise ValueError("Unexpected TableCfg output")
-            self.emit("validate", f"正在校验 / Validating {path.name} ({index}/{len(paths)})",
-                      current=index - 1, total=len(paths), progress_unit="files",
-                      file_name=path.relative_to(table).as_posix(), file_index=index, file_total=len(paths))
-            # Only one table object is materialized at a time.
-            with path.open(encoding="utf-8") as stream:
-                value = json.load(stream)
-            if not isinstance(value, (dict, list)):
-                raise ValueError("TableCfg root must be an object or array")
-            del value
-            md5, sha = hashlib.md5(), hashlib.sha256()
-            with path.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    md5.update(chunk)
-                    sha.update(chunk)
-            result.append({"name": path.relative_to(table).as_posix(), "size": path.stat().st_size,
-                           "md5": md5.hexdigest(), "sha256": sha.hexdigest()})
-        names = {v["name"] for v in result}
-        if not {"ItemTable.json", "CharacterTable.json", "EnemyTable.json"}.issubset(names):
-            raise ValueError("Required TableCfg tables missing")
-        self.emit("validate", "全表校验完成 / All tables validated", current=len(paths), total=len(paths), progress_unit="files")
-        return result
 
     def cycle(self, force=False, publish=False, automatic=False):
         import fcntl
@@ -398,7 +377,7 @@ class Worker:
                     saved_plan = read_json(job / "plan.json", {})
                     if isinstance(saved_plan, dict) and saved_plan.get("identity") == identity(latest):
                         table_count = len(saved_plan.get("files", []))
-                self.emit("check", "Version unchanged; reusing completed TableCfg validation",
+                self.emit("check", "Version unchanged; reusing completed TableCfg publication",
                           remote_latest=manifest.get("latest"),
                           last_success_at=completed.get("completed_at"),
                           table_count=table_count, remote_missing_files=0)
@@ -412,7 +391,6 @@ class Worker:
         entry = next((v for v in manifest["versions"] if v.get("id") == version_id), None)
         if entry and entry.get("tableCfgPath") != prefix.rstrip("/"):
             raise ValueError("Remote manifest TableCfg path mismatch")
-        # First arrival on this server obtains a local inventory; do not trust a nonempty prefix.
         job, table, plan = self.prepare(latest)
         missing = self.storage.compare(plan)
         self.token.raise_if_cancelled()
@@ -431,7 +409,7 @@ class Worker:
                 raise ValueError("Official version changed; restarting reconciliation")
             self.token.raise_if_cancelled()
             atomic_json(job / "pending.json", plan)
-            metrics = self.storage.publish(plan, table, self.token)
+            metrics = self.storage.publish(plan, table, self.token, missing=missing, manifest=manifest)
             if identity(self.client.get_latest()) != identity(latest):
                 raise ValueError("Official version changed; manifest commit deferred")
         manifest = self.storage.commit(plan, self.token)

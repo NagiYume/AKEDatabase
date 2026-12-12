@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,6 @@ from .file_copy import assert_no_linked_files, copy_file_contents, sync_tree_con
 from .file_facts import cached_fact, file_identity, remember_fact
 from .export_history import prune_exports
 from .hotfix_api import HotfixClient
-from .index_crypto import DEFAULT_KEY, INITIAL_KEY, decrypt_index
 from .models import (
     CancellationToken,
     DownloadEntry,
@@ -143,6 +143,7 @@ class Pipeline:
                 if stage == "check":
                     continue
                 self.token.raise_if_cancelled()
+                started = time.monotonic()
                 if stage == "download":
                     values = self._stage_download(latest, job_root)
                 elif stage == "unpack":
@@ -165,6 +166,7 @@ class Pipeline:
                     raise ValueError(f"未知流程步骤：{stage}")
                 state.update(values)
                 store.save_stage(latest.hotfix.res_version, stage, state)
+                self._emit(ProgressEvent(stage, f"阶段耗时 {time.monotonic() - started:.3f} 秒", 1, 1))
 
             self._emit(
                 ProgressEvent(
@@ -267,6 +269,7 @@ class Pipeline:
             unpack_root,
             self.token,
             self._emit,
+            cache_root=self.config.work_root,
         )
         self._emit(ProgressEvent("unpack", f"解包/解析完成：{data_root}", 1, 1))
         return {
@@ -306,15 +309,6 @@ class Pipeline:
         return cleaned or datetime.now().strftime("job-%Y%m%d-%H%M%S")
 
     @staticmethod
-    def _format_size(size: int) -> str:
-        value = float(size)
-        for unit in ("B", "KB", "MB", "GB", "TB"):
-            if value < 1024 or unit == "TB":
-                return f"{value:.2f} {unit}"
-            value /= 1024
-        return f"{size} B"
-
-    @staticmethod
     def _write_metadata(job_root: Path, latest: LatestInfo) -> None:
         metadata = {
             "seed": {
@@ -351,61 +345,6 @@ class Pipeline:
             encoding="utf-8",
         )
         temporary.replace(target)
-
-    def _load_game_entries(
-        self,
-        configured_path: str,
-        root: Path,
-        label: str,
-    ) -> dict[str, DownloadEntry]:
-        if not configured_path.strip() or not root.is_dir():
-            self._emit(
-                ProgressEvent(
-                    "download",
-                    f"{label} 不存在，跳过本地复用并使用 Hotfix：{configured_path or '未配置'}",
-                    level="warning",
-                )
-            )
-            return {}
-        entries: dict[str, DownloadEntry] = {}
-        for part_name, key in (("main", DEFAULT_KEY), ("initial", INITIAL_KEY)):
-            index_path = root / f"index_{part_name}.json"
-            if not index_path.is_file():
-                self._emit(
-                    ProgressEvent(
-                        "download",
-                        f"{label} 缺少 {index_path.name}，该部分使用 Hotfix",
-                        level="warning",
-                    )
-                )
-                continue
-            try:
-                _, index_data, _ = decrypt_index(
-                    index_path.read_text(encoding="utf-8-sig").strip(),
-                    hint_key=key,
-                )
-            except (OSError, ValidationError) as exc:
-                self._emit(
-                    ProgressEvent(
-                        "download",
-                        f"{label} 的 {index_path.name} 无法读取，改用 Hotfix：{exc}",
-                        level="warning",
-                    )
-                )
-                continue
-            for entry in entries_for_blocks(index_data, TABLECFG_HOTFIX_BLOCKS):
-                entries[entry.name] = entry
-        return entries
-
-    @staticmethod
-    def _metadata_matches(local: DownloadEntry | None, latest: DownloadEntry) -> bool:
-        return bool(
-            local
-            and local.size == latest.size
-            and local.md5
-            and latest.md5
-            and local.md5.lower() == latest.md5.lower()
-        )
 
     @staticmethod
     def _staged_data_root(job_root: Path) -> Path:

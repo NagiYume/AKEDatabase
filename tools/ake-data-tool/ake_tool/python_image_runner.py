@@ -9,13 +9,15 @@ import gc
 import json
 import multiprocessing
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import shutil
 import sys
 
-from .image_parallel import initialize, parse_bundle
-from .native_asset_map import read_map, write_map
+from .extract_cache import ExtractCache
+from .image_bundle_cache import bundle_results, resource_identity
+from .image_parallel import initialize, shared_hashes
+from .native_asset_map import read_map, texture_path, write_map
 
 
 def main():
@@ -31,6 +33,8 @@ def main():
     parser.add_argument('history2_count', nargs='?', type=int, default=0)
     parser.add_argument('--limit', type=int, default=0)
     parser.add_argument('--unity-resources', type=Path)
+    parser.add_argument('--cache-profile', choices=('standard', 'full'))
+    parser.add_argument('--cache-identity')
     args = parser.parse_args()
     import UnityPy.helpers.EndfieldBundle as endfield_bundle
     from UnityPy.endfield import EndfieldVFS
@@ -39,22 +43,17 @@ def main():
     key = base64.b64decode(os.environ.pop('PERLICA_VFS_KEY_BASE64'), validate=True)
     if len(key) != 32:
         raise ValueError('VFS key must contain 32 bytes')
-    histories = []
+    old_count = 0
+    old = set()
     for path, count in ((args.history, args.history_count), (args.history2, args.history2_count)):
         if path == '-':
             if count != 0:
                 raise ValueError('Missing history map has nonzero count')
             continue
-        game, entries = read_map(Path(path), count)
+        game, _ = read_map(Path(path), count, hashes=old)
         if game != 35:
             raise ValueError('History map game type does not match Endfield')
-        histories.append(entries)
-    valid = re.compile(r'^[0-9a-f]{1,16}$')
-    old_count = sum(map(len, histories))
-    old = {entry.hash.strip().lower() for history in histories for entry in history
-           if valid.fullmatch(entry.hash.strip().lower())}
-    histories.clear()
-    entries = None
+        old_count += count
     pattern = re.compile(args.filter, re.IGNORECASE)
     vfs = EndfieldVFS(args.vfs, key=key)
     selected = sorted((a for a in vfs.catalog.assets_by_path.values()
@@ -91,29 +90,23 @@ def main():
     jobs = iter((number, bundle_index, [asset.path for asset in assets])
                 for number, (bundle_index, assets) in enumerate(groups.items(), 1))
     print(f'[image-stage] 并行解析进程 {workers}，Bundle 缓存总预算 {cache_bytes / 1024**3:g} GiB', flush=True)
-    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn'),
+    cache_root = args.vfs.parent if args.cache_profile and args.cache_identity and not args.limit else None
+    scope = (args.cache_identity, args.filter, resource_identity(args.unity_resources))
+    with ExtractCache(cache_root, f'images-{args.cache_profile}', print) as cache, \
+            ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context('spawn'),
                              initializer=initialize,
-                             initargs=(str(args.vfs), key, old, str(scratch), cache_bytes // workers,
+                             initargs=(str(args.vfs), key, shared_hashes(old, scratch), str(scratch), cache_bytes // workers,
                                        str(args.unity_resources) if args.unity_resources else None)) as pool:
-        pending = []
-        for _ in range(workers * 2):
-            job = next(jobs, None)
-            if job is None:
-                break
-            pending.append((job, pool.submit(parse_bundle, job)))
-        while pending:
-            (number, bundle_index, paths), future = pending.pop(0)
-            job = next(jobs, None)
-            if job is not None:
-                pending.append((job, pool.submit(parse_bundle, job)))
-            records, observed, worker_id, cache_stats, builtin_counts, missing_counts, failures = future.result()
+        for (number, bundle_index, paths), result in bundle_results(pool, jobs, workers, vfs, old, cache, scope):
+            records, observed, worker_id, cache_stats, builtin_counts, missing_counts, failures = result
             if failures:
                 bundle = vfs.catalog.bundles[bundle_index].name
                 skipped_bundles.append({'bundle': bundle, 'assets': list(failures),
                                         'error': next(iter(failures.values())), 'errors': failures})
                 print(f'[image-stage] Bundle {number}/{len(groups)} {bundle} 有 '
                       f'{len(failures)}/{len(paths)} 个资源路径读到不支持的存储块', flush=True)
-            worker_cache_stats[worker_id] = cache_stats
+            if worker_id is not None:
+                worker_cache_stats[worker_id] = cache_stats
             observed_types.update(observed)
             builtin_excluded.update(builtin_counts)
             missing_cabs.update(missing_counts)
@@ -136,14 +129,8 @@ def main():
                     continue
                 if not temporary:
                     raise ValueError(f'图片对象未找到：{entry.container} / {entry.path_id}')
-                name = entry.name
-                if not name or name in ('.', '..') or any(c in name for c in '/\\:*?"<>|'):
-                    raise ValueError(f'不安全的图片名称：{name}')
-                container = PurePosixPath(entry.container.replace('\\', '/'))
-                if container.is_absolute() or not container.parts or container.parts[0].casefold() != 'assets' or any(p in ('', '.', '..') for p in container.parts):
-                    raise ValueError(f'不安全的容器路径：{entry.container}')
-                relative = container.parent / (name + '.png')
-                target = (args.output / Path(*relative.parts)).resolve()
+                relative = Path(texture_path(entry))
+                target = (args.output / relative).resolve()
                 if args.output.resolve() not in target.parents:
                     raise ValueError(f'输出路径越界：{relative}')
                 previous = outputs.get(relative.as_posix().casefold())
@@ -170,7 +157,7 @@ def main():
             raise ValueError(f'所有选中资源均无法解析，详见 {args.run / "skipped-bundles.json"}')
     write_map(args.run / 'assets.full.map', 35, all_entries)
     write_map(args.run / 'assets.delta.map', 35, delta)
-    write_map(args.remote, 35, all_entries)
+    shutil.copyfile(args.run / 'assets.full.map', args.remote)
     print('[image-stage] 预加载对象类型统计：' + ', '.join(
         f'{name}={count}' for name, count in sorted(observed_types.items())), flush=True)
     if builtin_excluded:

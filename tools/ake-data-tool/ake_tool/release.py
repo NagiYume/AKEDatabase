@@ -28,6 +28,7 @@ from .asset_maps import (
 )
 from .config import AppConfig
 from .image_parser_identity import image_parser_digest
+from .native_asset_map import validate_delta_outputs
 from .prefabs import published_files as published_prefab_files
 from .errors import AkeToolError, CancelledError, ValidationError
 from .asset_index import (
@@ -990,10 +991,7 @@ class ReleaseManager:
             delta_map_entries = int(record.get("deltaMapEntries", 0) or 0)
         except (TypeError, ValueError) as exc:
             raise ValidationError("图片状态中的差分 Map 条目数无效") from exc
-        if delta_map_entries > 0 and not paths:
-            raise ValidationError(
-                "差分 Map 非空但没有导出图片，请重新执行图片解析和图片发布"
-            )
+        validate_delta_outputs(Path(record["deltaMapPath"]), delta_map_entries, paths)
         return paths
 
     @staticmethod

@@ -37,8 +37,11 @@ const labels = {
   memory_current: "服务内存（MB） / Memory", memory_peak: "内存峰值（MB） / Peak memory",
   memory_max: "内存上限（MB） / Memory limit", disk_free_bytes: "磁盘余量（MB） / Free disk",
   check_seconds: "接口耗时（秒） / API time", download_bytes: "下载大小（字节） / Download size",
-  download_seconds: "下载耗时（秒） / Download time", extraction_seconds: "解析校验耗时（秒） / Extraction time",
-  upload_bytes: "上传大小（字节） / Upload size", upload_seconds: "上传耗时（秒） / Upload time"
+  download_seconds: "下载耗时（秒） / Download time", extraction_seconds: "解包耗时（秒） / Extraction time",
+  table_cache_hits: "解析缓存命中 / Cached tables", uploaded_files: "本地上传文件 / Uploaded files",
+  copied_files: "桶内复制文件 / Copied files", copied_bytes: "桶内复制（字节） / Copied bytes",
+  copy_fallbacks: "复制回退 / Copy fallbacks",
+  upload_bytes: "本地上传（字节） / Upload size", upload_seconds: "上传耗时（秒） / Upload time"
 };
 function updateButtons() {
   document.getElementById("start").disabled = controlBusy || !lastState || lastState.watch_state !== "stopped" || lastState.task_status === "running";

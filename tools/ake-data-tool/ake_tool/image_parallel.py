@@ -1,8 +1,11 @@
 """Independent bundle parsing workers for the image export process."""
 from __future__ import annotations
 
+from array import array
+from bisect import bisect_left
 from collections import Counter, defaultdict
 import gc
+import mmap
 import os
 from pathlib import Path
 
@@ -19,6 +22,30 @@ _builtin_root = None
 _builtin_data = {}
 
 
+def shared_hashes(old, scratch):
+    """The parent keeps exact strings. Workers only query canonical XXH64 hex."""
+    if len(old) < 16384:
+        return old
+    values = sorted(int(h, 16) for h in old if h == '0' or not h.startswith('0'))
+    if not values:
+        return set()
+    path = scratch / 'history.u64'
+    with path.open('xb') as stream:
+        array('Q', values).tofile(stream)
+    return path
+
+
+class MappedHashes:
+    def __init__(self, path):
+        with path.open('rb') as stream:
+            self.values = memoryview(mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)).cast('Q')
+
+    def __contains__(self, value):
+        key = int(value, 16)
+        index = bisect_left(self.values, key)
+        return index < len(self.values) and self.values[index] == key
+
+
 def initialize(vfs_root, key, old_hashes, scratch, cache_budget, builtin_root):
     global _vfs, _root, _scratch, _old, _cache_stats, _builtin_root
     from UnityPy.endfield import EndfieldVFS
@@ -29,7 +56,7 @@ def initialize(vfs_root, key, old_hashes, scratch, cache_budget, builtin_root):
     _cache_stats = install_cache(cache_budget)
     _root = Path(vfs_root)
     _scratch = Path(scratch)
-    _old = old_hashes
+    _old = MappedHashes(old_hashes) if isinstance(old_hashes, Path) else old_hashes
     _builtin_root = Path(builtin_root) if builtin_root else None
     _vfs = EndfieldVFS(_root, key=key)
     # Load the catalog once in each worker, then keep it outside cyclic GC.
@@ -121,13 +148,14 @@ def _parse_asset(env, asset_path, partial, number, record_offset, asset_records,
             continue
         local_seen[identity] = entry.hash
         temporary = None
-        if entry.type == 28 and (partial or entry.hash not in _old):
+        known = entry.type == 28 and entry.hash in _old
+        if entry.type == 28 and (partial or not known):
             candidates = [obj for obj in objects.get((entry.path_id, entry.type), ())
                           if object_hash(obj.get_raw_data()) == entry.hash]
             if not candidates:
                 raise ValueError(f'图片对象未找到：{entry.container} / {entry.path_id}')
             texture = candidates[0].parse_as_object()
-            if entry.hash in _old:
+            if known:
                 texture.get_image_data()
             else:
                 image = texture.image

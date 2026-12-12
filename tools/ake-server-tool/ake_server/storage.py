@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import re
+import stat
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -13,9 +14,14 @@ from pathlib import Path, PurePosixPath
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .common import now, read_json
+
+
+def _protect_copy_destination(params, **kwargs):
+    # R2 uses a separate, signed destination condition for CopyObject.
+    params["headers"]["cf-copy-destination-if-none-match"] = "*"
 
 
 class UploadReader:
@@ -52,6 +58,7 @@ class Storage:
                           retries={"max_attempts": 3, "mode": "standard"},
                           request_checksum_calculation="when_required",
                           response_checksum_validation="when_required"))
+        self.client.meta.events.register("before-call.s3.CopyObject", _protect_copy_destination)
 
     def manifest(self):
         # Auth/network/404 errors must not be treated as an empty existing bucket.
@@ -197,11 +204,54 @@ class Storage:
                 raise ValueError(f"Remote content conflict: {name}")
         return missing
 
-    def publish(self, plan, root, token, replay_etags=None, checkpoint=None, skip_names=None):
+    def _copy_sources(self, manifest, destination):
+        # A previous published directory is optional. Its contents never define the new file list.
+        versions = manifest.get("versions", [])
+        for record in sorted(versions, key=lambda v: v.get("id") != manifest.get("latest")):
+            path = record.get("tableCfgPath")
+            if not isinstance(path, str) or path + "/" == destination:
+                continue
+            prefix = path + "/"
+            try:
+                self.check_prefix(prefix)
+                if ".." in prefix.split("/"):
+                    continue
+                objects = self.objects(prefix)
+            except (ValueError, ClientError, BotoCoreError):
+                self.emit("upload", "历史目录不可用，使用本地文件上传")
+                return {}
+            sources = {}
+            for name, obj in objects.items():
+                etag = obj["ETag"].strip('"')
+                if self.is_table_path(name) and re.fullmatch(r"[0-9a-f]{32}", etag):
+                    sources[obj["Size"], etag] = prefix + name
+            return sources
+        return {}
+
+    def _copy_table(self, source, destination, md5):
+        try:
+            self.client.copy_object(
+                Bucket=self.bucket, Key=destination, CopySource={"Bucket": self.bucket, "Key": source},
+                CopySourceIfMatch=f'"{md5}"', MetadataDirective="REPLACE",
+                ContentType="application/json", CacheControl="public, max-age=31536000, immutable")
+            return True
+        except (ClientError, BotoCoreError):
+            # Conditional PUT also handles a concurrent writer or an ambiguous copy response.
+            return False
+
+    def publish(self, plan, root, token, replay_etags=None, checkpoint=None, skip_names=None, *,
+                missing=None, manifest=None):
         concurrency = self.upload_concurrency  # Snapshot for this batch; controls affect the next batch.
         self.check_prefix(plan["prefix"])
-        missing = set(self.compare(plan))
+        # Normal publication already listed objects in the same cycle. Replay starts a new operation.
+        missing = set(self.compare(plan) if missing is None or replay_etags is not None else missing)
+        if root.is_symlink() or not root.is_dir():
+            raise ValueError("Unsafe TableCfg export directory")
+        root = root.resolve()
         sent, uploaded, started = 0, 0, time.monotonic()
+        copied = copied_bytes = fallbacks = 0
+        sources = (self._copy_sources(manifest, plan["prefix"])
+                   if missing and manifest and replay_etags is None else {})
         total_bytes = sum(item["size"] for item in plan["files"])
         pending = [(index, item) for index, item in enumerate(plan["files"], 1)
                    if (item["name"] not in (skip_names or set()) if replay_etags is not None
@@ -224,6 +274,7 @@ class Storage:
 
         def upload_loop():
             nonlocal sent, uploaded, completed_bytes, completed_count
+            nonlocal copied, copied_bytes, fallbacks
             try:
                 while not halted.is_set():
                     token.raise_if_cancelled()
@@ -233,7 +284,9 @@ class Storage:
                         return
                     index, item = task
                     path = root / item["name"]
-                    if path.is_symlink() or path.stat().st_size != item["size"]:
+                    info = path.lstat()
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size != item["size"]
+                            or not self.is_table_path(item["name"]) or path.resolve() != path):
                         raise ValueError("Publish artifact changed")
                     def progress(position):
                         with mutex:
@@ -241,22 +294,31 @@ class Storage:
                                 "bytes": min(position, item["size"]), "size": item["size"]}
                             emit_progress(f"并发上传 / Uploading ({completed_count}/{len(plan['files'])} completed)", index, item, position)
                     progress(0)
+                    source = sources.get((item["size"], item["md5"]))
+                    did_copy = bool(source and self._copy_table(source, plan["prefix"] + item["name"], item["md5"]))
                     wrote = True
-                    with path.open("rb") as stream:
-                        try:
-                            self.client.put_object(
-                                Bucket=self.bucket, Key=plan["prefix"] + item["name"], Body=UploadReader(stream, token, progress),
-                                ContentLength=item["size"], ContentType="application/json",
-                                ContentMD5=base64.b64encode(bytes.fromhex(item["md5"])).decode(),
-                                CacheControl="public, max-age=31536000, immutable",
-                                **({"IfNoneMatch": "*"} if replay_etags is None
-                                   else {"IfMatch": replay_etags[item["name"]]}))
-                        except ClientError as exc:
-                            if replay_etags is not None or exc.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
-                                raise
-                            wrote = False
+                    if not did_copy:
+                        token.raise_if_cancelled()
+                        with path.open("rb") as stream:
+                            try:
+                                self.client.put_object(
+                                    Bucket=self.bucket, Key=plan["prefix"] + item["name"], Body=UploadReader(stream, token, progress),
+                                    ContentLength=item["size"], ContentType="application/json",
+                                    ContentMD5=base64.b64encode(bytes.fromhex(item["md5"])).decode(),
+                                    CacheControl="public, max-age=31536000, immutable",
+                                    **({"IfNoneMatch": "*"} if replay_etags is None
+                                       else {"IfMatch": replay_etags[item["name"]]}))
+                            except ClientError as exc:
+                                if replay_etags is not None or exc.response["ResponseMetadata"]["HTTPStatusCode"] != 412:
+                                    raise
+                                wrote = False
                     with mutex:
-                        if wrote:
+                        if source and not did_copy:
+                            fallbacks += 1
+                        if did_copy:
+                            copied += 1
+                            copied_bytes += item["size"]
+                        elif wrote:
                             if checkpoint:
                                 checkpoint(item["name"])
                             sent += item["size"]
@@ -281,6 +343,7 @@ class Storage:
         if self.compare(plan):
             raise ValueError("Incomplete upload; manifest not committed")
         return {"upload_bytes": sent, "uploaded_files": uploaded,
+                "copied_files": copied, "copied_bytes": copied_bytes, "copy_fallbacks": fallbacks,
                 "upload_concurrency": concurrency,
                 "upload_seconds": round(time.monotonic() - started, 3)}
 

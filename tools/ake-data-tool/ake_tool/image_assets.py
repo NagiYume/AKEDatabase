@@ -14,7 +14,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
 
 from .asset_maps import AssetMapHistory, AssetMapHistoryLoader, sha256_file
 from .config import TOOL_ROOT, AppConfig
@@ -22,15 +22,14 @@ from .downloader import BLOCK_IDS, DownloadManager, entries_for_blocks, safe_tar
 from .errors import AkeToolError, ValidationError
 from .file_copy import (
     assert_no_linked_files,
-    copy_file_contents,
     move_file_contents,
     sync_file_contents,
     sync_tree_contents,
     is_linked_file,
 )
 from .hotfix_api import HotfixClient
-from .file_facts import file_digest
 from .export_history import prune_exports
+from .extract_cache import fingerprint
 from .image_paths import (
     IMAGE_PROFILE_FULL,
     IMAGE_PROFILE_STANDARD,
@@ -38,7 +37,6 @@ from .image_paths import (
     ImagePathMatcher,
     normalize_image_profile,
 )
-from .index_crypto import DEFAULT_KEY, INITIAL_KEY, decrypt_index
 from .models import (
     CancellationToken,
     DownloadEntry,
@@ -53,10 +51,12 @@ from .models import (
 from .release import resolve_r2_versions
 from .unpacker import format_command
 from .image_parser_identity import image_parser_digest
+from .native_asset_map import validate_delta_outputs
+from .parallel_files import map_files
 from .json_unpacker import run_json_export, run_globalbuff_export
 from .runtime_download import resolve_runtime
 from .vfs_validation_cache import VfsValidationCache, latest_identity
-from .vfs_update import VfsUpdater
+from .vfs_update import VfsUpdater, lock_work_vfs
 
 
 IMAGE_BLOCKS = ("Bundle", "InitialBundle", "BundleManifest")
@@ -101,48 +101,6 @@ def _resolve_json_publish_sources(source_root: Path) -> dict[str, Path]:
     if not sources:
         raise ValidationError(f"Json 解析输出为空，拒绝发布：{source_root}")
     return sources
-
-
-def _load_indexes(root: Path) -> list[dict[str, Any]]:
-    results: list[dict[str, Any]] = []
-    for name, key in (("index_main.json", DEFAULT_KEY), ("index_initial.json", INITIAL_KEY)):
-        path = root / name
-        if not path.is_file():
-            raise FileNotFoundError(f"缺少 VFS 索引：{path}")
-        _, data, _ = decrypt_index(path.read_text(encoding="utf-8-sig").strip(), hint_key=key)
-        results.append(data)
-    return results
-
-
-def _entries(
-    indexes: Iterable[dict[str, Any]],
-    blocks: Iterable[str] = IMAGE_BLOCKS,
-) -> list[DownloadEntry]:
-    by_name: dict[str, DownloadEntry] = {}
-    for index in indexes:
-        for entry in entries_for_blocks(index, blocks):
-            by_name[entry.name] = entry
-    return sorted(by_name.values(), key=lambda item: item.name.lower())
-
-
-def _md5(
-    path: Path,
-    token: CancellationToken,
-    progress: Callable[[int, int], None] | None = None,
-) -> str:
-    return file_digest(path, token=token, progress=progress)
-
-
-def _matches(
-    path: Path,
-    entry: DownloadEntry,
-    token: CancellationToken,
-    verify_md5: bool,
-    progress: Callable[[int, int], None] | None = None,
-) -> bool:
-    if not path.is_file() or (entry.size and path.stat().st_size != entry.size):
-        return False
-    return not (verify_md5 and entry.md5) or _md5(path, token, progress) == entry.md5
 
 
 def _delta_export_paths(root: Path) -> list[str]:
@@ -311,16 +269,6 @@ class ImageAssetPipeline:
     def _safe_version(value: str) -> str:
         return re.sub(r"[^0-9A-Za-z._-]+", "_", value).strip("._") or "unknown"
 
-    @staticmethod
-    def _metadata_matches(local: DownloadEntry | None, latest: DownloadEntry) -> bool:
-        return bool(
-            local
-            and local.size == latest.size
-            and local.md5
-            and latest.md5
-            and local.md5.lower() == latest.md5.lower()
-        )
-
     def _remove_obsolete_version_directories(
         self,
         parent: Path,
@@ -391,7 +339,8 @@ class ImageAssetPipeline:
         sources: dict[str, tuple[str, Path | None]] = {}
         source_counts = dict(workspace=0, streaming=0, persistent=0, cache=0, remote=0)
         remote_entries: list[DownloadEntry] = []
-        for entry in latest_entries:
+
+        def locate(entry):
             self.token.raise_if_cancelled()
             block = next(b for b in blocks if entry.name.startswith("VFS/" + BLOCK_IDS[b] + "/"))
             workspace = safe_target(self.config.image_work_root, entry.name)
@@ -403,12 +352,13 @@ class ImageAssetPipeline:
                 ) if configured.strip() and root.is_dir())
             for label, path in candidates:
                 if updater.matches(path, entry, label == "workspace" and updater.trusted_entry(block, latest, entry)):
-                    sources[entry.name] = (label, path)
-                    source_counts[label] += 1
-                    break
-            else:
-                sources[entry.name] = ("remote", None)
-                source_counts["remote"] += 1
+                    return label, path
+            return "remote", None
+
+        for entry, (origin, path) in zip(latest_entries, map_files(locate, latest_entries)):
+            sources[entry.name] = (origin, path)
+            source_counts[origin] += 1
+            if origin == "remote":
                 remote_entries.append(entry)
         plan = {
             "latest": latest,
@@ -580,24 +530,6 @@ class ImageAssetPipeline:
             "缺少已完成的 Json VFS 准备状态，请先准备并校验 775A31D1",
         )
 
-    def _download_progress(self, event: ProgressEvent) -> None:
-        self._emit(
-            "image_prepare",
-            f"Hotfix：{event.message}",
-            event.current,
-            event.total,
-            event.level,
-        )
-
-    def _json_download_progress(self, event: ProgressEvent) -> None:
-        self._emit(
-            "json_prepare",
-            f"Hotfix：{event.message}",
-            event.current,
-            event.total,
-            event.level,
-        )
-
     def run_steps(self, stages: Iterable[str]) -> dict[str, Any]:
         stages = list(stages)
         if any(stage.startswith("image_") for stage in stages):
@@ -614,55 +546,27 @@ class ImageAssetPipeline:
             self._log_path = TOOL_ROOT / "logs" / f"{log_prefix}-{log_stamp}.log"
             first_stage = stages[0]
             self._emit(first_stage, f"日志文件：{self._log_path}")
-        allowed = {
-            "prefab_analyze", "prefab_prepare", "prefab_extract", "prefab_publish",
-            "image_analyze",
-            "image_prepare",
-            "image_extract",
-            "image_publish",
-            "json_analyze",
-            "json_prepare",
-            "json_extract",
-            "json_publish",
-            "globalbuff_extract",
-            "globalbuff_analyze",
-            "globalbuff_prepare",
-            "globalbuff_publish",
+        handlers = {
+            "image_analyze": self.analyze, "image_prepare": self.prepare_vfs,
+            "image_extract": self.extract, "image_publish": self.publish,
+            "json_analyze": self.analyze_json, "json_prepare": self.prepare_json_vfs,
+            "json_extract": self.extract_json, "json_publish": self.publish_json,
+            "globalbuff_analyze": self.analyze_globalbuff, "globalbuff_prepare": self.prepare_globalbuff_vfs,
+            "globalbuff_extract": self.extract_globalbuff, "globalbuff_publish": self.publish_globalbuff,
         }
         result: dict[str, Any] = {}
         try:
             for stage in stages:
-                if stage not in allowed:
-                    raise ValidationError(f"未知素材流程步骤：{stage}")
                 self.token.raise_if_cancelled()
+                started = time.monotonic()
                 if stage.startswith('globalbuff_'):
                     self._emit(stage, f'开始 {stage}')
-                if stage.startswith("prefab_"):
+                if stage in ("prefab_analyze", "prefab_prepare", "prefab_extract", "prefab_publish"):
                     result.update(self._prefab_stage(stage))
-                elif stage == "image_analyze":
-                    result.update(self.analyze())
-                elif stage == "image_prepare":
-                    result.update(self.prepare_vfs())
-                elif stage == "image_extract":
-                    result.update(self.extract())
-                elif stage == "image_publish":
-                    result.update(self.publish())
-                elif stage == "json_analyze":
-                    result.update(self.analyze_json())
-                elif stage == "json_prepare":
-                    result.update(self.prepare_json_vfs())
-                elif stage == "json_extract":
-                    result.update(self.extract_json())
-                elif stage == "json_publish":
-                    result.update(self.publish_json())
-                elif stage == "globalbuff_extract":
-                    result.update(self.extract_globalbuff())
-                elif stage == "globalbuff_analyze":
-                    result.update(self.analyze_globalbuff())
-                elif stage == "globalbuff_prepare":
-                    result.update(self.prepare_globalbuff_vfs())
-                elif stage == "globalbuff_publish":
-                    result.update(self.publish_globalbuff())
+                elif stage in handlers:
+                    result.update(handlers[stage]())
+                else:
+                    raise ValidationError(f"未知素材流程步骤：{stage}")
                 result["last_stage"] = stage
                 if stage.startswith("image_"):
                     result.update(
@@ -680,6 +584,7 @@ class ImageAssetPipeline:
                     for key in keys:
                         result.pop(key, None)
                 self._save_state(result)
+                self._write_log(ProgressEvent(stage, f"阶段耗时 {time.monotonic() - started:.3f} 秒"))
         except Exception as exc:
             failed_stage = stage if "stage" in locals() else "asset"
             if failed_stage == "image_publish":
@@ -823,28 +728,38 @@ class ImageAssetPipeline:
                     json_prepared_hotfix_version=plan["latest"].hotfix.res_version)
         return info
 
-    def _verify_json_inputs(self, plan: dict[str, Any]) -> int:
-        entries: list[DownloadEntry] = plan["entries"]
-        json_block_id = BLOCK_IDS["Json"]
-        json_count = 0
-        if not VfsValidationCache.files_match(self.vfs_root, entries):
-            raise ValidationError("拒绝解析 Json： 解析所需文件缺失或大小不符")
-        for entry in entries:
-            if f"/{json_block_id}/" in f"/{entry.name}":
-                json_count += 1
-        json_root = self.vfs_root / json_block_id
-        if json_count == 0 or not json_root.is_dir():
-            raise ValidationError(f"拒绝解析 Json： 输入路径不正确：{json_root}")
-        return json_count
+    def _require_prepared_blocks(self, latest, blocks):
+        updater = VfsUpdater(self.config.image_work_root, self.client, self.downloader,
+                             self.token, legacy_records=self.config.vfs_validation_records)
+        identity = latest_identity(latest)
+        for block in blocks:
+            record = updater.records.get(block, {})
+            files = record.get('files')
+            if record.get('verified') is not True or any(record.get(k) != v for k, v in identity.items()) or not isinstance(files, dict) or not files:
+                raise ValidationError(f'需要同版本已校验的 {block} VFS，请先重新准备对应区块')
+            for name, facts in files.items():
+                self.token.raise_if_cancelled()
+                if not isinstance(facts, list) or len(facts) != 2:
+                    raise ValidationError(f'{block} VFS 记录无效：{name}')
+                if not name.startswith(f'VFS/{BLOCK_IDS[block]}/'):
+                    raise ValidationError(f'{block} VFS 路径不属于对应区块：{name}')
+                entry = DownloadEntry(name=name, size=int(facts[0]), md5=str(facts[1]))
+                if not updater.matches(safe_target(self.config.image_work_root, name), entry, trusted=True):
+                    raise ValidationError(f'{block} VFS 文件缺失或大小不符：{name}')
+        self._assert_vfs_is_independent()
 
     def extract_json(self) -> dict[str, Any]:
+        with lock_work_vfs(self.config.image_work_root):
+            return self._extract_json()
+
+    def _extract_json(self) -> dict[str, Any]:
         self.config.validate_json()
         latest = self._require_json_latest_state("json_prepared_hotfix_version")
         state = self._load_state()
+        self._require_prepared_blocks(latest, JSON_BLOCKS)
         json_input_root = self.vfs_root / BLOCK_IDS["Json"]
         if not state.get("json_prepared") or int(state.get("json_block_files", 0)) <= 0 or not json_input_root.is_dir():
             raise ValidationError("Json VFS 准备状态不完整，请先执行索引分析和 VFS 准备")
-        self._assert_vfs_is_independent()
         runtime = self._prepare_runtime(latest, "json_extract")
         run_root = self.config.image_work_root / "json-python-runs" / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8])
         self._emit("json_extract", f"使用 Python Json 宿主，运行时：{runtime}；独立输出：{run_root}")
@@ -869,11 +784,13 @@ class ImageAssetPipeline:
         source = self.json_output_root / "data" / "Json"
         skipped = report["skipped_paths"]
         self._emit("json_extract", f"Python Json 解析完成：导出 {report['written']} 个文件，"
+                   f"其中复用 {report['reused']} 个，"
                    f"跳过解析失败 {len(skipped)} 个，未支持 {len(report['unsupported'])} 个。"
                    f"报告：{self.json_output_root / 'export-report-0.json'}",
                    level="warning" if skipped else "info")
         return {
             "json_extracted_files": report["written"],
+            "json_reused_files": report["reused"],
             "json_skipped_paths": skipped,
             "json_extract_seconds": report["seconds"],
             "json_output_path": str(self.json_output_root),
@@ -955,27 +872,13 @@ class ImageAssetPipeline:
                 **self._latest_runtime_values('globalbuff', latest)}
 
     def extract_globalbuff(self) -> dict[str, Any]:
-        """Use only a complete, version-matched already prepared bundle VFS."""
+        with lock_work_vfs(self.config.image_work_root):
+            return self._extract_globalbuff()
+
+    def _extract_globalbuff(self) -> dict[str, Any]:
         latest = self._cached_latest_from_state('globalbuff', 'globalbuff_prepared_hotfix_version',
                                                 '请先准备并校验 GlobalBuff VFS')
-        updater = VfsUpdater(self.config.image_work_root, self.client, self.downloader,
-                             self.token, legacy_records=self.config.vfs_validation_records)
-        identity = latest_identity(latest)
-        for block in IMAGE_BLOCKS:
-            record = updater.records.get(block, {})
-            files = record.get('files')
-            if record.get('verified') is not True or any(record.get(k) != v for k, v in identity.items()) or not isinstance(files, dict) or not files:
-                raise ValidationError(f'GlobalBuff 需要同版本已校验的 {block} VFS，请先准备 GlobalBuff VFS')
-            for name, facts in files.items():
-                self.token.raise_if_cancelled()
-                if not isinstance(facts, list) or len(facts) != 2:
-                    raise ValidationError(f'{block} VFS 记录无效：{name}')
-                if not name.startswith(f'VFS/{BLOCK_IDS[block]}/'):
-                    raise ValidationError(f'{block} VFS 路径不属于对应区块：{name}')
-                entry = DownloadEntry(name=name, size=int(facts[0]), md5=str(facts[1]))
-                if not updater.matches(safe_target(self.config.image_work_root, name), entry, trusted=True):
-                    raise ValidationError(f'{block} VFS 文件缺失或大小不符：{name}')
-        self._assert_vfs_is_independent()
+        self._require_prepared_blocks(latest, IMAGE_BLOCKS)
         runtime = self._prepare_runtime(latest, 'globalbuff_extract')
         runs = self.config.image_work_root / 'globalbuff-runs'
         run = runs / (datetime.now().strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:8])
@@ -1005,7 +908,7 @@ class ImageAssetPipeline:
         if report.get('partial'):
             raise ValidationError('样本结果不可用于正式上传')
         game_version, main_version = resolve_r2_versions(latest)
-        report.update(identity, assetVersion=f'{game_version}@{main_version}', blocks=IMAGE_BLOCKS)
+        report.update(latest_identity(latest), assetVersion=f'{game_version}@{main_version}', blocks=IMAGE_BLOCKS)
         duplicate_ids = report.get('duplicateIds', {})
         if duplicate_ids:
             self._emit('globalbuff_extract', f'发现 {len(duplicate_ids)} 个内部 ID 对应多个资产；已按资产文件名分别保留，详情见解析报告')
@@ -1027,13 +930,7 @@ class ImageAssetPipeline:
             raise ValidationError('GlobalBuff 提取结果版本与当前准备版本不一致，请重新解析')
         latest = self._cached_latest_from_state('globalbuff', 'globalbuff_prepared_hotfix_version',
                                                 '请先准备并校验 GlobalBuff VFS')
-        updater = VfsUpdater(self.config.image_work_root, self.client, self.downloader,
-                             self.token, legacy_records=self.config.vfs_validation_records)
-        identity = latest_identity(latest)
-        for block in IMAGE_BLOCKS:
-            record = updater.records.get(block, {})
-            if record.get('verified') is not True or any(record.get(k) != v for k, v in identity.items()):
-                raise ValidationError(f'GlobalBuff 来源区块 {block} 已变化，请重新解析')
+        self._require_prepared_blocks(latest, IMAGE_BLOCKS)
         files = globalbuff_files(output, version)
         source = output / 'GlobalBuffData'
         dump_root = self.config.public_root / 'Dump'
@@ -1131,17 +1028,6 @@ class ImageAssetPipeline:
     def _assert_vfs_is_independent(self) -> None:
         assert_no_linked_files(self.vfs_root, "工作 VFS")
 
-    def _materialize(self, source: Path, target: Path, allow_size_skip: bool) -> None:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if (
-            allow_size_skip
-            and target.is_file()
-            and not is_linked_file(target)
-            and target.stat().st_size == source.stat().st_size
-        ):
-            return
-        copy_file_contents(source, target, self.token)
-
     def _prepare_runtime(self, latest: LatestInfo, stage: str, *, include_unity_resources: bool = False) -> Path:
         def progress(event: ProgressEvent) -> None:
             self._emit(stage, event.message, event.current, event.total, event.level)
@@ -1212,11 +1098,13 @@ class ImageAssetPipeline:
                 process.stdout.close()
 
     def extract(self) -> dict[str, Any]:
+        with lock_work_vfs(self.config.image_work_root):
+            return self._extract_images()
+
+    def _extract_images(self) -> dict[str, Any]:
         self.config.validate_images(require_sources=False)
         latest = self._require_latest_state("image_prepared")
-        if not self.vfs_root.is_dir():
-            raise FileNotFoundError(f"尚未准备图片 VFS：{self.vfs_root}")
-        self._assert_vfs_is_independent()
+        self._require_prepared_blocks(latest, IMAGE_BLOCKS)
         runtime = self._prepare_runtime(latest, "image_extract", include_unity_resources=True)
         encoded_vfs_key = self._resolve_vfs_key(latest, runtime)
         builtin_root = runtime / "Endfield_Data" / "Resources"
@@ -1336,6 +1224,10 @@ class ImageAssetPipeline:
                     str(standard_history.entry_count if standard_history.map_path else 0),
                 ]
             )
+        if not self.ignore_image_map:
+            cache_identity = fingerprint(parser_digest, self.image_config.digest(),
+                                         latest.seed.seed_version, sha256_file(runtime / "GameAssembly.dll"))
+            command.extend(["--cache-profile", self.image_profile, "--cache-identity", cache_identity.hex()])
         if builtin_root is not None:
             command.extend(["--unity-resources", str(builtin_root)])
         self._emit("image_extract", f"containers_filter：{containers_filter}")
@@ -1465,25 +1357,21 @@ class ImageAssetPipeline:
         ):
             raise ValidationError("首次引导差分统计异常：delta 必须等于完整当前 map")
         delta_asset_root = delta_output / "assets"
-        delta_file_count = (
-            sum(1 for path in delta_asset_root.rglob("*") if path.is_file())
-            if delta_asset_root.is_dir()
-            else 0
-        )
-        if metrics["delta"] > 0 and delta_file_count == 0:
-            raise ValidationError("增量 map 非空，但 delta-output/assets 中没有素材")
         if delta_asset_root.is_dir():
             assert_no_linked_files(delta_asset_root, "图片增量解析输出 assets")
         delta_export_paths = _delta_export_paths(delta_asset_root)
-        self._emit("image_extract", f"差分导出文件：{len(delta_export_paths)} 个")
+        delta_file_count = len(delta_export_paths)
+        textures = validate_delta_outputs(delta_map, metrics["delta"], delta_export_paths)
+        self._emit("image_extract", f"差分纹理 {textures} 条，导出文件 {delta_file_count} 个")
         persistent_assets = self.output_root / "assets"
         persistent_assets.mkdir(parents=True, exist_ok=True)
         merged_added = 0
         merged_overwritten = 0
         merged_unchanged = 0
         if delta_asset_root.is_dir():
-            for source in sorted(path for path in delta_asset_root.rglob("*") if path.is_file()):
+            for export_path in delta_export_paths:
                 self.token.raise_if_cancelled()
+                source = delta_output / export_path
                 relative = source.relative_to(delta_asset_root)
                 target = (persistent_assets / relative).resolve()
                 if self.output_root.resolve() not in target.parents:
@@ -1609,8 +1497,8 @@ class ImageAssetPipeline:
             for path in delta_export_paths
         ):
             raise ValidationError("图片发布授权包含不安全的差分导出路径，请重新执行图片解析")
-        if int(authorization.get("deltaMapEntries", 0)) > 0 and not delta_export_paths:
-            raise ValidationError("增量 map 非空但没有差分导出路径，拒绝发布")
+        validate_delta_outputs(Path(authorization["deltaMapPath"]),
+                               int(authorization["deltaMapEntries"]), delta_export_paths)
         if int(authorization.get("deltaExportFileCount", -1)) != len(delta_export_paths):
             raise ValidationError("差分导出文件数量与图片状态不一致，请重新执行图片解析")
         if str(authorization.get("deltaExportPathsDigest", "")) != _delta_export_paths_digest(
@@ -1631,8 +1519,6 @@ class ImageAssetPipeline:
             if not self.image_matcher.matches(relative):
                 raise ValidationError(f"差分图片不在当前配置范围内：{relative}")
             source_files[relative] = path
-        if not source_files and int(authorization.get("deltaMapEntries", 0)) > 0:
-            raise ValidationError("增量 map 非空但持久图片输出为空，拒绝发布")
 
         public_root = self.config.public_root.resolve()
         image_root = (public_root / "images").resolve()

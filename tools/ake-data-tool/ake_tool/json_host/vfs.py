@@ -28,10 +28,12 @@ class Entry:
     tag: int
     version: int
 
-    def read(self, key, verify=False):
-        with self.chunk.open('rb') as stream:
-            stream.seek(self.offset)
-            data = stream.read(self.length)
+    def read(self, key, verify=False, *, stream=None):
+        if stream is None:
+            with self.chunk.open('rb') as opened:
+                return self.read(key, verify, stream=opened)
+        stream.seek(self.offset)
+        data = stream.read(self.length)
         if len(data) != self.length:
             raise ValueError(f'Truncated CHK: {self.name}')
         if self.encrypted:
@@ -47,6 +49,7 @@ class Vfs:
         self.root = root / 'VFS' if (root / 'VFS').is_dir() else root
         self.key = key
         self.cache = {}
+        self.by_name = {}
 
     def block(self, kind):
         if kind in self.cache:
@@ -103,10 +106,12 @@ class Vfs:
             if old is None or entry.tag > old.tag:
                 latest[entry.name.casefold()] = entry
         self.cache[kind] = sorted(latest.values(), key=lambda entry: entry.name.casefold())
+        self.by_name[kind] = latest
         return self.cache[kind]
 
     def find(self, kind, name):
-        return next((e for e in self.block(kind) if e.name.casefold() == name.casefold()), None)
+        self.block(kind)
+        return self.by_name[kind].get(name.casefold())
 
     def read(self, kind, name, optional=False):
         try:
