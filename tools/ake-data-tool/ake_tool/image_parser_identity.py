@@ -18,7 +18,7 @@ def image_parser_digest() -> str:
     for path in sorted(unity_root.rglob('*.py')):
         digest.update(path.relative_to(unity_root).as_posix().encode('utf-8') + b'\0')
         digest.update(path.read_bytes())
-    for name in ('image_parser_identity.py', 'python_image_runner.py', 'image_parallel.py', 'hgmmap_images.py', 'endfield_lz4.py',
+    for name in ('blc.py', 'image_parser_identity.py', 'python_image_runner.py', 'image_parallel.py', 'hgmmap_images.py', 'endfield_lz4.py',
                  'native_asset_map.py', 'extract_cache.py', 'image_memory_runner.py',
                  'image_bundle_cache.py', 'json_host/image_key.py', 'json_host/runtime.py'):
         digest.update(name.encode('utf-8') + b'\0')

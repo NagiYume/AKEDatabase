@@ -8,11 +8,12 @@ import struct
 import subprocess
 from pathlib import Path, PureWindowsPath
 
+from .blc import index_session
 from .errors import AkeToolError, CancelledError, ValidationError
 from .extract_cache import ExtractCache, parser_identity
 from .file_copy import assert_no_linked_files
 from .models import CancellationToken, ProgressCallback, ProgressEvent, null_progress
-from .tablecfg_parser import TABLE_BLOCK, SparkDecoder, decrypt, read_table_index, require_crypto
+from .tablecfg_parser import TABLE_BLOCK, SparkDecoder, decrypt, open_table, require_crypto
 
 
 def _encode_table(payload: bytes, token: CancellationToken) -> bytes:
@@ -57,6 +58,7 @@ class PythonTableUnpacker:
         progress: ProgressCallback = null_progress,
         *,
         cache_root: Path | None = None,
+        resolve_key=None,
     ) -> Path:
         token.raise_if_cancelled()
         require_crypto()
@@ -69,7 +71,8 @@ class PythonTableUnpacker:
         if not block.is_file():
             raise FileNotFoundError(f"TableCfg BLC 不存在：{block}")
         progress(ProgressEvent("unpack", "读取 TableCfg BLC 索引（Python）"))
-        version, entries = read_table_index(block, token)
+        with index_session(source_root, cache_root, lambda msg: progress(ProgressEvent("unpack", msg)), token=token):
+            version, entries, key = open_table(block, token, resolve_key)
         pending = output_root / ".tablecfg-pending"
         selected = []
         targets = set()
@@ -90,10 +93,10 @@ class PythonTableUnpacker:
             target = (pending / relative).resolve()
             if pending not in target.parents:
                 raise ValidationError(f"TableCfg 输出路径越界：{entry.name}")
-            key = relative.as_posix().casefold()
-            if key in targets:
+            path_key = relative.as_posix().casefold()
+            if path_key in targets:
                 raise ValidationError(f"重复 TableCfg 输出路径：{entry.name}")
-            targets.add(key)
+            targets.add(path_key)
             if not entry.chunk.is_file() or entry.offset + entry.length > entry.chunk.stat().st_size:
                 raise ValidationError(f"TableCfg chunk 缺失或截断：{entry.chunk} ({entry.name})")
             selected.append((entry, relative))
@@ -105,7 +108,8 @@ class PythonTableUnpacker:
         _remove_directory(output_root, output_root.parent)
         pending.mkdir(parents=True)
         progress(ProgressEvent("unpack", f"启动 Python TableCfg 解析，共 {len(selected)} 个文件"))
-        scope = bytes.fromhex(parser_identity(Path(__file__), Path(__file__).with_name("tablecfg_parser.py")))
+        scope = bytes.fromhex(parser_identity(Path(__file__), Path(__file__).with_name("tablecfg_parser.py"),
+                                              Path(__file__).with_name("blc.py")))
 
         def log(message):
             progress(ProgressEvent("unpack", message))
@@ -113,7 +117,7 @@ class PythonTableUnpacker:
         # Promote only a complete export, never partially parsed tables.
         with ExtractCache(cache_root, "tables", log) as cache:
             try:
-                self._export(selected, pending, version, token, progress, scope, cache)
+                self._export(selected, pending, version, token, progress, scope, cache, key)
                 token.raise_if_cancelled()
                 data_root = output_root / "data"
                 data_root.mkdir()
@@ -125,7 +129,7 @@ class PythonTableUnpacker:
                     _remove_directory(pending, output_root)
 
     @staticmethod
-    def _export(selected, pending, version, token, progress, scope, cache):
+    def _export(selected, pending, version, token, progress, scope, cache, key):
         with ExitStack() as stack:
             streams = {}
             for index, (entry, relative) in enumerate(selected, 1):
@@ -144,7 +148,7 @@ class PythonTableUnpacker:
                         if len(payload) != entry.length:
                             raise ValidationError("TableCfg chunk 读取截断")
                         if entry.encrypted:
-                            payload = decrypt(payload, struct.pack("<IQ", version, entry.seed), token)
+                            payload = decrypt(payload, struct.pack("<IQ", version, entry.seed), token, key)
                         if not identity or hashlib.md5(payload).digest() != entry.content_md5:
                             identity = scope + hashlib.sha256(payload).digest()
                             data = cache.get(name, identity)

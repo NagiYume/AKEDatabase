@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import struct
 
+from ..blc import read_index
 from .binary_reader import Reader
 
 BLOCKS = {'Table': '42A8FCA6', 'JsonData': '775A31D1',
@@ -56,48 +57,8 @@ class Vfs:
             return self.cache[kind]
         block_hash = BLOCKS[kind]
         path = self.root / block_hash / (block_hash + '.blc')
-        raw = path.read_bytes()
-        if len(raw) < 12:
-            raise ValueError(f'Truncated BLC: {path}')
-        r = Reader(raw[:12] + crypt(raw[12:], raw[:12], self.key))
-        version = r.val('<I')
-        version = version if version <= 10 else 3
-        r.take(8)
-        fmt = r.integer()
-        if not 0 <= fmt <= 5:
-            raise ValueError(f'Invalid BLC format {fmt}; check runtime/key')
-        r.take(4)
-        r.prefixed_text()
-        if r.take(4).hex().upper() != block_hash:
-            raise ValueError(f'BLC hash mismatch: {path}; check runtime/key')
-        r.take(4)
-        expected = r.count()
-        r.take(9)
-        files = []
-
-        def tag():
-            value = r.val('<Q' if fmt == 5 else '<I')
-            if fmt == 5:
-                if value not in (0, 0x00209C855B11B951):
-                    raise ValueError(f'Unknown BLC v5 tag: {value:#x}')
-                return int(value != 0)
-            return int((value & 255) == 1)
-
-        for _ in range(r.count()):
-            chunk = path.parent / (r.take(16).hex().upper() + '.chk')
-            r.take(25)
-            tag()
-            for _ in range(r.count()):
-                name = r.prefixed_text().replace('\\', '/')
-                r.take(24)
-                md5 = r.take(16)
-                offset, length = r.val('<Q'), r.val('<Q')
-                r.byte()
-                encrypted = bool(r.byte())
-                seed = r.val('<Q') if encrypted else 0
-                files.append(Entry(name, chunk, offset, length, encrypted, seed, md5, tag(), version))
-        if expected != len(files):
-            raise ValueError(f'BLC count mismatch: {len(files)} != {expected}')
+        _, files = read_index(path, self.key, crypt, Entry, group=block_hash,
+                              kind={'Table': 18, 'JsonData': 19}.get(kind))
         latest = {}
         for entry in files:
             old = latest.get(entry.name.casefold())
@@ -142,9 +103,13 @@ class Vfs:
             elif name not in ('StringPoolHashIndex.byte', 'StringPoolCounting.json'):
                 continue
             selected.append((entry, name))
+        if not selected:
+            if any(e.name.casefold().startswith(prefix.casefold()) for e in self.block('JsonData')):
+                raise ValueError('Unrecognized StringPool layout')
+            return 0
         if not any(name.casefold() == 'stringpoolhashindex.byte' for _, name in selected):
             raise ValueError('VFS has no StringPoolHashIndex.byte')
-        if not indices or sorted(indices) != list(range(max(indices) + 1)):
+        if not indices or sorted(indices) != list(range(len(indices))):
             raise ValueError(f'String pool blocks are not contiguous: {indices}')
         for entry, name in selected:
             (directory / name).write_bytes(entry.read(self.key, verify=True))

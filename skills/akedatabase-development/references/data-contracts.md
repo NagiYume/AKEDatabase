@@ -43,6 +43,8 @@
 
 ## 桌面增量发布与历史保留
 
+AKE Data Tool 和 AKE Stream Tool 共用 `image_config_cloud.py` 和 `release.py`。云端图片配置与资产比较直接请求 `https://data.akedata.wiki/asset-sync-index.json`，重试和同步前复读也不拼时间戳。保留 `public_http.py` 的缓存请求头。两套桌面工具发布 TableCfg 和 Linux 服务端读写索引都直接使用 R2 根对象 `asset-sync-index.json`，保留 ETag 条件写入和回读。
+
 以下边界来自桌面 `ake-data-tool` 的单用户串行使用决定及提交 `c2baaf55`，不自动适用于服务端或多个进程同时修改同一输出。该优化当次仅静态复读，未完成运行回归。
 
 - **分清生成、移动与复制**　追踪磁盘开销时看实际 `write`、`copy_file_contents`、`rename/os.replace` 调用。Json 独立解析目录提升为 `json-output` 不复制内容；字符串池暂存属于解析辅助输入。TableCfg 和 Json 的本地发布共用 `file_copy.py::sync_tree_contents()`，只复制变化文件，保留解析源供重试；单文件仍临时写入后替换。其清理旧文件发生在对应目录文件写入成功后，整批发布不具备事务回滚，中断可能留下新旧混合结果，须重跑发布完成后再上传。不能把“完整解析后提升输出”与“整个 public 原子切换”混为一谈。

@@ -13,10 +13,14 @@ from .runtime import Host
 
 
 def main():
-    if len(sys.argv) != 3:
+    inspect = sys.argv[3:] == ['--describe-vfs']
+    if len(sys.argv) != 3 and not inspect:
         raise ValueError('Expected runtime and isolated persistent directories')
     host = Host(Path(sys.argv[1]), Path(sys.argv[2]))
     host.initialize()
+    if inspect:
+        for name, fields in host.vfs_types():
+            print('VFS type', name, ', '.join(fields), flush=True)
     key = host.common_key()
     if len(key) != 32:
         raise ValueError('VFS key must contain 32 bytes')

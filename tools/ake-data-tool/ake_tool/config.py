@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -38,7 +39,9 @@ WIKI_CRAFT_REGEX = (r'^assets/beyond/dynamicassets/gameplay/(?:ui/prefabs/wiki/'
                     r'(?:wikicraftingtreepanel|widgets/wikicraftingtree(?:item|building)widget)|'
                     r'prefabs/wiki/wiki(?:modelshow|cameragroup|lightgroup))\.prefab$')
 
-CONFIG_FILE = TOOL_ROOT / "config.local.json"
+LEGACY_CONFIG = TOOL_ROOT / "config.local.json"
+WORK_HOME = Path(r"E:\AKEImageWork") if os.name == "nt" and Path("E:/").exists() else TOOL_ROOT / "work"
+CONFIG_FILE = WORK_HOME / "config.local.json"
 EXAMPLE_CONFIG_FILE = TOOL_ROOT / "config.example.json"
 LEGACY_IMAGE_CONTAINERS_FILTER = (
     r"^(deco_|shop_|bg_|Terrain_|sns_|m_|LAYER_|guide_|remotecomm_|wiki_|T_|l_|"
@@ -132,7 +135,8 @@ class AppConfig:
         r"E:\Program Files\Hypergryph Launcher\games\Endfield Game\Endfield_Data\Persistent"
     )
     # VFS 始终复制为独立文件，工作目录需预留 36+ GiB 空间。
-    image_work_dir: str = r"E:\AKEImageWork"
+    image_work_dir: str = str(WORK_HOME)
+    stream_options: dict[str, Any] = field(default_factory=dict)
     prefab_containers_filter: str = CARD_REGEX
     prefab_filter_rules: list[dict[str, str]] = field(default_factory=lambda: [{"mode": "include", "content": CARD_REGEX}])
     image_verify_md5: bool = True
@@ -380,25 +384,65 @@ class AppConfig:
         return cls(**values)
 
 
-def load_config(path: Path = CONFIG_FILE, create: bool = True) -> AppConfig:
-    if not path.exists():
-        config = AppConfig()
-        if create:
-            save_config(config, path)
-        return config
-    with path.open("r", encoding="utf-8") as stream:
-        raw = json.load(stream)
-    config = AppConfig.from_dict(raw)
+def _read_config(path: Path) -> AppConfig:
+    with path.open("r", encoding="utf-8-sig") as stream:
+        config = AppConfig.from_dict(json.load(stream))
     config.validate(require_tool=False)
+    config._loaded = config.to_dict()
     return config
 
 
-def save_config(config: AppConfig, path: Path = CONFIG_FILE) -> None:
+def load_config(path: Path = CONFIG_FILE, create: bool = True) -> AppConfig:
+    if path.exists():
+        return _read_config(path)
+    if path == CONFIG_FILE and LEGACY_CONFIG.is_file():
+        config = _read_config(LEGACY_CONFIG)
+        old_stream = TOOLS_ROOT / "ake-stream-tool" / "config.local.json"
+        if old_stream.is_file():
+            old = json.loads(old_stream.read_text(encoding="utf-8-sig"))
+            config.stream_options = {key: old[key] for key in
+                                     ("baseline", "strict", "keep", "auto_clean", "table_steps", "watch_tasks")
+                                     if key in old}
+    else:
+        config = AppConfig()
+    if create:
+        save_config(config, path)
+    return config
+
+
+def load_runtime_config(path: Path = CONFIG_FILE) -> AppConfig:
+    from .tool_cloud import refresh
+    config = load_config(path)
+    if path == CONFIG_FILE:
+        return refresh(config)
+    return config
+
+
+def _merge_config(previous, edited, disk, name=""):
+    if edited == previous:
+        return disk
+    if disk == previous or disk == edited:
+        return edited
+    if all(isinstance(value, dict) for value in (previous, edited, disk)):
+        return {key: _merge_config(previous.get(key), edited.get(key), disk.get(key), key)
+                for key in disk.keys() | edited.keys() if key in edited or key not in previous}
+    raise ValueError(f"另一窗口已修改配置 {name}，请重新加载后保存")
+
+
+def save_config(config: AppConfig, path: Path = CONFIG_FILE, *, previous: AppConfig | None = None) -> None:
+    from .vfs_update import _atomic_json, lock_work_vfs
+
     config.validate(require_tool=False)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(config.to_dict(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
+    guard = path.parent / ".config-lock"
+    guard.mkdir(parents=True, exist_ok=True)
+    with lock_work_vfs(guard):
+        edited = config.to_dict()
+        base = getattr(previous if previous is not None else config, "_loaded", None)
+        if path.exists() and base is not None:
+            disk = _read_config(path).to_dict()
+            edited = _merge_config(base, edited, disk)
+        merged = AppConfig.from_dict(edited)
+        merged.validate(require_tool=False)
+        _atomic_json(path, merged.to_dict())
+        config.__dict__.update(vars(merged))
+        config._loaded = merged.to_dict()

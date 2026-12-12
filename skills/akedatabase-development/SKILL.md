@@ -10,6 +10,7 @@ description: 按任务定位 AKEDatabase 审阅、开发和发版所需的项目
 | 任务线索 | 读取入口 |
 | --- | --- |
 | AKE Data Tool 解包、AKE Server Tool、VFS 准备或解析缓存 | 读[VFS 与解析缓存](references/vfs-hotfix-updates.md)。桌面端另读[工具约定](../../tools/ake-data-tool/AGENTS.md)，服务端另读[运维说明](../../tools/ake-server-tool/OPERATIONS.md)。 |
+| AKE Stream Tool、流式桌面与 TableCfg 发布监听、远端分片获取、流式解包 | 读[流式工具开发说明](../../tools/ake-stream-tool/DEVELOPMENT.md)。与 AKEDataTool 共读云端配置和工作根。仅流式工具维护下载索引和任务状态。 |
 | 已知页面或模块 | 直接读目标模块的 `skills/modules/<模块名>/SKILL.md`（杂项在 `misc/` 下，目录名以连字符代替下划线）。只知道中文名或路由时，用 `rg -n -F '关键词' skills/modules/index.md` 定位。 |
 | 新建模块、取数、缓存、复用或性能优化 | 先读[复用、请求合并与索引](references/table-data.md#复用请求合并与索引)，核对现有入口与失效边界。 |
 | 新建模块、调整页面 | 新建读[模块创建规范](../akedatabase-module-creation/SKILL.md)。前端代码、文案或样式读[公共能力与界面](references/frontend.md)；新模块界面或布局调整再读[页面风格](../akedatabase-ui-style/SKILL.md)。 |

@@ -1037,11 +1037,14 @@ class ImageAssetPipeline:
             include_unity_resources=include_unity_resources,
         )
 
-    def _resolve_vfs_key(self, latest: LatestInfo, runtime: Path, stage: str = 'image_extract') -> str:
+    def _resolve_vfs_key(self, latest: LatestInfo, runtime: Path, stage: str = 'image_extract',
+                         *, describe_vfs: bool = False) -> str:
         runtime_root = self.config.image_work_root / "il2cpp-host-runtime" / latest.seed.game_version
         command = [sys.executable, "-u", "-m", "ake_tool.json_host.image_key",
                    str(runtime), str(runtime_root / "image-key-persistent" /
                                      self._safe_version(latest.seed.seed_version))]
+        if describe_vfs:
+            command.append("--describe-vfs")
         self._emit(stage, f"使用 Python 宿主获取 VFS key：{runtime}")
         process = subprocess.Popen(
             command, cwd=TOOL_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -1263,6 +1266,7 @@ class ImageAssetPipeline:
 
         threading.Thread(target=read_output, daemon=True).start()
         reader_finished = False
+        inspect_layout = False
         try:
             while process.poll() is None or not reader_finished:
                 if self.token.is_cancelled:
@@ -1272,6 +1276,8 @@ class ImageAssetPipeline:
                     line = lines.get(timeout=0.2)
                     if line is None:
                         reader_finished = True
+                    elif line == "AKE_BLC_RUNTIME_REQUIRED":
+                        inspect_layout = True
                     elif line.startswith("AKE_MAP_RESULT|"):
                         try:
                             metrics = {
@@ -1320,6 +1326,8 @@ class ImageAssetPipeline:
                         self._emit("image_extract", f"解析进程仍在运行，暂时无法统计输出：{exc}")
                     next_progress = time.monotonic() + 30
             if process.returncode:
+                if inspect_layout:
+                    self._resolve_vfs_key(latest, runtime, describe_vfs=True)
                 raise AkeToolError(f"Python 图片解析失败，退出码 {process.returncode}")
         finally:
             if process.poll() is None:

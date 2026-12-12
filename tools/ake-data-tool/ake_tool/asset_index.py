@@ -15,6 +15,7 @@ from .image_paths import ImageParsingConfig, ImagePathMatcher, IMAGE_PROFILES
 from .parallel_files import map_files
 
 
+ASSET_INDEX_KEY = "asset-sync-index.json"
 INDEX_SCHEMA_VERSION = 2
 JSON_MANIFEST_NAME = "manifest.json"
 MD5_PATTERN = re.compile(r"^[0-9a-f]{32}$")

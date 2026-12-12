@@ -12,7 +12,7 @@ from .config import TOOL_ROOT, AppConfig
 from .downloader import DownloadManager, entries_for_blocks, safe_target
 from .errors import AkeToolError, CancelledError, ValidationError
 from .file_copy import assert_no_linked_files, copy_file_contents, sync_tree_contents
-from .file_facts import cached_fact, file_identity, remember_fact
+from .file_facts import cached_fact, file_digest, file_identity, remember_fact
 from .export_history import prune_exports
 from .hotfix_api import HotfixClient
 from .models import (
@@ -28,7 +28,8 @@ from .release import ReleaseManager
 from .state_store import StateStore
 from .unpacker import PythonTableUnpacker
 from .vfs_validation_cache import VfsValidationCache, latest_identity
-from .vfs_update import VfsUpdater
+from .vfs_update import VfsUpdater, identity
+from .tablecfg_parser import runtime_table_key
 
 
 TABLECFG_HOTFIX_BLOCKS = ("TableCfg",)
@@ -264,12 +265,23 @@ class Pipeline:
     def _stage_unpack(self, latest: LatestInfo, job_root: Path) -> dict[str, Any]:
         source_root = job_root / "source"
         unpack_root = job_root / "unpacked"
+
+        def resolve_key(block):
+            # Retry the native host only for an intact, version-matched job snapshot.
+            state = self.config.work_root / "vfs-versions.json"
+            record = json.loads(state.read_bytes()).get("blocks", {}).get("TableCfg", {})
+            name = block.relative_to(source_root).as_posix()
+            if (not record.get("verified") or any(record.get(k) != v for k, v in identity(latest).items())
+                    or record.get("files", {}).get(name) != [block.stat().st_size, file_digest(block, "md5", self.token)]):
+                raise ValidationError("TableCfg 索引与本次已验证版本不符，请重新准备 VFS")
+            return runtime_table_key(self.config, latest, self.client, self.downloader, self.token, self._emit)
+
         data_root = PythonTableUnpacker().unpack(
             source_root,
             unpack_root,
             self.token,
             self._emit,
-            cache_root=self.config.work_root,
+            cache_root=self.config.work_root, resolve_key=resolve_key,
         )
         self._emit(ProgressEvent("unpack", f"解包/解析完成：{data_root}", 1, 1))
         return {
@@ -290,11 +302,13 @@ class Pipeline:
         return values
 
     def _stage_publish(self, job_root: Path) -> dict[str, Any]:
+        return self.publish_table_cfg(self._staged_data_root(job_root) / "TableCfg")
+
+    def publish_table_cfg(self, source: Path) -> dict[str, Any]:
         public_root = self.config.public_root
         public_root.mkdir(parents=True, exist_ok=True)
         values: dict[str, Any] = {}
         if "TableCfg" in self.config.blocks:
-            source = self._staged_data_root(job_root) / "TableCfg"
             self._validate_table_cfg(source, stage="publish")
             destination = self._replace_directory_copy(
                 source, public_root / "TableCfg"

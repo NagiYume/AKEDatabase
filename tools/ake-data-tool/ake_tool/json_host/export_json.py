@@ -21,6 +21,7 @@ import traceback
 
 from .schemas import DATASETS, route
 from .vfs import Vfs
+from ..blc import NeedsRuntime, index_session
 from ..extract_cache import ExtractCache, fingerprint, parser_identity
 
 RESULT_PREFIX = 'PERLICA_PYTHON_JSON_RESULT '
@@ -145,7 +146,17 @@ def worker(args):
     key = base64.b64decode(args.key_base64, validate=True) if args.key_base64 else host.common_key()
     if len(key) != 32:
         raise ValueError('VFS key must contain 32 bytes')
-    vfs = Vfs(args.vfs_root.expanduser().resolve(), key)
+    root = args.vfs_root.expanduser().resolve()
+    with index_session(root, root if args.staged_export else None, print):
+        try:
+            return _export(args, runtime, output, host, Vfs(root, key), key)
+        except NeedsRuntime:
+            for name, fields in host.vfs_types():
+                print('VFS type', name, ', '.join(fields), flush=True)
+            raise
+
+
+def _export(args, runtime, output, host, vfs, key):
     unsupported = []
     auxiliary = []
     all_entries = select_entries(vfs, selected_datasets(args), args.limit_per_type, unsupported, auxiliary)
@@ -177,20 +188,27 @@ def worker(args):
         host.json_settings()
     counts = {}
     failed = []
+    failed_types = {}
     cache_root = args.vfs_root if args.staged_export else None
     with ExitStack() as handles, ExtractCache(cache_root, 'json', print) as cache, \
             tempfile.TemporaryDirectory(prefix='perlica-python-json-') as directory:
         if any(schema.encoding == 'memorypack' for _, schema in pending):
             pool = Path(directory) / 'string-pool'
             print('Staging MemoryPack string pool', flush=True)
-            vfs.stage_string_pool(pool)
-            if cache.db is not None:
-                pool_id = parser_identity(*sorted(pool.iterdir()))
-            host.initialize_pool(pool)
+            if vfs.stage_string_pool(pool):
+                if cache.db is not None:
+                    pool_id = parser_identity(*sorted(pool.iterdir()))
+                host.initialize_pool(pool)
+            else:
+                # Pre-pool builds must agree on both sides. Missing modern inputs are fatal.
+                image = host.all_images().get('Common.Beyond.dll')
+                if not image or host.class_from_name(image, b'Beyond.UniqueStringPool', b'RuntimeUniqueStringPool'):
+                    raise ValueError('Missing required string pool or Common.Beyond.dll')
+                print('Runtime and index have no string pool', flush=True)
         scopes = {}
         if cache.db is not None:
             module = Path(__file__).parent
-            parser = parser_identity(*sorted(module.glob('*.py')), module / 'icalls.json',
+            parser = parser_identity(module.parent / 'blc.py', *sorted(module.glob('*.py')), module / 'icalls.json',
                                      *(runtime / name for name in REQUIRED_RUNTIME))
             hashes = [hashlib.sha256(data).hexdigest() if data is not None else None
                       for data in (main, initial, const)]
@@ -242,6 +260,18 @@ def worker(args):
                         continue
                     count['failure'] += 1
                     failed.append(entry.name)
+                    if schema.encoding != 'raw':
+                        kind = (schema.assembly, schema.namespace, schema.name)
+                        failed_types[kind] = failed_types.get(kind, 0) + 1
+                        if failed_types[kind] == 2:
+                            print(f'Repeated decode failure for {kind}, checking runtime schema', flush=True)
+                            try:
+                                cls = host.klass(*kind)
+                                fields = [host.field_get_name(f).decode() for f in host.iterate(host.class_get_fields, cls)
+                                          if not host.field_get_flags(f) & 0x10]
+                                print('Runtime fields', fields, flush=True)
+                            except LookupError:
+                                print('Type unavailable in this runtime', flush=True)
                     atomic_write(error_file, traceback.format_exc().encode('utf-8'))
                     print(f'FAILED {entry.name}: see {error_file}', file=sys.stderr, flush=True)
                 else:

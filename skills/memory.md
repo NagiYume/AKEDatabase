@@ -303,6 +303,10 @@ main 工作区（未提交），1.3.8-1-pre2。AKEGF 公开模块沿用研究模
 
 ### 工具链与增量处理
 
+- **工具资产索引读取（2026-12-13，beta 未提交）**　`ake_tool/image_config_cloud.py` 和 `release.py` 已移除资产索引 URL 的时间戳，流式工具共用这两个入口。桌面 `asset_index.py` 和独立服务端 `storage.py` 各自统一 R2 对象键。生产仅更新 `storage.py`，备份在 `/opt/ake-tablecfg/backups/asset-index-20261213-3Ux1JV`。部署文件 SHA-256 与本地一致，重启后多轮检查健康，保留 10 秒监听，状态显示 799 张表、缺失 0。未运行桌面测试或触发数据发布。见[读取约定](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。
+
+- **流式工具（2026-12-13，beta 未提交）**　[AKE Stream Tool](../tools/ake-stream-tool/DEVELOPMENT.md) 只开放图片与 TableCfg，手动更新专用于表格。两套工具优先从云端 `tool-config.json` 和 `imageParsingConfigs` 读取配置，工作根为 `E:\AKEImageWork`。仅流式工具使用 `extraction-index.sqlite3` 和 R2 `extraction-index.json.zst`。桌面与服务端原有解包流程不维护此索引。Windows `1.7.2@12286495-6` 基线已回读，涵盖 799 张表、完整正则命中的 31,331 个容器和 66,033 个 PNG 路径。图片严格先筛正则再比差异，直接图按路径与大小，间接纹理考虑依赖。标准和完整复测均无需下载 AB，单图模拟只导出 1 张。严格 Range 不回退整包。两工具通过 [BLC 适配器](../tools/ake-data-tool/ake_tool/blc.py) 共用布局识别，见 [VFS 约定](akedatabase-development/references/vfs-hotfix-updates.md)。历史 10 个 Windows 快照 40 份索引均读出 3,066,566 条记录，110,583 个正文摘要吻合。1.0.13 与 1.0.14 的 576 张表已验证，未真实发布。 流式端 `gui.py`、`desktop_tasks.py`、`__main__.py` 和 `publication.py` 已改为启动时记录云端配置读取进度和结果，手动发布按选择直接执行并记录范围。18 项桌面与命令行离线测试通过，未联网发布。
+
 - **全量目录与增量读取（2026-12-12，beta，`update tools`）**　`tools/ake-server-tool` 的 BLC 摘要缓存、R2 条件复制与本地上传回退、统计展示已部署。所有表统一按内容处理，每个版本保留独立完整文件集。两版 1598 个条目的索引 MD5 与解密正文逐个相符。从 12190603-5 到 12286495-6 实测只需读取解密 15/799 张，解包 26.132 秒，只有读取量下降得到确认。同版耗时受文件缓存影响。两版真实清单的隔离模拟复制 784 张、本地上传 15 张，减少 104270860 字节本地传输。已测无历史、改名、增删、摘要异常、缓存损坏、复制失败、续传及请求签名。真实 R2 复制尚未触发。部署前线上监听已恢复，按原设置保留 10 秒间隔。新进程同版解包 19.137 秒，799 张输出摘要与原计划一致，远端缺失 0，已恢复轮询。备份与报告在 `/opt/ake-tablecfg/backups/full-tables-20261212-Axpz0e`。见[服务端维护说明](akedatabase-development/references/vfs-hotfix-updates.md#linux-服务端增量解包)。
 
 - **服务端导出直传（2026-12-12，beta，`update tools`）**　已上线 `ake-server-tool` 的导出进度、worker、重传、上传与状态页变更。导出字节直接生成计划，移除 `Worker.inventory()` 和独立逐表校验，普通发布复用当轮远端缺失列表。服务器隔离运行两轮 `1.7.2@12286495-6`，首次与同版复用从启动解包到计划落盘分别为 37.583 和 7.789 秒。两轮模拟上传各 799 张表，与原计划的大小和摘要相符。未写 R2。自动监听保持停止。服务器备份与报告在 `/opt/ake-tablecfg/backups/export-20261212-9tcX4H`。

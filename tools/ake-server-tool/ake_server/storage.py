@@ -19,6 +19,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .common import now, read_json
 
 
+ASSET_INDEX_KEY = "asset-sync-index.json"
+
+
 def _protect_copy_destination(params, **kwargs):
     # R2 uses a separate, signed destination condition for CopyObject.
     params["headers"]["cf-copy-destination-if-none-match"] = "*"
@@ -70,7 +73,7 @@ class Storage:
         return data, response["ETag"]
 
     def asset_index(self):
-        response = self.client.get_object(Bucket=self.bucket, Key="asset-sync-index.json")
+        response = self.client.get_object(Bucket=self.bucket, Key=ASSET_INDEX_KEY)
         with response["Body"] as body:
             data = json.load(body)
         if (not isinstance(data, dict) or data.get("schemaVersion") != 2
@@ -105,7 +108,7 @@ class Storage:
             token.raise_if_cancelled()
             try:
                 self.client.put_object(
-                    Bucket=self.bucket, Key="asset-sync-index.json",
+                    Bucket=self.bucket, Key=ASSET_INDEX_KEY,
                     Body=json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode(),
                     ContentType="application/json", CacheControl="no-cache, max-age=0", IfMatch=etag)
             except ClientError as exc:

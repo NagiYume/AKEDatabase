@@ -14,6 +14,7 @@ import re
 import shutil
 import sys
 
+from .blc import NeedsRuntime, index_session
 from .extract_cache import ExtractCache
 from .image_bundle_cache import bundle_results, resource_identity
 from .image_parallel import initialize, shared_hashes
@@ -55,8 +56,14 @@ def main():
             raise ValueError('History map game type does not match Endfield')
         old_count += count
     pattern = re.compile(args.filter, re.IGNORECASE)
-    vfs = EndfieldVFS(args.vfs, key=key)
-    selected = sorted((a for a in vfs.catalog.assets_by_path.values()
+    with index_session(args.vfs, args.vfs.parent if args.cache_profile else None, print):
+        try:
+            vfs = EndfieldVFS(args.vfs, key=key)
+            catalog = vfs.catalog
+        except NeedsRuntime:
+            print('AKE_BLC_RUNTIME_REQUIRED', flush=True)
+            raise
+    selected = sorted((a for a in catalog.assets_by_path.values()
                        if pattern.search(a.path.replace('\\', '/'))), key=lambda a: a.path.casefold())
     if args.limit:
         selected = selected[:args.limit]
@@ -97,7 +104,8 @@ def main():
                              initializer=initialize,
                              initargs=(str(args.vfs), key, shared_hashes(old, scratch), str(scratch), cache_bytes // workers,
                                        str(args.unity_resources) if args.unity_resources else None)) as pool:
-        for (number, bundle_index, paths), result in bundle_results(pool, jobs, workers, vfs, old, cache, scope):
+        results = bundle_results(pool, jobs, workers, vfs, old, cache, scope)
+        for (number, bundle_index, paths), result in results:
             records, observed, worker_id, cache_stats, builtin_counts, missing_counts, failures = result
             if failures:
                 bundle = vfs.catalog.bundles[bundle_index].name

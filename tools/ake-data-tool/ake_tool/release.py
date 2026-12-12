@@ -32,6 +32,7 @@ from .native_asset_map import validate_delta_outputs
 from .prefabs import published_files as published_prefab_files
 from .errors import AkeToolError, CancelledError, ValidationError
 from .asset_index import (
+    ASSET_INDEX_KEY,
     INDEX_SCHEMA_VERSION,
     index_digest,
     _json_meta,
@@ -280,7 +281,7 @@ class ReleaseManager:
 
     @property
     def asset_index_remote(self) -> str:
-        return f"{self.remote_base}/asset-sync-index.json"
+        return f"{self.remote_base}/{ASSET_INDEX_KEY}"
 
     @staticmethod
     def _asset_plan_digest(plan: dict[str, Any]) -> str:
@@ -476,7 +477,7 @@ class ReleaseManager:
 
         try:
             body = read_public_bytes(
-                f"{PUBLIC_ASSET_INDEX_URL}?t={time.time_ns()}",
+                PUBLIC_ASSET_INDEX_URL,
                 self.config.request_timeout, retries=self.config.retries,
                 opener=urlopen, before_attempt=self.token.raise_if_cancelled,
                 on_retry=report_retry,
@@ -491,19 +492,19 @@ class ReleaseManager:
 
     def _upload_remote_asset_index(self, value: dict[str, Any], expected_digest: str) -> None:
         clean = validate_asset_index(value, allow_v1=False)
-        current, etag = self.metadata.read("asset-sync-index.json")
-        if index_digest(current) != expected_digest or not self.metadata.write("asset-sync-index.json", clean, etag):
+        current, etag = self.metadata.read(ASSET_INDEX_KEY)
+        if index_digest(current) != expected_digest or not self.metadata.write(ASSET_INDEX_KEY, clean, etag):
             raise ValidationError("远端资产索引已变化，请重新比较后同步")
 
     def _read_remote_asset_index_exact(self) -> dict[str, Any]:
-        value, _ = self.metadata.read("asset-sync-index.json")
+        value, _ = self.metadata.read(ASSET_INDEX_KEY)
         return validate_asset_index(value, allow_v1=False)
 
     def _commit_table_cfg_index(self, version: str, record: dict[str, Any] | None) -> None:
         if record is not None:
             validate_table_cfg_data({"versions": {version: record}})
         for _ in range(4):
-            index, etag = self.metadata.read("asset-sync-index.json")
+            index, etag = self.metadata.read(ASSET_INDEX_KEY)
             if (index.get("schemaVersion") != INDEX_SCHEMA_VERSION or not index.get("revision")
                     or not isinstance(index.get("datasets"), dict)):
                 raise ValidationError("远端资产索引结构无效")
@@ -515,7 +516,7 @@ class ReleaseManager:
             else:
                 versions[version] = record
             index["revision"] = index["updatedAt"] = datetime.now(timezone.utc).isoformat()
-            if self.metadata.write("asset-sync-index.json", index, etag):
+            if self.metadata.write(ASSET_INDEX_KEY, index, etag):
                 verified = self._read_remote_asset_index_exact()
                 if verified.get("tableCfgData", {}).get("versions", {}).get(version) != record:
                     raise ValidationError(f"TableCfg 索引回读失败：{version}")
@@ -1040,7 +1041,7 @@ class ReleaseManager:
             "peak_projected_total_bytes": peak_bytes,
             "storage_warning_bytes": R2_STORAGE_WARNING_BYTES,
             "storage_warning": warning,
-            "storage_source": "asset-sync-index.json",
+            "storage_source": ASSET_INDEX_KEY,
         }
 
     def plan_asset_sync(
@@ -2317,6 +2318,8 @@ class ReleaseManager:
         self,
         latest: LatestInfo,
         publish_latest: bool = True,
+        *,
+        expected_files: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         self._require_r2_enabled()
         self.token.raise_if_cancelled()
@@ -2345,12 +2348,22 @@ class ReleaseManager:
         if entry and entry.get("tableCfgPath") != table_path:
             raise ValidationError(f"R2 manifest.json 中 TableCfg 目录不一致：{version_id}")
         current_latest = str(remote_manifest.get("latest", "")).strip()
+        existing_record = None
+        repair = False
+        if expected_files is not None and existing.strip() and manifest_has_version:
+            existing_record = self.metadata.table_record(version_id, table_path)
+            remote_files = existing_record["files"]
+            if any(expected_files.get(name) != item for name, item in remote_files.items()):
+                raise ValidationError(f"已发布的 TableCfg 与本次结果冲突，拒绝覆盖：{version_id}")
+            repair = remote_files != expected_files
         if (
             existing.strip()
             and manifest_has_version
+            and not repair
             and (not publish_latest or current_latest == version_id)
         ):
-            self._commit_table_cfg_index(version_id, self.metadata.table_record(version_id, table_path))
+            record = existing_record or self.metadata.table_record(version_id, table_path)
+            self._commit_table_cfg_index(version_id, record)
             pending_marker.unlink(missing_ok=True)
             self.progress(ProgressEvent("upload", f"R2 版本已完整存在，跳过重复上传：{version_id}", 1, 1))
             return self._upload_result(
@@ -2370,7 +2383,7 @@ class ReleaseManager:
         # Older markers were written only after a completed transfer. New ones
         # explicitly track completion so a failed copy can resume via rclone.
         transfer_complete = pending is not None and pending.get("transferComplete", True)
-        if not existing.strip() or (not manifest_has_version and not transfer_complete):
+        if repair or not existing.strip() or (not manifest_has_version and (not transfer_complete or expected_files is not None)):
             self.progress(ProgressEvent("upload", f"上传/续传 TableCfg：{table_remote}"))
             self._write_asset_pending(pending_marker, {
                 "version": version_id, "remote": table_remote, "transferComplete": False,
@@ -2397,7 +2410,10 @@ class ReleaseManager:
             self.progress(ProgressEvent("upload", f"R2 数据已存在，仅更新 latest 指针：{version_id}"))
 
         record = self.metadata.table_record(version_id, table_path)
-        if not manifest_has_version or not existing.strip():
+        if expected_files is not None:
+            if record["files"] != expected_files:
+                raise ValidationError(f"R2 TableCfg 文件清单与完整导出不一致：{version_id}")
+        elif not manifest_has_version or not existing.strip():
             local_files = {}
             for path in table_root.rglob("*.json"):
                 if path.is_file():
