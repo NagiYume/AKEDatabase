@@ -106,12 +106,12 @@ export default function initialize() {
         return new URL(`/${version.tableCfgPath}/${name}.json`, `${baseUrl}/`).href;
     }
 
-    async function loadTextMaps(suffix) {
-        window.akeDataCache?.setProgressNotice?.(window.akeI18n?.t(
+    async function loadTextMaps(suffix, { reportMissing, akeProgress } = {}) {
+        if (akeProgress !== false) window.akeDataCache?.setProgressNotice?.(window.akeI18n?.t(
             'common.firstLoadTextTableHint', null, '首次加载需要加载文本映射表，可能速度较慢'
         ));
         const load = language => loadJson(`${TABLE_ROOT}I18nTextTable_${language}.json`, {
-            priority: 'prefetch', hydrate: false
+            priority: 'prefetch', hydrate: false, reportMissing, akeProgress
         }).catch(error => {
             if (error?.name === 'AbortError') throw error;
             return null;
@@ -121,13 +121,15 @@ export default function initialize() {
             const [localized, chinese] = await Promise.all([local, suffix === 'CN' ? local : load('CN')]);
             return { localized: localized || {}, chinese: chinese || {}, incomplete: !localized || !chinese };
         } finally {
-            window.akeDataCache?.setProgressNotice?.('');
+            if (akeProgress !== false) window.akeDataCache?.setProgressNotice?.('');
         }
     }
 
     async function loadTableInternal({ name, version, options, cacheKey, language }) {
         const info = { name, version: version?.id || 'current' };
-        const raw = loadJson(versionTableUrl(name, version), { priority: 'foreground', reportMissing: false })
+        const raw = loadJson(versionTableUrl(name, version), {
+            priority: options.priority || 'foreground', reportMissing: false, akeProgress: options.akeProgress
+        })
             .then(data => {
                 if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`Table ${name}: expected an object`);
                 tableDiagnostics.set(cacheKey, { ...info, state: 'loaded', count: Object.keys(data).length });
@@ -139,7 +141,7 @@ export default function initialize() {
                 throw error;
             });
         if (options.hydrate === false) return raw;
-        const [data, i18n] = await Promise.all([raw, loadI18n({ language })]);
+        const [data, i18n] = await Promise.all([raw, loadI18n({ language, reportMissing: options.reportMissing, akeProgress: options.akeProgress })]);
         const result = hydrate(structuredClone(data), i18n);
         if (i18n.incomplete) Object.defineProperty(result, '__akeIncompleteText', { value: true });
         return result;

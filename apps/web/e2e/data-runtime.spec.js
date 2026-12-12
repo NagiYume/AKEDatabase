@@ -6,6 +6,41 @@ async function openFixture(page) {
   await page.goto('/index-fixture')
 }
 
+test('primary preload respects accessible pages, shortcut owners and snapshot boundaries', async ({page}) => {
+  await openFixture(page)
+  const result = await page.evaluate(async () => {
+    const {navigation} = await import('/src/navigation.js')
+    navigation.primary = [{id: 'a'}, {moduleId: 'a'}, {moduleId: 'b'}, {id: 'locked'}, {id: 'external'}]
+    navigation.configurable = [{id: 'a', page: 'SettingsPage'}, {id: 'b', page: 'AboutPage'},
+      {id: 'other', page: 'ItemPage'}, {id: 'external', page: 'ItemPage', externalUrl: 'https://example.org'}]
+    window.AKESearchIndex = {a: {tables: ['First', 'Shared'], baselineTables: ['First']}, b: {tables: ['Shared']}}
+    window.akeDataSource = {ready: Promise.resolve({comparison: {baseline: {id: 'previous'}}})}
+    window.akeDataLoader = {preloadI18n: async () => ({incomplete: false})}
+    const {preload, preloadPrimary, stopPreload} = await import('/src/primary-preload.js')
+    let release
+    const pending = new Promise(done => { release = done })
+    const started = new Promise(resolve => {
+      window.AKEV3 = {table: () => { resolve(); return pending }}
+    })
+    const old = preloadPrimary()
+    await started
+    stopPreload()
+    const calls = []
+    window.AKEV3.table = async (name, version, options) => {
+      calls.push([name, version?.id || 'current', options.priority, options.reportMissing])
+      return {}
+    }
+    await preloadPrimary()
+    release({})
+    await old
+    return {calls, phase: preload.phase, done: preload.done, pages: preload.pages}
+  })
+  expect(result).toEqual({phase: 'complete', done: 5, pages: 2, calls: [
+    ['First', 'current', 'prefetch', false], ['Shared', 'current', 'prefetch', false],
+    ['First', 'previous', 'prefetch', false]
+  ]})
+})
+
 test('a new asset index replaces the whole directory snapshot', async ({page}) => {
   await openFixture(page)
   const result = await page.evaluate(async () => {

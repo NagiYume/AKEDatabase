@@ -414,6 +414,19 @@
                 "debugLocal": "Debug mode is enabled; latest uses data from the current local server",
                 "debugFixed": "A pinned data-service version is active in debug mode"
             },
+            "preload": {
+                "start": "Load all data",
+                "stop": "Stop loading",
+                "retry": "Retry",
+                "idle": "Primary menu pages and TableCfg data only. Excludes Json, Prefab and images. May use significant bandwidth and memory.",
+                "preparing": "Preparing primary modules and text tables…",
+                "running": "Processed {done} of {total}. Failed: {failed}",
+                "complete": "Loaded {pages} pages and {tables} data tables.",
+                "partial": "{failed} items failed. Loaded data is still available.",
+                "stopped": "Stopped. Processed {done} of {total}.",
+                "empty": "No pages to load in the current primary menu.",
+                "error": "Could not prepare the data. Please try again later."
+            },
             "cache": {
                 "forceRefresh": "Force-refresh web cache",
                 "description": "Server data may be delayed. If a page does not show the latest data, use this button to retrieve it.",

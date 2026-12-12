@@ -1,8 +1,10 @@
 # 正式站与测试站
 
+- **一级模块预加载（1.4.5-1-pre19，2026-12-12，`beta` 未提交）**　[全局设置](modules/settings/SKILL.md)的「加载全部数据」共用 PrimaryPreload.vue 和 primary-preload.js。按用户实际菜单导入页面代码，不挂载。依赖由 search-index.js 提供；补齐百趣演武、配方查看器和两个生成器用表，区分当前版本与首屏对比基线。公共加载器接受后台优先级和独立失败处理。静态核对默认公开一级菜单及本地表目录，样本 26 个站内页面、256 张当前表，数字不是收录限制。补充 data-runtime.spec.js 用例；未运行测试、构建或浏览器。仍需实测首开耗时、内存和移动端体验，详情资源继续按需加载。
+
 - **pre18 开发约定**　新建模块和公共数据层开发统一遵循[复用、请求合并与索引](akedatabase-development/references/table-data.md#复用请求合并与索引)，项目开发和模块创建 skill 均已登记入口。
 
-- **资产目录和全站搜索索引（1.4.5-1-pre18，2026-12-12，`beta` 未提交）**　`apps/web/src/runtime/ake-asset-index.js` 在校验完整清单时按父目录建索引。新增、移除文件或目录以重新载入的清单为准，不固定文件数、场景或类型。未进入远端清单的文件不能通过目录枚举发现。`shared-request.js`、`ake-data-loader.js`、`table-data.js` 与 `ake-cache.js` 合并共享等待和重复缓存，隔离取消、迟到失败与清缓存前的响应写入。全站搜索的查询内索引和失败处理见[搜索](modules/search/SKILL.md)。
+- **资产目录和全站搜索索引（1.4.5-1-pre18，2026-12-12，`beta` 本地提交 `8ba53da2`）**　`apps/web/src/runtime/ake-asset-index.js` 在校验完整清单时按父目录建索引。新增、移除文件或目录以重新载入的清单为准，不固定文件数、场景或类型。未进入远端清单的文件不能通过目录枚举发现。`shared-request.js`、`ake-data-loader.js`、`table-data.js` 与 `ake-cache.js` 合并共享等待和重复缓存，隔离取消、迟到失败与清缓存前的响应写入。全站搜索的查询内索引和失败处理见[搜索](modules/search/SKILL.md)。
   - 静态读取本地 Json 目录、调用方和 Git 差异。目录分组减少重复扫描，仍需全量校验清单，未测端到端耗时和内存。新增 [data-runtime.spec.js](../apps/web/e2e/data-runtime.spec.js) 覆盖清单增删、档案多归属顺序及共享请求竞态。未运行测试、构建或浏览器。
 
 - **公开模块移动端适配收尾（1.4.5-1-pre17，2026-12-11，`beta` 工作区）**　以 `3c0160e3` 为基线。全局设置与网站公告共用 MobileDrawer，桌面居中、手机贴底。浏览二级模块时，手机模块抽屉直接打开二级列表。

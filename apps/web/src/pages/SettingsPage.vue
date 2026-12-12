@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onActivated } from 'vue'
+import PrimaryPreload from '../PrimaryPreload.vue'
 const windowApi = window.akeData
 const theme = ref(windowApi.getConfig().theme)
 const showHidden = ref(windowApi.getConfig().showHidden)
@@ -24,6 +25,7 @@ onActivated(() => {
         <input type="checkbox" id="showHiddenCheck" v-model="showHidden" @change="windowApi.toggleShowHidden(showHidden)">
     </div>
 </section>
+<PrimaryPreload />
 <section class="ake-ui-section">
     <h3 data-i18n="modules.settings.aboutTitle">modules.settings.aboutTitle</h3>
     <p data-i18n="modules.settings.aboutBody">modules.settings.aboutBody</p>

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import AkeIcon from './AkeIcon.vue'
 import MobileDrawer from './MobileDrawer.vue'
+import PrimaryPreload from './PrimaryPreload.vue'
 import ModuleMenu from "./ModuleMenu.vue"
 import { createModuleMenuDrag } from "./module-menu-drag.js"
 import { navigation } from "./navigation.js"
@@ -283,6 +284,7 @@ async function setMobileSecondary(open) {
                     <div class="app-status" id="tokenStatus"></div>
                 </div>
 
+                <PrimaryPreload />
                 <div class="app-section app-section--standalone-action">
                     <button class="ake-ui-button ake-ui-button--primary" id="forceRefreshCacheBtn" type="button" data-i18n="settings.cache.forceRefresh">强制刷新网页缓存</button>
                     <p class="app-help" data-i18n="settings.cache.description">由于服务器数据存在延迟，若您显示的页面中没有最新的数据，可以点击此按钮获取最新数据</p>

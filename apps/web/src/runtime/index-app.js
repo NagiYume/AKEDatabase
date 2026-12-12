@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import { gameImageTagPattern, normalizeGameText } from './game-text.js'
 import { navigation } from '../navigation.js'
+import { stopPreload } from '../primary-preload.js'
 import { loadPageModule, showPage } from '../pages.js'
 import { createModuleController } from './module-controller.js'
 import { createModuleMenuPreferences } from './module-menu-preferences.js'
@@ -2242,6 +2243,7 @@ export default function initialize() {
         const forceRefreshCacheBtn = document.getElementById('forceRefreshCacheBtn');
         if (forceRefreshCacheBtn) {
             forceRefreshCacheBtn.addEventListener('click', async () => {
+                stopPreload();
                 forceRefreshCacheBtn.disabled = true;
                 forceRefreshCacheBtn.textContent = tr('settings.cache.refreshing', null, '正在清理缓存...');
                 await window.akeDataCache?.forceRefresh?.();

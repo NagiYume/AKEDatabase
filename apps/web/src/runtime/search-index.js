@@ -1,8 +1,17 @@
 export default function initialize() {
+if (window.AKESearchIndex) return;
 // Module table dependencies, not proof that every field is displayed.
 // Shared I18nTextTable_<language> hydration is infrastructure, not module ownership.
 // Maintain alongside module adapters; see the repository development skill.
 window.AKESearchIndex = {
+  "gamble": {
+    "tables": ["ItemTable", "RewardTable", "GambleBattleHandTypeTable", "GambleBattleCardTable", "GambleBattleCardPoolTable", "GambleBattleEnemyBuffTable", "ActivityCommonUIMilestoneTable", "GambleBattleHandTypePoolTable", "GambleBattleConst", "ActivityCommonCoinRewardTable", "EnemyTable", "EnemyTemplateDisplayInfoTable", "ActivityTable", "DungeonTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageMilestoneTable"],
+    "sources": ["apps/web/src/pages/GamblePage.vue", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"]
+  },
+  "recipe_flow_viewer": {
+    "tables": ["ItemTable", "FactoryMachineCraftTable", "FactoryMachineCraftGroupTable", "FactoryManualCraftTable", "FactoryHubCraftTable", "FactoryBuildingTable", "FactoryEnvDisplayTable", "EquipFormulaTable", "EquipFormulaChainTable", "SpaceshipGrowCabinFormulaTable", "SpaceshipGrowCabinSeedFormulaTable", "SpaceshipManufactureFormulaTable", "FactoryFuelItemTable", "FactoryPowerStationTable", "FactoryMinerTable", "FactoryGasMinerTable", "FactoryFluidPumpInTable", "FactoryFluidConsumeItemTable", "FactoryFluidConsumeTable", "FactoryVaporizerTable", "WikiDefaultCraftTable", "WikiEntryDataReverseTable", "WikiCraftJumpTable", "DungeonSeriesTable", "FactoryBuildingItemReverseTable"],
+    "sources": ["apps/web/src/pages/RecipeFlowViewerPage.vue", "apps/web/src/runtime/recipe-data.js", "apps/web/src/runtime/misc-recipe-flow-viewer.js"]
+  },
   "businesscard": {
     "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable", "UserAvatarTable", "UserAvatarTableFrame", "CharProfessionTable", "CharTypeTable", "RarityColorTable", "CharLevelUpTable", "GlobalConst", "ActivityTable", "ActivityContingencyContractTable", "TextTable", "DomainDataTable", "AchievementTable", "SeasonTowerTable", "SeasonTowerRankTable", "TimeRangeTable", "BattlePassSeasonTable"],
     "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/BusinesscardEditor.vue", "apps/web/src/BusinesscardPreview.vue", "apps/web/src/runtime/ake-catalog.js"],
@@ -312,13 +321,13 @@ window.AKESearchIndex = {
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "character_skill_popup_generator": {
-    "tables": [],
-    "sources": ["apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue", "apps/web/src/runtime/ake-watermark.js"],
+    "tables": ["CharacterTable", "CharGrowthTable", "SkillPatchTable", "HyperlinkTextTable", "RichTextStyleTable", "PotentialTalentEffectTable"],
+    "sources": ["apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue", "apps/web/src/runtime/ake-watermark.js", "apps/web/src/runtime/misc-character-skill-popup-generator.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "guide_image_generator": {
-    "tables": [],
-    "sources": ["apps/web/src/pages/GuideImageGeneratorPage.vue", "apps/web/src/runtime/misc-guide-reference-draw.js"],
+    "tables": ["CharacterTable", "CharGrowthTable", "SkillPatchTable", "ItemTable", "WeaponBasicTable", "EquipTable", "AttributeFilterTable", "AttributeShowConfigTable"],
+    "sources": ["apps/web/src/pages/GuideImageGeneratorPage.vue", "apps/web/src/runtime/misc-guide-reference-draw.js", "apps/web/src/runtime/misc-guide-image-generator.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "watermark_decoder": {
@@ -341,6 +350,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_archive": {
+    "baselineTables": ["PrtsFirstLv", "PrtsAllItem", "PrtsReading", "DialogTextTable", "PrtsInvestigate", "PrtsNote", "RichContentTable"],
     "tables": [
       "DialogTextTable",
       "DomainDataTable",
@@ -367,6 +377,7 @@ window.AKESearchIndex = {
     "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
   },
   "v3_cc": {
+    "baselineTables": ["ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
     "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
     "tables": [
       "ActivityConditionalMultiStageTable",
@@ -430,6 +441,7 @@ window.AKESearchIndex = {
     "sources": ["apps/web/src/pages/CardgamePage.vue", "apps/web/src/runtime/cardgame.js", "apps/web/src/runtime/ake-catalog.js"]
   },
   "monument": {
+    "baselineTables": ["ActivityTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageCompleteConditionTable", "HighDifficultyGameIdToSeriesIdTable", "TimeRangeTable", "DungeonTable", "HighDifficultySeriesTable", "DungeonSeriesTable", "HighDifficultyBossGroupTable", "HighDifficultyBossGameTable"],
     "tables": [
       "ActivityConditionalMultiStageCompleteConditionTable",
       "ActivityConditionalMultiStageTable",
@@ -458,6 +470,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_achievement": {
+    "baselineTables": ["AchievementTypeTable", "AchievementTable", "TimeRangeTable", "ActivityAchievementDataTable", "ActivityTable", "HighDifficultySeriesTable", "HighDifficultyBossGroupTable"],
     "tables": [
       "AchievementTable",
       "AchievementTypeTable",
@@ -475,6 +488,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_dungeon": {
+    "baselineTables": ["DungeonSeriesTable", "DungeonTable", "ActivityTable", "ActivityConditionalMultiStageTable", "TimeRangeTable", "ActivityDungeonTable", "ActivityDungeonState", "ActivityGameEntranceGameTable", "HighDifficultyBossGroupTable", "HighDifficultyBossGameTable", "ActivityConditionalMultiStageCompleteConditionTable", "HighDifficultyGameIdToSeriesIdTable", "HighDifficultySeriesTable"],
     "tables": [
       "DungeonSeriesTable",
       "DungeonTable",
@@ -524,6 +538,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_item": {
+    "baselineTables": ["ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
     "tables": [
       "BusinessCardTopicTable",
       "EnemyTable",
@@ -582,6 +597,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_shop": {
+    "baselineTables": true,
     "tables": [
       "ActivityShopAdditionalTable",
       "ActivityTable",
@@ -684,6 +700,7 @@ window.AKESearchIndex = {
     "coverage": "MissionRuntimeAsset and its asset index determine mission membership; listed tables provide auxiliary text."
   },
   "v3_activity": {
+    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable"],
     "tables": [
       "ActivityArknightsBirthMultiStageTable",
       "ActivityBenefitsTable",
@@ -718,6 +735,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_equip": {
+    "baselineTables": ["EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
     "tables": [
       "AdventureLevelTable",
       "AttributeFilterTable",
@@ -754,6 +772,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_enemy": {
+    "baselineTables": ["EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
     "tables": [
       "DisplayEnemyTypeTable",
       "DistributionInfoTable",
@@ -782,6 +801,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_weapon": {
+    "baselineTables": ["WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
     "tables": [
       "ForesightGrowthStageTable",
       "ForesightWeaponGemwishlistTable",
@@ -809,6 +829,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_character": {
+    "baselineTables": ["CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
     "tables": [
       "AIBarkText",
       "AudioDialog",

@@ -67,7 +67,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 | `apps/web/src/runtime/` | 新业务转换或复用适配器；必要的挂载、选择和释放能力 |
 | `apps/web/public/plugin/manifest.json` | 唯一 `id`、标题键、`page`、`defaultMenu`（`primary` / `secondary`）、`priority` 及适用的图标/可见性字段 |
 | `apps/web/public/public/CH/i18n.json`、`apps/web/public/public/EN/i18n.json` | 导航及模块界面文案，保留占位符语义 |
-| `apps/web/src/runtime/search-index.js` | 实际用到的主表、关联表和代码来源，包含动态依赖 |
+| `apps/web/src/runtime/search-index.js` | 按[搜索与预加载规则](../akedatabase-development/references/search.md)登记主表、关联表、动态依赖和代码来源，按需列出首屏比对用的 `baselineTables` |
 | `apps/web/src/runtime/search-data.js` | 根据命中字段、记录键和真实关联生成模块与条目 ID |
 | `version.json` | 按项目规范更新实际受影响的模块、脚本及资源版本 |
 | 模块 skill、索引与项目记忆 | 同轮创建本模块独立 skill，登记索引并写入记忆；路径、内容和后续维护要求见[开发规则的「接续项目工作」](../akedatabase-development/SKILL.md#接续项目工作) |

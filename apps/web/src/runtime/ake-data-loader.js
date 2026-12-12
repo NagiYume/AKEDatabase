@@ -178,7 +178,7 @@ export default function initialize() {
         if (!tableLoader) return Promise.reject(new Error('Table 加载器尚未注册'));
         const language = window.akeI18n?.getLanguageInfo?.().table || 'CN';
         const key = JSON.stringify(['table', version?.id, version?.tableCfgPath, language, name, options.hydrate !== false, options.optional === true]);
-        const scope = window.akeMissingData.scope();
+        const scope = options.reportMissing === false ? '' : window.akeMissingData.scope();
         const request = sharedLoad(shared, key, () => tableLoader({ name, version, options, cacheKey: key, language }),
             options.signal, value => value?.__akeIncompleteText);
         return request.then(value => {
@@ -211,7 +211,7 @@ export default function initialize() {
         preloadI18n(options = {}) {
             if (!i18nLoader) return Promise.resolve(null);
             const language = options.language || window.akeI18n?.getLanguageInfo?.().table || 'CN';
-            return sharedLoad(shared, `i18n:${language}`, () => i18nLoader(language), options.signal, maps => maps.incomplete);
+            return sharedLoad(shared, `i18n:${language}`, () => i18nLoader(language, options), options.signal, maps => maps.incomplete);
         },
         registerTableLoader(loader) { tableLoader = loader; },
         registerI18nLoader(loader) { i18nLoader = loader; },
