@@ -218,3 +218,4 @@ export default function initialize() {
         getStats() { return { ...stats, concurrency }; },
         clear() { shared.clear(); }
     };
+}
