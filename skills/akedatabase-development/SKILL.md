@@ -10,6 +10,7 @@ description: 按任务定位 AKEDatabase 审阅、开发和发版所需的项目
 | 任务线索 | 读取入口 |
 | --- | --- |
 | 已知页面或模块 | 直接读目标模块的 `skills/modules/<模块名>/SKILL.md`（杂项在 `misc/` 下，目录名以连字符代替下划线）。只知道中文名或路由时，用 `rg -n -F '关键词' skills/modules/index.md` 定位。 |
+| 新建模块、取数、缓存、复用或性能优化 | 先读[复用、请求合并与索引](references/table-data.md#复用请求合并与索引)，核对现有入口与失效边界。 |
 | 新建模块、调整页面 | 新建读[模块创建规范](../akedatabase-module-creation/SKILL.md)。前端代码、文案或样式读[公共能力与界面](references/frontend.md)；新模块界面或布局调整再读[页面风格](../akedatabase-ui-style/SKILL.md)。 |
 | 取数、计算或收录 | 读[数据与扩展性](references/table-data.md)。追踪表关系读 [TableCfg 分析](../tablecfg-analysis/SKILL.md)，来源例外或诊断读[数据契约](references/data-contracts.md)，配方画布读[配方约定](references/recipe-flow.md)。 |
 | 搜索，或新增模块、调整用表、关联、收录、路由 | 读[搜索索引维护](references/search.md)。 |

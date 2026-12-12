@@ -1,3 +1,4 @@
+import { waitForShared as wait } from './shared-request.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
@@ -14,20 +15,11 @@ export default function initialize() {
     const title = row => [row?.name, row?.title, row?.groupName, row?.domainName, row?.categoryName,
         row?.dungeonName, row?.taskDesc, row?.list?.[0]?.suitName].map(value => window.AKEV3.text(value)).find(Boolean) || '';
     const abortCheck = signal => { if (signal?.aborted) throw new DOMException('Aborted', 'AbortError'); };
-    function wait(promise, signal) {
-        if (!signal) return promise;
-        return new Promise((resolve, reject) => {
-            const aborted = () => reject(new DOMException('Aborted', 'AbortError'));
-            signal.addEventListener('abort', aborted, { once: true });
-            if (signal.aborted) aborted();
-            Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener('abort', aborted));
-        });
-    }
 
     function contextKey() {
         const state = window.akeDataSource?.getState?.();
         return JSON.stringify([endpoint, state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
-            window.akeI18n.getLanguageInfo().table]);
+            state?.manifest?.sharedRevision, window.__akeForceRefreshTimestamp, window.akeI18n.getLanguageInfo().table]);
     }
 
     function parseResponse(raw) {
@@ -113,7 +105,67 @@ export default function initialize() {
         DailyActivationRewardTable: [['adventure', 'daily:']]
     };
 
-    async function targetsFor(hit, row, parts, table, visible, signal) {
+    function append(index, key, value) {
+        if (!index.has(key)) index.set(key, []);
+        index.get(key).push(value);
+    }
+
+    async function energyPointIndex(source, table) {
+        const [groups, stages] = await Promise.all([table('WorldEnergyPointGroupTable'), table('WorldEnergyPointTable')]);
+        const isItem = source === 'ItemTable';
+        const [mechanics, rewards, drops, enemies, enemyDrops, manualUnlocks] = await Promise.all([
+            isItem && table('GameMechanicTable'), isItem && table('RewardTable'), isItem && table('RewardDropTable'),
+            (isItem || source === 'EnemyTemplateDisplayInfoTable') && table('EnemyTable'),
+            isItem && table('WikiEnemyDropTable', true), isItem && table('FactoryManualCraftFormulaUnlockTable', true)
+        ]);
+        const tracked = isItem && handbookItemIds(manualUnlocks);
+        const index = new Map();
+        for (const [id, group] of entries(groups)) {
+            const levels = energyPointStages(id, group, stages);
+            const last = levels.at(-1);
+            const target = { id, title: plain(last?.gameName) || plain(group.gameGroupName), nameId: last?.gameName?.id };
+            const keys = new Set();
+            switch (source) {
+                case 'WorldEnergyPointGroupTable':
+                    if (!plain(last?.gameName)) keys.add(id);
+                    break;
+                case 'WorldEnergyPointTable':
+                    for (const level of levels) keys.add(level.gameMechanicsId);
+                    break;
+                case 'LevelDescTable':
+                    keys.add(last?.levelId);
+                    break;
+                case 'GemTable':
+                    for (const field of TERM_FIELDS) for (const term of group[field] || []) keys.add(term);
+                    break;
+                case 'EnemyTemplateDisplayInfoTable':
+                    for (const level of levels) for (const enemy of level.enemyIds || []) keys.add(enemies[enemy]?.templateId || enemy);
+                    break;
+                case 'ItemTable': {
+                    const addReward = (rewardId, resolvePool = false) => {
+                        const reward = rewards[rewardId];
+                        const pool = drops[rewardId]?.itemIds || [];
+                        for (const item of [...(reward?.itemBundles || []), ...(reward?.probItemBundles || [])]) {
+                            keys.add(item.id);
+                            if (resolvePool && pool.includes(item.id)) keys.add(energyPointRewardItemId(item.id));
+                        }
+                    };
+                    addReward(group.firstPassRewardId);
+                    for (const level of levels) {
+                        const rewardId = mechanics[level.gameMechanicsId]?.rewardId;
+                        if (rewardId) addReward(rewardId, true);
+                        for (const item of (rewardId ? level.probGemItemIds : level.regularItemIds) || []) keys.add(item);
+                    }
+                    for (const item of energyPointHandbookDrops(levels, enemies, enemyDrops, tracked).itemIds) keys.add(item);
+                    break;
+                }
+            }
+            for (const key of keys) if (key != null) append(index, key, target);
+        }
+        return index;
+    }
+
+    async function targetsFor(hit, row, parts, { table, visible, signal, once }) {
         const results = new Map();
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
@@ -321,14 +373,18 @@ export default function initialize() {
         }
         if ((source === 'ItemTable' && field === 'name' && has('v3_enemy')) ||
             (source === 'EnemyTemplateDisplayInfoTable' && field === 'name' && has('v3_item'))) {
-            const [enemyRows, dropRows] = await Promise.all([table('EnemyTable'), table('WikiEnemyDropTable', true)]);
-            const relations = enemyDropRelations(enemyRows, dropRows);
-            if (source === 'ItemTable') {
-                const ids = new Set(relations.filter(relation => relation.itemId === key).map(relation => relation.templateId));
-                for (const id of ids) await from('EnemyTemplateDisplayInfoTable', id, 'v3_enemy');
-            } else {
-                const ids = new Set(relations.filter(relation => relation.templateId === key).map(relation => relation.itemId));
-                for (const id of ids) await from('ItemTable', id, 'v3_item');
+            const bySource = await once('enemyDrops', async () => {
+                const byItem = new Map(), byEnemy = new Map();
+                const [enemies, drops] = await Promise.all([table('EnemyTable'), table('WikiEnemyDropTable', true)]);
+                for (const { itemId, templateId } of enemyDropRelations(enemies, drops)) {
+                    append(byItem, itemId, templateId);
+                    append(byEnemy, templateId, itemId);
+                }
+                return { ItemTable: byItem, EnemyTemplateDisplayInfoTable: byEnemy };
+            });
+            for (const id of new Set(bySource[source].get(key))) {
+                if (source === 'ItemTable') await from('EnemyTemplateDisplayInfoTable', id, 'v3_enemy');
+                else await from('ItemTable', id, 'v3_item');
             }
         }
         if (source === 'DistributionInfoTable' && field === 'areaName' && (has('v3_enemy') || has('energy_point'))) {
@@ -354,60 +410,10 @@ export default function initialize() {
             EnemyTemplateDisplayInfoTable: ['name', 'nickname', 'description']
         }[source]?.includes(field);
         if (energyPointField && has('energy_point')) {
-            const [groups, stages] = await Promise.all([table('WorldEnergyPointGroupTable'), table('WorldEnergyPointTable')]);
-            const [mechanics, rewards, drops, enemies, enemyDrops, manualUnlocks] = await Promise.all([
-                source === 'ItemTable' ? table('GameMechanicTable') : {},
-                source === 'ItemTable' ? table('RewardTable') : {},
-                source === 'ItemTable' ? table('RewardDropTable') : {},
-                ['ItemTable', 'EnemyTemplateDisplayInfoTable'].includes(source) ? table('EnemyTable') : {},
-                source === 'ItemTable' ? table('WikiEnemyDropTable', true) : {},
-                source === 'ItemTable' ? table('FactoryManualCraftFormulaUnlockTable', true) : {}
-            ]);
-            const tracked = handbookItemIds(manualUnlocks);
-            for (const [id, group] of entries(groups)) {
-                const groupStages = energyPointStages(id, group, stages);
-                const representative = groupStages.at(-1);
-                let matches;
-                switch (source) {
-                    case 'WorldEnergyPointGroupTable':
-                        matches = key === id && !plain(representative?.gameName);
-                        break;
-                    case 'WorldEnergyPointTable':
-                        matches = field === 'gameName'
-                            ? String(representative?.gameName?.id) === hit.Id && groupStages.some(stage => stage.gameMechanicsId === key)
-                            : groupStages.some(stage => stage.gameMechanicsId === key);
-                        break;
-                    case 'LevelDescTable':
-                        matches = representative?.levelId === key;
-                        break;
-                    case 'GemTable':
-                        matches = TERM_FIELDS.some(termField => group[termField]?.includes(key));
-                        break;
-                    case 'ItemTable': {
-                        const includesReward = (rewardId, resolvePool = false) => {
-                            const reward = rewards[rewardId];
-                            const poolIds = drops[rewardId]?.itemIds || [];
-                            return [...(reward?.itemBundles || []), ...(reward?.probItemBundles || [])].some(item =>
-                                item.id === key || (resolvePool && poolIds.includes(item.id)
-                                    && energyPointRewardItemId(item.id) === key));
-                        };
-                        matches = includesReward(group.firstPassRewardId) || groupStages.some(stage => {
-                            const rewardId = mechanics[stage.gameMechanicsId]?.rewardId;
-                            return rewardId ? includesReward(rewardId, true) || stage.probGemItemIds?.includes(key)
-                                : stage.regularItemIds?.includes(key);
-                        });
-                        if (!matches && tracked.has(key)) {
-                            const handbook = energyPointHandbookDrops(groupStages, enemies, enemyDrops, tracked);
-                            matches = handbook.itemIds.has(key);
-                        }
-                        break;
-                    }
-                    case 'EnemyTemplateDisplayInfoTable':
-                        matches = groupStages.some(stage => stage.enemyIds?.some(enemyId =>
-                            (enemies[enemyId]?.templateId || enemyId) === key));
-                        break;
-                }
-                if (matches) add('energy_point', id, plain(representative?.gameName) || plain(group.gameGroupName));
+            const points = await once(`energy:${source}`, () => energyPointIndex(source, table));
+            for (const point of points.get(key) || []) {
+                if (source === 'WorldEnergyPointTable' && field === 'gameName' && String(point.nameId) !== hit.Id) continue;
+                add('energy_point', point.id, point.title);
             }
         }
         if (['CharGrowthTable', 'CharacterPotentialTable', 'SpaceshipCharSkillTable'].includes(source)) await from('CharacterTable', key, 'v3_character');
@@ -528,26 +534,44 @@ export default function initialize() {
             }
         }
         if (['PrtsAllItem', 'PrtsFirstLv', 'PrtsReading', 'RichContentTable', 'RadioTable', 'ReadingPopUpTable'].includes(source) && has('v3_archive')) {
-            const items = await table('PrtsAllItem');
             if (source === 'PrtsAllItem') add('v3_archive', row.id || key, title(row));
             else if (source === 'PrtsFirstLv') add('v3_archive', row.firstLvId || key, title(row));
             else {
                 const reading = source === 'PrtsReading' && parts[1] === 'list' ? row.list?.[parts[2]] : null;
                 const contentId = ['RichContentTable', 'RadioTable'].includes(source) ? key : source === 'ReadingPopUpTable' ? row.contentId : reading?.contentId;
                 if (contentId) {
-                    const linked = entries(items).filter(([, item]) => item.contentId === contentId || (reading?.prtsId && item.id === reading.prtsId));
-                    for (const [id, item] of linked) add('v3_archive', item.id || id, title(item));
-                    // Supplemental routes mirror supplementalReadingRecords in archive.js.
-                    // Unindexed RichContent records alone do not establish archive membership.
-                    if (!linked.length) {
-                        const readings = source === 'PrtsReading' ? [[key, row]] : entries(await table('PrtsReading'));
-                        for (const [sourceId, collection] of readings) for (const [listId, entry] of entries(collection.list)) {
-                            if (entry.contentId === contentId) add('v3_archive', `reading_list:${sourceId}:${entry.uniqId || listId || contentId}:entry`, title(entry) || title(row));
+                    const items = await once('archiveItems', async () => {
+                        const byContent = new Map(), byId = new Map();
+                        let order = 0;
+                        for (const [id, item] of entries(await table('PrtsAllItem'))) {
+                            const ref = { id: item.id || id, item, order: order++ };
+                            append(byContent, item.contentId, ref);
+                            append(byId, item.id, ref);
                         }
-                        const hasReading = readings.some(([, collection]) => entries(collection.list).some(([, entry]) => entry.contentId === contentId));
-                        if (!hasReading && window.akeAssetIndex?.readingReferences) {
-                            const index = await window.akeAssetIndex.ready;
-                            const refs = window.akeAssetIndex.readingReferences(index, await table('ReadingPopUpTable'));
+                        return { byContent, byId };
+                    });
+                    const linked = items.byContent.get(contentId) || [];
+                    const extra = reading?.prtsId && items.byId.get(reading.prtsId);
+                    const matches = extra ? [...new Set([...linked, ...extra])].sort((a, b) => a.order - b.order) : linked;
+                    for (const ref of matches) add('v3_archive', ref.id, title(ref.item));
+                    if (!matches.length) {
+                        const readings = await once('readings', async () => {
+                            const byContent = new Map();
+                            for (const [sourceId, collection] of entries(await table('PrtsReading'))) {
+                                for (const [listId, entry] of entries(collection.list)) {
+                                    append(byContent, entry.contentId, { sourceId, listId, entry });
+                                }
+                            }
+                            return byContent;
+                        });
+                        const rows = readings.get(contentId) || [];
+                        const related = source === 'PrtsReading' ? rows.filter(ref => ref.sourceId === key) : rows;
+                        for (const { sourceId, listId, entry } of related) {
+                            add('v3_archive', `reading_list:${sourceId}:${entry.uniqId || listId || contentId}:entry`, title(entry) || title(row));
+                        }
+                        if (!related.length && window.akeAssetIndex?.readingReferences) {
+                            const refs = await once('readingReferences', async () => window.akeAssetIndex.readingReferences(
+                                await wait(window.akeAssetIndex.ready, signal), await table('ReadingPopUpTable')));
                             if (refs.byContentId.has(contentId)) add('v3_archive', `reading_list:orphan:${contentId}:entry`, title(row));
                         }
                     }
@@ -555,10 +579,19 @@ export default function initialize() {
             }
         }
         if (source === 'DialogTextTable' && has('v3_archive') && window.akeAssetIndex) {
-            const index = await window.akeAssetIndex.ready;
             const id = /^(dlg_.+)_\d+$/.exec(key)?.[1];
-            if (id) for (const [path, record] of entries(index.datasets.json?.files)) {
-                if (path.startsWith('LevelData/') && record.meta?.narrativeDialogIds?.includes(id)) add('v3_archive', `map_text:${path}:${id}:entry`, plain(row.dialogText));
+            if (id) {
+                const dialogs = await once('mapDialogs', async () => {
+                    const index = await wait(window.akeAssetIndex.ready, signal);
+                    const paths = new Map();
+                    const files = index.datasets.json?.files || {};
+                    for (const path of Object.keys(files)) {
+                        if (!path.startsWith('LevelData/')) continue;
+                        for (const dialogId of files[path].meta?.narrativeDialogIds || []) append(paths, dialogId, path);
+                    }
+                    return paths;
+                });
+                for (const path of dialogs.get(id) || []) add('v3_archive', `map_text:${path}:${id}:entry`, plain(row.dialogText));
             }
         }
         if (source === 'SNSDialogTable' && has('baker')) add('baker', row.dialogId || key, title((await table('SNSChatTable'))[row.chatId]));
@@ -625,18 +658,27 @@ export default function initialize() {
     }
 
     async function search(query, { signal, refresh = false, onProgress } = {}) {
+        abortCheck(signal);
         const raw = await wait(request(query, signal, refresh), signal);
         const visible = new Set((window.akeData.getModules?.() || []).filter(module => !module.disabled && !module.special
             && (!module.hidden || window.akeData.getConfig().showHidden === true)
             && window.akeData.isTokenUnlocked(module.token)).map(module => module.id));
         const diagnostics = { received: raw.length, duplicates: 0, invalid: 0, issues: [], context: contextKey() };
+        // Cache per query: all workers share one build, never across versions or visibility changes.
         const loads = new Map();
-        const table = (name, optional = false) => {
+        const once = (key, build) => {
             abortCheck(signal);
-            const key = optional ? name + ':optional' : name;
-            if (!loads.has(key)) loads.set(key, window.AKEV3.table(name, undefined, { optional }));
-            return wait(loads.get(key), signal);
+            if (!loads.has(key)) loads.set(key, build());
+            return loads.get(key);
         };
+        const table = (name, optional = false) => once(`table:${name}:${optional}`,
+            () => window.AKEV3.table(name, undefined, { optional, signal, strict: true }));
+        const context = { table, visible, signal, once };
+        const byTable = new Map();
+        for (const [module, definition] of entries(window.AKESearchIndex)) {
+            if (!visible.has(module)) continue;
+            for (const name of new Set(definition.tables)) append(byTable, name, module);
+        }
         let cashTables;
         async function cashVisibility(id) {
             cashTables ||= Promise.all([table('CashShopGoodsTable'), table('GiftpackCashShopGoodsDataTable', true),
@@ -657,8 +699,8 @@ export default function initialize() {
         const seen = new Set(), hits = [];
         for (const rawHit of raw) {
             if (!rawHit || typeof rawHit.Table !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(rawHit.Table)
-                || typeof rawHit.Path !== 'string' || !/^-?\d+$/.test(String(rawHit.Id))
-                || (typeof rawHit.Id === 'number' && !Number.isSafeInteger(rawHit.Id))) {
+                || typeof rawHit.Path !== 'string' || !(typeof rawHit.Id === 'string' || Number.isSafeInteger(rawHit.Id))
+                || !/^-?\d+$/.test(String(rawHit.Id))) {
                 diagnostics.invalid++; continue;
             }
             const hit = { Table: rawHit.Table, Path: rawHit.Path, Id: String(rawHit.Id) };
@@ -672,7 +714,7 @@ export default function initialize() {
             while (cursor < hits.length) {
                 abortCheck(signal);
                 const index = cursor++, hit = hits[index];
-                const candidates = entries(window.AKESearchIndex).filter(([module, definition]) => visible.has(module) && definition.tables.includes(hit.Table)).map(([module]) => module);
+                const candidates = byTable.get(hit.Table) || [];
                 const result = { ...hit, candidates, targets: [], text: '', name: '', status: 'unresolved', field: '' };
                 // A current text hit cannot establish membership in a two-version additions report.
                 // Retain the candidate and its coverage reason, but never invent an exact jump.
@@ -689,7 +731,7 @@ export default function initialize() {
                         const row = own(source, parts[0]) ? source[parts[0]] : undefined;
                         let value = atPath(source, parts);
                         // Some indexers point at the nested text member rather than its reference object.
-                        if (parts[parts.length - 1] === 'text') value = atPath(source, parts.slice(0, -1));
+                        if (value !== undefined && parts.at(-1) === 'text') value = atPath(source, parts.slice(0, -1));
                         result.field = parts[1]; result.name = title(row);
                         const referenceId = value && typeof value === 'object' ? value.id : undefined;
                         if (value === undefined || (referenceId !== undefined && String(referenceId) !== hit.Id)) result.status = 'versionMismatch';
@@ -698,7 +740,7 @@ export default function initialize() {
                             if (hit.Table === 'CashShopGoodsTable' || hit.Table === 'CashShopHintTextTable') {
                                 result.cashGoods = await cashVisibility(parts[0]);
                             }
-                            result.targets = await targetsFor(hit, row, parts, table, visible, signal);
+                            result.targets = await targetsFor(hit, row, parts, context);
                             if (result.targets.length) result.status = 'resolved';
                         }
                     }

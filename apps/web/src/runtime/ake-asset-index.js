@@ -1,3 +1,5 @@
+import { sharedLoad } from './shared-request.js';
+
 export function safeSegmentPath(value) {
     const parts = String(value ?? '').replace(/\\/g, '/').split('/');
     if (!parts.length || parts.some(part => !part || part === '.' || part === '..' || /[\r\n]/.test(part))) {
@@ -23,6 +25,8 @@ export default function initialize() {
     const bootstrap = window.__akeBootstrapVersion || {};
     const productionBase = String(bootstrap.dataBaseUrl || 'https://data.akedata.wiki').replace(/\/+$/, '');
     const sharedPromises = new Map();
+    const directories = new WeakMap();
+    const byPath = new Intl.Collator('en').compare;
 
     function normalizeBaseUrl(value) {
         const url = new URL(String(value || ''), window.location.href);
@@ -39,6 +43,7 @@ export default function initialize() {
                 throw new Error(`资产索引数据集无效：${name}`);
             }
         }
+        const folders = new Map();
         let validated = 0;
         for (const group of assetFileGroups(index)) {
             if (typeof group.root !== 'string' || !group.files || typeof group.files !== 'object' || Array.isArray(group.files)) {
@@ -48,23 +53,27 @@ export default function initialize() {
             for (const relative in group.files) {
                 if (!Object.hasOwn(group.files, relative)) continue;
                 const record = group.files[relative];
-                safeSegmentPath(relative);
+                const parts = safeSegmentPath(relative);
                 if (!Number.isInteger(record?.size) || record.size < 0 || !/^[0-9a-f]{32}$/.test(record.md5 || '') ||
                     (record.version !== undefined && !/^[^@\s]+@[^@\s]+$/.test(record.version))) {
                     throw new Error(`资产索引记录无效：${group.root}/${relative}`);
                 }
+                if (group === index.datasets.json) {
+                    parts.pop();
+                    const parent = parts.join('/');
+                    if (!folders.has(parent)) folders.set(parent, { paths: [], sorted: false });
+                    folders.get(parent).paths.push(relative);
+                }
                 if (++validated % 4096 === 0) await new Promise(resolve => window.setTimeout(resolve, 0));
             }
         }
+        directories.set(index, folders);
         return index;
     }
 
-    function encodePath(parts) {
-        return parts.map(encodeURIComponent).join('/');
-    }
-
-    function contentFile(path) {
-        return `/public/Json/${encodePath(safeSegmentPath(path))}`;
+    function folderName(prefix) {
+        const base = String(prefix || '').replace(/^\/+|\/+$/g, '');
+        return base ? safeSegmentPath(base).join('/') : '';
     }
 
     function toEntry(path, record, index) {
@@ -72,27 +81,12 @@ export default function initialize() {
         const filename = parts[parts.length - 1];
         const id = filename.endsWith('.json') ? filename.slice(0, -5) : filename;
         const name = id.startsWith('buff_') ? id.slice(5) : id;
-        const entry = { id, name, path, contentFile: contentFile(path), hidden: false, priority: 10 + index, size: record.size, md5: record.md5, version: record.version || '' };
+        const contentFile = `/public/Json/${parts.map(encodeURIComponent).join('/')}`;
+        const entry = { id, name, path, contentFile, hidden: false, priority: 10 + index, size: record.size, md5: record.md5, version: record.version || '' };
         if (record.meta && typeof record.meta === 'object') {
-            entry.meta = structuredClone(record.meta);
-            Object.assign(entry, structuredClone(record.meta));
+            return { ...entry, meta: structuredClone(record.meta), ...structuredClone(record.meta) };
         }
         return entry;
-    }
-
-    function filesForPrefix(index, prefix, options = {}) {
-        const normalizedPrefix = String(prefix || '').replace(/^\/+|\/+$/g, '');
-        const dataset = index.datasets.json;
-        if (!dataset) return [];
-        const prefixParts = normalizedPrefix ? safeSegmentPath(normalizedPrefix) : [];
-        const rows = Object.entries(dataset.files)
-            .filter(([path]) => {
-                const parts = safeSegmentPath(path);
-                return parts.length > prefixParts.length && prefixParts.every((part, i) => parts[i] === part) && parts.length === prefixParts.length + 1;
-            })
-            .sort(([a], [b]) => a.localeCompare(b, 'en'));
-        const showHidden = options.hidden === true;
-        return rows.map(([path, record], index) => toEntry(path, record, index)).filter(item => showHidden || !item.hidden);
     }
 
     async function load(options = {}) {
@@ -100,21 +94,18 @@ export default function initialize() {
         const forceRefresh = window.__akeForceRefreshTimestamp || '';
         const state = await window.akeDataSource.ready;
         const base = requestedBase || (state.debugMode ? productionBase : state.baseUrl);
-        const cacheKey = `${base}|${forceRefresh}`;
-        if (!sharedPromises.has(cacheKey)) {
-            sharedPromises.set(cacheKey, (async () => {
-                const url = new URL(`${base}/asset-sync-index.json`);
-                if (forceRefresh) url.searchParams.set('t', forceRefresh);
-                const response = await fetch(url.href, { cache: forceRefresh ? 'no-store' : 'no-cache' });
-                if (!response.ok) throw new Error(`无法加载远端资产索引 (HTTP ${response.status})`);
-                return Object.freeze(await validateIndex(await response.json()));
-            })().catch(error => {
-                sharedPromises.delete(cacheKey);
-                throw error;
-            }));
+        const cacheKey = JSON.stringify([base, state.manifest?.sharedRevision, forceRefresh]);
+        const pending = sharedLoad(sharedPromises, cacheKey, async () => {
+            const url = new URL(`${base}/asset-sync-index.json`);
+            if (forceRefresh) url.searchParams.set('t', forceRefresh);
+            const response = await fetch(url.href, { cache: forceRefresh ? 'no-store' : 'no-cache' });
+            if (!response.ok) throw new Error(`无法加载远端资产索引 (HTTP ${response.status})`);
+            return Object.freeze(await validateIndex(await response.json()));
+        });
+        const index = await pending;
+        if (sharedPromises.get(cacheKey) === pending && base === window.akeDataSource.getState().baseUrl) {
+            window.akeDataSource.setAssetRevision(index.revision);
         }
-        const index = await sharedPromises.get(cacheKey);
-        if (base === window.akeDataSource.getState().baseUrl) window.akeDataSource.setAssetRevision(index.revision);
         return index;
     }
 
@@ -146,26 +137,38 @@ export default function initialize() {
         readingReferences,
         get ready() { return load(); },
         load,
+        clear() { sharedPromises.clear(); },
         async listJsonFiles(prefix, options) {
             const index = await load();
-            return filesForPrefix(index, prefix, options);
+            const folder = directories.get(index).get(folderName(prefix));
+            if (!folder) return [];
+            if (!folder.sorted) {
+                folder.paths.sort(byPath);
+                folder.sorted = true;
+            }
+            const files = index.datasets.json.files;
+            return folder.paths.map((path, i) => toEntry(path, files[path], i))
+                .filter(item => options?.hidden === true || !item.hidden);
         },
         async listJsonDirectories(prefix = '') {
             const index = await load();
-            const base = String(prefix || '').replace(/^\/+|\/+$/g, '');
-            const parts = base ? safeSegmentPath(base) : [];
-            const found = new Set();
-            for (const path of Object.keys(index.datasets.json?.files || {})) {
-                const candidate = safeSegmentPath(path);
-                if (candidate.length > parts.length && parts.every((part, i) => candidate[i] === part)) found.add(candidate.slice(0, parts.length + 1).join('/'));
+            const base = folderName(prefix);
+            const start = base ? base + '/' : '';
+            const folders = directories.get(index);
+            // This API also returns files directly under the requested prefix.
+            const found = new Set(folders.get(base)?.paths.map(path => path.replace(/\\/g, '/')));
+            for (const parent of folders.keys()) {
+                if (!parent.startsWith(start) || !parent) continue;
+                const end = parent.indexOf('/', start.length);
+                found.add(end < 0 ? parent : parent.slice(0, end));
             }
-            return Array.from(found).sort((a, b) => a.localeCompare(b, 'en'));
+            return [...found].sort(byPath);
         },
         async getJsonFile(path) {
             const index = await load();
             const normalized = safeSegmentPath(path).join('/');
-            const record = index.datasets.json?.files?.[normalized];
-            return record ? toEntry(normalized, record, 0) : null;
+            const files = index.datasets.json?.files;
+            return files && Object.hasOwn(files, normalized) ? toEntry(normalized, files[normalized], 0) : null;
         }
     };
 }

@@ -1,8 +1,10 @@
+import { sharedLoad } from './shared-request.js';
+
 export default function initialize() {
-(() => {
     if (window.akeDataLoader) return;
 
-    const queues = new Map();
+    const queues = { foreground: [], dependency: [], prefetch: [], background: [] };
+    const ordered = Object.values(queues);
     const shared = new Map();
     const stats = { queued: 0, active: 0, completed: 0, failed: 0, bytes: 0 };
     const concurrency = Math.min(8, window.matchMedia?.('(max-width: 700px)').matches ? 4 : 6);
@@ -72,15 +74,18 @@ export default function initialize() {
             catch { path = String(url); name = path.split('/').pop(); }
             if (!name) return;
             if (!missingByModule.has(scope)) missingByModule.set(scope, new Map());
+            if (missingByModule.get(scope).has(path)) return;
             missingByModule.get(scope).set(path, name);
             if (scope === this.scope() || scope === `${activeModule}::`) renderMissing();
         },
         resolved(url, scope = this.scope()) {
+            const files = missingByModule.get(scope);
+            if (!files?.size) return;
             let path;
             try { path = new URL(url, location.href).pathname; }
             catch { return; }
-            const files = missingByModule.get(scope);
-            files?.delete(path);
+            if (!files.delete(path)) return;
+            if (!files.size) missingByModule.delete(scope);
             if (scope === this.scope() || scope === `${activeModule}::`) {
                 missingToast?.remove();
                 renderMissing();
@@ -114,23 +119,10 @@ export default function initialize() {
         }
     }, true);
 
-    function priorityValue(priority) {
-        return { foreground: 0, dependency: 1, prefetch: 2, background: 3 }[priority] ?? 1;
-    }
-
-    function queueFor(priority) {
-        const key = String(priority || 'dependency');
-        if (!queues.has(key)) queues.set(key, []);
-        return queues.get(key);
-    }
-
     function pump() {
         while (stats.active < concurrency) {
-            const candidates = Array.from(queues.entries())
-                .filter(([, queue]) => queue.length)
-                .sort(([a], [b]) => priorityValue(a) - priorityValue(b));
-            if (!candidates.length) return;
-            const [, queue] = candidates[0];
+            const queue = ordered.find(queue => queue.length);
+            if (!queue) return;
             const task = queue.shift();
             stats.queued = Math.max(0, stats.queued - 1);
             stats.active++;
@@ -149,50 +141,31 @@ export default function initialize() {
 
     function enqueue(run, priority) {
         return new Promise((resolve, reject) => {
-            queueFor(priority).push({ run, resolve, reject });
+            const queue = Object.hasOwn(queues, priority) ? queues[priority] : queues.dependency;
+            queue.push({ run, resolve, reject });
             stats.queued++;
             pump();
         });
     }
 
-    function waitForShared(promise, signal) {
-        if (!signal) return promise;
-        if (signal.aborted) return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
-        return new Promise((resolve, reject) => {
-            const abort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
-            signal.addEventListener('abort', abort, { once: true });
-            promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-        });
-    }
-
-    function sourceKey(url, options) {
-        return `${url}|${options?.cacheKey || ''}|${options?.hydrate === false ? 'raw' : 'parsed'}|${options?.revalidate === true}`;
-    }
-
     function loadJson(url, options = {}) {
-        const key = sourceKey(url, options);
+        const key = JSON.stringify(['json', String(url), options.cacheKey, options.hydrate !== false, options.revalidate === true, options.cache]);
         const scope = window.akeMissingData.scope();
-        if (!shared.has(key)) {
-            const promise = enqueue(async () => {
-                const response = await (window.akeFetch || fetch)(url, {
-                    akeProgress: options.akeProgress !== false,
-                    cache: options.cache,
-                    akeRevalidate: options.revalidate,
-                    akeMissingDataTracked: true
-                });
-                if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status, url });
-                const text = await response.text();
-                stats.bytes += text.length;
-                if (text.length >= 128 * 1024 && window.akeDataWorker?.parse) return window.akeDataWorker.parse(text);
-                return JSON.parse(text.replace(/("id"\s*:\s*)(-?\d{16,})(?=\s*[,}])/g, '$1"$2"'));
-            }, options.priority || 'dependency').catch(error => {
-                shared.delete(key);
-                throw error;
+        const request = sharedLoad(shared, key, () => enqueue(async () => {
+            const response = await (window.akeFetch || fetch)(url, {
+                akeProgress: options.akeProgress !== false,
+                cache: options.cache,
+                akeRevalidate: options.revalidate,
+                akeMissingDataTracked: true
             });
-            shared.set(key, promise);
-        }
+            if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status, url });
+            const text = await response.text();
+            stats.bytes += text.length;
+            if (text.length >= 128 * 1024 && window.akeDataWorker?.parse) return window.akeDataWorker.parse(text);
+            return JSON.parse(text.replace(/("id"\s*:\s*)(-?\d{16,})(?=\s*[,}])/g, '$1"$2"'));
+        }, options.priority), options.signal);
         const tracked = options.reportMissing !== false && /\/public\/(?:[^/]+\/)*?(?:TableCfg|Json|Prefab|Dump)\//i.test(String(url));
-        return waitForShared(shared.get(key), options.signal).then(value => {
+        return request.then(value => {
             if (tracked) window.akeMissingData.resolved(url, scope);
             return value;
         }, error => {
@@ -204,19 +177,17 @@ export default function initialize() {
     function loadTable(name, version, options = {}) {
         if (!tableLoader) return Promise.reject(new Error('Table 加载器尚未注册'));
         const language = window.akeI18n?.getLanguageInfo?.().table || 'CN';
-        const key = `table:${version?.id || 'current'}:${language}:${name}:${options.hydrate === false ? 'raw' : 'hydrated'}:${options.optional === true ? 'optional' : 'required'}`;
-        if (!shared.has(key)) {
-            shared.set(key, Promise.resolve().then(() => tableLoader({ name, version, options }))
-                .catch(error => { shared.delete(key); throw error; }));
-        }
+        const key = JSON.stringify(['table', version?.id, version?.tableCfgPath, language, name, options.hydrate !== false, options.optional === true]);
         const scope = window.akeMissingData.scope();
-        return waitForShared(shared.get(key), options.signal).then(value => {
-            if (value?.__akeIncompleteText) shared.delete(key);
+        const request = sharedLoad(shared, key, () => tableLoader({ name, version, options, cacheKey: key, language }),
+            options.signal, value => value?.__akeIncompleteText);
+        return request.then(value => {
             window.akeMissingData.resolved(`/public/TableCfg/${name}.json`, scope);
             return value;
         }).catch(error => {
             if (version || !scope || !window.akeMissingData.isRequestFailure(error)) throw error;
             window.akeMissingData.report(error?.url || `/public/TableCfg/${name}.json`, scope);
+            if (options.strict) throw error;
             return {};
         });
     }
@@ -225,33 +196,25 @@ export default function initialize() {
         loadJson,
         loadTable,
         loadImage(url, { signal } = {}) {
-            const key = `image:${url}`;
-            if (!shared.has(key)) {
-                const promise = enqueue(async () => {
-                    const response = await window.akeFetch(url, {
-                        akeRequestImage: true, akeRevalidate: true, akeProgress: false
-                    });
-                    if (response.status === 404) return null;
-                    if (!response.ok) throw new Error(`无法加载 ${url} (HTTP ${response.status})`);
-                    return response.blob();
-                }, 'dependency').catch(error => {
-                    shared.delete(key);
-                    throw error;
+            return sharedLoad(shared, `image:${url}`, () => enqueue(async () => {
+                const response = await window.akeFetch(url, {
+                    akeRequestImage: true, akeRevalidate: true, akeProgress: false
                 });
-                shared.set(key, promise);
-            }
-            return waitForShared(shared.get(key), signal);
+                if (response.status === 404) return null;
+                if (!response.ok) throw new Error(`无法加载 ${url} (HTTP ${response.status})`);
+                return response.blob();
+            }, 'dependency'), signal);
         },
         loadTables(entries, options = {}) {
             return Promise.all((entries || []).map(entry => loadTable(entry.name, entry.version, { ...options, ...entry })));
         },
         preloadI18n(options = {}) {
-            return i18nLoader ? waitForShared(i18nLoader(options), options.signal) : Promise.resolve(null);
+            if (!i18nLoader) return Promise.resolve(null);
+            const language = options.language || window.akeI18n?.getLanguageInfo?.().table || 'CN';
+            return sharedLoad(shared, `i18n:${language}`, () => i18nLoader(language), options.signal, maps => maps.incomplete);
         },
         registerTableLoader(loader) { tableLoader = loader; },
         registerI18nLoader(loader) { i18nLoader = loader; },
         getStats() { return { ...stats, concurrency }; },
         clear() { shared.clear(); }
     };
-})();
-}

@@ -14,6 +14,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 一个条目由谁取数、谁渲染？ | [v3 数据适配器](../apps/web/src/runtime/table-data.js)、清单指定的 Vue 组件及其导入的控制器 | 角色、敌人等 v3 入口复用既有控制器。商店、档案等有独立控制器。应由实际 Vue 组件的 import 追踪依赖，同名或同前缀不足以判断归属。 |
 | 游戏表、补充配置、素材各在哪里？ | [数据源](../apps/web/src/runtime/ake-data-source.js)、[公共加载器](../apps/web/src/runtime/ake-data-loader.js)、[资产索引](../apps/web/src/runtime/ake-asset-index.js)、[数据调用指南](../DATA_API.md) | 数据域根清单选出游戏版本及 Hotfix 的 TableCfg 目录；共享资产索引记录这些版本的逐表文件，也索引 Json 与图片。表外数据如危机合约指标需核对专用文件与索引。 |
 | 为什么换版本或刷新后看见旧内容？ | [网站版本清单](../version.json)、[缓存实现](../apps/web/src/runtime/ake-cache.js)、[Service Worker](../apps/web/public/ake-sw.js) | 网站模块、脚本、CSS 的版本用于站点资源刷新；游戏 Hotfix、根清单 sharedRevision、资产索引 revision 各有独立语义。首页 CDN 缓存另见开发规则。 |
+| 怎样复用请求与目录？ | [共享请求](../apps/web/src/runtime/shared-request.js)、[目录索引](../apps/web/src/runtime/ake-asset-index.js) | 公共加载器统一缓存表与文本映射。取消只停止当前订阅，失败只清除原请求。目录随每份完整清单动态建立，不能按当前文件数或目录名单限制收录。网站清缓存后下次查询重新取清单。 |
 | 搜索结果如何落到正确条目？ | [模块用表索引](../apps/web/src/runtime/search-index.js)、[归属与跳转](../apps/web/src/runtime/search-data.js)、[模块内搜索](../apps/web/src/runtime/ake-module-search.js) | 全站检索先找到文本，再由业务关联生成模块与条目深链。模块内拼音筛选有独立实现。 |
 
 ## 业务与维护入口

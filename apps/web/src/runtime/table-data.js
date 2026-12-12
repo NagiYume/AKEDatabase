@@ -1,3 +1,4 @@
+import initAkeDataLoader from './ake-data-loader.js';
 import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
 import { cnRange, cnTimestamp } from './game-time.js';
@@ -9,8 +10,8 @@ export default function initialize() {
     if (window.AKEV3) return;
 
     const TABLE_ROOT = '/public/TableCfg/';
-    const tableCache = new Map();
-    const i18nPromises = new Map();
+    if (!window.akeDataLoader) initAkeDataLoader();
+    const { loadJson, loadTable: table, loadTables: tables, preloadI18n: loadI18n } = window.akeDataLoader;
     const tableDiagnostics = new Map();
     const itemT = window.akeI18n.scope('modules.item');
     const dungeonT = window.akeI18n.scope('modules.dungeon');
@@ -60,8 +61,6 @@ export default function initialize() {
     const POINT_TOKEN_MULTIPLIER = 25214903917n;
     const POINT_TOKEN_OFFSET = 11n;
     const POINT_TOKEN_LENGTH = 7;
-    const levelDataJsonPromises = new Map();
-
     function encodePointIdToken(pointId) {
         const value = String(pointId ?? '');
         if (!/^\d+$/.test(value)) return null;
@@ -86,52 +85,17 @@ export default function initialize() {
         return match ? { sceneId: match[1], localId: match[2] } : null;
     }
 
-    function cachedLevelDataJson(url) {
-        if (!levelDataJsonPromises.has(url)) {
-            const promise = (window.akeDataLoader?.loadJson
-                ? window.akeDataLoader.loadJson(url, { priority: 'dependency' })
-                : originalAkeFetch(url).then(response => {
-                    if (!response.ok) throw new Error(`无法加载 ${url} (HTTP ${response.status})`);
-                    return response.json();
-                })).catch(error => {
-                levelDataJsonPromises.delete(url);
-                throw error;
-            });
-            levelDataJsonPromises.set(url, promise);
-        }
-        return levelDataJsonPromises.get(url);
-    }
-
     async function equipTemplatePointId(rewardId) {
         const parts = equipTemplateRewardParts(rewardId);
         if (!parts) return null;
         const localId = BigInt(parts.localId);
         if (localId >= 100000000n) return null;
         const url = `/public/Json/LevelData/${parts.sceneId}/${parts.sceneId}_lv_data.json`;
-        const payload = await cachedLevelDataJson(url);
-        if (payload?.sceneId !== parts.sceneId) {
-            levelDataJsonPromises.delete(url);
-            return null;
-        }
+        const payload = await loadJson(url, { priority: 'dependency' });
         const levelIdNum = String(payload?.levelIdNum ?? '');
-        if (!/^\d+$/.test(levelIdNum)) {
-            levelDataJsonPromises.delete(url);
-            return null;
-        }
+        if (payload?.sceneId !== parts.sceneId || !/^\d+$/.test(levelIdNum)) return null;
         const pointId = BigInt(levelIdNum) * 100000000n + localId;
         return pointId < POINT_TOKEN_MOD ? pointId.toString() : null;
-    }
-
-    function losslessParse(text) {
-        // Text references use signed Int64 IDs. Preserve them before JSON.parse
-        // converts them to imprecise Numbers.
-        return JSON.parse(text.replace(/("id"\s*:\s*)(-?\d{16,})(?=\s*[,}])/g, '$1"$2"'));
-    }
-
-    async function fetchText(url) {
-        const response = await originalAkeFetch(url);
-        if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status, url });
-        return response.text();
     }
 
     function versionTableUrl(name, version) {
@@ -142,79 +106,43 @@ export default function initialize() {
         return new URL(`/${version.tableCfgPath}/${name}.json`, `${baseUrl}/`).href;
     }
 
-    function languageInfo() {
-        return window.akeI18n?.getLanguageInfo?.() || { directory: 'CH', table: 'CN', htmlLang: 'zh-CN' };
+    async function loadTextMaps(suffix) {
+        window.akeDataCache?.setProgressNotice?.(window.akeI18n?.t(
+            'common.firstLoadTextTableHint', null, '首次加载需要加载文本映射表，可能速度较慢'
+        ));
+        const load = language => loadJson(`${TABLE_ROOT}I18nTextTable_${language}.json`, {
+            priority: 'prefetch', hydrate: false
+        }).catch(error => {
+            if (error?.name === 'AbortError') throw error;
+            return null;
+        });
+        try {
+            const local = load(suffix);
+            const [localized, chinese] = await Promise.all([local, suffix === 'CN' ? local : load('CN')]);
+            return { localized: localized || {}, chinese: chinese || {}, incomplete: !localized || !chinese };
+        } finally {
+            window.akeDataCache?.setProgressNotice?.('');
+        }
     }
 
-    async function loadI18n() {
-        const suffix = languageInfo().table;
-        if (!i18nPromises.has(suffix)) {
-            window.akeDataCache?.setProgressNotice?.(window.akeI18n?.t(
-                'common.firstLoadTextTableHint',
-                null,
-                '首次加载需要加载文本映射表，可能速度较慢'
-            ));
-            const load = url => window.akeDataLoader?.loadJson
-                ? window.akeDataLoader.loadJson(url, { priority: 'prefetch', hydrate: false })
-                : fetchText(url).then(losslessParse);
-            const safeLoad = url => load(url).then(value => ({ value, failed: false }), error => {
-                if (error?.name === 'AbortError') throw error;
-                return { value: {}, failed: true };
+    async function loadTableInternal({ name, version, options, cacheKey, language }) {
+        const info = { name, version: version?.id || 'current' };
+        const raw = loadJson(versionTableUrl(name, version), { priority: 'foreground', reportMissing: false })
+            .then(data => {
+                if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(`Table ${name}: expected an object`);
+                tableDiagnostics.set(cacheKey, { ...info, state: 'loaded', count: Object.keys(data).length });
+                return data;
+            }).catch(error => {
+                const missing = options.optional === true && error.status === 404;
+                tableDiagnostics.set(cacheKey, { ...info, state: missing ? 'optional-missing' : 'error', message: error.message });
+                if (missing) return {};
+                throw error;
             });
-            const localized = safeLoad(`${TABLE_ROOT}I18nTextTable_${suffix}.json`);
-            const promise = (suffix === 'CN' ? localized.then(result => ({ localized: result.value, chinese: result.value, incomplete: result.failed })) : Promise.all([
-                localized,
-                safeLoad(`${TABLE_ROOT}I18nTextTable_CN.json`)
-            ]).then(([current, chinese]) => ({ localized: current.value, chinese: chinese.value, incomplete: current.failed || chinese.failed })))
-                .then(result => {
-                    if (result.incomplete) i18nPromises.delete(suffix);
-                    return result;
-                })
-                .catch(error => {
-                    i18nPromises.delete(suffix);
-                    throw error;
-                })
-                .finally(() => window.akeDataCache?.setProgressNotice?.(''));
-            i18nPromises.set(suffix, promise);
-        }
-        return i18nPromises.get(suffix);
-    }
-
-    async function loadTableInternal(name, version, options = {}) {
-        const cacheKey = `${version?.id || 'current'}:${languageInfo().table}:${name}:${options?.hydrate === false ? 'raw' : 'hydrated'}:${options.optional === true ? 'optional' : 'required'}`;
-        if (!tableCache.has(cacheKey)) {
-            const raw = (window.akeDataLoader?.loadJson
-                ? window.akeDataLoader.loadJson(versionTableUrl(name, version), { priority: 'foreground', reportMissing: false })
-                : fetchText(versionTableUrl(name, version)).then(losslessParse))
-                .then(data => {
-                    if (!data || typeof data !== 'object' || Array.isArray(data)) {
-                        throw new Error(`Table ${name}: expected an object`);
-                    }
-                    tableDiagnostics.set(cacheKey, { name, version: version?.id || 'current', state: 'loaded', count: Object.keys(data).length });
-                    return data;
-                }).catch(error => {
-                    const missing = options.optional === true && error.status === 404;
-                    tableDiagnostics.set(cacheKey, { name, version: version?.id || 'current', state: missing ? 'optional-missing' : 'error', message: error.message });
-                    if (missing) return {};
-                    throw error;
-                });
-            const promise = (options?.hydrate === false
-                ? raw
-                : Promise.all([raw, loadI18n()]).then(([data, i18n]) => {
-                    const result = hydrate(structuredClone(data), i18n);
-                    if (i18n.incomplete) {
-                        tableCache.delete(cacheKey);
-                        Object.defineProperty(result, '__akeIncompleteText', { value: true });
-                    }
-                    return result;
-                }))
-                .catch(error => {
-                    tableCache.delete(cacheKey);
-                    throw error;
-                });
-            tableCache.set(cacheKey, promise);
-        }
-        return tableCache.get(cacheKey);
+        if (options.hydrate === false) return raw;
+        const [data, i18n] = await Promise.all([raw, loadI18n({ language })]);
+        const result = hydrate(structuredClone(data), i18n);
+        if (i18n.incomplete) Object.defineProperty(result, '__akeIncompleteText', { value: true });
+        return result;
     }
 
     function hydrate(value, i18n, seen) {
@@ -1794,12 +1722,6 @@ export default function initialize() {
     }
 
 
-    function table(name, version, options = {}) {
-        return window.akeDataLoader?.loadTable
-            ? window.akeDataLoader.loadTable(name, version, options)
-            : loadTableInternal(name, version, options);
-    }
-
     async function optionalForesightTable(name, version) {
         try {
             return await table(name, version, { optional: true });
@@ -1892,9 +1814,8 @@ export default function initialize() {
         return report;
     }
 
-    window.akeDataLoader?.registerTableLoader(({ name, version, options }) =>
-        loadTableInternal(name, version, options));
-    window.akeDataLoader?.registerI18nLoader(() => loadI18n());
+    window.akeDataLoader.registerTableLoader(loadTableInternal);
+    window.akeDataLoader.registerI18nLoader(loadTextMaps);
 
     window.AKEV3 = {
         async manifest(module) {
@@ -1906,13 +1827,9 @@ export default function initialize() {
         async dungeonSeries(id) {
             return structuredClone(await dungeonDetail(id));
         },
-        preloadTextTable: loadI18n,
+        preloadTextTable: () => loadI18n(),
         table,
-        tables(entries, options = {}) {
-            return window.akeDataLoader?.loadTables
-                ? window.akeDataLoader.loadTables(entries, options)
-                : Promise.all((entries || []).map(entry => table(entry.name, entry.version, { ...options, ...entry })));
-        },
+        tables,
         text,
         factoryEnvironment,
         equipmentRecipeVariants,
