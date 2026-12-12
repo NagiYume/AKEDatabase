@@ -166,15 +166,22 @@ export function missionDetails({ row, flow, state, auxiliary, t, escapeHtml: esc
         if (quest.questType && quest.questType !== 'Normal') badges.push(t('kind.' + quest.questType, {}, quest.questType));
         if (quest.showMode === 'AlwaysHide') badges.push(t('hidden'));
         if (step.previous.length > 1) badges.push(t('join'));
-        const titles = objectives.map(o => state.textTable[o.description?.key]?.text || '');
-        const summary = titles.find(Boolean) || (objectives.length ? t('conditionStep') : t('transition'));
+        const resolve = ref => state.textTable[ref?.key]?.text || ref?.text || '';
+        const description = quest.overrideMissionDesc ? resolve(quest.descriptionOverride) : '';
+        const titles = objectives.map(o => resolve(o.description));
+        const summary = titles.find(Boolean) || description || (objectives.length ? t('conditionStep') : t('transition'));
         const lines = [
+            description && description !== summary ? `<div class="mission-description">${gameTextHtml(description)}</div>` : '',
+            ...titles.map((title, i) => {
+                const label = objectives.length > 1 ? t('objective', { value: i + 1 }) : t('objectiveText');
+                return title ? field(label, gameTextHtml(title)) : '';
+            }),
+            '<div data-mission-lines></div>',
             field(t('previous'), step.previous.map(stepLink).join(' ')),
             field(t('next'), step.next.map(stepLink).join(' ')),
             ...objectives.map((o, i) => {
-                const label = objectives.length > 1 ? t('objective', { value: i + 1 }) : t('condition');
-                const title = titles[i] && objectives.length > 1 ? gameTextHtml(titles[i]) + '<br>' : '';
-                return field(label, title + formatCondition(o.condition));
+                const label = objectives.length > 1 ? t('objectiveCondition', { value: i + 1 }) : t('condition');
+                return o.condition ? field(label, formatCondition(o.condition)) : '';
             }),
             quest.failedCondition ? field(t('failure'), formatCondition(quest.failedCondition)) : ''
         ];

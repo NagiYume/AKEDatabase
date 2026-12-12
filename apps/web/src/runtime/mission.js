@@ -567,7 +567,20 @@ export default function initialize() {
     }
 
     function ensureDialogue(version) {
-        return loadTableSet(TABLE_NAMES.dialogue, version, state.dialogue);
+        return sharedLoad(state.dialogue, versionKey(version), async () => {
+            const tables = {};
+            await Promise.all(TABLE_NAMES.dialogue.map(async name => {
+                try {
+                    const table = await window.AKEV3.table(name, version, { strict: true });
+                    tables[name] = table;
+                    if (table.__akeIncompleteText) tables.incomplete = true;
+                } catch (error) {
+                    tables.incomplete = true;
+                    console.warn('Mission dialogue table unavailable', name, error);
+                }
+            }));
+            return tables;
+        }, undefined, tables => tables.incomplete);
     }
 
     function filteredRows() {
@@ -846,17 +859,17 @@ export default function initialize() {
         if (token !== state.renderToken || state.selectedId !== row.id) return;
         const flow = questFlow(row.mission);
         const steps = flow.ordered;
-        const renderedSteps = panel.querySelectorAll('[data-mission-step]');
-        const openSteps = new Set([...renderedSteps].filter(step => step.open).map(step => step.dataset.missionStep));
         const renderItems = ids => ids.map(itemId => {
             const name = auxiliary.ItemTable?.[itemId]?.name?.text || (state.showHidden ? itemId : '未命名物品');
             return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, contentHtml: escapeHtml(name) });
         }).join('、');
         const view = missionDetails({ row, flow, state, auxiliary, t: flowText, escapeHtml, missionPeriod });
         const current = () => token === state.renderToken && state.selectedId === row.id && panel.isConnected;
-        const acquisitionOpen = panel.querySelector('[data-mission-intro]')?.open;
         panel.innerHTML = `${renderInfoGrid(row, auxiliary)}${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
-            <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('steps')}</h2></header>
+            <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('steps')}</h2>
+                ${steps.length ? `<button type="button" class="ake-ui-button ake-ui-button--secondary" data-mission-toggle>${flowText('collapseSteps')}</button>` : ''}
+            </header>
+            <div class="mission-objective__meta" role="status" data-mission-dialogue-status>${flowText('dialogueLoading')}</div>
             <div class="mission-quest-list">${steps.map((step, index) => {
                 const { quest, objectives } = step;
                 const sceneIds = new Set(objectives.flatMap(o => (o.trackingInfoList || []).map(track => track.sceneId).filter(Boolean)));
@@ -869,8 +882,19 @@ export default function initialize() {
                     ${periods.map(value => `<div class="mission-objective__meta">${escapeHtml(timeText('stepPeriod', { value }))}</div>`).join('')}
                     ${state.showHidden ? `<div class="mission-objective__meta">${escapeHtml(step.id)}${objectives.map(o => `<br>${escapeHtml(conditionSummary(o))}`).join('')}</div>` : ''}
                     ${rewardHtml(quest.rewardId, auxiliary)}`;
-                return view.stepHtml(step, renderedSteps.length ? openSteps.has(String(index)) : index === 0, extras);
-            }).join('')}</div></section>${row.mission.rewardId ? `<div class="mission-description"><b>任务完成奖励</b>${rewardHtml(row.mission.rewardId, auxiliary)}</div>` : ''}`;
+                return view.stepHtml(step, true, extras);
+            }).join('')}</div></section><div data-mission-other-dialogue></div>${row.mission.rewardId ? `<div class="mission-description"><b>任务完成奖励</b>${rewardHtml(row.mission.rewardId, auxiliary)}</div>` : ''}`;
+        const toggle = panel.querySelector('[data-mission-toggle]');
+        const details = [...panel.querySelectorAll('[data-mission-step]')];
+        const updateToggle = () => {
+            if (toggle) toggle.textContent = flowText(details.every(step => step.open) ? 'collapseSteps' : 'expandSteps');
+        };
+        for (const step of details) step.addEventListener('toggle', updateToggle);
+        toggle?.addEventListener('click', () => {
+            const open = !details.every(step => step.open);
+            for (const step of details) step.open = open;
+            updateToggle();
+        });
         panel.onclick = event => {
             const button = event.target.closest('[data-mission-jump]');
             if (!button || !current()) return;
@@ -887,6 +911,38 @@ export default function initialize() {
         locations.then(data => {
             if (current()) view.fillLocations(panel, data);
         });
+        // Text can be resolved from mission assets and tables before any scene scripts arrive.
+        const status = panel.querySelector('[data-mission-dialogue-status]');
+        const dialogue = ensureDialogue();
+        let scene = null;
+        let tables = null;
+        let data = null;
+        function displayDialogue(scripts = scene?.scripts, owned = scene?.owned) {
+            if (!current() || !tables) return;
+            try {
+                const resolved = dialogueData(row, tables, scripts, flow, owned);
+                renderMissionDialogue(panel, resolved, auxiliary, refreshDialogue);
+                data = resolved;
+                status.textContent = tables.incomplete ? flowText('dialoguePartial') : '';
+            } catch (error) {
+                console.warn(`任务 ${row.id} 的剧情事件加载失败。`, error);
+                if (!data && scripts?.length) displayDialogue([], new Set());
+                status.textContent = flowText('dialoguePartial');
+            }
+        }
+        function refreshDialogue() {
+            if (current()) renderMissionDialogue(panel, data, auxiliary, refreshDialogue);
+        }
+        dialogue.then(value => {
+            if (!current()) return;
+            tables = value;
+            displayDialogue();
+        }).catch(error => {
+            if (current()) status.textContent = flowText('dialoguePartial');
+            console.warn('Mission dialogue unavailable', error);
+        });
+
+        const checks = panel.querySelector('[data-mission-checks]');
         try {
             const [{ scripts, incomplete }, owned] = await Promise.all([ensureMissionLevelScripts(row), missionOwnedScriptIds(row).catch(error => {
                 console.warn('Mission subscene unavailable', row.id, error);
@@ -894,53 +950,57 @@ export default function initialize() {
             })]);
             if (!current()) return;
             const ownedScriptIds = owned || new Set();
+            scene = { scripts, owned: ownedScriptIds };
+            if (scripts.length) displayDialogue();
             bindStepEnemies(panel, scripts, row, steps, token, auxiliary);
-            const checks = panel.querySelector('[data-mission-checks]');
             const warning = incomplete || !owned ? `<div class="mission-objective__meta">${flowText('missingScripts')}</div>` : '';
             checks.innerHTML = warning + view.scriptChecks(scripts, ownedScriptIds);
             if (checks.querySelector('[data-mission-area]')) {
-                locations.then(data => data.MissionAreaTable ? data : loadMissionLocations(row, true))
-                    .then(data => { if (current()) view.fillLocations(panel, data); });
+                const data = await locations;
+                if (!current()) return;
+                const areas = data.MissionAreaTable ? data : await loadMissionLocations(row, true);
+                if (current()) view.fillLocations(panel, areas);
             }
-            const tables = await ensureDialogue();
-            if (!current()) return;
-            const data = dialogueData(row, tables, scripts, flow, ownedScriptIds);
-            const groups = new Map(data.groups.map(group => [group.id, group]));
-            const unresolved = [];
-            const shownGroups = new Set();
-            const appendEvent = (html, stepIndex) => {
-                const target = Number.isInteger(stepIndex) ? panel.querySelector(`[data-mission-step="${stepIndex}"] .mission-quest__body`) : null;
-                if (target) target.insertAdjacentHTML('beforeend', html);
-                else unresolved.push(html);
-            };
-            const intro = data.groups.filter(group => group.acquisition);
-            if (intro.length) {
-                panel.querySelector('[data-mission-accept-dialog]').innerHTML = `<details class="ake-ui-details" data-mission-intro${acquisitionOpen ? ' open' : ''}>
-                    <summary>${flowText('intro')}</summary><div class="ake-ui-details__body">${intro.map(renderDialogueGroup).join('')}</div></details>`;
-                intro.forEach(group => shownGroups.add(group.id));
-            }
-            data.events.forEach(event => {
-                const group = groups.get(event.id);
-                if (group) {
-                    if (shownGroups.has(group.id)) return;
-                    shownGroups.add(group.id);
-                    appendEvent(renderMissionEvent(event, groups, auxiliary), group.stepOrder);
-                    return;
-                }
-                const anchors = [...new Set(event.questAnchors.map(id => flow.byId.get(id)?.index).filter(Number.isInteger))];
-                appendEvent(renderMissionEvent(event, groups, auxiliary), anchors.length === 1 ? anchors[0] : null);
-            });
-            data.groups.filter(group => !shownGroups.has(group.id)).forEach(group =>
-                appendEvent(renderDialogueGroup(group), group.stepOrder)
-            );
-            if (unresolved.length) panel.insertAdjacentHTML('beforeend', `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">未定位到具体步骤的剧情</h2></header>${unresolved.join('')}</section>`);
-            bindDialogueActions(panel, data, () => renderQuestPanel(row, panel, ++state.renderToken));
         } catch (error) {
-            console.warn(`任务 ${row.id} 的剧情事件加载失败。`, error);
-            if (token === state.renderToken && panel.isConnected) {
-                panel.insertAdjacentHTML('beforeend', '<div class="ake-ui-state" data-state="error">相关剧情暂时无法加载。</div>');
-            }
+            if (current()) checks.textContent = flowText('missingScripts');
+            console.warn('Mission scene details unavailable', row.id, error);
         }
+    }
+
+    function renderMissionDialogue(panel, data, auxiliary, refresh) {
+        const groups = new Map(data.groups.map(group => [group.id, group]));
+        const intro = data.groups.filter(group => group.acquisition);
+        const shownGroups = new Set(intro.map(group => group.id));
+        const sections = [...panel.querySelectorAll('[data-mission-lines]')];
+        const lines = sections.map(() => []);
+        const other = [];
+        const append = (html, index) => (lines[index] || other).push(html);
+        for (const event of data.events) {
+            const group = groups.get(event.id);
+            if (group) {
+                if (shownGroups.has(group.id)) continue;
+                shownGroups.add(group.id);
+            }
+            append(renderMissionEvent(event, groups, auxiliary), group ? group.stepOrder : event.stepOrder);
+        }
+        for (const group of data.groups) {
+            if (!shownGroups.has(group.id)) append(renderDialogueGroup(group), group.stepOrder);
+            if (!group.acquisition && group.stepIndices.length < 2) continue;
+            const label = group.acquisition ? flowText('intro') : flowText('phase.steps', { steps: group.stepMarkers.join(' / ') });
+            const preview = group.lines?.find(line => line.text)?.text || Object.values(group.nodes || {}).find(node => node.text)?.text;
+            const link = `<div><button type="button" class="mission-flow-link" data-dialog-target="${escapeHtml(group.id)}">
+                ${escapeHtml(label)}${preview ? ` · ${escapeHtml(gamePlainText(preview).slice(0, 60))}` : ''}</button></div>`;
+            for (const index of group.stepIndices) append(link, index);
+        }
+        const introTarget = panel.querySelector('[data-mission-accept-dialog]');
+        const open = introTarget.querySelector('details')?.open ?? true;
+        introTarget.innerHTML = intro.length ? `<details class="ake-ui-details" data-mission-intro${open ? ' open' : ''}>
+            <summary>${flowText('intro')}</summary><div class="ake-ui-details__body">${intro.map(renderDialogueGroup).join('')}</div></details>` : '';
+        sections.forEach((section, i) => { section.innerHTML = lines[i].join(''); });
+        panel.querySelector('[data-mission-other-dialogue]').innerHTML = other.length ? `<section class="ake-ui-section">
+            <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('dialogueOther')}</h2></header>
+            ${other.join('')}</section>` : '';
+        bindDialogueActions(panel, data, refresh);
     }
 
     function visitDialogueRefs(value, add) {
@@ -1141,7 +1201,9 @@ export default function initialize() {
         const phaseRank = { start: 0, processing: 1, completed: 3, failed: 3 };
         for (const event of distinct) {
             event.questAnchors = [...new Set(event.bindings.map(binding => binding.questId).filter(Boolean))];
-            event.stepMarkers = markers(event.questAnchors).map(step => step.marker);
+            const anchored = markers(event.questAnchors);
+            event.stepMarkers = anchored.map(step => step.marker);
+            event.stepOrder = anchored.length === 1 ? anchored[0].index : null;
             const phases = [...new Set(event.bindings.map(binding => binding.phase).filter(Boolean))];
             event.phase = phases.length === 1 ? phases[0] : '';
             event.timing = phases.map(phase => {
@@ -1161,6 +1223,7 @@ export default function initialize() {
             const linked = markers(stages.get(group.id) || []);
             const step = linked.length === 1 ? linked[0] : null;
             return { ...group, acquisition: acquisition.has(group.id), stepMarkers: linked.map(item => item.marker),
+                stepIndices: linked.map(item => item.index),
                 stepNumber: step?.marker ?? null, stepLabel: step?.marker || '', stepOrder: step?.index ?? Infinity };
         }).sort((a, b) => a.stepOrder - b.stepOrder || naturalCompare(a.id, b.id));
         return { groups, events: distinct };
@@ -1219,7 +1282,8 @@ export default function initialize() {
     function renderDialogueGroup(group) {
         const related = group.stepMarkers?.length > 1
             ? `<div class="mission-objective__meta">${escapeHtml(flowText('phase.steps', { steps: group.stepMarkers.join(' / ') }))}</div>` : '';
-        return related + renderDialogueContent(group);
+        const content = renderDialogueContent(group);
+        return related + (group.kind === 'dialog' ? content : `<div id="mission-dialog-${escapeHtml(group.id)}">${content}</div>`);
     }
 
     function renderDialogueContent(group) {

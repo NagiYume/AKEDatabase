@@ -24,6 +24,10 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 ## 修改与排查
 
+任务正文由 `mission-details.js` 和 `mission.js` 分别展示。目标逐条读取 `objectiveList[].description.key → TextTable`，启用 `overrideMissionDesc` 时展示 `descriptionOverride`，示例为 `a1m10_q#3`。步骤与接取对话默认展开，保留一键展开和收起。
+
+对白先按任务文件和已加载的对话表显示，场景脚本就绪后再补事件和步骤归属。场景读取、条件解析或单张对话表失败时应保留已有正文。多步共用的对白和接取对话只显示一份全文，在对应步骤保留跳转。切换 SNS 选择只更新剧情容器，避免清空步骤和场景信息。可从 `e2m8d5_q#3` 的 `dlg_e2m8d5_1` 核对普通台词。
+
 `questDic` 中的每个 Quest 保留独立目标、奖励及 `failedCondition`。按 `prevQuestIdList` 分层拓扑排序，同层先查 `mainPathQuests`、`flowIndex` 再按 ID 自然排序。并行分支标记字母，不能把同层顺序当作强制先后。缺少前置或出现环时保留未定位步骤。可用 `e2m8d5` 核对主路径之前的前置及可选分支。
 
 接取方式查 `_meta.acceptMode`。`EnterArea` 按 `useMultiArea` 取单个区域或 `areas`，结合 `GameplayConfig/LevelBasicInfoTable.idNum → MissionAreaTable.m_areas` 读取位置、形状和范围。`ReachDestination` 目标同样按地图、区域定位。NPC 查 `NpcProxyTable` 和 `NpcProxyExDataTable`。接取对话、指定结束标记与 SNS 的 `linkMissionId` 单独保留。
