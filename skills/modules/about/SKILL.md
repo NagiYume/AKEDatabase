@@ -16,6 +16,7 @@ description: 维护 AKEDatabase 的关于模块（about）。页面展示项目�
 
 | 修改点 | 文件与搜索词 |
 | --- | --- |
+| 页首标识 | [BrandArtwork.vue](../../../apps/web/src/BrandArtwork.vue) 的 `horizontal` 组合取自[原版 B](../../../apps/web/brand/B-Vector)，由公共主题控制深浅配色。保留标题的 AKEData 替代文本。 |
 | 读取与排序 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `sponsors.value` |
 | 名单来源 | [sponsors.json](../../../apps/web/public/public/CH/about/sponsors.json) |
 | 显示名单 | [AboutPage.vue](../../../apps/web/src/pages/AboutPage.vue) · `sponsorGrid` |

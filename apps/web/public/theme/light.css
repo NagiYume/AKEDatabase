@@ -52,36 +52,32 @@
     transition: background-color 0.2s ease;
 }.brand:hover {
     background-color: #e8ecf3;
-}.brand-mark {
-    display: grid;
-    width: 38px;
-    height: 38px;
+}.brand-artwork {
+    display: block;
+    max-width: 100%;
+}
+.brand-artwork > img {
+    display: var(--ake-brand-light);
+    width: 100%;
+    height: auto;
+}
+.brand-artwork > img + img { display: var(--ake-brand-dark); }
+.brand-mark {
     flex: 0 0 38px;
-    border: 1px solid #d1d5da;
-    border-radius: 10px;
-    place-items: center;
-    background: #ffffff;
-    box-shadow: 0 3px 10px rgba(24, 27, 31, 0.08);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}.brand-mark::before {
-    content: '';
-    width: 13px;
-    height: 13px;
-    border: 2px solid #272a2f;
-    transform: rotate(45deg);
-}.brand:hover .brand-mark {
-    transform: translateY(-1px);
-    box-shadow: 0 5px 14px rgba(24, 27, 31, 0.12);
-}.brand-copy {
+    width: 38px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .brand-mark { transition: transform 160ms ease; }
+    .brand:hover .brand-mark { transform: translateY(-1px); }
+}
+.brand-copy {
     display: flex;
     min-width: 0;
     flex-direction: column;
     align-items: flex-start;
     gap: 3px;
 }.brand-name {
-    font-size: 1.35rem;
-    font-weight: 750;
-    line-height: 1.05;
+    width: 123px;
 }.brand-badge {
     display: flex;
     align-items: center;
@@ -3467,6 +3463,8 @@ a.module-item:focus-visible {
         line-height: 1.12;
     }
 
+    .ake-about__hero .brand-artwork { width: 6em; }
+
     .ake-about__tagline {
         margin: var(--ake-ui-space-2) 0;
         font-size: 1.12rem;
@@ -6139,13 +6137,10 @@ a.module-item:focus-visible {
     --ake-shell-content: #ffffff;
     --ake-shell-sidebar-shadow: 2px 0 10px rgba(0, 0, 0, .02);
     --ake-shell-brand-text: #1e2b3c;
-    --ake-shell-brand-mark-border: #d1d5da;
-    --ake-shell-brand-mark-bg: #ffffff;
-    --ake-shell-brand-mark-ink: #272a2f;
-    --ake-shell-brand-mark-shadow: 0 3px 10px rgba(24, 27, 31, .08);
-    --ake-shell-brand-mark-shadow-hover: 0 5px 14px rgba(24, 27, 31, .12);
+    --ake-brand-light: block;
+    --ake-brand-dark: none;
     --ake-shell-brand-muted: #687485;
-    --ake-shell-brand-line: #aeb5bf;
+    --ake-shell-brand-line: #f04422;
     --ake-scrollbar-track: #e4e9f2;
     --ake-scrollbar-thumb: #b0b9c7;
     --ake-shell-nav-hover: #e7e9ed;
@@ -6225,9 +6220,6 @@ body { background-color: var(--ake-shell-page); color: var(--text-color); }
 .sidebar { background-color: var(--sidebar-bg); border-right-color: var(--border-color); box-shadow: var(--ake-shell-sidebar-shadow); }
 .brand { color: var(--ake-shell-brand-text); border-bottom-color: var(--border-color); }
 .brand:hover { background-color: var(--active-bg); }
-.brand-mark { border-color: var(--ake-shell-brand-mark-border); background: var(--ake-shell-brand-mark-bg); box-shadow: var(--ake-shell-brand-mark-shadow); }
-.brand-mark::before { border-color: var(--ake-shell-brand-mark-ink); }
-.brand:hover .brand-mark { box-shadow: var(--ake-shell-brand-mark-shadow-hover); }
 .brand-badge { color: var(--ake-shell-brand-muted); }
 .brand-badge::before { background: var(--ake-shell-brand-line); }
 .sidebar .module-item:hover { background: var(--ake-shell-nav-hover); }

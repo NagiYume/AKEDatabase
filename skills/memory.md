@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **原版 B「斜切矩阵」站标（1.4.5-1-pre22，2026-12-13，`beta` 工作区未提交）**　为改善小尺寸辨识度，将[定稿与应用规范](../apps/web/brand/B-Vector)置于 Vite 源码目录。首页入口 `apps/web/index.html` 根据浏览器配色选用 SVG 图标，保留 PNG 回退。同步更新 `apps/web/public/icon_AKEData*.png` 兼容旧链接。侧栏 `App.vue` 和[关于页](modules/about/SKILL.md)通过 `BrandArtwork.vue` 使用原版 SVG。三份主题样式控制显隐和颜色。pre23 按用户要求恢复 HomeWordmark.vue 和 light.css 的原有飞行字形、字号和动画，未更改其他站标与设计素材。已查看设计稿和应用规范并静态审阅源码与差异，未运行构建、测试或浏览器，窄屏排版、主题切换和拖甩效果待实测。
+
 - **任务正文恢复（1.4.5-1-pre21，2026-12-13，`beta` 工作区）**　[任务](modules/mission/SKILL.md)的 `mission-details.js` 补齐步骤目标及覆盖描述，`mission.js` 先显示任务直接关联的对白，再用场景事件补充归属。保留前置分层，默认展开步骤和接取对话。静态核对 `e2m8d5` 的目标和台词、`a1m10` 的阶段描述及中英文界面词条。未运行测试、构建或浏览器。
 
 - **副本战斗配置和任务流程（1.4.5-1-pre20，2026-12-12，`beta` 工作区）**　[副本](modules/dungeon/SKILL.md)、[影拓丰碑](modules/monument/SKILL.md)、[战争回响](modules/season-tower/SKILL.md)和[危机合约](modules/cc/SKILL.md)按 `SubGameInstanceDataTable.bindScriptId` 和 `LevelConfig.levelDataPaths` 查找脚本及刷怪器。静态核对 480 个关卡，受缚之影两档分别对应 `55100010001` 和 `55100010002`。18 个场景级来源标明触发不确定，训练 10、11 原指针失效，单独标注候选。历史 TableCfg 对比仍用当前可读取的 Json。

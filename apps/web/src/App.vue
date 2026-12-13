@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import AkeIcon from './AkeIcon.vue'
+import BrandArtwork from './BrandArtwork.vue'
 import MobileDrawer from './MobileDrawer.vue'
 import PrimaryPreload from './PrimaryPreload.vue'
 import ModuleMenu from "./ModuleMenu.vue"
@@ -57,9 +58,9 @@ async function setMobileSecondary(open) {
         <div class="sidebar">
             <div class="brand" id="brandHome" title="返回起始页" data-i18n-title="nav.home" data-ake-shell-part hidden
                 @click="desktopMenu = 'primary'">
-                <img class="brand-mark" src="icon_AKEData_background.png" alt="" aria-hidden="true">
+                <BrandArtwork class="brand-mark" variant="mark" />
                 <span class="brand-copy">
-                    <strong class="brand-name">AKEData</strong>
+                    <BrandArtwork class="brand-name" variant="wordmark" />
                     <span class="brand-badge">Wiki</span>
                 </span>
             </div>

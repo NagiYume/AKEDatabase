@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import BrandArtwork from "../BrandArtwork.vue";
 
 const t = window.akeI18n.scope("modules.about.sponsor");
 const language = window.akeI18n.getLanguage();
@@ -45,7 +46,7 @@ onMounted(async () => {
                 class="ake-ui-section ake-about__hero"
                 data-variant="surface"
             >
-                <h1>AKEData</h1>
+                <h1><BrandArtwork variant="horizontal" /></h1>
                 <p
                     class="ake-about__tagline"
                     data-i18n="modules.about.introduction.tagline"
