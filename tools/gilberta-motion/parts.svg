@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- The exporter supplies gil-sheet at its native 1254 × 1254 resolution. -->
+    <clipPath id="mask-hair"><path d="M750 16H1254V453H1205L1180 480H1095L1068 484Q1040 498 1016 481L1010 529H750Z"/></clipPath>
+    <use id="gil-hair" href="#gil-sheet" clip-path="url(#mask-hair)"/>
+    <clipPath id="mask-curl"><path d="M1009 590V515L1029 471Q1045 469 1069 478L1121 477H1185L1203 456H1254V590Z"/></clipPath>
+    <use id="gil-curl" href="#gil-sheet" clip-path="url(#mask-curl)"/>
+    <clipPath id="mask-head"><path d="M17 57H552V604H17Z"/></clipPath>
+    <use id="gil-head" href="#gil-sheet" clip-path="url(#mask-head)"/>
+    <clipPath id="mask-ear"><path d="M561 183H745V510H561Z"/></clipPath>
+    <use id="gil-ear" href="#gil-sheet" clip-path="url(#mask-ear)"/>
+    <clipPath id="mask-coat"><path d="M276 603H552L569 727L606 823L683 1000L758 1190V1254H133V1160L229 978L241 857L275 807Z"/></clipPath>
+    <use id="gil-coat" href="#gil-sheet" clip-path="url(#mask-coat)"/>
+    <clipPath id="mask-left"><path d="M943 632H1090V763L1054 787C1054 841 970 841 970 787L943 763Z"/></clipPath>
+    <use id="gil-left" href="#gil-sheet" clip-path="url(#mask-left)"/>
+    <clipPath id="mask-right"><path d="M1093 632H1254V763L1212 787C1212 841 1126 841 1126 787L1093 763Z"/></clipPath>
+    <use id="gil-right" href="#gil-sheet" clip-path="url(#mask-right)"/>
+    <clipPath id="mask-leftShin"><path d="M943 793Q1010 723 1090 793V1058L1040 1074V1114H978V1074L943 1058Z"/></clipPath>
+    <use id="gil-leftShin" href="#gil-sheet" clip-path="url(#mask-leftShin)"/>
+    <clipPath id="mask-rightShin"><path d="M1093 793Q1165 723 1254 793V1058L1196 1074V1114H1139V1074L1093 1058Z"/></clipPath>
+    <use id="gil-rightShin" href="#gil-sheet" clip-path="url(#mask-rightShin)"/>
+    <clipPath id="mask-leftBoot"><path d="M908 1056H971L989 1090H1030L1050 1056H1090V1249H908Z"/></clipPath>
+    <use id="gil-leftBoot" href="#gil-sheet" clip-path="url(#mask-leftBoot)"/>
+    <clipPath id="mask-rightBoot"><path d="M1093 1056H1131L1150 1090H1186L1203 1056H1254V1249H1093Z"/></clipPath>
+    <use id="gil-rightBoot" href="#gil-sheet" clip-path="url(#mask-rightBoot)"/>
+
+    <clipPath id="gil-eye-window"><ellipse rx="43" ry="39" /></clipPath>
+    <clipPath id="gil-iris-window"><ellipse cy="-2" rx="34" ry="39" /></clipPath>
+    <linearGradient id="gil-sclera" x2="0" y2="1">
+      <stop stop-color="#b98f93" />
+      <stop offset=".45" stop-color="#fae9df" />
+      <stop offset="1" stop-color="#fff8f2" />
+    </linearGradient>
+    <linearGradient id="gil-iris-rim" x2="0" y2="1">
+      <stop stop-color="#29172b" />
+      <stop offset=".43" stop-color="#77304f" />
+      <stop offset=".76" stop-color="#b34742" />
+      <stop offset="1" stop-color="#d36d68" />
+    </linearGradient>
+    <linearGradient id="gil-iris" x2="0" y2="1">
+      <stop stop-color="#392240" />
+      <stop offset=".29" stop-color="#7c4777" />
+      <stop offset=".49" stop-color="#bd658d" />
+      <stop offset=".67" stop-color="#eb6658" />
+      <stop offset=".84" stop-color="#ff946d" />
+      <stop offset="1" stop-color="#f2ac96" />
+    </linearGradient>
+    <radialGradient id="gil-fire">
+      <stop stop-color="#ffb386" />
+      <stop offset=".5" stop-color="#ff9163" stop-opacity=".75" />
+      <stop offset="1" stop-color="#ff875e" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="gil-diamond" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#ffa452" />
+      <stop offset=".37" stop-color="#fa968d" stop-opacity=".58" />
+      <stop offset=".66" stop-color="#ffad77" />
+      <stop offset="1" stop-color="#ffce8f" />
+    </linearGradient>
+    <linearGradient id="gil-caustic" x2="0" y2="1">
+      <stop stop-color="#ffcfb0" stop-opacity="0" />
+      <stop offset=".74" stop-color="#fff5df" stop-opacity=".58" />
+      <stop offset="1" stop-color="#fff3cd" stop-opacity=".1" />
+    </linearGradient>
+    <linearGradient id="gil-lash-shade" x1=".5" y1="0" x2=".4" y2="1">
+      <stop stop-color="#361d30" stop-opacity=".72" />
+      <stop offset="1" stop-color="#3e2039" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="gil-core" x2="0" y2="1">
+      <stop stop-color="#433766" />
+      <stop offset=".5" stop-color="#51467d" />
+      <stop offset="1" stop-color="#8a3d63" />
+    </linearGradient>
+    <radialGradient id="gil-sky">
+      <stop stop-color="#ad8fff" stop-opacity=".68" />
+      <stop offset=".7" stop-color="#756fef" stop-opacity=".36" />
+      <stop offset="1" stop-color="#9b82f7" stop-opacity="0" />
+    </radialGradient>
+    <g id="gil-pupil">
+      <ellipse cy="-2" rx="35" ry="40" fill="url(#gil-iris-rim)" />
+      <ellipse cy="-2" rx="31.6" ry="37.5" fill="url(#gil-iris)" />
+      <ellipse cy="27" rx="31" ry="23" fill="url(#gil-fire)" />
+      <path d="M-30 2Q-28 -25 0 -35Q-21 -20 -24 4L-21 17ZM31 1Q28 -25 0 -35Q26 -16 24 5L19 17Z" fill="#5f283f" opacity=".38" />
+      <path d="M-23 1L0 -24L22 1L0 25Z" fill="#a52b42" fill-opacity=".22" stroke="url(#gil-diamond)" stroke-width="2.5" />
+      <path d="M-18 4L0 -18L16 0L0 -8Z" fill="#902347" opacity=".46" />
+      <circle cy="-1" r="9.3" fill="url(#gil-core)" />
+      <path d="M-30 8L-25 5M-27 15L-22 11M-23 21L-19 16M-16 26L-13 22M16 25L13 21M21 21L19 16M27 13L22 10M29 6L24 4"
+          fill="none" stroke="#ffc483" stroke-width="1.6" stroke-linecap="round" opacity=".55" />
+      <path d="M-20 26Q0 41 20 26Q5 42 -13 31Z" fill="#ffd5ad" opacity=".78" />
+      <path d="M-15 30L-14 24L-12 32ZM-8 33Q-10 13 -5 34ZM-3 34Q-1 21 0 35ZM2 34Q6 18 5 34ZM8 33L11 22L11 32ZM14 31L17 26L16 30Z" fill="url(#gil-caustic)" />
+    </g>
+    <path id="gil-star" d="M0 -10Q1 -1 10 0Q1 1 0 10Q-1 1 -10 0Q-1 -1 0 -10" />
+    <g id="gil-reflection">
+      <ellipse cx="2" cy="-10" rx="33" ry="26" fill="url(#gil-sky)" />
+      <path d="M-27 -9Q-8 -29 22 -17M10 -25Q24 -20 24 4" stroke="#a9b4ff" stroke-opacity=".52" stroke-width="1.3" fill="none" />
+      <path d="M-31 -3L-21 1L-16 14L-24 10ZM-19 2L-11 5L-6 18L-13 15Z" fill="#c2e9ff" opacity=".34" />
+      <path d="M13 2L21 -1L17 11L10 15ZM24 -3L30 -6L26 6L20 10Z" fill="#ecacff" opacity=".42" />
+      <use href="#gil-star" transform="translate(-5 -15) rotate(14) scale(1.15)" fill="#81d7ff" />
+      <circle cx="-5" cy="-15" r="3.5" fill="#f4fcff" />
+      <use href="#gil-star" transform="translate(11 -14) scale(.51)" fill="#fff4a1" />
+      <use href="#gil-star" transform="translate(-20 -7) rotate(-14) scale(.52)" fill="#ffa5ec" />
+      <use href="#gil-star" transform="translate(22 12) scale(.66)" fill="#ffe17b" />
+      <circle cx="22" cy="12" r="2.1" fill="#fffabd" />
+    </g>
+    <!-- Shortened for the seated pose. The open clasp is on the white coat panel side. -->
+    <linearGradient id="gil-thigh" x2="0" y2="1">
+      <stop stop-color="#755355" />
+      <stop offset=".36" stop-color="#c69786" />
+      <stop offset="1" stop-color="#f3ceaf" />
+    </linearGradient>
+    <linearGradient id="gil-strap">
+      <stop stop-color="#28232b" />
+      <stop offset=".54" stop-color="#504951" />
+      <stop offset="1" stop-color="#25212b" />
+    </linearGradient>
+    <g id="gil-band">
+      <path d="M-54 2Q-55 -25 -45 -47Q0 -58 45 -47Q54 -29 54 1Q0 -24 -54 2Z" fill="url(#gil-thigh)" stroke="#2b1f24" stroke-width="2" />
+      <path d="M-48 -41L0 -24L0 -14L-51 -32Z" fill="url(#gil-strap)" stroke="#211e24" stroke-width="1.6" />
+      <path d="M-54 -11Q-11 -37 52 -17L54 5Q-3 -17 -54 12Z" fill="url(#gil-strap)" stroke="#251e27" stroke-width="2" />
+      <path d="M-53 -7Q-11 -31 52 -13" fill="none" stroke="#736971" stroke-width="2" opacity=".62" />
+    </g>
+    <g id="gil-ring">
+      <use href="#gil-band" />
+      <path d="M-38 -42L-24 -38L-27 -26L-42 -31ZM-15 -26L16 -25L14 -5L-15 -4Z" fill="#332e36" stroke="#221f26" stroke-width="2" />
+      <circle cy="-14" r="8.5" fill="#d5aa98" stroke="#231f26" stroke-width="3" />
+      <path d="M-11 -29L-5 -35M-11 -35H-5V-29" fill="none" stroke="#eb433a" stroke-width="2.6" />
+    </g>
+    <g id="gil-tab">
+      <use href="#gil-band" transform="scale(-1 1)" />
+      <path d="M-8 -36H8L9 -4L0 2L-9 -4Z" fill="#39343e" stroke="#211e25" stroke-width="2" />
+      <circle cy="-23" r="7" fill="#231f28" />
+      <circle cy="-23" r="2.7" fill="#d6d3d3" />
+      <path d="M0 -14V-6M-4 -10L0 -6L4 -10" fill="none" stroke="#e1dcdd" stroke-width="2" />
+    </g>
+
+    <g id="gil-lashes">
+      <g clip-path="url(#gil-eye-window)">
+        <rect x="-43" y="-39" width="86" height="34" fill="url(#gil-lash-shade)"/>
+      </g>
+      <path fill="#351e27" d="M-44 -9Q-10 -59 35 -34Q41 -30 55 -38L47 -26L59 -26Q54 -16 46 -15Q49 1 39 14Q44 -12 23 -23Q-8 -42 -44 -9Z" />
+      <path fill="#6b3943" d="M-23 32Q8 49 34 22Q13 53 -23 32" opacity=".67" />
+      <path d="M-26 -35Q6 -55 36 -39" fill="none" stroke="#926058" stroke-width="2" opacity=".76" />
+    </g>
+  </defs>
+</svg>

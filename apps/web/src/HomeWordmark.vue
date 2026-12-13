@@ -1,26 +1,30 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import HomeGilberta from './HomeGilberta.vue'
+import { clamp, mix, ramp } from './gilberta/math.mjs'
+import { castImpact, castRate } from './gilberta/timing.mjs'
 
 const wordmark = ref(null)
+const gilberta = ref(null)
+const charge = shallowRef(null)
 const canFling = window.matchMedia(
     '(min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)'
 )
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const maxSpeed = 2200
 const stopSpeed = 12
 const maxSpin = 12
 const stopSpin = .06
 const hoverTime = .13
 const descentTime = .52
+const chargeTime = 1.15
 const bodies = []
+let seat
 let bounds
 let drag = null
 let frame = 0
 let previousTime = 0
 let layoutObserver
-
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
-const lerp = (start, end, progress) => start + (end - start) * progress
-const smoothStep = progress => progress ** 2 * (3 - 2 * progress)
 
 function measureLayout() {
     const home = wordmark.value.closest('.welcome-home')
@@ -39,43 +43,54 @@ function measureLayout() {
         body.halfHeight = parseFloat(style.height) / 2
         body.fontSize = parseFloat(style.fontSize)
         body.inverseInertia = 3 / (body.halfWidth ** 2 + body.halfHeight ** 2)
-        body.homeX = rect.left - area.left + rect.width / 2 - body.offsetX
-        body.homeY = rect.top - area.top + rect.height / 2 - body.offsetY
-        body.x = body.homeX + body.offsetX
-        body.y = body.homeY + body.offsetY
+        // The DOM can still show the charged pose after cancelCharge restored the model.
+        const homeX = rect.left - area.left + rect.width / 2 - body.offsetX
+        const homeY = rect.top - area.top + rect.height / 2 - body.offsetY
+        body.x += homeX - body.homeX
+        body.y += homeY - body.homeY
+        body.homeX = homeX
+        body.homeY = homeY
     }
 }
 
-function startDrag(event) {
-    if (!canFling.matches || !event.isPrimary || event.pointerType === 'touch' || event.button !== 0 || drag) return
-    const glyph = event.target.closest('.home-wordmark__glyph')
-    if (!glyph) return
-
-    if (!bodies.length) {
-        const glyphs = [...wordmark.value.querySelectorAll('.home-wordmark__glyph')]
-        if (glyphs.some(letter => letter.getAnimations().some(animation => animation.playState === 'running'))) return
-        for (const letter of glyphs) {
-            bodies.push({ glyph: letter, offsetX: 0, offsetY: 0, vx: 0, vy: 0, angle: 0, spin: 0, renderedAngle: 0 })
+function prepareBodies() {
+    if (bodies.length) return true
+    const glyphs = [...wordmark.value.querySelectorAll('.home-wordmark__glyph')]
+    if (glyphs.some(letter => letter.getAnimations().some(animation => animation.playState === 'running'))) return false
+    for (const glyph of glyphs) {
+        const body = {
+            glyph, homeX: 0, homeY: 0, offsetX: 0, offsetY: 0,
+            x: 0, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, renderedAngle: 0
         }
-        measureLayout()
+        bodies.push(body)
+        if (glyph.classList.contains('home-wordmark__letter--k')) seat = body
     }
+    measureLayout()
+    gilberta.value.reset(seat)
+    return true
+}
 
-    const body = bodies.find(letter => letter.glyph === glyph)
+function startDrag(event) {
+    if (!canFling.matches || !event.isPrimary || event.pointerType === 'touch' || event.button !== 0) return
+    if (drag || charge.value || gilberta.value.casting) return
+    const handle = event.target.closest('.home-wordmark__glyph, .home-gilberta__handle')
+    if (!handle || !prepareBodies()) return
+    const body = bodies.find(letter => letter.glyph === handle) || gilberta.value.rider
     if (body.landing) return
-    const rect = glyph.getBoundingClientRect()
-    setVelocity(body, 0, 0)
-    body.spin = 0
+    const rect = handle.getBoundingClientRect()
+    body.vx = body.vy = 0
+    if (body.glyph) body.spin = 0
     drag = {
-        body, pointerId: event.pointerId,
+        body, handle, pointerId: event.pointerId,
         pointerX: event.clientX, pointerY: event.clientY,
         gripX: event.clientX - (rect.left + rect.width / 2),
         gripY: event.clientY - (rect.top + rect.height / 2),
         targetX: body.x, targetY: body.y,
         vx: 0, vy: 0, time: event.timeStamp
     }
-    glyph.classList.add('is-grabbed')
-    glyph.setPointerCapture(event.pointerId)
-    event.preventDefault()
+    handle.classList.add('is-grabbed')
+    handle.setPointerCapture(event.pointerId)
+    if (body.glyph) event.preventDefault()
 }
 
 function moveDrag(event) {
@@ -84,6 +99,8 @@ function moveDrag(event) {
     const dx = event.clientX - drag.pointerX
     const dy = event.clientY - drag.pointerY
     if (!dx && !dy) return
+    if (!drag.body.glyph && !drag.moved && Math.hypot(dx, dy) < 4) return
+    drag.moved = true
 
     const seconds = Math.max(12, event.timeStamp - drag.time) / 1000
     drag.targetX += dx
@@ -98,11 +115,15 @@ function moveDrag(event) {
 
 function finishDrag(event) {
     if (drag?.pointerId !== event.pointerId) return
+    drop(event.type === 'pointerup' && event.timeStamp - drag.time < 90)
+}
 
-    const { body, vx, vy, time, gripX, gripY } = drag
-    const thrown = event.type === 'pointerup' && event.timeStamp - time < 90
+function drop(thrown) {
+    const { body, vx, vy, gripX, gripY } = drag
     setVelocity(body, thrown ? vx : 0, thrown ? vy : 0)
-    if (thrown) {
+    if (!body.glyph) {
+        if (drag.moved) gilberta.value.release(drag)
+    } else if (thrown) {
         const lever = gripX * body.vy - gripY * body.vx
         const followThrough = (body.vx - body.vy * .6) / Math.hypot(body.halfWidth, body.halfHeight)
         addSpin(body, lever * body.inverseInertia * .16 + followThrough * .21)
@@ -113,50 +134,144 @@ function finishDrag(event) {
 
 function releaseDrag() {
     if (!drag) return
-    const { body: { glyph }, pointerId } = drag
+    const { handle, pointerId } = drag
     drag = null
-    glyph.classList.remove('is-grabbed')
-    if (glyph.hasPointerCapture(pointerId)) glyph.releasePointerCapture(pointerId)
+    handle.classList.remove('is-grabbed')
+    if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
 }
 
 function resetLetter(event) {
-    if (!canFling.matches || event.button !== 0) return
+    if (!canFling.matches || event.button !== 0 || charge.value || gilberta.value.casting) return
     const glyph = event.target.closest('.home-wordmark__glyph')
     const body = bodies.find(letter => letter.glyph === glyph)
     if (!body || body.landing || drag) return
+    land(body)
+    requestFrame()
+}
 
+function startCharge(event) {
+    if (event.repeat || event.isPrimary === false || event.button > 0 || reducedMotion.matches) return
+    if (drag || charge.value || gilberta.value.casting || !prepareBodies()) return
+    const { currentTarget: handle, pointerId } = event
+    if (pointerId != null) handle.setPointerCapture(pointerId)
+    charge.value = {
+        handle, pointerId, elapsed: 0, power: 0,
+        origins: bodies.map(({ x, y, angle, vx, vy, spin, landing }) => ({ x, y, angle, vx, vy, spin, landing }))
+    }
+    for (const body of bodies) {
+        body.landing = null
+        body.vx = body.vy = body.spin = 0
+    }
+    requestFrame()
+}
+
+function endCharge(event) {
+    const hold = charge.value
+    if (!hold || event.pointerId !== hold.pointerId) return
+    clearCharge()
+    recallAll(hold.power)
+}
+
+function clearCharge() {
+    const hold = charge.value
+    if (!hold) return
+    charge.value = null
+    wordmark.value.style.removeProperty('--gil-power')
+    if (hold.pointerId != null && hold.handle.hasPointerCapture(hold.pointerId)) {
+        hold.handle.releasePointerCapture(hold.pointerId)
+    }
+}
+
+function cancelCharge(event) {
+    const hold = charge.value
+    if (!hold || (event?.pointerId != null && event.pointerId !== hold.pointerId)) return
+    // Losing focus or capture must not recall letters the user had already scattered.
+    bodies.forEach((body, i) => Object.assign(body, hold.origins[i]))
+    clearCharge()
+    requestFrame()
+}
+
+function cancelInteraction() {
+    cancelCharge()
+    if (drag) drop(false)
+}
+
+// Leave the seated figure room above K on short and narrow home layouts.
+function liftScale() {
+    const headroom = (seat.homeY - seat.halfHeight) / seat.fontSize
+    return clamp((headroom - 1.47) / .65, .12, 1)
+}
+
+function advanceCharge(hold, seconds) {
+    hold.elapsed += seconds
+    if (hold.power < 1) {
+        hold.power = ramp(hold.elapsed, 0, chargeTime)
+        wordmark.value.style.setProperty('--gil-power', hold.power)
+    }
+    const lift = hold.power * seat.fontSize * liftScale()
+    bodies.forEach((body, i) => {
+        const from = hold.origins[i]
+        const phase = hold.elapsed * 2.4 + i * 1.37
+        body.x = from.x + lift * ((i - 1) * .07 + .04 * Math.sin(phase))
+        body.y = from.y - lift * (.48 + .105 * Math.cos(phase))
+        body.angle = from.angle + hold.power * .19 * Math.sin(phase * .76)
+    })
+}
+
+function recallAll(power = 0) {
+    if (drag || charge.value || gilberta.value.casting || !prepareBodies()) return
+    const castStart = gilberta.value.cast(power, seat)
+    bodies.forEach((body, index) => land(body, castStart, index, power))
+    requestFrame()
+}
+
+function land(body, castStart, index = 0, power = 0) {
     const distance = Math.hypot(body.homeX - body.x, body.homeY - body.y)
+    const approachTime = clamp(.28 + distance / 3600, .32, .56)
+    // A held charge has already played part of the cast. Vary the hover
+    // duration so K hits the floor on the pulse even when thrown far away.
+    const casting = castStart != null
+    const lift = casting ? liftScale() : 1
+    const delay = casting ? (.12 + index * .036) * (1 - power) : 0
+    const descentStart = casting
+        ? castImpact + (index - 1) * .026 - castStart - delay - descentTime
+        : approachTime + hoverTime
     body.landing = {
         x: body.x - body.homeX,
         y: body.y - body.homeY,
         angle: Math.atan2(Math.sin(body.angle), Math.cos(body.angle)),
         tilt: Math.sign(body.homeX - body.x || 1) * .1,
-        approachTime: clamp(.28 + distance / 3600, .32, .56),
-        elapsed: 0
+        hoverHeight: body.halfHeight * (.58 + power * .54) * lift,
+        approachTime, descentStart,
+        phase: index * 1.37,
+        drift: casting ? .14 * lift : 0,
+        elapsed: -delay, rate: casting ? castRate : 1
     }
-    setVelocity(body, 0, 0)
-    body.spin = 0
-    requestFrame()
+    body.vx = body.vy = body.spin = 0
 }
 
 function advanceLanding(body, seconds) {
     const landing = body.landing
-    const hoverHeight = body.halfHeight * .58
-    landing.elapsed += seconds
-    const descentStart = landing.approachTime + hoverTime
-    if (landing.elapsed < landing.approachTime) {
-        const progress = 1 - (1 - landing.elapsed / landing.approachTime) ** 3
-        body.x = body.homeX + lerp(landing.x, 0, progress)
-        body.y = body.homeY + lerp(landing.y, -hoverHeight, progress)
-        body.angle = lerp(landing.angle, landing.tilt, progress)
+    const { hoverHeight, approachTime, descentStart } = landing
+    landing.elapsed += seconds * landing.rate
+    if (landing.elapsed < 0) return
+    if (landing.elapsed < approachTime) {
+        const progress = 1 - (1 - landing.elapsed / approachTime) ** 3
+        body.x = body.homeX + mix(landing.x, 0, progress)
+        body.y = body.homeY + mix(landing.y, -hoverHeight, progress)
+        body.angle = mix(landing.angle, landing.tilt, progress)
     } else if (landing.elapsed < descentStart) {
-        const progress = smoothStep((landing.elapsed - landing.approachTime) / hoverTime)
-        body.x = body.homeX
-        body.y = body.homeY - lerp(hoverHeight, hoverHeight * .9, progress)
-        body.angle = lerp(landing.tilt, -landing.tilt * .25, progress)
+        const t = (landing.elapsed - approachTime) / (descentStart - approachTime)
+        const progress = ramp(t)
+        const drift = landing.drift * Math.sin(Math.PI * t) ** 2
+        const phase = landing.phase + landing.elapsed * 3.2
+        const sway = drift * Math.sin(phase)
+        body.x = body.homeX + body.halfHeight * .32 * sway
+        body.y = body.homeY - mix(hoverHeight, hoverHeight * .9, progress) - body.halfHeight * drift * Math.cos(phase)
+        body.angle = mix(landing.tilt, -landing.tilt * .25, progress) + .6 * sway
     } else {
         const descent = clamp((landing.elapsed - descentStart) / descentTime, 0, 1)
-        const progress = smoothStep(descent)
+        const progress = ramp(descent)
         body.x = body.homeX
         body.y = body.homeY - hoverHeight * .9 * (1 - progress)
         body.angle = -landing.tilt * .25 * (1 - progress)
@@ -266,6 +381,7 @@ function collideLetters(first, second) {
 }
 
 function advance(seconds) {
+    if (charge.value) advanceCharge(charge.value, seconds)
     const damping = Math.exp(-3.2 * seconds)
     const spinDamping = Math.exp(-3.8 * seconds)
     for (const body of bodies) {
@@ -330,18 +446,19 @@ function updateTrail(body, dx, dy, elapsed) {
 
 function tick(time) {
     frame = 0
-    const elapsed = clamp(time - previousTime, 0, 32) / 1000
+    const scripted = charge.value || gilberta.value.casting
+    const elapsed = clamp(time - previousTime, 0, scripted ? 100 : 32) / 1000
     previousTime = time
-    // Small substeps keep fast letters from skipping through the narrower glyphs.
-    const steps = Math.max(1, Math.ceil(elapsed / .004))
+    // The charge and cast set absolute poses. Only free motion needs substeps.
+    const steps = scripted ? 1 : Math.max(1, Math.ceil(elapsed / .004))
     for (let step = 0; step < steps; step++) advance(elapsed / steps)
 
-    let moving = Boolean(drag)
+    let moving = Boolean(drag || charge.value)
     for (const body of bodies) {
         const x = body.x - body.homeX
         const y = body.y - body.homeY
-        const speed = Math.hypot(body.vx, body.vy)
-        const showTrail = body.landing || speed >= stopSpeed
+        const inMotion = body.vx ** 2 + body.vy ** 2 >= stopSpeed ** 2
+        const showTrail = body.landing || inMotion
         updateTrail(body, showTrail ? x - body.offsetX : 0, showTrail ? y - body.offsetY : 0, elapsed)
         if (x !== body.offsetX || y !== body.offsetY) {
             body.glyph.style.translate = `${x}px ${y}px`
@@ -352,14 +469,15 @@ function tick(time) {
             body.glyph.style.rotate = `${body.angle}rad`
             body.renderedAngle = body.angle
         }
-        if (speed >= stopSpeed) moving = true
-        else setVelocity(body, 0, 0)
+        if (inMotion) moving = true
+        else if (body.vx || body.vy) body.vx = body.vy = 0
         if (Math.abs(body.spin) >= stopSpin) moving = true
-        else body.spin = 0
+        else if (body.spin) body.spin = 0
         if (body.landing?.descent === 1) body.landing = null
         if (body.landing) moving = true
     }
-    if (moving) frame = requestAnimationFrame(tick)
+    const flying = gilberta.value.step(seat, bodies, bounds, elapsed, drag, charge.value?.power ?? 0)
+    if (moving || flying) frame = requestAnimationFrame(tick)
 }
 
 function requestFrame() {
@@ -370,15 +488,21 @@ function requestFrame() {
 
 function updateLayout() {
     if (!bodies.length) return
+    if (gilberta.value.casting) return resetMotion()
+    cancelCharge()
     releaseDrag()
     measureLayout()
+    gilberta.value.reset(seat)
     requestFrame()
 }
 
 function resetMotion() {
+    clearCharge()
     releaseDrag()
     cancelAnimationFrame(frame)
     frame = 0
+    gilberta.value?.reset()
+    seat = null
     for (const body of bodies) {
         const style = body.glyph.style
         style.removeProperty('translate')
@@ -397,22 +521,25 @@ onMounted(() => {
     layoutObserver.observe(home)
     layoutObserver.observe(wordmark.value)
     window.addEventListener('resize', updateLayout)
+    window.addEventListener('blur', cancelInteraction)
     canFling.addEventListener('change', resetMotion)
+    reducedMotion.addEventListener('change', resetMotion)
 })
 
 onBeforeUnmount(() => {
     layoutObserver.disconnect()
     window.removeEventListener('resize', updateLayout)
+    window.removeEventListener('blur', cancelInteraction)
     canFling.removeEventListener('change', resetMotion)
+    reducedMotion.removeEventListener('change', resetMotion)
     resetMotion()
 })
 </script>
 
 <template>
-    <h1
+    <div
         ref="wordmark"
         class="welcome-home__wordmark"
-        aria-label="AKEData"
         @pointerdown="startDrag"
         @pointermove="moveDrag"
         @pointerup="finishDrag"
@@ -420,16 +547,22 @@ onBeforeUnmount(() => {
         @lostpointercapture="finishDrag"
         @dblclick="resetLetter"
     >
-        <span class="home-wordmark__letters" aria-hidden="true">
-            <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__glyph home-wordmark__letter" :class="`home-wordmark__letter--${letter}`">
-                <span class="home-wordmark__face"></span>
-                <span class="home-wordmark__grab-area"></span>
+        <h1 class="home-wordmark__title" aria-label="AKEData">
+            <span class="home-wordmark__letters" aria-hidden="true">
+                <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__glyph home-wordmark__letter" :class="`home-wordmark__letter--${letter}`">
+                    <span class="home-wordmark__face"></span>
+                    <span class="home-wordmark__grab-area"></span>
+                </span>
             </span>
-        </span>
-        <span class="home-wordmark__data" aria-hidden="true">
-            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__glyph">
-                {{ letter }}<span class="home-wordmark__grab-area"></span>
+            <span class="home-wordmark__data" aria-hidden="true">
+                <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__glyph">
+                    {{ letter }}<span class="home-wordmark__grab-area"></span>
+                </span>
             </span>
-        </span>
-    </h1>
+        </h1>
+        <HomeGilberta
+            ref="gilberta" :charging="!!charge" @recall="recallAll"
+            @charge="startCharge" @discharge="endCharge" @cancel-charge="cancelCharge"
+        />
+    </div>
 </template>
