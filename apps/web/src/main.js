@@ -98,6 +98,7 @@ function bootstrap() {
                 window.akeVersion = Object.freeze({
                     ...version,
                     tutorial: typeof metadata.tutorial === 'boolean' ? metadata.tutorial : version.tutorial,
+                    aglina: metadata.aglina === true,
                     updatedAt: updatedAt ?? version.updatedAt,
                     updatedBy: updatedBy ?? version.updatedBy,
                     totime: totime ?? version.totime,

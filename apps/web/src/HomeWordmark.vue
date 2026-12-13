@@ -1,9 +1,10 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import HomeGilberta from './HomeGilberta.vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { clamp, mix, ramp } from './gilberta/math.mjs'
 import { castImpact, castRate } from './gilberta/timing.mjs'
 
+const HomeGilberta = defineAsyncComponent(() => import('./HomeGilberta.vue'))
+const aglinaEnabled = ref(false)
 const wordmark = ref(null)
 const gilberta = ref(null)
 const charge = shallowRef(null)
@@ -25,6 +26,17 @@ let drag = null
 let frame = 0
 let previousTime = 0
 let layoutObserver
+
+window.akeVersionReady.then(version => {
+    aglinaEnabled.value = version.aglina === true
+})
+
+// K may already be moving when the character finishes loading.
+watch(gilberta, character => {
+    if (!character || !seat) return
+    character.reset(seat)
+    requestFrame()
+})
 
 function measureLayout() {
     const home = wordmark.value.closest('.welcome-home')
@@ -66,17 +78,17 @@ function prepareBodies() {
         if (glyph.classList.contains('home-wordmark__letter--k')) seat = body
     }
     measureLayout()
-    gilberta.value.reset(seat)
+    gilberta.value?.reset(seat)
     return true
 }
 
 function startDrag(event) {
     if (!canFling.matches || !event.isPrimary || event.pointerType === 'touch' || event.button !== 0) return
-    if (drag || charge.value || gilberta.value.casting) return
+    if (drag || charge.value || gilberta.value?.casting) return
     const handle = event.target.closest('.home-wordmark__glyph, .home-gilberta__handle')
     if (!handle || !prepareBodies()) return
-    const body = bodies.find(letter => letter.glyph === handle) || gilberta.value.rider
-    if (body.landing) return
+    const body = bodies.find(letter => letter.glyph === handle) || gilberta.value?.rider
+    if (!body || body.landing) return
     const rect = handle.getBoundingClientRect()
     body.vx = body.vy = 0
     if (body.glyph) body.spin = 0
@@ -122,7 +134,7 @@ function drop(thrown) {
     const { body, vx, vy, gripX, gripY } = drag
     setVelocity(body, thrown ? vx : 0, thrown ? vy : 0)
     if (!body.glyph) {
-        if (drag.moved) gilberta.value.release(drag)
+        if (drag.moved) gilberta.value?.release(drag)
     } else if (thrown) {
         const lever = gripX * body.vy - gripY * body.vx
         const followThrough = (body.vx - body.vy * .6) / Math.hypot(body.halfWidth, body.halfHeight)
@@ -141,7 +153,7 @@ function releaseDrag() {
 }
 
 function resetLetter(event) {
-    if (!canFling.matches || event.button !== 0 || charge.value || gilberta.value.casting) return
+    if (!canFling.matches || event.button !== 0 || charge.value || gilberta.value?.casting) return
     const glyph = event.target.closest('.home-wordmark__glyph')
     const body = bodies.find(letter => letter.glyph === glyph)
     if (!body || body.landing || drag) return
@@ -151,7 +163,7 @@ function resetLetter(event) {
 
 function startCharge(event) {
     if (event.repeat || event.isPrimary === false || event.button > 0 || reducedMotion.matches) return
-    if (drag || charge.value || gilberta.value.casting || !prepareBodies()) return
+    if (!gilberta.value || drag || charge.value || gilberta.value.casting || !prepareBodies()) return
     const { currentTarget: handle, pointerId } = event
     if (pointerId != null) handle.setPointerCapture(pointerId)
     charge.value = {
@@ -219,7 +231,7 @@ function advanceCharge(hold, seconds) {
 }
 
 function recallAll(power = 0) {
-    if (drag || charge.value || gilberta.value.casting || !prepareBodies()) return
+    if (!gilberta.value || drag || charge.value || gilberta.value.casting || !prepareBodies()) return
     const castStart = gilberta.value.cast(power, seat)
     bodies.forEach((body, index) => land(body, castStart, index, power))
     requestFrame()
@@ -446,7 +458,7 @@ function updateTrail(body, dx, dy, elapsed) {
 
 function tick(time) {
     frame = 0
-    const scripted = charge.value || gilberta.value.casting
+    const scripted = charge.value || gilberta.value?.casting
     const elapsed = clamp(time - previousTime, 0, scripted ? 100 : 32) / 1000
     previousTime = time
     // The charge and cast set absolute poses. Only free motion needs substeps.
@@ -476,7 +488,7 @@ function tick(time) {
         if (body.landing?.descent === 1) body.landing = null
         if (body.landing) moving = true
     }
-    const flying = gilberta.value.step(seat, bodies, bounds, elapsed, drag, charge.value?.power ?? 0)
+    const flying = gilberta.value?.step(seat, bodies, bounds, elapsed, drag, charge.value?.power ?? 0)
     if (moving || flying) frame = requestAnimationFrame(tick)
 }
 
@@ -488,11 +500,11 @@ function requestFrame() {
 
 function updateLayout() {
     if (!bodies.length) return
-    if (gilberta.value.casting) return resetMotion()
+    if (gilberta.value?.casting) return resetMotion()
     cancelCharge()
     releaseDrag()
     measureLayout()
-    gilberta.value.reset(seat)
+    gilberta.value?.reset(seat)
     requestFrame()
 }
 
@@ -540,6 +552,7 @@ onBeforeUnmount(() => {
     <div
         ref="wordmark"
         class="welcome-home__wordmark"
+        :class="{ 'has-gilberta': aglinaEnabled }"
         @pointerdown="startDrag"
         @pointermove="moveDrag"
         @pointerup="finishDrag"
@@ -561,6 +574,7 @@ onBeforeUnmount(() => {
             </span>
         </h1>
         <HomeGilberta
+            v-if="aglinaEnabled"
             ref="gilberta" :charging="!!charge" @recall="recallAll"
             @charge="startCharge" @discharge="endCharge" @cancel-charge="cancelCharge"
         />

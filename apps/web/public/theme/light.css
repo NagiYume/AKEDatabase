@@ -265,7 +265,6 @@
 .welcome-home {
     position: relative;
     isolation: isolate;
-    overflow: clip;
     min-height: 100%;
     padding: clamp(20px, 2.5vw, 42px);
     display: grid;
@@ -277,6 +276,10 @@
         "footer footer";
     gap: 18px 24px;
     background: var(--ake-shell-main);
+}
+.welcome-home:has(.welcome-home__wordmark.has-gilberta) {
+    --wordmark-headroom: 1.42em;
+    overflow: clip;
 }
 .welcome-home::after {
     position: absolute;
@@ -10924,7 +10927,7 @@ body[data-ake-module="v3_mission"] .ake-ui-directory__item[data-layout="entity"]
     display: flex;
     align-items: end;
     gap: .16em;
-    margin: clamp(1.42em, calc(75dvh - 1em - 2.5vw), 64rem) 0 .11em;
+    margin: clamp(var(--wordmark-headroom, 48px), calc(75dvh - 1em - 2.5vw), 64rem) 0 .11em;
     font-size: clamp(54px, 7.4vw, 110px);
     line-height: 1;
     pointer-events: none;
@@ -12344,7 +12347,7 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     .welcome-home::after { display: none; }
     .welcome-home__wordmark {
         align-self: center;
-        margin: 1.42em 0 .08em;
+        margin: var(--wordmark-headroom, 0) 0 .08em;
         font-size: clamp(38px, 13vw, 70px);
     }
     .home-image { position: static; width: min(100%, 640px); height: auto; border-radius: var(--ake-ui-radius); box-shadow: 0 14px 40px rgba(36, 55, 89, .14); }
@@ -12379,7 +12382,7 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     }
     .welcome-home__wordmark {
         align-self: center;
-        margin: 1.42em 0 0;
+        margin: var(--wordmark-headroom, 0) 0 0;
         font-size: clamp(42px, 12vw, 66px);
     }
     .welcome-home__announcement {
