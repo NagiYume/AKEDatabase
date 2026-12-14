@@ -1,12 +1,6 @@
 # 正式站与测试站
 
-- **首页洁尔佩塔（1.4.5-1-pre24，2026-12-13，`beta` 未提交）**　[HomeGilberta.vue](../apps/web/src/HomeGilberta.vue) 与 [HomeWordmark.vue](../apps/web/src/HomeWordmark.vue) 共用字母运动时钟，K 顶部中心为坐姿支点，每 680 绘图单位对应字标 1em。单击挥手，双击或回车施放终结技并召回字母，按住掌心或空格蓄力，松开接续进度，Esc 取消。桌面可拖甩人物和字母，右手与发梢可单独拖动。窄屏按可用高度限制上浮。公共样式在 light.css，CH、EN 的 i18n.json 提供悬停和读屏提示。
-  - pre25（2026-12-13，`beta`）为提交 `c9e220e4` 的小人增加[版本开关](akedatabase-development/references/versions.md)。根 `version.json` 默认 `aglina: false`，`main.js` 合并同版本配置，`HomeWordmark.vue` 仅在明确开启后按需挂载小人。关闭时保留字母拖甩和双击归位，`light.css` 恢复原字标上边距。已静态审阅配置、组件引用、三主题和 Git 差异，未运行构建、测试或浏览器，开关两种状态的交互待实测。
-  - [动作时序](../apps/web/src/gilberta/timing.mjs) 以原始秒数定义蓄力结束 1.13、重力场与 K 落地 4.14、全长 6。施法按 `castRate = 2` 播放，双击后约 2.07 秒落地，3 秒完成。长按蓄力仍需 1.15 秒，日常动作与字母自由运动维持原速。起手 Wink 时黄星贴闭眼侧外眼角，人物保持正面，手臂随身体在画面内转一圈，抬手再下砸。掌心十字星随悬停、蓄力、取消和释放渐显渐隐。
-  - [共享运行时](../apps/web/src/gilberta/) 使用自研网格、WebGL 2 和 CPU 回退，视口外暂停，减少动态效果时显示静态图。首页与[独立预览](../tools/gilberta-motion/)共用插值、拖拽和图集解码。阶段按钮文案仅保留在预览工具。移除已无引用的转身稿 turn.svg，仓库外的 pre22 源稿备份与原文件哈希一致。更改画稿、图集布局或初始姿势后，在可用 sharp 的环境运行 `node tools/gilberta-motion/assets.mjs` 生成[首页资源](../apps/web/src/assets/)，用 `node tools/gilberta-motion/export.mjs` 导出独立预览。站点运行无需 sharp。
-  - 清理前已离线核对动作和着色器，用 Vue 模拟挥手、拖动、蓄力、键盘与窄屏布局。本轮静态核对上游站标提交 `c475907d`、三主题、首页和预览引用，未发现与飞行字母冲突。清理后未运行构建、测试或浏览器，实机帧率仍待确认。已有 package.json 与 pnpm-lock.yaml 改动未处理。
-
-- **原版 B「斜切矩阵」站标（1.4.5-1-pre22 至 pre23，2026-12-13，`beta` 提交 `c475907d`）**　为改善小尺寸辨识度，将[定稿与应用规范](../apps/web/brand/B-Vector)置于 Vite 源码目录。首页入口 `apps/web/index.html` 根据浏览器配色选用 SVG 图标，保留 PNG 回退。同步更新 `apps/web/public/icon_AKEData*.png` 兼容旧链接。侧栏 `App.vue` 和[关于页](modules/about/SKILL.md)通过 `BrandArtwork.vue` 使用原版 SVG。三份主题样式控制显隐和颜色。pre23 按用户要求恢复 HomeWordmark.vue 和 light.css 的原有飞行字形、字号和动画，未更改其他站标与设计素材。已查看设计稿和应用规范并静态审阅源码与差异，未运行构建、测试或浏览器，窄屏排版、主题切换和拖甩效果待实测。
+- **原版 B「斜切矩阵」站标（1.4.5-1-pre22，2026-12-13，`beta` 工作区未提交）**　为改善小尺寸辨识度，将[定稿与应用规范](../apps/web/brand/B-Vector)置于 Vite 源码目录。首页入口 `apps/web/index.html` 根据浏览器配色选用 SVG 图标，保留 PNG 回退。同步更新 `apps/web/public/icon_AKEData*.png` 兼容旧链接。侧栏 `App.vue` 和[关于页](modules/about/SKILL.md)通过 `BrandArtwork.vue` 使用原版 SVG。三份主题样式控制显隐和颜色。pre23 按用户要求恢复 HomeWordmark.vue 和 light.css 的原有飞行字形、字号和动画，未更改其他站标与设计素材。已查看设计稿和应用规范并静态审阅源码与差异，未运行构建、测试或浏览器，窄屏排版、主题切换和拖甩效果待实测。
 
 - **任务正文恢复（1.4.5-1-pre21，2026-12-13，`beta` 工作区）**　[任务](modules/mission/SKILL.md)的 `mission-details.js` 补齐步骤目标及覆盖描述，`mission.js` 先显示任务直接关联的对白，再用场景事件补充归属。保留前置分层，默认展开步骤和接取对话。静态核对 `e2m8d5` 的目标和台词、`a1m10` 的阶段描述及中英文界面词条。未运行测试、构建或浏览器。
 
