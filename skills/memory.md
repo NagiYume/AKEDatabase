@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **1.4.6 正式发版（2026-12-14，`beta` → `main`）**　从正式站 `1.4.5-1` 汇总当前 `beta` 快照 `0991019d`（`1.4.5-1-pre23`），包括站标、移动端、工业设施图鉴、物品与敌人索引、关卡和任务、数据加载与仓库工具。核对 `main` 与分叉点的文件树一致，合并预览的文件树与 `beta` 一致。版本号、README 和中英文更新日志同步更新，保留公告中的「特别说明」。发布沿用分支推送触发的 Cloudflare 构建及 EdgeOne 入口验证。[部署说明](akedatabase-development/references/vue-deploy.md)
+
 - **原版 B「斜切矩阵」站标（1.4.5-1-pre22，2026-12-13，`beta` 工作区未提交）**　为改善小尺寸辨识度，将[定稿与应用规范](../apps/web/brand/B-Vector)置于 Vite 源码目录。首页入口 `apps/web/index.html` 根据浏览器配色选用 SVG 图标，保留 PNG 回退。同步更新 `apps/web/public/icon_AKEData*.png` 兼容旧链接。侧栏 `App.vue` 和[关于页](modules/about/SKILL.md)通过 `BrandArtwork.vue` 使用原版 SVG。三份主题样式控制显隐和颜色。pre23 按用户要求恢复 HomeWordmark.vue 和 light.css 的原有飞行字形、字号和动画，未更改其他站标与设计素材。已查看设计稿和应用规范并静态审阅源码与差异，未运行构建、测试或浏览器，窄屏排版、主题切换和拖甩效果待实测。
 
 - **任务正文恢复（1.4.5-1-pre21，2026-12-13，`beta` 工作区）**　[任务](modules/mission/SKILL.md)的 `mission-details.js` 补齐步骤目标及覆盖描述，`mission.js` 先显示任务直接关联的对白，再用场景事件补充归属。保留前置分层，默认展开步骤和接取对话。静态核对 `e2m8d5` 的目标和台词、`a1m10` 的阶段描述及中英文界面词条。未运行测试、构建或浏览器。
