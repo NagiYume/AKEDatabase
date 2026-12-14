@@ -9,7 +9,7 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=weekly_tasks`，默认位于二级菜单。页面在[WeeklyTasksPage.vue](../../../../apps/web/src/pages/WeeklyTasksPage.vue)。
+- 注册入口 `/?plugin=weekly_tasks`，默认位于「玩法与任务」。页面在[WeeklyTasksPage.vue](../../../../apps/web/src/pages/WeeklyTasksPage.vue)。
 - 相关脚本包括 [misc-weekly-tasks.js](../../../../apps/web/src/runtime/misc-weekly-tasks.js)。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 

@@ -8,6 +8,15 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.4.7
+
+- Favorites now appears at the top of the sidebar and the mobile module menu. It starts with Operators, Weapons, Equipment, Items, Enemies, and Events. Browse the remaining modules in six collapsible categories. Opening a module expands its category automatically. Added icons for 19 modules.
+- On desktop, use the pin beside a module to add it to or remove it from Favorites. Drag favorites to reorder them. On mobile, favorites appear in three columns. On either device, go to Global settings → Module navigation to manage favorites or restore the default layout. Your pin preferences, custom order, and entry shortcuts carry over.
+- Type a module or category name in the navigation search box to see matching modules. On desktop, press Ctrl+K (⌘K on Mac) to focus the box. Use the arrow keys to select a module and press Enter to open it. Pressing Enter directly in the search box still searches the entire site.
+- Each category shows how many modules have updates. Updates no longer change your Favorites list. Preload favorites loads the pages and data tables for your favorite modules and the modules linked by your shortcuts.
+- Advanced search in Assets lets you combine multiple filename conditions with path and extension filters. Results update as you type, and you can page through all matches.
+- Download a folder and its subfolders or all search results as a ZIP file. Review the file count and estimated size before downloading, and cancel at any time. Each download is limited to 1,000 files and 500 MB in total.
+
 ### v1.4.6
 
 - Updated the site logo in the browser tab, sidebar, and About page, and refined dragging and loading backgrounds on the home page. The mobile home page, bottom bar, module directories, cards, tables, and drawers now fit narrow screens more comfortably. Operator, weapon, and enemy pages share an artwork viewer with full-screen support.

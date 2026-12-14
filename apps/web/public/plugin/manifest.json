@@ -7,7 +7,7 @@
     "navIconScale": 0.95,
     "hidden": false,
     "page": "InnPage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "search",
@@ -15,6 +15,7 @@
     "special": "top",
     "icon": "⌕",
     "priority": 0,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/prefabs/common/common_search_icon.png",
     "page": "SearchPage"
   },
   {
@@ -25,7 +26,7 @@
     "navIconScale": 1.14,
     "hidden": false,
     "page": "TechTreePage",
-    "defaultMenu": "primary"
+    "category": "industry"
   },
   {
     "id": "factory",
@@ -34,7 +35,7 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Factory_description1.png",
     "hidden": false,
     "page": "FactoryPage",
-    "defaultMenu": "primary"
+    "category": "industry"
   },
   {
     "id": "spaceship",
@@ -44,15 +45,16 @@
     "navIconScale": 0.81,
     "hidden": false,
     "page": "SpaceshipPage",
-    "defaultMenu": "primary"
+    "category": "industry"
   },
   {
     "id": "adventure",
     "title": "modules.adventure.title",
     "priority": 106,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/adventurebook_icon.png",
     "hidden": true,
     "page": "AdventurePage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "tutorial",
@@ -62,7 +64,7 @@
     "navIconScale": 1.19,
     "hidden": true,
     "page": "TutorialPage",
-    "defaultMenu": "primary"
+    "category": "archive"
   },
   {
     "id": "settings",
@@ -77,31 +79,33 @@
     "id": "hidden-example",
     "title": "modules.hidden.title",
     "priority": 129,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/common/state/btn_icon_commom_hide.png",
+    "navIconScale": 0.97,
     "hidden": true,
     "page": "HiddenExamplePage",
-    "defaultMenu": "primary"
+    "category": "more"
   },
   {
     "id": "v3_buff",
     "title": "modules.buff.title",
-    "priority": 22.6,
+    "priority": 19.6,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/bufficon/icon_battle_affix_physical_enhance.png",
     "navIconScale": 0.93,
     "hidden": false,
     "disabled": false,
     "page": "BuffPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "v3_skill",
     "title": "modules.combat.title",
-    "priority": 22.3,
+    "priority": 19.5,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/bufficon/icon_battle_buff_atk_up.png",
     "navIconScale": 1.18,
     "hidden": false,
     "disabled": false,
     "page": "SkillPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "akeblueprint",
@@ -111,7 +115,7 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/prefabs/factory/icon_build_blueprint.png",
     "navIconScale": 0.86,
     "externalUrl": "https://blueprint.akedata.wiki/",
-    "defaultMenu": "primary"
+    "category": "industry"
   },
   {
     "id": "akegf",
@@ -120,7 +124,7 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_raffle.png",
     "navIconScale": 0.92,
     "page": "AkegfPage",
-    "defaultMenu": "primary"
+    "category": "more"
   },
   {
     "id": "about",
@@ -129,7 +133,7 @@
     "navIcon": "/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/game_tool_icon.png",
     "navIconScale": 1.04,
     "page": "AboutPage",
-    "defaultMenu": "primary"
+    "category": "more"
   },
   {
     "id": "asset",
@@ -140,7 +144,7 @@
     "hidden": false,
     "disabled": false,
     "page": "AssetPage",
-    "defaultMenu": "primary"
+    "category": "tools"
   },
   {
     "id": "research",
@@ -149,7 +153,7 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_techtree.png",
     "navIconScale": 1.14,
     "page": "ResearchPage",
-    "defaultMenu": "primary"
+    "category": "archive"
   },
   {
     "id": "baker",
@@ -159,7 +163,7 @@
     "navIconScale": 1.09,
     "hidden": false,
     "page": "BakerPage",
-    "defaultMenu": "primary"
+    "category": "archive"
   },
   {
     "id": "v3_archive",
@@ -169,7 +173,7 @@
     "navIconScale": 1.05,
     "hidden": false,
     "page": "ArchivePage",
-    "defaultMenu": "primary"
+    "category": "archive"
   },
   {
     "id": "v3_cc",
@@ -178,7 +182,7 @@
     "navIcon": "/public/images/assets/beyond/arts/ui/sprites/contingencycontract/deco_contract_020.png",
     "navIconScale": 0.74,
     "page": "CcPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "season_tower",
@@ -187,16 +191,18 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_week_raid.png",
     "navIconScale": 1.16,
     "page": "SeasonTowerPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "cardgame",
     "title": "modules.cardgame.title",
     "icon": "♠",
     "priority": 23.25,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/dialog/option/icon_cardgame_open.png",
+    "navIconScale": 1.02,
     "hidden": true,
     "page": "CardgamePage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "monument",
@@ -205,7 +211,7 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_dungeon_info.png",
     "navIconScale": 1.09,
     "page": "MonumentPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "v3_achievement",
@@ -214,7 +220,7 @@
     "navIcon": "/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/achievement_icon.png",
     "navIconScale": 0.89,
     "page": "AchievementPage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "v3_dungeon",
@@ -224,16 +230,16 @@
     "navIconScale": 1.19,
     "hidden": false,
     "page": "DungeonPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "energy_point",
     "title": "modules.energy_point.title",
-    "priority": 20.5,
+    "priority": 21.1,
     "navIcon": "/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/gem_enhance_icon.png",
     "hidden": false,
     "page": "EnergyPointPage",
-    "defaultMenu": "primary"
+    "category": "combat"
   },
   {
     "id": "v3_item",
@@ -243,7 +249,8 @@
     "navIconScale": 1.1,
     "hidden": false,
     "page": "ItemPage",
-    "defaultMenu": "primary"
+    "category": "tools",
+    "favoriteOrder": 4
   },
   {
     "id": "v3_shop",
@@ -253,7 +260,7 @@
     "navIconScale": 0.96,
     "hidden": false,
     "page": "ShopPage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "region",
@@ -263,15 +270,17 @@
     "navIconScale": 1.1,
     "hidden": false,
     "page": "RegionPage",
-    "defaultMenu": "primary"
+    "category": "industry"
   },
   {
     "id": "v3_mission",
     "title": "任务",
     "priority": 102,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_mission.png",
+    "navIconScale": 1.02,
     "hidden": true,
     "page": "MissionPage",
-    "defaultMenu": "primary"
+    "category": "play"
   },
   {
     "id": "v3_activity",
@@ -280,7 +289,8 @@
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_activity.png",
     "navIconScale": 0.94,
     "page": "ActivityPage",
-    "defaultMenu": "primary"
+    "category": "play",
+    "favoriteOrder": 6
   },
   {
     "id": "v3_equip",
@@ -290,7 +300,8 @@
     "navIconScale": 1.02,
     "hidden": false,
     "page": "EquipPage",
-    "defaultMenu": "primary"
+    "category": "combat",
+    "favoriteOrder": 3
   },
   {
     "id": "v3_enemy",
@@ -300,7 +311,8 @@
     "navIconScale": 0.88,
     "hidden": false,
     "page": "EnemyPage",
-    "defaultMenu": "primary"
+    "category": "combat",
+    "favoriteOrder": 5
   },
   {
     "id": "v3_weapon",
@@ -310,7 +322,8 @@
     "navIconScale": 1.02,
     "hidden": false,
     "page": "WeaponPage",
-    "defaultMenu": "primary"
+    "category": "combat",
+    "favoriteOrder": 2
   },
   {
     "id": "v3_character",
@@ -320,150 +333,181 @@
     "navIconScale": 1.1,
     "hidden": false,
     "page": "CharacterPage",
-    "defaultMenu": "primary"
+    "category": "combat",
+    "favoriteOrder": 1
   },
   {
     "id": "model-viewer",
     "title": "modules.modelViewer.title",
-    "priority": 0,
+    "priority": 29,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/factory/main/icon_visualangle_3d.png",
+    "navIconScale": 0.9,
     "page": "ModelViewerPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "businesscard",
     "title": "modules.businesscard.title",
-    "priority": 1,
+    "priority": 30,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_employee.png",
+    "navIconScale": 0.94,
     "page": "BusinesscardPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "gamble",
     "title": "modules.gamble.title",
-    "priority": 36,
+    "priority": 62,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/activitygamblebattle/icon_tong_5.png",
+    "navIconScale": 0.83,
     "hidden": false,
     "disabled": false,
     "page": "GamblePage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "update_copy",
     "title": "更新文案生成",
     "priority": 5,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/common/state/btn_icon_commom_copy.png",
+    "navIconScale": 1.04,
     "hidden": false,
     "disabled": false,
     "token": "ake-admin",
     "page": "UpdateCopyPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "weekly_tasks",
     "title": "modules.misc.weeklyTasks.title",
-    "priority": 10,
+    "priority": 26,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/questionnaire_icon.png",
+    "navIconScale": 1.02,
     "hidden": false,
     "disabled": false,
     "page": "WeeklyTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "protocol_pass_tasks",
     "title": "modules.misc.protocolPassTasks.title",
-    "priority": 20,
+    "priority": 27,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_battlepass.png",
     "hidden": false,
     "disabled": false,
     "page": "ProtocolPassTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "simulation_training_tasks",
     "title": "modules.misc.simulationTrainingTasks.title",
     "priority": 30,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_simulation_training_icon.png",
+    "navIconScale": 1.02,
     "hidden": false,
     "disabled": false,
     "page": "SimulationTrainingTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "typhoea_archery",
     "title": "modules.typhoeaArchery.title",
-    "priority": 35,
+    "priority": 61,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_typhoea_archery_icon.png",
+    "navIconScale": 0.95,
     "hidden": false,
     "disabled": false,
     "page": "TyphoeaArcheryPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "contingency_contract_tasks",
     "title": "modules.misc.contingencyContractTasks.title",
     "priority": 40,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/common/icon_contingency_contract_entry_white.png",
+    "navIconScale": 0.83,
     "hidden": false,
     "disabled": false,
     "page": "ContingencyContractTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "racing_dungeon_tasks",
     "title": "modules.misc.racingDungeonTasks.title",
     "priority": 50,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/racingdungeonentry/icon_racingdungeonentry_flag.png",
+    "navIconScale": 0.8,
     "hidden": false,
     "disabled": false,
     "page": "RacingDungeonTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "takestwo_completion_tasks",
     "title": "modules.misc.takestwoCompletionTasks.title",
     "priority": 60,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/map/markiconsmall/icon_map_activity_takestwo_fighting.png",
+    "navIconScale": 1.25,
     "hidden": false,
     "disabled": false,
     "page": "TakestwoCompletionTasksPage",
-    "defaultMenu": "secondary"
+    "category": "play"
   },
   {
     "id": "character_icon_generator",
     "title": "modules.misc.characterIconGenerator.title",
     "priority": 70,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/friend/icon_friend_type_head.png",
+    "navIconScale": 0.99,
     "hidden": false,
     "disabled": false,
     "page": "CharacterIconGeneratorPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "character_skill_popup_generator",
     "title": "modules.misc.characterSkillPopupGenerator.title",
     "priority": 80,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/charinfo/icon_mainmenu_04.png",
+    "navIconScale": 1.25,
     "hidden": false,
     "disabled": false,
     "page": "CharacterSkillPopupGeneratorPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "guide_image_generator",
     "title": "兔头攻略图生成器（横/竖版）",
     "priority": 85,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_interact_painting_icon.png",
+    "navIconScale": 0.95,
     "hidden": false,
     "disabled": false,
     "token": "799",
     "page": "GuideImageGeneratorPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "watermark_decoder",
     "title": "modules.misc.watermarkDecoder.title",
     "priority": 90,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_scan.png",
+    "navIconScale": 0.94,
     "hidden": false,
     "disabled": false,
     "token": "ake-watermark",
     "page": "WatermarkDecoderPage",
-    "defaultMenu": "secondary"
+    "category": "tools"
   },
   {
     "id": "recipe_flow_viewer",
     "title": "modules.misc.recipeFlowViewer.title",
-    "priority": 100,
+    "priority": 14,
+    "navIcon": "/public/images/assets/beyond/arts/ui/sprites/factory/common/icon_viewrecipe.png",
+    "navIconScale": 0.97,
     "hidden": false,
     "disabled": false,
     "page": "RecipeFlowViewerPage",
-    "defaultMenu": "secondary"
+    "category": "industry"
   }
 ]

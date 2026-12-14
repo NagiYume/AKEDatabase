@@ -2,6 +2,8 @@ import { computed, reactive, watch } from 'vue'
 import { navigation } from './navigation.js'
 import { importPageModule } from './pages.js'
 
+const PRELOAD_CONCURRENCY = 8
+
 // Use the same permission-filtered menu as the sidebar, including entry shortcuts.
 const primary = computed(() => {
   const ids = new Set(navigation.primary.map(entry => entry.moduleId || entry.id))
@@ -58,20 +60,22 @@ export async function preloadPrimary() {
       }
     }
     const options = {signal, priority: 'prefetch', strict: true, reportMissing: false, akeProgress: false}
-    const tasks = [...pages].map(page => () => importPageModule(page))
+    const pageTasks = [...pages].map(page => () => importPageModule(page))
+    const tableTasks = []
     for (const [names, version] of [[tables, undefined], [comparisonTables, baseline]]) {
-      for (const name of names) tasks.push(async () => {
+      for (const name of names) tableTasks.push(async () => {
         const data = await window.AKEV3.table(name, version, options)
         if (data.__akeIncompleteText) throw new Error(name)
       })
     }
-    Object.assign(preload, {total: tasks.length, pages: pages.size, tables: tables.size + comparisonTables.size})
-    if (preload.tables) {
-      const maps = await window.akeDataLoader.preloadI18n(options)
-      if (maps.incomplete) throw new Error('Incomplete TableCfg text maps')
+    const tasks = []
+    for (let i = 0; i < Math.max(pageTasks.length, tableTasks.length); i++) {
+      if (pageTasks[i]) tasks.push(pageTasks[i])
+      if (tableTasks[i]) tasks.push(tableTasks[i])
     }
-    if (signal.aborted) return
+    Object.assign(preload, {total: tasks.length, pages: pages.size, tables: tables.size + comparisonTables.size})
     preload.phase = 'running'
+    const maps = tableTasks.length ? window.akeDataLoader.preloadI18n(options) : null
     let cursor = 0
     async function worker() {
       while (!signal.aborted && cursor < tasks.length) {
@@ -86,8 +90,12 @@ export async function preloadPrimary() {
         if (!signal.aborted) preload.done++
       }
     }
-    // Leave slots in the shared loader for navigation and foreground requests.
-    await Promise.all(Array.from({length: Math.min(3, tasks.length)}, worker))
+    const [textMaps] = await Promise.allSettled([
+      maps,
+      ...Array.from({length: Math.min(PRELOAD_CONCURRENCY, tasks.length)}, worker)
+    ])
+    if (textMaps.status === 'rejected') throw textMaps.reason
+    if (textMaps.value?.incomplete) throw new Error('Incomplete TableCfg text maps')
     if (!signal.aborted) preload.phase = preload.failed ? 'partial' : 'complete'
   } catch (error) {
     if (signal.aborted) return

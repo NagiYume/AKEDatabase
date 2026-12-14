@@ -1,5 +1,6 @@
 import { closeDirectoryDrawer, isDirectoryDrawerOpen } from './directory-drawer.js'
 import { assetFileGroups, safeSegmentPath } from './ake-asset-index.js';
+import { createAssetBulkDownload, exceedsAssetDownloadLimit } from './asset-bulk-download.js';
 
 export default function initialize() {
     'use strict';
@@ -66,7 +67,6 @@ export default function initialize() {
     ];
     const FOLDER_ALIASES = new Map(SPRITE_FOLDER_MAPPINGS.map(mapping => [mapping.location.join('/'), mapping]));
     const SEARCH_DELAY = 160;
-    const SEARCH_RESULT_LIMIT = 160;
     const PAGE_SIZE = 48;
     const THUMBNAIL_LIMIT = 512 * 1024;
     const TEXT_PREVIEW_LIMIT = 128 * 1024;
@@ -84,6 +84,11 @@ export default function initialize() {
         home: document.getElementById('akeAssetHome'),
         up: document.getElementById('akeAssetUp'),
         search: document.getElementById('akeAssetSearch'),
+        advanced: document.getElementById('akeAssetAdvancedSearch'),
+        nameTerms: document.getElementById('akeAssetNameTerms'),
+        addNameTerm: document.getElementById('akeAssetAddNameTerm'),
+        pathFilter: document.getElementById('akeAssetPathFilter'),
+        typeFilter: document.getElementById('akeAssetTypeFilter'),
         newOnly: document.getElementById('akeAssetNewOnly'),
         directory: document.getElementById('akeAssetDirectory'),
         content: document.getElementById('akeAssetContent'),
@@ -98,12 +103,11 @@ export default function initialize() {
         index: null,
         tree: null,
         searchEntries: [],
-        searchResults: [],
-        searchLimited: false,
+        searchResults: null,
         expanded: new Set(),
         quickJumps: [],
         location: [],
-        query: '',
+        query: null,
         newOnly: false,
         selectedFileKey: '',
         collapsedSidebarSections: new Set(),
@@ -132,6 +136,10 @@ export default function initialize() {
         }
         return `${amount.toFixed(amount >= 10 ? 1 : 2)} ${units[unit]}`;
     }
+
+    const bulk = createAssetBulkDownload(document.getElementById('akeAssetBulkDownload'), {
+        t, formatBytes, fileUrl, saveBlob, signal: events.signal
+    });
 
     function naturalCompare(a, b) {
         return collator.compare(a, b);
@@ -223,6 +231,7 @@ export default function initialize() {
         const tree = makeDirectory([], null);
         const directories = [tree];
         const searchEntries = [];
+        const extensions = new Set();
         const indexedPaths = new Map();
         function ensureDirectory(parent, parts) {
             for (const part of parts) {
@@ -243,7 +252,7 @@ export default function initialize() {
         const groups = Array.from(assetFileGroups(index));
         const latestAssetVersion = dataSource?.comparison?.baseline && newTagScope !== 'none'
             ? await currentAssetVersion(groups) : null;
-        if (state.disposed) return { tree, searchEntries };
+        if (state.disposed) return { tree, searchEntries, extensions };
         const newByVersion = new Map();
         function isNewVersion(value) {
             if (!latestAssetVersion) return false;
@@ -262,7 +271,7 @@ export default function initialize() {
                 if (!Object.hasOwn(files, relative)) continue;
                 if (++processed % INDEX_BATCH_SIZE === 0) {
                     await yieldToMain();
-                    if (state.disposed) return { tree, searchEntries };
+                    if (state.disposed) return { tree, searchEntries, extensions };
                 }
                 const record = files[relative];
                 const parts = safeSegmentPath(relative);
@@ -278,10 +287,14 @@ export default function initialize() {
                 }
                 indexedPaths.set(path, record);
                 const size = record.size;
+                const dot = name.lastIndexOf('.');
                 const file = {
                     type: 'file', name, path, record, parent: current, image: isImage(name), isNew: isNewVersion(record.version),
-                    searchKey: normalizeSearch(name + ' ' + path)
+                    extension: dot > 0 ? name.slice(dot + 1).toLowerCase() : '',
+                    searchName: normalizeSearch(name),
+                    searchKey: normalizeSearch(path)
                 };
+                extensions.add(file.extension);
                 current.files.push(file);
                 current.directBytes += size;
                 if (file.image) current.directImages += 1;
@@ -310,7 +323,7 @@ export default function initialize() {
             parent.totalNewImages += directory.totalNewImages;
             parent.totalNewBytes += directory.totalNewBytes;
         }
-        return { tree, searchEntries };
+        return { tree, searchEntries, extensions };
     }
 
     function directoryAt(location) {
@@ -550,62 +563,8 @@ export default function initialize() {
         return badge;
     }
 
-    function renderSearchResults(target) {
-        const header = document.createElement('div');
-        header.className = 'ake-ui-tree__section-header';
-        const heading = document.createElement('span');
-        heading.textContent = t('directory.searchResults', null, '搜索结果');
-        const count = document.createElement('span');
-        count.textContent = state.searchLimited ? `${SEARCH_RESULT_LIMIT}+` : String(state.searchResults.length);
-        if (state.searchLimited) {
-            const limitLabel = t('directory.resultLimit', { count: SEARCH_RESULT_LIMIT }, `仅显示前 ${SEARCH_RESULT_LIMIT} 项`);
-            count.title = limitLabel;
-            count.setAttribute('aria-label', limitLabel);
-        }
-        header.append(heading, count);
-        target.appendChild(header);
-
-        if (!state.searchResults.length) {
-            const empty = document.createElement('div');
-            empty.className = 'ake-ui-state';
-            empty.dataset.density = 'compact';
-            empty.textContent = t('empty.search', null, '搜索无结果');
-            target.appendChild(empty);
-            return;
-        }
-
-        state.searchResults.forEach(entry => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'ake-ui-tree__item asset-search-result';
-            const kind = document.createElement('span');
-            kind.className = 'asset-search-result__kind';
-            kind.textContent = entry.type === 'directory' ? 'DIR' : (entry.name.split('.').pop() || 'FILE').slice(0, 5).toUpperCase();
-            const copy = document.createElement('span');
-            copy.className = 'asset-search-result__copy';
-            const title = document.createElement('span');
-            title.className = 'ake-ui-tree__item-title';
-            title.textContent = entry.name;
-            const path = document.createElement('span');
-            path.className = 'ake-ui-tree__item-subtitle';
-            path.textContent = entry.path;
-            copy.append(title, path);
-            if (entry.type === 'file' && entry.isNew) copy.appendChild(makeNewBadge(true));
-            button.append(kind, copy);
-            button.addEventListener('click', () => {
-                if (entry.type === 'directory') navigate(entry.location);
-                else navigate(entry.parent.location, { selectedFileKey: entry.path });
-            });
-            target.appendChild(button);
-        });
-    }
-
     function renderDirectoryList(target) {
         target.replaceChildren();
-        if (state.query) {
-            renderSearchResults(target);
-            return;
-        }
         const roots = state.tree ? visibleDirectories(state.tree) : [];
         if (state.quickJumps.length) renderSidebarSection(
             target,
@@ -649,26 +608,38 @@ export default function initialize() {
         return wrapper;
     }
 
+    function saveBlob(blob, name) {
+        const href = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = href;
+        anchor.download = name;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 30_000);
+    }
+
     function makeDownload(file) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'ake-ui-button ake-ui-button--secondary asset-file-action';
         button.textContent = t('download', null, '下载');
         button.addEventListener('click', async () => {
+            if (exceedsAssetDownloadLimit(1, file.record.size)) {
+                bulk.open({ scope: file.path, count: 1, bytes: file.record.size });
+                return;
+            }
             button.disabled = true;
             button.textContent = t('downloading', null, '下载中');
             try {
                 const response = await (file.name.toLowerCase().endsWith('.json') ? (window.akeFetch || fetch) : fetch)(fileUrl(file));
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const blob = await response.blob();
-                const href = URL.createObjectURL(blob);
-                const anchor = document.createElement('a');
-                anchor.href = href;
-                anchor.download = file.name;
-                document.body.appendChild(anchor);
-                anchor.click();
-                anchor.remove();
-                URL.revokeObjectURL(href);
+                if (exceedsAssetDownloadLimit(1, blob.size)) {
+                    bulk.open({ scope: file.path, count: 1, bytes: blob.size });
+                    return;
+                }
+                saveBlob(blob, file.name);
             } catch (error) {
                 window.showToast?.(`${t('downloadFailed', null, '下载失败')}：${error.message}`, 'error');
             } finally {
@@ -690,8 +661,7 @@ export default function initialize() {
     }
 
     function fileType(file) {
-        const dot = file.name.lastIndexOf('.');
-        return (dot > 0 && file.name.slice(dot + 1).toUpperCase()) || 'FILE';
+        return file.extension.toUpperCase() || 'FILE';
     }
 
     function fileMetadata(file) {
@@ -859,6 +829,13 @@ export default function initialize() {
         inspect.addEventListener('click', () => void openPreview(file));
         actions.append(inspect, makeDownload(file), originalLink(file));
         body.append(headingRow, meta);
+        if (state.query) {
+            const path = window.AKEUI.element('button', 'asset-result-path', file.path);
+            path.type = 'button';
+            path.title = t('advanced.openLocation', null, '在目录中定位');
+            path.addEventListener('click', () => navigate(file.parent.location, { selectedFileKey: file.path }));
+            body.append(path);
+        }
         if (selected) {
             body.append(window.AKEUI.element('span', 'ake-ui-badge asset-file-card__selection', t('selected', null, '已从搜索结果定位')));
         }
@@ -1001,11 +978,82 @@ export default function initialize() {
         }
     }
 
+    function makeBulkButton(label, open) {
+        const button = window.AKEUI.element('button', 'ake-ui-button ake-ui-button--secondary', label);
+        button.type = 'button';
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.addEventListener('click', open);
+        return button;
+    }
+
+    function* directoryFiles(node, newOnly) {
+        const pending = [node];
+        while (pending.length) {
+            const directory = pending.pop();
+            for (const file of directory.files) {
+                if (!newOnly || file.isNew) yield file;
+            }
+            for (const child of directory.children.values()) {
+                if (!newOnly || child.totalNewFiles) pending.push(child);
+            }
+        }
+    }
+
+    function renderSearchContent() {
+        const ui = window.AKEUI;
+        const target = elements.content;
+        const result = state.searchResults;
+        const header = ui.element('header', 'asset-browser__header');
+        const heading = ui.element('div', 'asset-browser__heading');
+        const resultsLabel = t('directory.searchResults', null, '搜索结果');
+        const title = ui.element('h2', null, resultsLabel);
+        heading.append(title);
+        if (result) {
+            const count = result.items.length;
+            const meta = ui.element('p', null, t('counts.results', { count }, `找到 ${count} 项`));
+            meta.setAttribute('role', 'status');
+            heading.append(meta);
+        }
+        const actions = ui.element('div', 'ake-ui-toolbar asset-browser__actions');
+        const clear = ui.element('button', 'ake-ui-button ake-ui-button--secondary', t('advanced.clear', null, '清除检索'));
+        clear.type = 'button';
+        clear.addEventListener('click', () => {
+            clearSearchState();
+            renderContent();
+            target.focus({ preventScroll: true });
+        });
+        actions.append(clear);
+        if (result?.count) {
+            actions.prepend(makeBulkButton(t('bulk.results', null, '下载所有命中文件'), () => bulk.open({
+                scope: resultsLabel,
+                archiveName: resultsLabel,
+                count: result.count,
+                bytes: result.bytes,
+                *files() {
+                    for (const entry of result.items) {
+                        if (entry.type === 'file') yield entry;
+                    }
+                }
+            })));
+        }
+        header.append(heading, actions);
+        target.append(header);
+        if (result?.items.length) renderPages(target, result.items);
+        else ui.setState(target.appendChild(ui.element('div')), {
+            state: result ? 'empty' : 'loading',
+            message: result ? t('empty.search', null, '搜索无结果') : t('advanced.searching', null, '正在检索资产')
+        });
+    }
+
     function renderContent() {
         stopThumbnails();
         const node = directoryAt(state.location);
         elements.content.replaceChildren();
         elements.content.scrollTop = 0;
+        if (node && state.query) {
+            renderSearchContent();
+            return;
+        }
         if (!node) {
             const section = document.createElement('section');
             section.className = 'ake-ui-state';
@@ -1027,6 +1075,23 @@ export default function initialize() {
         meta.textContent = directoryLabel(node);
         heading.append(title, meta);
         header.appendChild(heading);
+        const newOnly = state.newOnly;
+        const count = newOnly ? node.totalNewFiles : node.totalFiles;
+        const bytes = newOnly ? node.totalNewBytes : node.totalBytes;
+        if (count) {
+            const directoryPrefix = node.path ? node.path + '/' : '';
+            const actions = window.AKEUI.element('div', 'ake-ui-toolbar asset-browser__actions');
+            actions.append(makeBulkButton(t('bulk.directory', null, '批量下载当前目录'), () => bulk.open({
+                scope: node.path || node.name,
+                archiveName: node.name,
+                count,
+                bytes,
+                recursive: node.children.size > 0,
+                entryPath: file => file.path.slice(directoryPrefix.length),
+                files: () => directoryFiles(node, newOnly)
+            })));
+            header.append(actions);
+        }
         elements.content.appendChild(header);
         path.scrollLeft = path.scrollWidth;
 
@@ -1091,10 +1156,13 @@ export default function initialize() {
 
     function clearSearchState() {
         stopSearch();
-        state.query = '';
-        state.searchResults = [];
-        state.searchLimited = false;
+        state.query = null;
+        state.searchResults = null;
         elements.search.value = '';
+        elements.pathFilter.value = '';
+        elements.typeFilter.value = '*';
+        elements.nameTerms.firstElementChild.querySelector('input').value = '';
+        while (elements.nameTerms.children.length > 1) elements.nameTerms.lastElementChild.remove();
     }
 
     function updateNewOnlyControls() {
@@ -1105,11 +1173,10 @@ export default function initialize() {
 
     function setNewOnly(value) {
         state.newOnly = Boolean(value);
-        stopSearch();
         updateNewOnlyControls();
-        if (state.query) void performSearch();
-        else renderDirectoryLists();
-        renderContent();
+        renderDirectoryLists();
+        if (state.query) onSearch();
+        else renderContent();
     }
 
     function expandAncestors(location) {
@@ -1134,35 +1201,67 @@ export default function initialize() {
     async function performSearch() {
         state.searchTimer = 0;
         const generation = ++state.searchGeneration;
-        const tokens = normalizeSearch(state.query).split(/\s+/).filter(Boolean);
-        const matches = [];
-        let limited = false;
+        const { tokens, names, path, extension, advanced } = state.query;
+        const items = [];
+        let count = 0;
+        let bytes = 0;
         let processed = 0;
-        if (tokens.length) {
-            for (const entry of state.searchEntries) {
-                if (++processed % INDEX_BATCH_SIZE === 0) {
-                    await yieldToMain();
-                    if (generation !== state.searchGeneration || state.disposed) return;
-                }
-                if (state.newOnly && (entry.type === 'file' ? !entry.isNew : entry.totalNewFiles === 0)) continue;
-                if (!tokens.every(token => window.AKEModuleSearch.matches(entry.searchKey, token))) continue;
-                if (matches.length >= SEARCH_RESULT_LIMIT) {
-                    limited = true;
-                    break;
-                }
-                matches.push(entry);
+        for (const entry of state.searchEntries) {
+            if (++processed % INDEX_BATCH_SIZE === 0) {
+                await yieldToMain();
+                if (generation !== state.searchGeneration || state.disposed) return;
+            }
+            const isFile = entry.type === 'file';
+            if (state.newOnly && (isFile ? !entry.isNew : entry.totalNewFiles === 0)) continue;
+            if (advanced && (!isFile || (extension !== '*' && entry.extension !== extension) ||
+                !entry.searchKey.includes(path) || !names.every(name => entry.searchName.includes(name)))) continue;
+            if (!tokens.every(token => window.AKEModuleSearch.matches(entry.searchKey, token))) continue;
+            items.push(entry);
+            if (isFile) {
+                count++;
+                bytes += entry.record.size;
             }
         }
-        state.searchResults = matches;
-        state.searchLimited = limited;
-        renderDirectoryLists();
+        state.searchResults = { items, count, bytes };
+        renderContent();
     }
 
     function onSearch(event) {
-        if (event.isComposing) return;
-        state.query = elements.search.value.trim();
+        if (event?.isComposing) return;
+        const tokens = normalizeSearch(elements.search.value).split(/\s+/).filter(Boolean);
+        const names = [...elements.nameTerms.querySelectorAll('input')]
+            .map(input => normalizeSearch(input.value).trim()).filter(Boolean);
+        const path = normalizeSearch(elements.pathFilter.value).trim().replace(/\\/g, '/');
+        const type = elements.typeFilter.value;
+        const extension = type === '*' ? type : type.slice(1);
+        const advanced = Boolean(names.length || path || extension !== '*');
+        const rerender = state.query === null || state.searchResults !== null || (!advanced && !tokens.length);
+        state.query = advanced || tokens.length ? { tokens, names, path, extension, advanced } : null;
         stopSearch();
-        state.searchTimer = window.setTimeout(performSearch, SEARCH_DELAY);
+        state.searchResults = null;
+        state.selectedFileKey = '';
+        if (!state.tree) return;
+        if (rerender) renderContent();
+        if (state.query) state.searchTimer = window.setTimeout(performSearch, SEARCH_DELAY);
+    }
+
+    function addNameTerm() {
+        const row = elements.nameTerms.firstElementChild.cloneNode(true);
+        const input = row.querySelector('input');
+        input.value = '';
+        const label = t('advanced.removeName', null, '移除此文件名条件');
+        const remove = window.AKEUI.element('button', 'ake-ui-icon-button', window.AKEUI.icon('close'));
+        remove.type = 'button';
+        remove.title = label;
+        remove.setAttribute('aria-label', label);
+        remove.addEventListener('click', () => {
+            row.remove();
+            elements.addNameTerm.focus();
+            onSearch();
+        });
+        row.append(remove);
+        elements.nameTerms.append(row);
+        input.focus();
     }
 
     function navigateUp() {
@@ -1181,12 +1280,17 @@ export default function initialize() {
             state.expanded = new Set(state.tree.children.keys());
             state.quickJumps = QUICK_JUMPS.filter(jump => directoryAt(jump.location));
             state.searchEntries = built.searchEntries;
+            const previousType = elements.typeFilter.value;
+            elements.typeFilter.options.length = 1;
+            for (const extension of [...built.extensions].sort(naturalCompare)) {
+                const label = extension ? extension.toUpperCase() : t('advanced.noExtension', null, '无扩展名');
+                elements.typeFilter.add(new Option(label, extension ? '.' + extension : ''));
+            }
+            elements.typeFilter.value = previousType;
+            if (elements.typeFilter.selectedIndex < 0) elements.typeFilter.value = '*';
             updateNewOnlyControls();
-            if (state.query) {
-                stopSearch();
-                void performSearch();
-            } else renderDirectoryLists();
-            renderContent();
+            renderDirectoryLists();
+            onSearch();
         } catch (error) {
             if (state.disposed) return;
             elements.content.innerHTML = `<div class="ake-ui-state" data-state="error"><div><h2>${escapeHtml(t('errors.load', null, '索引加载失败'))}</h2><p>${escapeHtml(error.message || t('errors.unavailable', null, '统一索引服务不可用'))}</p></div></div>`;
@@ -1197,14 +1301,18 @@ export default function initialize() {
     elements.home.addEventListener('click', () => navigate([]), listenerOptions);
     elements.up.addEventListener('click', navigateUp, listenerOptions);
     elements.search.addEventListener('input', onSearch, listenerOptions);
-    elements.search.addEventListener('compositionstart', stopSearch, listenerOptions);
     elements.search.addEventListener('compositionend', onSearch, listenerOptions);
+    elements.advanced.addEventListener('input', onSearch, listenerOptions);
+    elements.advanced.addEventListener('compositionend', onSearch, listenerOptions);
+    elements.addNameTerm.addEventListener('click', addNameTerm, listenerOptions);
     elements.newOnly.addEventListener('click', () => setNewOnly(!state.newOnly), listenerOptions);
     elements.preview.addEventListener('close', () => {
         if (!elements.preview.open) clearPreview();
     }, listenerOptions);
     window.addEventListener('ake:module-deactivate', event => {
-        if (event.detail?.moduleId === MODULE_ID && elements.preview.open) elements.preview.close();
+        if (event.detail?.moduleId !== MODULE_ID) return;
+        if (elements.preview.open) elements.preview.close();
+        bulk.close();
     }, listenerOptions);
     root.dataset.moduleId = MODULE_ID;
 
@@ -1215,6 +1323,7 @@ export default function initialize() {
             stopThumbnails();
             clearPreview();
             if (elements.preview.open) elements.preview.close();
+            bulk.close();
             events.abort();
         }
     };

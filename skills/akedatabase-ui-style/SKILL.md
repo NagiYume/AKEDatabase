@@ -73,7 +73,7 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 - 模块列表使用通用目录行和控件。关闭、返回、搜索等路径型 SVG 可用 [AkeIcon.vue](../../apps/web/src/AkeIcon.vue)，与 `AKEUI.icon` 共用路径。模块业务图标沿用对应的游戏素材。
 - Vue 条目目录使用 [DirectoryDrawer.vue](../../apps/web/src/DirectoryDrawer.vue)。传入 `title-key`，默认插槽放搜索、可选筛选和列表。组件在移动底栏提供「页面目录」入口，桌面直接显示同一份侧栏内容。按需用 `button-key` 指定入口文案，页面主动控制展开时绑定布尔型 `v-model`。页面内的快捷入口可用 `getDirectoryDrawerTrigger(element)` 找到对应按钮。`AKECatalog` 页继续使用 `data-catalog-search`、`data-catalog-list` 和 `data-catalog-detail` 绑定业务。
 - 页面负责搜索条件、筛选条件和当前选中项。输入与筛选保持抽屉打开，确认条目或收到条目深链时关闭。关闭按钮、遮罩和 Escape 关闭后回焦入口。切换到桌面时关闭抽屉，保留搜索和列表状态。
-- 使用 DOM 控制器的页面在确认条目后可调用 `closeDirectoryDrawer(element)`。若下一步主动聚焦详情，传入 `{ restoreFocus: false }`。全站模块菜单在 `App.vue`，负责模块切换和一级／二级菜单。
+- 使用 DOM 控制器的页面在确认条目后可调用 `closeDirectoryDrawer(element)`。若下一步主动聚焦详情，传入 `{ restoreFocus: false }`。全站模块菜单在 `App.vue`，通过 ModuleMenu.vue 共享常用区和折叠分类。
 - 桌面侧栏和移动抽屉使用站点的 1000 px 分界。列表独立滚动，限制长筛选区的高度，确保打开筛选后还能浏览条目。
 - 表格由 table-shell 承担横向溢出；长标题、英文文案和富文本使用公共换行结构。不要靠固定整页宽度或隐藏正文解决溢出。
 - 使用 button、input、select、summary 等正确元素；保留 label、键盘焦点样式、`aria-expanded`、`aria-hidden` 与控件实际状态的一致性。图标操作要有可读名称，不能仅依赖颜色表达选择。
