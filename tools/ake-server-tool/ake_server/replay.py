@@ -81,7 +81,7 @@ def main():
                 "file_count": len(plan["files"]), "bytes": sum(v["size"] for v in plan["files"]),
                 "delete_paths": [], "metrics": worker.snapshot()}
             atomic_json(descriptor_path, descriptor)
-            worker.emit("prepared", "下载、解析及校验完成，重传计划已就绪 / Replay plan ready",
+            worker.emit("prepared", "导出完成，重传计划已就绪 / Replay plan ready",
                         task_status="prepared", table_count=len(plan["files"]))
             print(json.dumps({k: descriptor[k] for k in ("version", "bucket", "file_count", "bytes", "delete_paths")}), flush=True)
             return
@@ -94,8 +94,6 @@ def main():
             raise ValueError("Replay plan changed")
         plan = read_json(plan_path)
         table = plan_path.parent / "output" / "data" / "TableCfg"
-        if worker.inventory(table) != plan["files"]:
-            raise ValueError("Replay artifacts changed")
         manifest, etag = worker.storage.manifest()
         if etag != descriptor["manifest_etag"]:
             raise ValueError("Manifest changed since replay planning")

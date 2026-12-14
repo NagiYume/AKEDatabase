@@ -1,4 +1,5 @@
-import { cnRange, formatCnRange } from './game-time.js'
+import { cnRange } from './game-time.js'
+import { taskDateRange } from './misc-task-periods.js'
 
 export default function initialize() {
     'use strict';
@@ -66,12 +67,13 @@ export default function initialize() {
             'lowLevelProdMaxCount', 'highLevelProdMaxCount', 'productMaxCount'],
         feed: ['fullnessAddSeconds', 'happinessAddSeconds'], state: ['canFeedSeconds'],
         crop: ['itemNum', 'soilItemNum', 'xiraniteState'],
-        hand: ['handTypeBenefit', 'bonusBenefit', 'priority', 'isEffectAllMonster', 'showNumber'],
+        hand: ['handTypeBenefit', 'bonusBenefit', 'priority', 'isEffectAllMonster'],
         card: ['cardPoint']
     };
+    const fieldValue = (c, value) => typeof value === 'boolean' ? c.h(c.t(value ? 'yes' : 'no'))
+        : Array.isArray(value) ? value.map(c.number).join(' / ') : c.number(value);
     const fields = (c, row, keys) => c.table([t('property'), t('value')], keys.filter(k => row[k] != null).map(k => [
-        c.h(t(`fields.${k}`)), typeof row[k] === 'boolean' ? c.h(c.t(row[k] ? 'yes' : 'no'))
-            : Array.isArray(row[k]) ? row[k].map(c.number).join(' / ') : c.number(row[k])
+        c.h(t(`fields.${k}`)), fieldValue(c, row[k])
     ]));
     const get = (c, table, key) => {
         const row = c.tables[table]?.[key];
@@ -96,8 +98,8 @@ export default function initialize() {
         const route = `${kind}:${key}`;
         return row ? c.link(module === 'farming' ? 'inn' : module, route, label(c, kind, key, row)) : c.h(c.t('unavailable'));
     }
-    function descriptions(c, row) {
-        return textFields.filter(k => !['name', 'handTypeName', 'clientShowName'].includes(k)).map(k => {
+    function descriptions(c, row, skip) {
+        return textFields.filter(k => k !== skip && !['name', 'handTypeName', 'clientShowName'].includes(k)).map(k => {
             const values = Array.isArray(row[k]) ? row[k] : [row[k]];
             return values.filter(v => c.text(v)).map(v => `<p>${c.rich(v)}</p>`).join('');
         }).join('');
@@ -247,21 +249,30 @@ export default function initialize() {
     }
     function renderGamble(e, c) {
         const r = e.raw, T = c.tables;
-        let html = descriptions(c, r);
-        if (fieldSets[e.kind]) html += fields(c, r, fieldSets[e.kind]);
+        const ui = window.AKEUI;
+        const keys = fieldSets[e.kind];
+        const repeatedDescription = e.kind === 'effect' && c.text(r.desc) === e.name;
+        let html = descriptions(c, r, repeatedDescription ? 'desc' : undefined);
+        if (e.kind === 'hand' || e.kind === 'card') {
+            const stats = ui.metaGrid(keys.filter(key => r[key] != null).map(key => ({
+                label: t(`fields.${key}`),
+                value: ui.fragment(fieldValue(c, r[key]))
+            })));
+            html += stats?.outerHTML || '';
+        } else if (keys?.some(key => r[key] != null)) html += fields(c, r, keys);
         if (e.kind === 'hand') {
             for (const [field, caption] of [['handTypeBuffId', 'normalEffects'], ['handTypeBuffPlusId', 'enhancedEffects']]) {
-                html += c.section(t(caption), (r[field] || []).map(id => {
+                const ids = r[field] || [];
+                if (!ids.length) continue;
+                html += c.section(t(caption), ids.map(id => {
                     const effect = get(c, 'GambleBattleEnemyBuffTable', id);
                     return effect ? c.rich(effect.desc) : c.state(c.t('unavailable'));
                 }).join('<br>'), true);
             }
-            html += c.state(t('scoreNotice'));
         } else if (e.kind === 'card') {
             if (r.enemyIdList?.length !== r.enemyCountList?.length || r.enemyIdList?.length !== r.enemyLevel?.length) c.issue('parallel-array-mismatch', e.source, e.key);
             html += c.table([t('enemy'), t('quantity'), t('level')], (r.enemyIdList || []).map((id, i) => {
                 const enemy = get(c, 'EnemyTable', id), display = enemy && get(c, 'EnemyTemplateDisplayInfoTable', enemy.templateId);
-                const ui = window.AKEUI;
                 const name = display ? c.name(display.name, id) : c.t('unavailable');
                 const entry = display ? ui.entryLink({
                     plugin: 'v3_enemy', id: enemy.templateId, label: name,
@@ -272,9 +283,9 @@ export default function initialize() {
                 }) : null;
                 return [entry?.outerHTML || c.h(name), c.number(r.enemyCountList?.[i]), c.number(r.enemyLevel?.[i])];
             }));
-            html += c.section(t('pool'), c.entries(T.GambleBattleCardPoolTable).filter(([, p]) => (p.list || []).some(v => v.enemyGroupId === e.key)).map(([key]) => ref(c, 'gamble', 'pool', 'GambleBattleCardPoolTable', key)).join(' '));
+            const pools = c.entries(T.GambleBattleCardPoolTable).filter(([, p]) => (p.list || []).some(v => v.enemyGroupId === e.key));
+            if (pools.length) html += c.section(t('pool'), pools.map(([key]) => ref(c, 'gamble', 'pool', 'GambleBattleCardPoolTable', key)).join(' '));
         } else if (e.kind === 'pool') {
-            html += c.state(t('poolNotice'));
             html += c.table([t('card'), t('quantity'), t('weight')], (r.list || []).map(v => [ref(c, 'gamble', 'card', 'GambleBattleCardTable', v.enemyGroupId), c.number(v.cardNum), c.number(v.cardWeight)]));
         } else if (e.kind === 'milestone') {
             const milestones = T.ActivityConditionalMultiStageMilestoneTable?.[r.activityId]?.mileStones || {};
@@ -282,16 +293,18 @@ export default function initialize() {
             html += c.table([t('milestone'), t('score'), t('rewards'), t('periodDates')],
                 c.values(r.milestoneMap).sort((a, b) => a.nodeId - b.nodeId).map(m => {
                     const timeId = milestones[m.milestoneId]?.timeId || stages[m.unlockStageId]?.timeId;
-                    const range = cnRange(T.TimeRangeTable, timeId);
-                    return [c.number(m.nodeId), c.number(m.completeScore), c.reward(m.rewardId), c.h(formatCnRange(range.open, range.close)) || '—'];
+                    const { open, close } = cnRange(T.TimeRangeTable, timeId);
+                    return [c.number(m.nodeId), c.number(m.completeScore), c.reward(m.rewardId), taskDateRange(open, close)?.outerHTML || '—'];
                 }));
             const coin = T.ActivityCommonCoinRewardTable[r.activityId];
             if (coin) html += c.section(t('rewards'), c.item(coin.headItemId) + ' ' + c.dungeon(coin.gameId));
             if (T.GambleBattleConst.gambleBattleActivityId === r.activityId) html += c.section(t('configuration'), fields(c, T.GambleBattleConst, ['drawLimit', 'convertLimitNum', 'dungeonContinuousChallengeTimes', 'pointAwardList']));
         } else if (e.kind === 'period') {
-            html += ref(c, 'gamble', 'hand', 'GambleBattleHandTypeTable', r.handTypeID);
-            const period = cnRange(T.TimeRangeTable, r.timeId);
-            html += c.section(t('period'), c.h(formatCnRange(period.open, period.close)));
+            const { open, close } = cnRange(T.TimeRangeTable, r.timeId);
+            html += ui.metaGrid([
+                { label: t('hand'), value: ui.fragment(ref(c, 'gamble', 'hand', 'GambleBattleHandTypeTable', r.handTypeID)) },
+                { label: t('periodDates'), value: taskDateRange(open, close) || '—' }
+            ], { columns: 1 }).outerHTML;
         }
         return html;
     }

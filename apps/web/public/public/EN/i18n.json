@@ -21,7 +21,7 @@
             "primaryMenu": "Switch to the primary menu to see its entries.",
             "secondaryMenu": "Open the secondary menu to find Operators.",
             "operator": "Select Operators to open the operator directory.",
-            "characterList": "Tap List to open the operator directory.",
+            "characterList": "Tap Directory in the bottom bar to open the operator directory.",
             "character": "Select Gilberta to open her profile.",
             "growth": "You can jump between sections of Gilberta’s profile. Select Attribute Growth to see how her HP changes with level.",
             "health": "Find the HP row and the level 89 column. Select the number where they meet to see how it’s calculated.",
@@ -312,6 +312,10 @@
             }
         },
         "common": {
+            "close": "Close",
+            "artwork": "View Artwork",
+            "fullscreenArtwork": "View Artwork Full Screen",
+            "closeArtwork": "Close Artwork Preview",
             "viewAdvancedData": "View advanced data",
             "viewAdvancedDataNumbered": "View advanced data {number}",
             "dataLoadProgress": "Data loading progress",
@@ -323,7 +327,6 @@
             "unknown": "Unknown",
             "noDescription": "No description",
             "list": "List",
-            "mobileList": "📋 List",
             "filter": "Filters",
             "filterCount": "Filters ({count})",
             "rarity": "Rarity:",
@@ -331,7 +334,6 @@
             "category": "Category:",
             "status": "Status:",
             "rarityStars": "{rarity}-star",
-            "rarityLabel": "Rarity {rarity}",
             "level": "Level",
             "attack": "Attack",
             "yes": "Yes",
@@ -358,6 +360,7 @@
         "nav": {
             "home": "Return home",
             "moduleList": "Modules",
+            "pageDirectory": "Directory",
             "loadingModules": "Loading modules...",
             "selectModule": "Select module",
             "secondaryMenu": "Secondary menu",
@@ -410,6 +413,19 @@
                 "fallback": "Using compatibility version configuration",
                 "debugLocal": "Debug mode is enabled; latest uses data from the current local server",
                 "debugFixed": "A pinned data-service version is active in debug mode"
+            },
+            "preload": {
+                "start": "Load all data",
+                "stop": "Stop loading",
+                "retry": "Retry",
+                "idle": "Primary menu pages and TableCfg data only. Excludes Json, Prefab and images. May use significant bandwidth and memory.",
+                "preparing": "Preparing primary modules and text tables…",
+                "running": "Processed {done} of {total}. Failed: {failed}",
+                "complete": "Loaded {pages} pages and {tables} data tables.",
+                "partial": "{failed} items failed. Loaded data is still available.",
+                "stopped": "Stopped. Processed {done} of {total}.",
+                "empty": "No pages to load in the current primary menu.",
+                "error": "Could not prepare the data. Please try again later."
             },
             "cache": {
                 "forceRefresh": "Force-refresh web cache",
@@ -504,6 +520,95 @@
                 "stepPeriod": "Objective time condition · {value}",
                 "intro": "Introductory quest",
                 "ending": "Closing quest"
+            },
+            "missionFlow": {
+                "trigger": "Mission trigger",
+                "objectiveText": "Objective",
+                "objectiveCondition": "Condition for objective {value}",
+                "dialogueLoading": "Loading mission dialogue…",
+                "dialoguePartial": "Some story data is unavailable. Available text is shown.",
+                "dialogueOther": "Other related dialogue",
+                "expandSteps": "Expand all steps",
+                "collapseSteps": "Collapse all steps",
+                "steps": "Mission steps",
+                "method": "How to start",
+                "mode": {
+                    "Automatic": "Automatic",
+                    "ExternalSystem": "External system",
+                    "NPC": "Talk to an NPC",
+                    "NotDefinedAddNPCHeadLable": "NPC mission marker",
+                    "EnterArea": "Enter a designated area",
+                    "ScriptAction": "Scene script",
+                    "Interaction": "Interaction"
+                },
+                "area": "Trigger area",
+                "npc": "Related NPC",
+                "intro": "Initial dialogue and linked messages",
+                "unknownNpc": "Unnamed NPC",
+                "unknownMap": "Unknown area",
+                "map": "Scene",
+                "radius": "Sphere radius {value}",
+                "box": "Box {value}",
+                "rotation": "Rotation {value}",
+                "locating": "Loading location…",
+                "warning": "Data status",
+                "missingMeta": "Could not load mission details",
+                "missingScripts": "Some scene scripts are unavailable. Conditions and dialogue may be incomplete.",
+                "unavailable": "Unavailable",
+                "enter": "Entry zone",
+                "exit": "Exit zone",
+                "scriptChecks": "Related script checks",
+                "uncertain": "Checks can control dialogue, scene changes or progress. Their role in starting this mission is unconfirmed.",
+                "step": "Step {value}",
+                "previous": "Previous steps",
+                "next": "Next steps",
+                "otherStep": "Related step",
+                "otherMission": "Related mission",
+                "state": {
+                    "Processing": "In progress",
+                    "Completed": "Completed",
+                    "Available": "Available",
+                    "Failed": "Failed",
+                    "None": "None",
+                    "Any": "Any state"
+                },
+                "kind": {
+                    "Optional": "Optional",
+                    "Block": "Block"
+                },
+                "hidden": "Hidden objective",
+                "join": "Branches join",
+                "transition": "Transition",
+                "conditionStep": "Condition check",
+                "unresolved": "Unresolved order",
+                "objective": "Objective {value}",
+                "condition": "Objective condition",
+                "failure": "Failure condition",
+                "and": "AND",
+                "or": "OR",
+                "not": "NOT",
+                "combination": "Combined conditions",
+                "server": "Server check, details unknown",
+                "reach": "Reach",
+                "inMap": "Player is on the specified map",
+                "dynamic": "Dynamic condition",
+                "talk": "Finish dialogue",
+                "dialogEnd": "Dialogue finish marker",
+                "level": "Authority Level",
+                "scriptValue": "Scene variable",
+                "otherCondition": "Other condition",
+                "phase": {
+                    "start": "Step started",
+                    "processing": "In progress",
+                    "completed": "Step completed",
+                    "changed": "State changed",
+                    "failed": "Step failed",
+                    "steps": "Related steps {steps}",
+                    "chapter": "Chapter notice",
+                    "cutscene": "Cutscene",
+                    "guide": "Tutorial",
+                    "mission": "Mission state"
+                }
             },
             "akegf": {
                 "title": "AKEGF",
@@ -622,7 +727,6 @@
                 "eventSchedule": "Event overview",
                 "stage": "Stage",
                 "periodDates": "Availability",
-                "stageContent": "Unlocked content",
                 "property": "Property",
                 "value": "Value",
                 "dish": "Dishes",
@@ -1188,6 +1292,7 @@
                     "sortedByTier": "Matching bonus tier: high to low",
                     "skillAndUnlock": "Skill and unlock condition",
                     "search": "Search character, skill, effect or unlock condition",
+                    "searchPlaceholder": "Search logistics skills",
                     "character": "Operator",
                     "effect": "Effect",
                     "unassigned": "No linked operator"
@@ -1364,9 +1469,7 @@
                 "loadingContacts": "Loading contacts",
                 "search": "Search contacts, groups or messages",
                 "types": "Conversation types",
-                "loading": "Loading Baker conversations",
-                "openContacts": "Open contacts",
-                "closeContacts": "Close contacts"
+                "loading": "Loading Baker conversations"
             },
             "asset": {
                 "preview": { "action": "View file", "close": "Close preview", "loading": "Loading preview", "unavailable": "No preview for this file type", "empty": "This file is empty", "failed": "Preview failed: {message}", "truncated": "Showing the first {size}. Open the original for the full file." },
@@ -1482,6 +1585,12 @@
                 "directory": {
                     "title": "Archive Directory",
                     "all": "All Archives"
+                },
+                "filters": {
+                    "region": "Region",
+                    "type": "Archive type",
+                    "allRegions": "All regions",
+                    "allTypes": "All types"
                 },
                 "overview": {
                     "title": "Archive Overview",
@@ -1801,6 +1910,7 @@
                     "fullscreen": "Full screen",
                     "exitFullscreen": "Exit full screen",
                     "exportPng": "Export PNG",
+                    "touchControls": "Pan and zoom",
                     "title": "Recipe Flow Viewer",
                     "searchPlaceholder": "Search by item name or ID",
                     "searchItem": "Search items",
@@ -2838,6 +2948,8 @@
                 "levelRange": "Lv.{name}",
                 "none": "None",
                 "developmentCost": "Upgrade cost",
+                "developmentCostShort": "Cost",
+                "advancedDataShort": "Data",
                 "expandAllLevels": "Show all levels",
                 "collapseExtraLevels": "Hide extra levels",
                 "expandAllSkillLevels": "Show all skill levels",
@@ -3091,7 +3203,7 @@
                     "stage": "Stage {stage}",
                     "targetLevel": "Target Level",
                     "gemTags": "Weapon Attributes",
-                    "skillNames": "Skill Effects",
+                    "skillNames": "Skill Names",
                     "unknownMaterial": "No known way to obtain this material"
                 }
             },
@@ -3100,6 +3212,9 @@
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
+                "faction": "Faction:",
+                "factionUnassigned": "Unassigned",
+                "factionUnavailable": "Faction data unavailable",
                 "noMatches": "No matching enemies",
                 "loadFailed": "Failed to load: {message}",
                 "attributeFallback": "Attribute {type}",
@@ -3262,6 +3377,10 @@
             },
             "item": {
                 "viewBusinessCardPreview": "View Preview",
+                "relatedEntries": {
+                    "equipment": "View Gear", "weapon": "View Weapon", "building": "View Facility",
+                    "battery": "View Battery Data", "fuel": "View Fuel Data", "named": "{action} · {name}"
+                },
                 "unownedVisible": "Visible before unlock",
                 "giftPopular": "Gift popularity period",
                 "title": "Items",
@@ -3449,6 +3568,9 @@
                 }
             },
             "dungeon": {
+                "combatIncomplete": "Some combat data is unavailable.",
+                "sceneScoped": "These spawns belong to the scene. Triggers depend on quest progress.",
+                "trainingCandidate": "The original spawner reference is invalid. This candidate matches the tutorial group, enemies and levels. Its activation is unconfirmed.",
                 "unlockSchedule": "Stage availability",
                 "seriesStart": "When the series opens",
                 "seriesOffset": "{hours} hours after the series opens",
@@ -3531,6 +3653,7 @@
                     "aliveLimit": "Limit {count} alive",
                     "externallyControlled": "Spawning in this wave is controlled by other factors",
                     "number": "Wave {number}",
+                    "spawner": "Spawner {number}",
                     "summaryLabel": "Wave Summary",
                     "summary": "{waves} waves | {enemies} enemies total"
                 },
@@ -3624,6 +3747,7 @@
                     "stageOpenTimeWithCountdown": "Opens: {time} ({countdown})"
                 },
                 "overview": {
+                    "timeline": "Event Timeline",
                     "title": "Event Overview",
                     "description": "Grouped by current status with event types and availability",
                     "fallback": "Event"
@@ -3710,7 +3834,6 @@
                 "dispatchCoupon": "dispatch coupons",
                 "developmentValue": "development",
                 "facilities": "Regional facility levels",
-                "upgradeCost": "Dispatch coupon upgrade cost",
                 "facilityEffect": "Description, reward, or unlock",
                 "facilityTypes": {
                     "shop": "Material Dispatch",
@@ -3951,6 +4074,12 @@
                     "externallyControlled": "Spawning in this wave is controlled by other factors",
                     "number": "Wave {number}",
                     "configuration": "Configuration {number}",
+                    "defaultCondition": "Default waves · Without {tag}",
+                    "alternateCondition": "Alternate waves · With {tag}",
+                    "additionalCondition": "Additional spawns · With {tag}",
+                    "active": "Active",
+                    "inactive": "Inactive",
+                    "inferred": "Inferred link",
                     "brief": "{waves} waves · {enemies} enemies"
                 },
                 "detail": {

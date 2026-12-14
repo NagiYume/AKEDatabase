@@ -1,4 +1,6 @@
+import { gameTextHtml } from './game-text.js';
 import { RECIPE_TABLES, normalizeRecipes, entries, list, number, formatNumber } from './recipe-data.js';
+import { itemRarityColor } from './item-rarity.js';
 
 export default function createController(context) {
     'use strict';
@@ -7,7 +9,7 @@ export default function createController(context) {
     const MAX_DEPTH = 10;
     const TABLE_NAMES = [
         ...RECIPE_TABLES,
-        'WikiDefaultCraftTable', 'WikiEntryDataReverseTable', 'WikiCraftJumpTable', 'DungeonSeriesTable', 'FactoryBuildingItemReverseTable', 'RarityColorTable'
+        'WikiDefaultCraftTable', 'WikiEntryDataReverseTable', 'WikiCraftJumpTable', 'DungeonSeriesTable', 'FactoryBuildingItemReverseTable'
     ];
 
     return mount(context);
@@ -34,6 +36,10 @@ export default function createController(context) {
         const statusRoot = root.querySelector('#recipeFlowViewerStatus');
         const fullscreenButton = root.querySelector('#recipeFlowViewerFullscreen');
         const exportButton = root.querySelector('#recipeFlowViewerExport');
+        const interactionButton = root.querySelector('[data-flow-interaction]');
+        const compactViewport = window.matchMedia('(max-width: 800px)');
+        const isCompactPanel = () => compactViewport.matches && document.fullscreenElement !== panel;
+        const isReading = () => isCompactPanel() && !panel.hasAttribute('data-flow-interactive');
         fullscreenButton.append(ui.icon('fullscreen'));
         exportButton.append(ui.icon('download'));
 
@@ -42,7 +48,7 @@ export default function createController(context) {
         let byOutput = new Map();
         let byInput = new Map();
         let defaultCraftTable = {};
-        let wikiEntries, jumpTable, dungeonSeries, buildingItems, rarityColors;
+        let wikiEntries, jumpTable, dungeonSeries, buildingItems;
         let inspected = null;
         let visibleRecipes = new Map();
         const preferencePrefix = 'ake.recipeFlow.default.';
@@ -51,9 +57,8 @@ export default function createController(context) {
         let selectedId = DEFAULT_ITEM_ID;
         let expandedCraftKeys = new Set();
         let expandedRepeatedKeys = new Set();
-        let graphZoom = .64;
+        let graphZoom = isCompactPanel() ? .48 : .64;
         const GRAPH_ZOOM = { min: .5, max: 1, wheelStep: .1, hideDelay: 2 };
-        const GRAPH_VIEWPORT_HEIGHT = 520;
         const GRAPH_LAYOUT = {
             itemButtonWidth: 120,
             itemButtonHeight: 120,
@@ -68,16 +73,8 @@ export default function createController(context) {
         };
 
         async function loadPanelLayout() {
-            const file = 'assets/beyond/dynamicassets/gameplay/ui/prefabs/wiki/wikicraftingtreepanel.prefab.json';
-            const source = await window.akeDataSource.ready;
-            const url = new URL(window.akeDataSource.resolveUrl('/public/Prefab/' + file), location.href);
-            if (!source.debugMode) {
-                const record = (await window.akeAssetIndex.ready).prefabData?.files?.[file];
-                if (!record) throw new Error(actionText('索引缺少配方树面板', 'Crafting tree panel missing from index'));
-                url.searchParams.set('md5', record.md5);
-                url.searchParams.set('v', record.version);
-            }
-            const response = await fetch(url, { signal: context.signal });
+            const path = '/public/Prefab/assets/beyond/dynamicassets/gameplay/ui/prefabs/wiki/wikicraftingtreepanel.prefab.json';
+            const response = await window.akeFetch(path, { signal: context.signal, akeRevalidate: true });
             if (!response.ok) throw new Error('WikiCraftingTreePanel HTTP ' + response.status);
             const doc = await response.json();
             for (const { type, data } of Object.values(doc.objects)) {
@@ -157,6 +154,8 @@ export default function createController(context) {
             const info = itemInfo(entry.id);
             const title = showHidden() ? info.name + ' [' + entry.id + ']' : info.name;
             return window.AKEUI.materialItem({
+                variant: 'compact',
+                rarity: itemTable[entry.id]?.rarity,
                 element: 'button',
                 className: 'ake-ui-button ake-ui-button--secondary recipe-flow-material',
                 icon: itemIconSrc(info.iconId),
@@ -181,13 +180,12 @@ export default function createController(context) {
         }
 
         function indexRecipes(tableData, environmentTextTable) {
-            const [defaults, entriesByItem, jumps, series, buildingItemRows, colors] = tableData.slice(RECIPE_TABLES.length);
+            const [defaults, entriesByItem, jumps, series, buildingItemRows] = tableData.slice(RECIPE_TABLES.length);
             itemTable = tableData[0] || {};
             wikiEntries = entriesByItem || {};
             jumpTable = jumps || {};
             dungeonSeries = series || {};
             buildingItems = buildingItemRows || {};
-            rarityColors = colors || {};
             const recipes = normalizeRecipes(tableData, environmentTextTable);
             defaultCraftTable = defaults || {};
             byOutput = new Map();
@@ -268,17 +266,12 @@ export default function createController(context) {
             return ui.stateView({ density: 'compact', message }).outerHTML;
         }
 
-        function rarityColor(itemId) {
-            const value = rarityColors[itemTable[itemId]?.rarity]?.color;
-            return /^[0-9a-f]{6}$/i.test(value) ? '#' + value : '#999';
-        }
-
         function closeInspector() {
             inspected = null;
             selectedRoot.hidden = true;
             selectedRoot.replaceChildren();
             panel.querySelector('.recipe-flow-chain-switch')?.remove();
-            panel.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+            upstreamRoot.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
         }
 
         function showInspector(button, selection) {
@@ -313,21 +306,21 @@ export default function createController(context) {
             const icon = info
                 ? (iconSrc ? '<img src="' + escape(iconSrc) + '" alt="" loading="lazy" decoding="async">' : '')
                 : facilityIcon(recipe);
-            selectedRoot.style.setProperty('--flow-rarity', rarityColor(itemId));
+            selectedRoot.style.setProperty('--flow-rarity', itemRarityColor(itemTable[itemId]?.rarity) ?? '#999');
             selectedRoot.innerHTML = icon +
                 '<div class="flow-description"><h3>' + escape(title) + '</h3><div class="flow-description-text">' + desc +
-                '</div></div><nav class="flow-inspector-actions">' + actions.join('') + '</nav>';
+                '</div></div>' + (actions.length ? '<nav class="flow-inspector-actions">' + actions.join('') + '</nav>' : '');
             selectedRoot.hidden = false;
         }
 
         function recipeFormula(recipe) {
-            return '<div class="ake-ui-card__header" data-layout="split">' +
-                '<div class="ake-ui-card__header-start"><div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
+            return '<div class="flow-recipe-formula">' +
+                '<div><div class="ake-ui-card__subtitle">' +
                 escape(t('inputs', null, 'Inputs')) + '</div>' + materialList(recipe.inputs, 'noMaterials') +
-                '</div></div><div class="ake-ui-card__header-end">' + ui.icon('arrow-right').outerHTML +
-                '<div class="ake-ui-card__heading"><div class="ake-ui-card__subtitle">' +
+                '</div>' + ui.icon('arrow-right').outerHTML +
+                '<div><div class="ake-ui-card__subtitle">' +
                 escape(t('outputs', null, 'Outputs')) + '</div>' + materialList(recipe.outputs, 'noOutputs') +
-                '</div></div></div>';
+                '</div></div>';
         }
 
         function facilityIcon(recipe) {
@@ -424,7 +417,7 @@ export default function createController(context) {
                 icon,
                 iconPlaceholder: icon ? null : window.AKEUI.element('span', 'recipe-flow-node__icon-placeholder'),
                 description: [title, subtitle].filter(Boolean).join(' · '),
-                rarityColor: rarityColor(itemId),
+                rarity: itemTable[itemId]?.rarity,
                 attributes: {
                     type: 'button',
                     'aria-pressed': 'false',
@@ -670,8 +663,7 @@ export default function createController(context) {
                 (node.top + offsetY) + 'px;width:' + node.width + 'px;height:' + node.height + 'px">' +
                 node.html + '</div>'
             ).join('');
-            return '<div class="recipe-flow-canvas" data-recipe-flow-canvas tabindex="0" style="height:' +
-                GRAPH_VIEWPORT_HEIGHT + 'px;max-height:' + GRAPH_VIEWPORT_HEIGHT + 'px" aria-label="' +
+            return '<div class="recipe-flow-canvas" data-recipe-flow-canvas tabindex="0" aria-label="' +
                 escape(t('upstream', null, 'Upstream production')) + '" data-recipe-flow-zoom="' + graphZoom +
                 '" data-recipe-flow-base-width="' + width + '" data-recipe-flow-base-height="' + height +
                 '"><div class="recipe-flow-track" style="min-width:0;width:' + scaledWidth + 'px;height:' +
@@ -698,13 +690,6 @@ export default function createController(context) {
         function updateFullscreenState() {
             const canvas = currentGraphCanvas();
             const active = canvas && document.fullscreenElement === panel;
-            if (canvas) {
-                const height = active ? '100%' : 'clamp(440px, 72vh, 900px)';
-                canvas.style.height = height;
-                canvas.style.maxHeight = height;
-                canvas.style.width = active ? '100vw' : '';
-                canvas.style.maxWidth = active ? '100vw' : '';
-            }
             const key = active ? 'exitFullscreen' : 'fullscreen';
             const label = t(key, null, active ? 'Exit full screen' : 'Full screen');
             fullscreenButton.dataset.i18nAriaLabel = 'modules.misc.recipeFlowViewer.' + key;
@@ -713,6 +698,13 @@ export default function createController(context) {
             fullscreenButton.replaceChildren(ui.icon(active ? 'exit-fullscreen' : 'fullscreen'));
             fullscreenButton.disabled = !canvas;
             exportButton.disabled = !canvas || exportButton.hasAttribute('aria-busy');
+            interactionButton.disabled = !canvas;
+        }
+
+        function setInteractionMode(enabled) {
+            if (!enabled) cancelViewUpdate();
+            panel.toggleAttribute('data-flow-interactive', enabled);
+            interactionButton.setAttribute('aria-pressed', String(enabled));
         }
 
         async function exportGraphPng() {
@@ -768,7 +760,7 @@ export default function createController(context) {
             const currentZoom = number(canvas.dataset.recipeFlowZoom, graphZoom);
             const baseWidth = Number(canvas.dataset.recipeFlowBaseWidth);
             const baseHeight = Number(canvas.dataset.recipeFlowBaseHeight);
-            const inspectorHeight = selectedRoot.hidden ? 0 : selectedRoot.offsetHeight;
+            const inspectorHeight = selectedRoot.hidden || isCompactPanel() ? 0 : selectedRoot.offsetHeight;
             const visibleHeight = Math.max(1, canvas.clientHeight - inspectorHeight);
             const minimum = Math.min(GRAPH_ZOOM.min, Math.max(1, canvas.clientWidth - 2) / baseWidth,
                 Math.max(1, visibleHeight - 2) / baseHeight);
@@ -818,6 +810,15 @@ export default function createController(context) {
                 viewFrame = 0;
                 pendingViewUpdate = null;
                 wheel = null;
+                const canvas = drag?.canvas || currentGraphCanvas();
+                if (drag && canvas?.hasPointerCapture(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
+                for (const pointerId of touches.keys()) {
+                    if (canvas?.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+                }
+                canvas?.classList.remove('is-dragging');
+                drag = null;
+                pinch = null;
+                touches.clear();
             }
             const touchPair = () => {
                 const [a, b] = touches.values();
@@ -833,7 +834,7 @@ export default function createController(context) {
 
             context.on(root, 'wheel', event => {
                 const canvas = event.target.closest('[data-recipe-flow-canvas]');
-                if (!canvas || !Number.isFinite(event.deltaY) || event.deltaY === 0) return;
+                if (!canvas || isReading() || !Number.isFinite(event.deltaY) || event.deltaY === 0) return;
                 event.preventDefault();
                 const direction = -Math.sign(event.deltaY);
                 if (!wheel || wheel.canvas !== canvas || Math.sign(wheel.steps) !== direction) {
@@ -849,13 +850,16 @@ export default function createController(context) {
             context.on(root, 'pointerdown', event => {
                 const canvas = event.target.closest('[data-recipe-flow-canvas]');
                 if (!canvas || event.button !== 0) return;
-                flushViewUpdate();
                 delete canvas.dataset.recipeFlowDragged;
+                if (isReading()) return;
+                flushViewUpdate();
                 if (event.pointerType === 'touch') {
                     touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
                     if (touches.size === 2) {
                         pinch = { ...touchPair(), zoom: graphZoom };
                         canvas.setPointerCapture(event.pointerId);
+                        canvas.classList.remove('is-dragging');
+                        canvas.dataset.recipeFlowDragged = 'true';
                         drag = null;
                         return;
                     }
@@ -958,7 +962,7 @@ export default function createController(context) {
                 ? new Set(Array.from(previousCanvas.querySelectorAll('[data-flow-key]'), node => node.dataset.flowKey))
                 : null;
             closeInspector();
-            root.querySelector('#recipeFlowViewerMainItem').textContent = itemInfo(selectedId).name;
+            root.querySelector('#recipeFlowViewerMainItem').innerHTML = gameTextHtml(itemInfo(selectedId).name);
             updateUpstreamMarkup(renderProductionGraph(previousKeys), previousCanvas);
             if (motion) currentGraphCanvas()?.setAttribute('data-flow-motion', motion);
             updateFullscreenState();
@@ -1046,7 +1050,7 @@ export default function createController(context) {
             a.id.localeCompare(b.id, 'en'));
 
         context.on(window, 'globalConfigChanged', () => {
-            const button = panel.querySelector('[aria-pressed="true"]');
+            const button = upstreamRoot.querySelector('[aria-pressed="true"]');
             if (button && inspected) showInspector(button, inspected);
         });
         if (search) {
@@ -1067,6 +1071,7 @@ export default function createController(context) {
             });
         }
         exportButton.title = t('exportPng', null, 'Export PNG');
+        context.on(interactionButton, 'click', () => setInteractionMode(isReading()));
         context.on(fullscreenButton, 'click', async () => {
             const canvas = currentGraphCanvas();
             if (!canvas) return;
@@ -1083,7 +1088,10 @@ export default function createController(context) {
             }
         });
         context.on(exportButton, 'click', () => void exportGraphPng());
-        context.on(document, 'fullscreenchange', updateFullscreenState);
+        context.on(document, 'fullscreenchange', () => {
+            setInteractionMode(false);
+            updateFullscreenState();
+        });
         context.on(root, 'click', event => {
             const switchChain = event.target.closest('[data-flow-switch]');
             const encyclopedia = event.target.closest('.flow-wiki');
@@ -1141,6 +1149,10 @@ export default function createController(context) {
                 if (resultsRoot && !resultsRoot.hidden) {
                     event.preventDefault();
                     closePicker();
+                } else if (isCompactPanel() && !isReading()) {
+                    event.preventDefault();
+                    setInteractionMode(false);
+                    interactionButton.focus({ preventScroll: true });
                 } else closeInspector();
             }
         });

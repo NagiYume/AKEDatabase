@@ -17,6 +17,8 @@ from .models import CancellationToken
 
 
 TABLE_BLOCK = "42A8FCA6"
+_NUMBERS = {code: struct.Struct("<" + code) for code in "BHiIqQfd"}
+_SCALARS = {1: "B", 2: "i", 4: "f", 6: "i"}
 PC_KEY = base64.b64decode("6VsxesT4KFadI6hr8nHctT6Eb6dckk1nHbqOOPTKUuE=")
 
 
@@ -64,7 +66,13 @@ class BinaryCursor:
         return result
 
     def number(self, code: str) -> Any:
-        return struct.unpack("<" + code, self.read(struct.calcsize("<" + code)))[0]
+        self.token.raise_if_cancelled()
+        fmt = _NUMBERS[code]
+        start = self.position
+        if start + fmt.size > len(self.payload):
+            raise ValidationError(f"二进制数据截断：{start} + {fmt.size}")
+        self.position += fmt.size
+        return fmt.unpack_from(self.payload, start)[0]
 
     def count(self) -> int:
         value = self.number("i")
@@ -136,8 +144,8 @@ class SparkDecoder(BinaryCursor):
         kind = field.kind
         if kind == 0:
             return bool(self.number("B"))
-        if kind in (1, 2, 4, 6):
-            return self.number({1: "B", 2: "i", 4: "f", 6: "i"}[kind])
+        if kind in _SCALARS:
+            return self.number(_SCALARS[kind])
         if kind in (3, 5):
             self.align(8)
             return self.number("q" if kind == 3 else "d")
@@ -156,7 +164,7 @@ class SparkDecoder(BinaryCursor):
         if field.key.kind not in (2, 3, 7):
             raise ValidationError(f"不支持的 Spark Map 键类型：{field.key.kind}")
         size = self.count()
-        self.read(size * 8)  # Lookup index, followed by ordered key/value pairs.
+        self.move(self.position + size * 8)  # Skip lookup index without copying it.
         result = {}
         for _ in range(size):
             key = str(self.scalar(field.key))
@@ -245,6 +253,7 @@ class TableEntry:
     length: int
     encrypted: bool
     seed: int
+    content_md5: bytes = b""
 
 
 def read_table_index(block: Path, token: CancellationToken) -> tuple[int, list[TableEntry]]:
@@ -296,7 +305,7 @@ def read_table_index(block: Path, token: CancellationToken) -> tuple[int, list[T
             cursor.read(8)
             if cursor.read(16) != chunk_hash:
                 raise ValidationError(f"BLC chunk 引用不匹配：{name}")
-            cursor.read(16)
+            content_md5 = cursor.read(16)
             offset, length = cursor.number("Q"), cursor.number("Q")
             if offset > chunk_size or length > chunk_size - offset:
                 raise ValidationError(f"BLC 文件范围越界：{name}")
@@ -307,7 +316,7 @@ def read_table_index(block: Path, token: CancellationToken) -> tuple[int, list[T
                 raise ValidationError(f"BLC 非法加密标志：{name}")
             seed = cursor.number("Q") if encrypted else 0
             tag()
-            entries.append(TableEntry(name, chunk, offset, length, bool(encrypted), seed))
+            entries.append(TableEntry(name, chunk, offset, length, bool(encrypted), seed, content_md5))
     if len(entries) != expected_files or total_bytes != expected_bytes:
         raise ValidationError("BLC 文件数或 chunk 总长度不匹配")
     return version, entries

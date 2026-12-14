@@ -10,7 +10,7 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 ## 从哪里开始
 
 - 注册入口 `/?plugin=inn`，普通入口。页面在[InnPage.vue](../../../apps/web/src/pages/InnPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[inn.js](../../../apps/web/src/runtime/inn.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[inn.js](../../../apps/web/src/runtime/inn.js)。
 
 ## 源码定位
 
@@ -28,6 +28,8 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 
 干员加成分爱好与属性两组展示，旧 chef 条目定位其首个可用加成。较大类别分批渲染，修改卡片时保留切换类别后取消旧批次的行为。
 
-“经营时段”入口为 `group:schedule`。ActivityInn 面板和与 InnManagementConst.teachingQuestId 共享引导任务的活动分别显示开放时段，保留限时与后续常驻同名记录。ActivityConditionalMultiStageTable 的 timeId 与 showTimeId 分别对应阶段和日历。食有老饕读取 privateChefOpenTime 与 privateChefUnlockLevel，时间只使用国服配置。
+“经营时段”入口为 `group:schedule`。ActivityInn 面板和与 InnManagementConst.teachingQuestId 共享引导任务的活动分别显示开放时段，保留限时与后续常驻同名记录。ActivityConditionalMultiStageTable 的 timeId 与 showTimeId 分别对应阶段和日历。食有老饕读取 privateChefOpenTime 与 privateChefUnlockLevel，时间只使用国服配置。时间范围复用 `formatCnRangeParts`，窄屏按完整日期时间换行。
+
+窄屏将经营主题的横幅放在标题上方，经营与农牧属性使用双列。搜索命中的卡片在当前批次插入后即获得焦点，后续批次继续渲染。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

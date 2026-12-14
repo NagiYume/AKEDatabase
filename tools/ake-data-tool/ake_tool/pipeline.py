@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -11,10 +12,9 @@ from .config import TOOL_ROOT, AppConfig
 from .downloader import DownloadManager, entries_for_blocks, safe_target
 from .errors import AkeToolError, CancelledError, ValidationError
 from .file_copy import assert_no_linked_files, copy_file_contents, sync_tree_contents
-from .file_facts import cached_fact, file_identity, remember_fact
+from .file_facts import cached_fact, file_digest, file_identity, remember_fact
 from .export_history import prune_exports
 from .hotfix_api import HotfixClient
-from .index_crypto import DEFAULT_KEY, INITIAL_KEY, decrypt_index
 from .models import (
     CancellationToken,
     DownloadEntry,
@@ -28,7 +28,8 @@ from .release import ReleaseManager
 from .state_store import StateStore
 from .unpacker import PythonTableUnpacker
 from .vfs_validation_cache import VfsValidationCache, latest_identity
-from .vfs_update import VfsUpdater
+from .vfs_update import VfsUpdater, identity
+from .tablecfg_parser import runtime_table_key
 
 
 TABLECFG_HOTFIX_BLOCKS = ("TableCfg",)
@@ -143,6 +144,7 @@ class Pipeline:
                 if stage == "check":
                     continue
                 self.token.raise_if_cancelled()
+                started = time.monotonic()
                 if stage == "download":
                     values = self._stage_download(latest, job_root)
                 elif stage == "unpack":
@@ -165,6 +167,7 @@ class Pipeline:
                     raise ValueError(f"未知流程步骤：{stage}")
                 state.update(values)
                 store.save_stage(latest.hotfix.res_version, stage, state)
+                self._emit(ProgressEvent(stage, f"阶段耗时 {time.monotonic() - started:.3f} 秒", 1, 1))
 
             self._emit(
                 ProgressEvent(
@@ -262,11 +265,23 @@ class Pipeline:
     def _stage_unpack(self, latest: LatestInfo, job_root: Path) -> dict[str, Any]:
         source_root = job_root / "source"
         unpack_root = job_root / "unpacked"
+
+        def resolve_key(block):
+            # Retry the native host only for an intact, version-matched job snapshot.
+            state = self.config.work_root / "vfs-versions.json"
+            record = json.loads(state.read_bytes()).get("blocks", {}).get("TableCfg", {})
+            name = block.relative_to(source_root).as_posix()
+            if (not record.get("verified") or any(record.get(k) != v for k, v in identity(latest).items())
+                    or record.get("files", {}).get(name) != [block.stat().st_size, file_digest(block, "md5", self.token)]):
+                raise ValidationError("TableCfg 索引与本次已验证版本不符，请重新准备 VFS")
+            return runtime_table_key(self.config, latest, self.client, self.downloader, self.token, self._emit)
+
         data_root = PythonTableUnpacker().unpack(
             source_root,
             unpack_root,
             self.token,
             self._emit,
+            cache_root=self.config.work_root, resolve_key=resolve_key,
         )
         self._emit(ProgressEvent("unpack", f"解包/解析完成：{data_root}", 1, 1))
         return {
@@ -287,11 +302,13 @@ class Pipeline:
         return values
 
     def _stage_publish(self, job_root: Path) -> dict[str, Any]:
+        return self.publish_table_cfg(self._staged_data_root(job_root) / "TableCfg")
+
+    def publish_table_cfg(self, source: Path) -> dict[str, Any]:
         public_root = self.config.public_root
         public_root.mkdir(parents=True, exist_ok=True)
         values: dict[str, Any] = {}
         if "TableCfg" in self.config.blocks:
-            source = self._staged_data_root(job_root) / "TableCfg"
             self._validate_table_cfg(source, stage="publish")
             destination = self._replace_directory_copy(
                 source, public_root / "TableCfg"
@@ -304,15 +321,6 @@ class Pipeline:
     def _safe_job_name(value: str) -> str:
         cleaned = re.sub(r"[^0-9A-Za-z._-]+", "_", value).strip("._")
         return cleaned or datetime.now().strftime("job-%Y%m%d-%H%M%S")
-
-    @staticmethod
-    def _format_size(size: int) -> str:
-        value = float(size)
-        for unit in ("B", "KB", "MB", "GB", "TB"):
-            if value < 1024 or unit == "TB":
-                return f"{value:.2f} {unit}"
-            value /= 1024
-        return f"{size} B"
 
     @staticmethod
     def _write_metadata(job_root: Path, latest: LatestInfo) -> None:
@@ -351,61 +359,6 @@ class Pipeline:
             encoding="utf-8",
         )
         temporary.replace(target)
-
-    def _load_game_entries(
-        self,
-        configured_path: str,
-        root: Path,
-        label: str,
-    ) -> dict[str, DownloadEntry]:
-        if not configured_path.strip() or not root.is_dir():
-            self._emit(
-                ProgressEvent(
-                    "download",
-                    f"{label} 不存在，跳过本地复用并使用 Hotfix：{configured_path or '未配置'}",
-                    level="warning",
-                )
-            )
-            return {}
-        entries: dict[str, DownloadEntry] = {}
-        for part_name, key in (("main", DEFAULT_KEY), ("initial", INITIAL_KEY)):
-            index_path = root / f"index_{part_name}.json"
-            if not index_path.is_file():
-                self._emit(
-                    ProgressEvent(
-                        "download",
-                        f"{label} 缺少 {index_path.name}，该部分使用 Hotfix",
-                        level="warning",
-                    )
-                )
-                continue
-            try:
-                _, index_data, _ = decrypt_index(
-                    index_path.read_text(encoding="utf-8-sig").strip(),
-                    hint_key=key,
-                )
-            except (OSError, ValidationError) as exc:
-                self._emit(
-                    ProgressEvent(
-                        "download",
-                        f"{label} 的 {index_path.name} 无法读取，改用 Hotfix：{exc}",
-                        level="warning",
-                    )
-                )
-                continue
-            for entry in entries_for_blocks(index_data, TABLECFG_HOTFIX_BLOCKS):
-                entries[entry.name] = entry
-        return entries
-
-    @staticmethod
-    def _metadata_matches(local: DownloadEntry | None, latest: DownloadEntry) -> bool:
-        return bool(
-            local
-            and local.size == latest.size
-            and local.md5
-            and latest.md5
-            and local.md5.lower() == latest.md5.lower()
-        )
 
     @staticmethod
     def _staged_data_root(job_root: Path) -> Path:

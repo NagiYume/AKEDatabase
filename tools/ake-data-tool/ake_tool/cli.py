@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from .config import CONFIG_FILE, load_config
+from .config import CONFIG_FILE, load_runtime_config as load_config
 from .errors import AkeToolError, CancelledError
 from .models import ProgressEvent, CancellationToken
 from .release import ReleaseManager

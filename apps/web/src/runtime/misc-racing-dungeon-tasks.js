@@ -1,5 +1,5 @@
-import { cnRange, formatCnRange } from './game-time.js';
-import { rangeState, showTaskPeriods } from './misc-task-periods.js';
+import { cnRange } from './game-time.js';
+import { rangeState, showTaskPeriods, taskDateRange } from './misc-task-periods.js';
 import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
@@ -67,7 +67,8 @@ export default function createController(context) {
                     }
 
                     const racingById = new Map(Object.entries(racingActivities || {}).map(([key, row]) => [row?.activityId || key, row]));
-                    const interval = range => formatCnRange(range.open, range.close) || window.akeI18n.t('modules.misc.taskPeriods.unknown', null, '时间未知');
+                    const interval = range => taskDateRange(range.open, range.close)
+                        || ui.element('span', null, window.akeI18n.t('modules.misc.taskPeriods.unknown', null, '时间未知'));
 
                     function renderPeriod(activityId) {
                         const activity = activities?.[activityId];
@@ -113,12 +114,15 @@ export default function createController(context) {
                             const stageLabel = stage?.sortId != null
                                 ? window.akeI18n.t('modules.cc.schedule.stage', { number: stage.sortId }) : '';
                             const badges = node.isBig ? [{ label: window.akeI18n.t('modules.misc.racingDungeonTasks.importantMilestone', null, '重要节点'), tone: 'accent' }] : [];
+                            const subtitle = document.createDocumentFragment();
+                            if (stageLabel) subtitle.append(stageLabel, ' · ');
+                            subtitle.append(interval(nodeRange));
                             return ui.card({
                                 density: 'compact',
                                 attributes: { 'data-card-kind': 'racing-milestone' },
                                 header: {
                                     title: `${Number(node.completeScore || 0).toLocaleString('zh-CN')} 积分`,
-                                    subtitle: [stageLabel, interval(nodeRange)].filter(Boolean).join(' · '),
+                                    subtitle,
                                     id: showHidden ? node.unlockStageId || '未绑定阶段' : undefined,
                                     badges
                                 },
@@ -141,11 +145,11 @@ export default function createController(context) {
                             ? '<section class="ake-ui-state" role="status"><h3>本期没有奇境任务</h3><p>当前活动没有可展示的任务。</p></section>'
                             : '<section class="ake-ui-state" role="alert"><h3>任务配置表不可用</h3><p>任务配置数据未能加载。</p></section>';
                         const phasesHtml = phases.map((phase, index) => `<section class="ake-ui-section" aria-labelledby="racing-phase-${index}">
-                            <header class="ake-ui-section__header">
+                            <header class="ake-ui-section__header misc-stage-header">
                                 <h3 class="ake-ui-section__title" id="racing-phase-${index}">阶段 ${escape(phase.sortId)}</h3>
+                                <div class="misc-stage-date misc-task-status__time">${interval(phase).outerHTML}${showHidden && phase.stageId ? ` <code>${escape(phase.stageId)}</code>` : ''}</div>
                                 <span class="ake-ui-section__meta">${phase.tasks.length} 项 · ${escape(rangeState(phase.open, phase.close))}</span>
                             </header>
-                            <p class="misc-stage-time">${escape(interval(phase))}${showHidden && phase.stageId ? ` · <code>${escape(phase.stageId)}</code>` : ''}</p>
                             <div class="ake-ui-card-grid" data-size="regular">${phase.tasks.map(task => `
                                 <article class="ake-ui-card" data-card-kind="misc-task">
                                     <header class="ake-ui-card__header">

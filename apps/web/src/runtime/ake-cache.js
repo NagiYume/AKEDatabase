@@ -1,3 +1,5 @@
+import { waitForShared } from './shared-request.js';
+
 export default function initialize() {
     const DB_NAME = 'akedata-data-cache';
     const DB_VERSION = 2;
@@ -5,6 +7,8 @@ export default function initialize() {
     const META_STORE = 'meta';
     const pendingRequests = new Map();
     const memoryResponses = new Map();
+    let cacheGeneration = 0;
+    const ASSET_TIMEOUT_MS = 60000;
     const progressRequests = new Map();
     const PROGRESS_SHOW_DELAY = 320;
     const PROGRESS_MIN_VISIBLE = 320;
@@ -411,25 +415,11 @@ export default function initialize() {
         return url;
     }
 
-    function shouldPersist(resource, init) {
-        const method = String(init?.method || (typeof resource !== 'string' ? resource?.method : '') || 'GET').toUpperCase();
-        const url = normalizeUrl(resource);
-        const headers = new Headers(init?.headers || (typeof resource !== 'string' ? resource?.headers : undefined));
-        const type = window.akeDataSource?.classify(resource)?.type;
-        return method === 'GET' && ['table', 'shared', 'site-public', 'model-bundle'].includes(type) &&
-            !headers.has('Range') && !headers.has('Authorization');
-    }
-
     function isApplicationResource(request) {
         if (request.method !== 'GET') return false;
-        const url = normalizeUrl(request);
-        return url?.origin === window.location.origin &&
+        const url = new URL(request.url);
+        return url.origin === window.location.origin &&
             (url.pathname.startsWith('/plugin/') || url.pathname.startsWith('/theme/'));
-    }
-
-    function isPublicResource(request) {
-        if (request.method !== 'GET') return false;
-        return ['table', 'shared', 'site-public', 'model-bundle'].includes(window.akeDataSource?.classify(request)?.type);
     }
 
     function responseFromRecord(record) {
@@ -447,16 +437,6 @@ export default function initialize() {
         if (contentType) headers.push(['Content-Type', contentType]);
         if (cacheControl) headers.push(['Cache-Control', cacheControl]);
         return headers;
-    }
-
-    function waitForShared(promise, signal) {
-        if (!signal) return promise;
-        if (signal.aborted) return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
-        return new Promise((resolve, reject) => {
-            const abort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
-            signal.addEventListener('abort', abort, { once: true });
-            promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-        });
     }
 
     const idbReadQueue = [];
@@ -534,7 +514,7 @@ export default function initialize() {
     window.akeFetch = async function (resource, init) {
         const trackProgress = init?.akeProgress !== false;
         const request = new Request(resource, init);
-        const url = normalizeUrl(request);
+        const generation = cacheGeneration;
         const resourceType = window.akeDataSource?.classify(request)?.type || 'other';
         if (['table', 'shared', 'model-bundle'].includes(resourceType)) {
             await window.akeDataSource?.ready;
@@ -542,27 +522,19 @@ export default function initialize() {
         const resolvedUrl = window.akeDataSource?.resolveUrl(request.url) || request.url;
         const forceRefreshTimestamp = window.__akeForceRefreshTimestamp || (version?.debugmode === true ? String(Date.now()) : '');
         const forceRefresh = Boolean(forceRefreshTimestamp);
-        const cacheable = Boolean(version && shouldPersist(request));
+        const isPublic = request.method === 'GET' && ['table', 'shared', 'site-public', 'model-bundle'].includes(resourceType);
+        const cacheable = version && isPublic && !request.headers.has('Range') && !request.headers.has('Authorization');
+        const revalidate = init?.akeRevalidate === true;
         if (!cacheable) {
             if (version && isApplicationResource(request)) {
                 const appUrl = new URL(request.url);
                 if (!appUrl.searchParams.get('v')) appUrl.searchParams.set('v', version.appversion);
                 if (forceRefresh) appUrl.searchParams.set('t', forceRefreshTimestamp);
-                return fetch(appUrl.href, {
-                    method: request.method,
-                    headers: request.headers,
-                    credentials: request.credentials,
-                    mode: request.mode,
-                    redirect: request.redirect,
-                    referrer: request.referrer,
-                    referrerPolicy: request.referrerPolicy,
-                    integrity: request.integrity,
-                    signal: request.signal,
-                    cache: forceRefresh ? 'no-store' : (request.cache === 'default' ? 'force-cache' : request.cache)
-                });
+                const cache = forceRefresh ? 'no-store' : (request.cache === 'default' ? 'force-cache' : request.cache);
+                return fetch(new Request(appUrl.href, request), { cache });
             }
             // Data routing must survive a failed website version lookup.
-            if (isPublicResource(request)) {
+            if (isPublic) {
                 const publicUrl = new URL(resolvedUrl);
                 if (resourceType === 'site-public' && version) publicUrl.searchParams.set('v', version.appversion);
                 if (forceRefresh) publicUrl.searchParams.set('t', forceRefreshTimestamp);
@@ -575,91 +547,94 @@ export default function initialize() {
         const canonicalUrl = canonicalResolvedUrl.origin + canonicalResolvedUrl.pathname + canonicalResolvedUrl.search;
         const cacheVersion = window.akeDataSource?.cacheNamespace(request, version.appversion) || `site|${version.appversion}`;
         const key = `${cacheVersion}|${canonicalUrl}`;
+        const pendingKey = `${generation}|${forceRefreshTimestamp}|${revalidate}|${key}`;
 
-        if (!forceRefresh && memoryResponses.has(key)) {
+        if (!forceRefresh && !revalidate && memoryResponses.has(key)) {
             const progressId = trackProgress ? beginProgress(canonicalUrl, 'memory') : null;
             const record = memoryResponses.get(key);
             setProgressSource(progressId, 'memory');
             updateProgress(progressId, record.body.size, record.body.size);
-            setProgressSource(progressId, 'memory');
             finishProgress(progressId, false);
             return responseFromRecord(record);
         }
 
-        if (!forceRefresh && pendingRequests.has(key)) {
-            const result = await waitForShared(pendingRequests.get(key), request.signal);
+        if (pendingRequests.has(pendingKey)) {
+            const result = await waitForShared(pendingRequests.get(pendingKey), request.signal);
             return responseFromRecord(result.record);
         }
 
         const progressId = trackProgress ? beginProgress(canonicalUrl, 'cache') : null;
-        if (!pendingRequests.has(key)) {
-            const loadPromise = (async () => {
-                const { db } = await databasePromise;
-                const cached = forceRefresh ? null : await readRecord(db, key);
-                if (cached) {
-                    memoryResponses.set(key, cached);
-                    updateProgress(progressId, cached.body.size, cached.body.size);
-                    setProgressSource(progressId, 'indexeddb');
-                    return { record: cached, source: 'indexeddb' };
-                }
+        const loadPromise = (async () => {
+            const db = revalidate ? null : (await databasePromise).db;
+            const cached = forceRefresh || revalidate ? null : await readRecord(db, key);
+            if (cached && generation === cacheGeneration) {
+                memoryResponses.set(key, cached);
+                updateProgress(progressId, cached.body.size, cached.body.size);
+                setProgressSource(progressId, 'indexeddb');
+                return { record: cached, source: 'indexeddb' };
+            }
 
-                setProgressSource(progressId, 'network');
-                const requestUrl = new URL(resolvedUrl);
-                if (resourceType === 'site-public') requestUrl.searchParams.set('v', version.appversion);
-                if (forceRefresh) requestUrl.searchParams.set('t', forceRefreshTimestamp);
-                const versionedResource = Boolean(requestUrl.searchParams.get('v')) ||
-                    (resourceType === 'table' && /^\/public\/[^/]+\/[^/]+\/TableCfg\//.test(requestUrl.pathname));
-                const headers = new Headers(request.headers);
-                const response = await fetch(requestUrl.href, {
-                    method: request.method,
-                    headers,
-                    credentials: request.credentials,
-                    mode: request.mode,
-                    redirect: request.redirect,
-                    referrer: request.referrer,
-                    referrerPolicy: request.referrerPolicy,
-                    integrity: request.integrity,
-                    cache: forceRefresh ? 'no-store' : (request.cache === 'default'
-                        ? (versionedResource ? 'default' : 'no-cache')
-                        : request.cache)
-                });
-                if (!response.ok || response.status !== 200) {
-                    const body = await response.blob();
-                    return {
-                        record: {
-                            body,
-                            status: response.status,
-                            statusText: response.statusText,
-                            headers: safeResponseHeaders(response),
-                            contentType: response.headers.get('Content-Type') || body.type || 'application/octet-stream'
-                        },
-                        source: 'network',
-                        cacheable: false
-                    };
-                }
-
-                const body = await readResponseWithProgress(response, progressId);
-                const record = {
-                    key,
-                    cacheVersion,
-                    url: canonicalUrl,
-                    body,
-                    status: response.status,
-                    statusText: response.statusText,
-                    headers: safeResponseHeaders(response),
-                    contentType: response.headers.get('Content-Type') || body.type || 'application/octet-stream',
-                    storedAt: Date.now()
+            setProgressSource(progressId, 'network');
+            const requestUrl = new URL(resolvedUrl);
+            if (resourceType === 'site-public') requestUrl.searchParams.set('v', version.appversion);
+            if (forceRefresh) requestUrl.searchParams.set('t', forceRefreshTimestamp);
+            const versionedResource = Boolean(requestUrl.searchParams.get('v')) ||
+                (resourceType === 'table' && /^\/public\/[^/]+\/[^/]+\/TableCfg\//.test(requestUrl.pathname));
+            const headers = new Headers(request.headers);
+            const response = await fetch(requestUrl.href, {
+                method: request.method,
+                headers,
+                credentials: request.credentials,
+                mode: request.mode,
+                redirect: request.redirect,
+                referrer: request.referrer,
+                referrerPolicy: request.referrerPolicy,
+                integrity: request.integrity,
+                signal: init?.akeAssetRequest ? AbortSignal.timeout?.(ASSET_TIMEOUT_MS) : undefined,
+                cache: forceRefresh ? 'no-store' : (request.cache === 'default'
+                    ? (versionedResource ? 'default' : 'no-cache')
+                    : request.cache)
+            });
+            if (!response.ok || response.status !== 200) {
+                const missingAsset = init?.akeAssetRequest && response.status === 404;
+                if (missingAsset) response.body?.cancel().catch(() => {});
+                const body = missingAsset ? null : await response.blob();
+                return {
+                    record: {
+                        body,
+                        status: response.status,
+                        statusText: response.statusText,
+                        headers: safeResponseHeaders(response),
+                        contentType: response.headers.get('Content-Type') || body?.type || 'application/octet-stream'
+                    },
+                    source: 'network',
+                    cacheable: false
                 };
+            }
+
+            const body = await readResponseWithProgress(response, progressId);
+            const record = {
+                key,
+                cacheVersion,
+                url: canonicalUrl,
+                body,
+                status: response.status,
+                statusText: response.statusText,
+                headers: safeResponseHeaders(response),
+                contentType: response.headers.get('Content-Type') || body.type || 'application/octet-stream',
+                storedAt: Date.now()
+            };
+            if (!revalidate && generation === cacheGeneration) {
                 memoryResponses.set(key, record);
                 void writeRecord(db, record);
-                return { record, source: 'network' };
-            })();
-            pendingRequests.set(key, loadPromise);
-            loadPromise.finally(() => pendingRequests.delete(key)).catch(() => {});
-        }
+            }
+            return { record, source: 'network' };
+        })();
+        pendingRequests.set(pendingKey, loadPromise);
+        loadPromise.finally(() => pendingRequests.delete(pendingKey)).catch(() => {});
 
         try {
-            const result = await waitForShared(pendingRequests.get(key), request.signal);
+            const result = await waitForShared(loadPromise, request.signal);
             setProgressSource(progressId, result.source);
             finishProgress(progressId, result.record.status >= 400);
             return responseFromRecord(result.record);
@@ -670,48 +645,104 @@ export default function initialize() {
     };
 
     const cachedAkeFetch = window.akeFetch;
+    const missingAssetUrls = new Set();
+    const retryDelays = [400, 800, 1600];
+
+    function waitForRetry(delay, signal) {
+        if (signal?.aborted) return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+        return new Promise((resolve, reject) => {
+            const finish = () => {
+                signal?.removeEventListener('abort', abort);
+                resolve();
+            };
+            const abort = () => {
+                clearTimeout(timer);
+                signal?.removeEventListener('abort', abort);
+                reject(new DOMException('The operation was aborted.', 'AbortError'));
+            };
+            const timer = setTimeout(finish, delay);
+            signal?.addEventListener('abort', abort, { once: true });
+        });
+    }
+
+    async function fetchDataAttempt(resource, init, originalSignal) {
+        if (originalSignal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+        const controller = new AbortController();
+        let timedOut = false;
+        const abort = () => controller.abort(originalSignal?.reason);
+        originalSignal?.addEventListener('abort', abort, { once: true });
+        const timer = setTimeout(() => { timedOut = true; controller.abort(); }, ASSET_TIMEOUT_MS);
+        try {
+            return await cachedAkeFetch(resource, { ...init, signal: controller.signal });
+        } catch (error) {
+            if (timedOut) throw new DOMException('Data request timed out', 'TimeoutError');
+            throw error;
+        } finally {
+            clearTimeout(timer);
+            originalSignal?.removeEventListener('abort', abort);
+        }
+    }
+
+    async function fetchDataWithRetry(resource, raw, init, originalSignal) {
+        const generation = cacheGeneration;
+        if (['table', 'shared'].includes(window.akeDataSource?.classify(raw)?.type)) await window.akeDataSource.ready;
+        if (originalSignal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+        const resolved = window.akeDataSource?.resolveUrl(raw) || raw;
+        const key = normalizeUrl(resolved).href;
+        for (let attempt = 0; ; attempt += 1) {
+            if (missingAssetUrls.has(key)) return new Response(null, { status: 404 });
+            try {
+                const response = await fetchDataAttempt(resource, {
+                    ...init,
+                    akeAssetRequest: true,
+                    cache: init?.cache === 'no-store' ? 'no-store' : 'no-cache',
+                    akeRevalidate: init?.akeRevalidate || attempt > 0
+                }, originalSignal);
+                if (response.status === 404) {
+                    if (generation === cacheGeneration) missingAssetUrls.add(key);
+                    return response;
+                }
+                if (response.ok || attempt === retryDelays.length) return response;
+                response.body?.cancel().catch(() => {});
+            } catch (error) {
+                if (originalSignal?.aborted || error?.name === 'AbortError') throw error;
+                if (attempt === retryDelays.length) throw error;
+            }
+
+            await waitForRetry(retryDelays[attempt], originalSignal);
+        }
+    }
+
     window.akeFetch = async function (resource, init) {
         const raw = typeof resource === 'string' || resource instanceof URL ? String(resource) : resource?.url || '';
-        const dataRequest = init?.akeMissingDataKind === 'json' || /\/public\/(?:[^/?]+\/)*?(?:TableCfg|Json)\/[^?#]+\.json(?:[?#]|$)/i.test(raw);
+        const assetRequest = init?.akeMissingDataKind === 'json' ||
+            /\/public\/(?:Json|Prefab|Dump)\/[^?#]+\.json(?:[?#]|$)/i.test(raw);
+        const dataRequest = assetRequest || /\/public\/(?:[^/?]+\/)*?TableCfg\/[^?#]+\.json(?:[?#]|$)/i.test(raw);
+        const method = init?.method || (resource instanceof Request ? resource.method : 'GET');
+        const retryable = method.toUpperCase() === 'GET' && (assetRequest || init?.akeRequestImage);
         const tracked = !init?.akeMissingDataTracked && dataRequest;
         const scope = window.akeMissingData?.scope();
         const originalSignal = init?.signal || (resource instanceof Request ? resource.signal : null);
-        const controller = dataRequest ? new AbortController() : null;
-        let timedOut = false;
-        const abort = () => controller?.abort(originalSignal?.reason);
-        if (originalSignal?.aborted) abort();
-        else originalSignal?.addEventListener('abort', abort, { once: true });
-        const timer = controller ? setTimeout(() => { timedOut = true; controller.abort(); }, 60000) : null;
         try {
-            const response = await cachedAkeFetch(resource, controller ? { ...init, signal: controller.signal } : init);
+            if (!retryable && !dataRequest) return cachedAkeFetch(resource, init);
+            const response = await (retryable
+                ? fetchDataWithRetry(resource, raw, init, originalSignal)
+                : fetchDataAttempt(resource, init, originalSignal));
             if (tracked && response.ok) window.akeMissingData?.resolved(raw, scope);
-            else if (tracked && ((response.status === 404 && !init?.akeMissingOptional404) || response.status === 408 || response.status >= 500)) window.akeMissingData?.report(raw, scope);
+            else if (tracked && !(response.status === 404 && init?.akeMissingOptional404) &&
+                (assetRequest ? response.status >= 400 : window.akeMissingData?.isRequestFailure({ status: response.status }))) {
+                window.akeMissingData?.report(raw, scope);
+            }
             return response;
         } catch (error) {
-            const failure = timedOut ? new DOMException('Data request timed out', 'TimeoutError') : error;
-            if (tracked && window.akeMissingData?.isRequestFailure(failure)) window.akeMissingData.report(raw, scope);
-            throw failure;
-        } finally {
-            if (timer !== null) clearTimeout(timer);
-            originalSignal?.removeEventListener('abort', abort);
+            if (tracked && window.akeMissingData?.isRequestFailure(error)) window.akeMissingData.report(raw, scope);
+            throw error;
         }
     };
 
     window.akeLoadMaps = function () {
         const directory = window.akeI18n?.getLanguageInfo?.().directory || 'CH';
-        if (!window.__akeMapsPromises) window.__akeMapsPromises = {};
-        if (!window.__akeMapsPromises[directory]) {
-            window.__akeMapsPromises[directory] = (window.akeDataLoader?.loadJson
-                ? window.akeDataLoader.loadJson(`/public/${directory}/maps.json`, { priority: 'dependency' })
-                : window.akeFetch(`/public/${directory}/maps.json`).then(response => {
-                    if (!response.ok) throw new Error(`无法加载 maps.json (HTTP ${response.status})`);
-                    return response.json();
-                })).catch(error => {
-                window.__akeMapsPromises[directory] = null;
-                throw error;
-            });
-        }
-        return window.__akeMapsPromises[directory];
+        return window.akeDataLoader.loadJson(`/public/${directory}/maps.json`, { priority: 'dependency' });
     };
 
     window.addEventListener('globalConfigChanged', () => {
@@ -725,7 +756,12 @@ export default function initialize() {
             if (progressRequests.size > 0) renderProgress();
         },
         async clear() {
+            cacheGeneration++;
             memoryResponses.clear();
+            missingAssetUrls.clear();
+            idbWriteQueue.length = 0;
+            window.akeDataLoader?.clear();
+            window.akeAssetIndex?.clear();
             const { db } = await databasePromise;
             if (!db) return false;
             try {

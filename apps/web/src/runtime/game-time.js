@@ -23,11 +23,15 @@ export function formatCnTime(value) {
     return new Date(timestamp + CN_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');
 }
 
-export function formatCnRange(open, close) {
+export function formatCnRangeParts(open, close) {
     const start = formatCnTime(open);
     const end = formatCnTime(close);
-    if (start && end) return `${start} – ${end}`;
-    if (start) return window.akeI18n.t('gameTime.from', { time: start }, `${start} 起`);
-    if (end) return window.akeI18n.t('gameTime.until', { time: end }, `截至 ${end}`);
-    return '';
+    if (start && end) return [start, `– ${end}`];
+    if (start) return [window.akeI18n.t('gameTime.from', { time: start }, `${start} 起`)];
+    if (end) return [window.akeI18n.t('gameTime.until', { time: end }, `截至 ${end}`)];
+    return [];
+}
+
+export function formatCnRange(open, close) {
+    return formatCnRangeParts(open, close).join(' ');
 }

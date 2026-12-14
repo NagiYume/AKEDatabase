@@ -1,3 +1,4 @@
+import { gameTextHtml } from './game-text.js';
 export default function initialize() {
     if (window.AKEEnemyRenderer) return;
 
@@ -148,7 +149,7 @@ export default function initialize() {
                 <div class="ake-ui-card__content">
                     <header class="ake-ui-card__header">
                         ${mediaHtml}
-                        <div class="ake-ui-card__heading"><strong class="ake-ui-card__title">${escapeHtml(options.name)}</strong>${nickname ? `<span class="ake-ui-card__subtitle">${escapeHtml(nickname)}</span>` : ''}</div>
+                        <div class="ake-ui-card__heading"><strong class="ake-ui-card__title">${gameTextHtml(options.name)}</strong>${nickname ? `<span class="ake-ui-card__subtitle">${gameTextHtml(nickname)}</span>` : ''}</div>
                         <span class="ake-ui-badge">Lv.${escapeHtml(options.level)}</span>
                     </header>
                     ${description}

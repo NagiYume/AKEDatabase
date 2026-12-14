@@ -268,6 +268,10 @@
             }
         },
         "common": {
+            "close": "닫기",
+            "artwork": "일러스트 보기",
+            "fullscreenArtwork": "일러스트 전체 화면으로 보기",
+            "closeArtwork": "일러스트 미리보기 닫기",
             "viewAdvancedData": "查看进阶数据",
             "viewAdvancedDataNumbered": "查看进阶数据 {number}",
             "dataLoadProgress": "데이터 로드 진행률",
@@ -279,7 +283,6 @@
             "unknown": "알 수 없음",
             "noDescription": "설명 없음",
             "list": "목록",
-            "mobileList": "📋 목록",
             "filter": "필터",
             "filterCount": "필터 ({count})",
             "rarity": "희귀도:",
@@ -287,7 +290,6 @@
             "category": "분류:",
             "status": "상태:",
             "rarityStars": "{rarity}성",
-            "rarityLabel": "희귀도 {rarity}",
             "level": "레벨",
             "attack": "공격력",
             "yes": "예",
@@ -560,7 +562,6 @@
                 "eventSchedule": "活动总览",
                 "stage": "阶段",
                 "periodDates": "开放时段",
-                "stageContent": "开放内容",
                 "property": "属性",
                 "value": "数值",
                 "dish": "菜谱",
@@ -1090,7 +1091,8 @@
                     "reset": "重置",
                     "relatedOnly": "筛选时隐藏无关技能",
                     "highestOnly": "仅显示各技能栏位的最高等级",
-                    "search": "搜索角色、技能、效果或解锁条件",
+                    "search": "캐릭터, 스킬, 효과 또는 해금 조건 검색",
+                    "searchPlaceholder": "캐릭터·스킬·효과 검색",
                     "character": "角色",
                     "unlock": "解锁",
                     "skill": "技能",
@@ -1269,9 +1271,7 @@
                 "loadingContacts": "正在读取联系人",
                 "search": "搜索联系人、群聊或消息",
                 "types": "会话类型",
-                "loading": "正在建立 Baker 会话索引",
-                "openContacts": "打开联系人列表",
-                "closeContacts": "关闭联系人列表"
+                "loading": "正在建立 Baker 会话索引"
             },
             "asset": {
                 "title": "에셋",
@@ -1371,6 +1371,12 @@
                 }
             },
             "archive": {
+                "filters": {
+                    "region": "지역",
+                    "type": "기록 유형",
+                    "allRegions": "모든 지역",
+                    "allTypes": "모든 유형"
+                },
                 "title": "Archives",
                 "search": {
                     "label": "Search archives",
@@ -1685,6 +1691,7 @@
                     }
                 },
                 "recipeFlowViewer": {
+                    "touchControls": "이동 및 확대/축소",
                     "title": "配方流程查看器",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
@@ -2722,6 +2729,8 @@
                 "levelRange": "Lv.{name}",
                 "none": "없음",
                 "developmentCost": "육성 비용",
+                "developmentCostShort": "비용",
+                "advancedDataShort": "상세",
                 "expandAllLevels": "모든 레벨 펼치기",
                 "collapseExtraLevels": "추가 레벨 접기",
                 "expandAllSkillLevels": "모든 스킬 레벨 펼치기",
@@ -2975,7 +2984,7 @@
                     "stage": "阶段 {stage}",
                     "targetLevel": "目标等级",
                     "gemTags": "武器词条",
-                    "skillNames": "技能效果",
+                    "skillNames": "스킬 이름",
                     "unknownMaterial": "材料暂无获取途径"
                 }
             },
@@ -3506,6 +3515,7 @@
                     "stageOpenTimeWithCountdown": "개방 시간: {time} ({countdown})"
                 },
                 "overview": {
+                    "timeline": "이벤트 타임라인",
                     "title": "이벤트 개요",
                     "description": "현재 상태별로 이벤트 유형과 개방 기간을 표시",
                     "fallback": "이벤트"
@@ -3546,7 +3556,7 @@
                     "unavailable": "数据不可用",
                     "settlementBandwidth": "据点协议容量",
                     "stage": "阶段",
-                    "cost": "花费",
+                    "cost": "비용",
                     "effect": "升级效果",
                     "area": "集成核心区域面积",
                     "conditions": "前置条件",
@@ -3592,7 +3602,6 @@
                 "dispatchCoupon": "调度券",
                 "developmentValue": "发展值",
                 "facilities": "地区设施等级",
-                "upgradeCost": "升级消耗调度券",
                 "facilityEffect": "说明、奖励或解锁内容",
                 "facilityTypes": {
                     "shop": "物资调度",

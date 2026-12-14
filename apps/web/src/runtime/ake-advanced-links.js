@@ -11,14 +11,17 @@ export default function initialize() {
         ]);
     }
 
-    function html(targets = []) {
+    function html(targets = [], content) {
         const target = targets.find(item => item?.id && item.plugin);
         if (!target) return '';
         const t = window.akeI18n.scope('common');
+        const label = t('viewAdvancedData');
         return window.AKEUI.entryLinkHtml({
             plugin: target.plugin,
             id: target.id,
-            label: t('viewAdvancedData'),
+            label,
+            content,
+            attributes: content ? { 'aria-label': label } : undefined,
             className: 'ake-ui-disclosure-button v2e-toggle-btn'
         });
     }

@@ -114,12 +114,15 @@ def extract(config, token, progress):
     if vendor not in sys.path:
         sys.path.insert(0, vendor)
     from UnityPy.endfield import EndfieldVFS
+    from .blc import index_session
     pattern = prefab_filter(config)
     work = config.image_work_root
     with lock_work_vfs(work):
         identity = prepared_version(config)
-        vfs = EndfieldVFS(work / 'VFS')
-        paths = sorted((a for key, a in vfs.catalog.assets_by_path.items()
+        with index_session(work / 'VFS', work, lambda msg: progress(ProgressEvent('prefab_extract', msg)), token=token):
+            vfs = EndfieldVFS(work / 'VFS')
+            catalog = vfs.catalog
+        paths = sorted((a for key, a in catalog.assets_by_path.items()
                         if key.endswith('.prefab') and pattern.search(key)), key=lambda a: (a.bundle_index, a.path))
         if not paths:
             raise ValidationError('VFS 没有与当前正则匹配的 Prefab')

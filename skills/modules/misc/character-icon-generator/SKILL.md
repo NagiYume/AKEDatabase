@@ -13,6 +13,7 @@ description: 维护 AKEDatabase 的角色图标生成器模块（character_icon_
 - 相关脚本包括 [misc-character-icon-generator.js](../../../../apps/web/src/runtime/misc-character-icon-generator.js)。
 - 角色和技能选项与技能弹窗生成器共用 [misc-character-generator-ui.js](../../../../apps/web/src/runtime/misc-character-generator-ui.js) 的 AKEUI 卡片。构图和尺寸使用通用筛选按钮，透明背景、图层与比例锁定使用通用开关。
 - 页首、分节和预览沿用 AKEUI 详情结构。技能带属性模式的图层选项放在 [AkeDetails](../../../../apps/web/src/AkeDetails.vue) 折叠栏。
+- 窄屏先显示角色与技能选择，接着显示预览及下载，再显示构图、尺寸和图层。桌面端在左侧放设置，右侧保留预览。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
 ## 源码定位

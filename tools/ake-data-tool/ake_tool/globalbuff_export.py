@@ -99,13 +99,18 @@ def export(vfs_root, output, runtime, limit=0, names=()):
     target.mkdir(parents=True, exist_ok=True)
     seen_names = set()
     id_assets = {}
-    for index, asset in enumerate(selected, 1):
-        env = vfs.load_asset(asset.path, with_dependencies=True)
-        matches = [p for p, _ in env.container.items() if p.casefold() == asset.path.casefold()]
+    last_bundle = None
+    for index, asset in enumerate(sorted(selected, key=lambda item: item.bundle_index), 1):
+        if asset.bundle_index != last_bundle:
+            env = vfs.load_asset(asset.path, with_dependencies=True)
+            last_bundle = asset.bundle_index
+            containers = {}
+            for path, pointer in env.container.items():
+                containers.setdefault(path.casefold(), []).append(pointer)
+        matches = containers.get(asset.path.casefold(), ())
         if len(matches) != 1:
             raise ValueError(f'Cannot resolve asset container: {asset.path}')
-        pointer = env.container[matches[0]]
-        obj = pointer.deref()
+        obj = matches[0].deref()
         if obj.type.name != 'MonoBehaviour':
             raise ValueError(f'Unexpected asset type: {asset.path} / {obj.type.name}')
         tree = obj.parse_as_dict()
@@ -141,7 +146,7 @@ def export(vfs_root, output, runtime, limit=0, names=()):
     files = {}
     for file in sorted(target.glob('*.json')):
         files[file.name] = {'size': file.stat().st_size, 'sha256': sha256(file)}
-    duplicates = {key: paths for key, paths in id_assets.items() if len(paths) > 1}
+    duplicates = {key: sorted(paths, key=str.casefold) for key, paths in id_assets.items() if len(paths) > 1}
     print('GlobalBuff 文件校验完成，正在计算运行时指纹', flush=True)
     return {'selected': len(selected), 'partial': bool(limit or names), 'files': files,
             'duplicateIds': duplicates,

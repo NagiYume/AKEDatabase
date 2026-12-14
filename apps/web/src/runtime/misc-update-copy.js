@@ -1,7 +1,7 @@
 export default function createController(context) {
     'use strict';
 
-    // Identity/name contracts follow v3-table-data, v3-shop, v3-archive,
+    // Identity/name contracts follow table-data.js, shop.js, archive.js,
     // season-tower and baker. No Foresight tables are merged into these lists.
     const definitions = [
         ['character', '干员', ['CharacterTable']],
@@ -151,7 +151,7 @@ export default function createController(context) {
                 if (!files || typeof files !== 'object') throw new Error('档案库素材关联索引不可用');
                 const dialogs = new Map();
                 each('DialogTextTable', (id, row) => {
-                    // Same documented row-key protocol as v3-archive.dialogLineIndex.
+                    // Same documented row-key protocol as dialogLineIndex in archive.js.
                     const match = id.match(/^(dlg_.+)_(\d+)$/);
                     if (!match) { skip('非地图对话行'); return; }
                     const previous = dialogs.get(match[1]);
@@ -171,7 +171,7 @@ export default function createController(context) {
                             // Shared assets cannot prove a historical addition; require versioned content.
                             const popup = popups.get(id);
                             const rich = tables.RichContentTable[id];
-                            // Same text_/radio_ fallback as v3-archive.resolveContent, checked against the table.
+                            // Same text_/radio_ fallback as resolveContent in archive.js, checked against the table.
                             const override = String(popup?.overrideRadioId || '');
                             const radioId = override.startsWith('radio_') ? override : id.startsWith('radio_') ? id
                                 : !rich && id.startsWith('text_') ? `radio_${id.slice(5)}` : '';

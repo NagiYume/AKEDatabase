@@ -1,4 +1,5 @@
 <script setup>
+import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 import initModuleOverview from '../runtime/module-overview.js'
 import initBaker from '../runtime/baker.js'
@@ -11,7 +12,7 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" id="bakerModule" data-ake-module="baker">
-    <aside class="ake-ui-directory__sidebar" id="bakerSidebar">
+    <DirectoryDrawer title-key="modules.baker.contacts" button-key="modules.baker.contacts" id="bakerSidebar">
         <header class="ake-ui-directory__sidebar-header">
             <div>
                 <h1>Baker</h1>
@@ -20,7 +21,8 @@ onMounted(() => {
         </header>
         <label class="ake-ui-directory__search">
             <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
-            <input id="bakerSearchInput" type="search" autocomplete="off" data-i18n-placeholder="modules.baker.search" placeholder="搜索联系人、群聊或消息">
+            <input id="bakerSearchInput" class="ake-ui-input" type="search" autocomplete="off"
+                data-i18n-placeholder="modules.baker.search" data-i18n-aria-label="modules.baker.search" placeholder="搜索联系人、群聊或消息">
         </label>
         <div class="ake-ui-filter" id="bakerFilterBar">
             <div class="ake-ui-filter__group">
@@ -33,11 +35,9 @@ onMounted(() => {
             </div>
         </div>
         <div class="ake-ui-directory__list" id="bakerContactList"></div>
-    </aside>
+    </DirectoryDrawer>
     <main class="ake-ui-directory__content" id="bakerConversation">
         <div class="ake-ui-state" data-state="loading" data-layout="page"><b data-i18n="modules.baker.loading">正在建立 Baker 会话索引</b></div>
     </main>
-    <button class="ake-ui-directory__mobile-button" id="bakerMobileButton" type="button" aria-label="打开联系人列表" data-i18n="modules.baker.contacts">联系人</button>
-    <button class="ake-ui-directory__mobile-overlay" id="bakerMobileBackdrop" type="button" aria-label="关闭联系人列表"></button>
 </div>
 </template>

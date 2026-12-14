@@ -8,6 +8,16 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.4.6
+
+- Updated the site logo in the browser tab, sidebar, and About page, and refined dragging and loading backgrounds on the home page. The mobile home page, bottom bar, module directories, cards, tables, and drawers now fit narrow screens more comfortably. Operator, weapon, and enemy pages share an artwork viewer with full-screen support.
+- Industrial Facilities is now in the main menu, with facility specs, operating modes, recipes, fuels, and batteries. Item pages and site search link to related equipment and facilities. Item pages also link directly to matching weapons, fuels, and batteries. The enemy directory adds faction and rarity filters, and some entry tags act as filter shortcuts.
+- Dungeons, Umbral Monument, Echoes of War, and Contingency Contract use stage scripts to identify enemy spawns. Contingency Contract updates its enemy list as you select risks and marks spawns with uncertain sources or triggers.
+- Mission details show how prerequisite steps branch and rejoin, with stage descriptions, objectives, and story dialogue restored. Lists, details, and search summaries use the same renderer for in-game text styles, icons, and glossary links.
+- Global Settings can preload the modules in your current main menu and their required TableCfg data. The asset browser and site search reuse indexes and shared requests, and some modules load known resources directly.
+- Research adds a Chinese article on the official Endfield launcher APIs, available when hidden modules are enabled. The data access guide adds instructions for resizing large images.
+- The repository adds AKE Stream Tool for on-demand downloads and incremental exports of Windows TableCfg and images across game versions. AKE Data Tool reuses more extraction results, and AKE Server Tool can reuse tables already published with identical content.
+
 ### v1.4.5
 
 - First- and second-level module lists support custom ordering and drag-and-drop. Add item shortcuts to the first-level menu, with navigation positions and read states saved separately in the browser.

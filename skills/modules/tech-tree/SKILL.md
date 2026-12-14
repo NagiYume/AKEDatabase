@@ -10,7 +10,7 @@ FacSTTGroupTable、FacSTTLayerTable、FacSTTNodeTable 提供组、层和节点�
 ## 从哪里开始
 
 - 注册入口 `/?plugin=tech_tree`，普通入口。页面在[TechTreePage.vue](../../../apps/web/src/pages/TechTreePage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tech-tree-view.js](../../../apps/web/src/runtime/tech-tree-view.js)、[tech-tree.js](../../../apps/web/src/runtime/tech-tree.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[tech-tree-view.js](../../../apps/web/src/runtime/tech-tree-view.js)、[tech-tree.js](../../../apps/web/src/runtime/tech-tree.js)。
 
 ## 源码定位
 
@@ -28,9 +28,13 @@ FacSTTGroupTable、FacSTTLayerTable、FacSTTNodeTable 提供组、层和节点�
 
 首次浏览一个计划时，如果全图适配低于 90%，默认以 90% 显示首批节点。适应画布与 Home 键查看全图，计划内部保留各自的浏览位置。搜索定位保留输入焦点，Enter 连续切换匹配项，选中节点后强调其相邻连线。
 
-节点图标和名称按实际显示的标题行数一起垂直居中。图标资源和缺图占位共用图标框，节点外框仍用于连线定位。
+节点图标和名称按实际显示的标题行数一起垂直居中。图标按 `FacSTTNodeTable.icon` 与 `factory/techicon` 目录直接寻址。图标资源和缺图占位共用图标框，节点外框仍用于连线定位。
 
 计划、阶段和节点详情由 AKECatalog 统一挂载，属性使用 AKEUI.metaGrid，材料使用通用物品组件的横排布局。宽屏抽屉置于图谱右侧，窄屏置于图谱下方。
+
+560 px 及以下，计划选择与「计划详情」共用工具栏首行。详情按钮按文案定宽，原生选择框和通用下拉都占用剩余宽度。
+
+详情抽屉使用通用 SVG 关闭按钮。窄屏时，含材料的属性把标签放在物品列表上方。AKECatalog 的图标物品把原始数量直接传给 `AKEUI.materialItem`，富文本数值提示用于支持 HTML 的展示入口。
 
 详情与图中节点共享条目身份。新增操作但设施名称缺证据时，保留配置值及诊断。涉及设施卡的修改要对照工业设施入口。
 

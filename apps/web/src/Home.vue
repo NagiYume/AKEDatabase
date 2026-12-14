@@ -1,12 +1,15 @@
 <script setup>
-defineEmits(['tip','browse'])
+import HomeWordmark from './HomeWordmark.vue'
+import { navigation } from './navigation.js'
+
+defineEmits(['tip'])
 </script>
 <template>
 <div class="welcome-home">
     <div class="welcome-home__preferences" id="homeTutorialPreferences" hidden>
         <div id="homeTutorialLanguageField" hidden>
-            <label for="homeTutorialLanguage" data-i18n="settings.language">Language</label>
-            <select class="ake-ui-control" id="homeTutorialLanguage"></select>
+            <label id="homeTutorialLanguageLabel" for="homeTutorialLanguage" data-i18n="settings.language">Language</label>
+            <select class="ake-ui-control ake-ui-control--select" id="homeTutorialLanguage" aria-labelledby="homeTutorialLanguageLabel"></select>
         </div>
         <div id="homeTutorialThemes" role="group" data-i18n-aria-label="settings.theme" hidden>
             <button v-for="theme in ['light', 'yellow', 'dark']" :key="theme" type="button"
@@ -14,12 +17,15 @@ defineEmits(['tip','browse'])
                 :data-i18n="'settings.themes.' + theme"></button>
         </div>
     </div>
-    <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton" @click="$emit('tip')"  type="button" data-i18n="home.announcement">Announcement</button>
+    <button class="ake-ui-button ake-ui-button--secondary welcome-home__announcement" id="homeTipButton"
+        type="button" aria-haspopup="dialog" aria-controls="tipModal" :aria-expanded="navigation.announcementOpen"
+        @click="$emit('tip')" data-i18n="home.announcement">Announcement</button>
+    <HomeWordmark />
     <img src="/public/images/index/main.webp"
          alt="home.heroImageAlt"
          data-i18n-alt="home.heroImageAlt"
+         draggable="false"
          class="home-image">
-    <button class="ake-ui-button ake-ui-button--primary welcome-home__browse" id="homeBrowseButton" @click="$emit('browse')"  type="button" data-i18n="nav.selectModule">Select module</button>
     <div class="welcome-home__countdown" id="homeUpdateCountdown" data-i18n="version.loading">version.loading</div>
     <p class="welcome-home__precision" data-i18n="home.precisionNote">home.precisionNote</p>
     <footer class="welcome-home__footer">

@@ -10,7 +10,7 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 ## 从哪里开始
 
 - 注册入口 `/?plugin=baker`，普通入口。页面在[BakerPage.vue](../../../apps/web/src/pages/BakerPage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[baker.js](../../../apps/web/src/runtime/baker.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[module-overview.js](../../../apps/web/src/runtime/module-overview.js)、[baker.js](../../../apps/web/src/runtime/baker.js)。
 
 ## 源码定位
 
@@ -18,12 +18,14 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 | --- | --- |
 | 联系人和话题 | [baker.js](../../../apps/web/src/runtime/baker.js) · `buildRows` |
 | 消息与分支 | [baker.js](../../../apps/web/src/runtime/baker.js) · `renderConversation` |
-| 表情素材 | [baker.js](../../../apps/web/src/runtime/baker.js) · `loadStickerIndex` |
+| 表情素材 | [baker.js](../../../apps/web/src/runtime/baker.js) · `stickerUrl`、`loadSticker` |
 
 ## 修改与排查
 
 列表错分查 buildRows / conversationGroups；分支错序查 preContentId、nextContentId 和 dialogOptionIds，再看 renderConversation。一个联系人可有多个独立对话。
 
-有些表情只能用资产索引加旧范围映射定位。新增表情找不到时保留诊断，不以新图排序推断序号。
+窄屏沿用联系人抽屉，并为分支选项保留至少 44 px 的点击高度。切换会话后从对话开头开始。切换分支时保留选项及之前的消息，只重绘后续内容。
+
+表情按资源名与现有分包约定直接请求。文件缺失时显示文字并保留诊断。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

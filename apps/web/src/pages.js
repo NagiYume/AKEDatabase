@@ -3,10 +3,14 @@ import { h, KeepAlive, render } from 'vue'
 const initializedHosts = new WeakSet()
 const pages = import.meta.glob('./pages/*.vue')
 
-export async function loadPageModule(name) {
+export async function importPageModule(name) {
   const load = pages['./pages/' + name + '.vue']
   if (!load) throw new Error('未知页面 ' + name)
-  const page = await load()
+  return load()
+}
+
+export async function loadPageModule(name) {
+  const page = await importPageModule(name)
   await page.prepare?.()
   return page
 }

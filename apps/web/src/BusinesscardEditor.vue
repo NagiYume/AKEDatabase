@@ -70,7 +70,10 @@ function changeMedal(slot) {
     <div ref="editor" class="businesscard-editor">
         <div class="ake-ui-toolbar businesscard-editor__toolbar">
             <button class="ake-ui-button ake-ui-button--secondary" type="button" :disabled="compare" :aria-expanded="expanded" @click="expanded = !expanded">{{ tr(expanded ? 'collapse' : 'expand') }}</button>
-            <label><input class="ake-ui-switch" type="checkbox" v-model="compare"> {{ tr('compare') }}</label>
+            <label class="ake-ui-toggle">
+                <input class="ake-ui-switch" type="checkbox" v-model="compare">
+                <span>{{ tr('compare') }}</span>
+            </label>
             <span v-if="themePeriod" class="ake-ui-badge">{{ tr('themeUnownedVisible') }} · {{ themePeriod }}</span>
             <span v-for="season in row.passSeasons" :key="season.id" class="ake-ui-badge">{{ tr('passSeason') }} · {{ season.name }}<template v-if="season.time"> · {{ season.time }}</template></span>
         </div>

@@ -99,16 +99,7 @@ function backgroundLayers(doc, report) {
 export async function loadCardPrefab(panel, signal, report) {
     if (!/^[a-z0-9_]+$/i.test(panel || '')) throw new Error('无效的主题面板名称')
     const path = 'assets/beyond/' + parts + panel.toLowerCase() + '.prefab'
-    const source = await window.akeDataSource.ready
-    const file = path + '.json'
-    const url = new URL(window.akeDataSource.resolveUrl('/public/Prefab/' + file), window.location.href)
-    if (!source.debugMode) {
-        const record = (await window.akeAssetIndex.ready).prefabData?.files?.[file]
-        if (!record) throw new Error('资产索引缺少 ' + file)
-        url.searchParams.set('v', record.version)
-        url.searchParams.set('md5', record.md5)
-    }
-    const response = await fetch(url, { signal })
+    const response = await window.akeFetch('/public/Prefab/' + path + '.json', { signal, akeRevalidate: true })
     if (!response.ok) throw new Error('HTTP ' + response.status)
     const doc = await response.json()
     if (doc.asset !== path || !doc.objects?.[doc.root]) throw new Error('Prefab 根节点或资源路径不匹配')

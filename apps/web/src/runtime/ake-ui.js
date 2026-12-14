@@ -1,3 +1,7 @@
+import { gameTextContent, gamePlainText } from './game-text.js';
+import { itemRarityColor } from './item-rarity.js';
+import { iconPath } from './ake-icon-paths.js';
+
 export default function initialize() {
     if (window.AKEUI) return;
 
@@ -8,6 +12,7 @@ export default function initialize() {
     const hasItems = value => Array.isArray(value) && value.length > 0;
     const selectInstances = new WeakMap();
     const filterPanelInstances = new WeakMap();
+    const artworkViewport = window.matchMedia('(max-width: 800px)');
     let openSelectInstance = null;
     let selectSequence = 0;
     let filterPanelSequence = 0;
@@ -36,13 +41,8 @@ export default function initialize() {
     }
 
     function icon(name) {
-        const paths = {
-            fullscreen: 'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
-            'exit-fullscreen': 'M4 8h4V4m12 4h-4V4M8 20v-4H4m12 4v-4h4',
-            download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
-            'arrow-right': 'M3 12h17m-5-5 5 5-5 5'
-        };
-        if (!Object.hasOwn(paths, name) && !['plus', 'minus', 'disclosure', 'locate', 'chevron-right'].includes(name)) return null;
+        const pathData = iconPath(name);
+        if (!pathData && !['plus', 'minus', 'disclosure', 'locate'].includes(name)) return null;
         const namespace = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(namespace, 'svg');
         svg.setAttribute('class', `ake-ui-icon ake-ui-icon--${name}`);
@@ -60,9 +60,9 @@ export default function initialize() {
             if (className) node.setAttribute('class', className);
             return node;
         };
-        if (Object.hasOwn(paths, name)) {
+        if (pathData) {
             const path = document.createElementNS(namespace, 'path');
-            path.setAttribute('d', paths[name]);
+            path.setAttribute('d', pathData);
             svg.appendChild(path);
         } else if (name === 'locate') {
             const center = document.createElementNS(namespace, 'circle');
@@ -72,10 +72,6 @@ export default function initialize() {
             svg.append(center,
                 line(12, 2, 12, 5), line(12, 19, 12, 22),
                 line(2, 12, 5, 12), line(19, 12, 22, 12));
-        } else if (name === 'chevron-right') {
-            const chevron = document.createElementNS(namespace, 'polyline');
-            chevron.setAttribute('points', '9 5 16 12 9 19');
-            svg.appendChild(chevron);
         } else {
             svg.appendChild(line(5, 12, 19, 12));
             if (name !== 'minus') svg.appendChild(line(12, 5, 12, 19, 'ake-ui-icon__vertical'));
@@ -123,7 +119,7 @@ export default function initialize() {
     function filterButton(options = {}) {
         const classes = ['ake-ui-filter__button'];
         if (options.className) classes.push(options.className);
-        const node = element('button', classes.join(' '), options.label);
+        const node = element('button', classes.join(' '), gameTextContent(options.label));
         node.type = 'button';
         applyCommonState(node, options);
         applyAttributes(node, options.attributes);
@@ -140,7 +136,9 @@ export default function initialize() {
                 } else {
                     setFilterButtonPressed(node, pressed);
                 }
+                const group = node.parentElement?.id;
                 options.onChange(pressed, event, node);
+                if (group && node.hasAttribute('data-ake-filter-value')) syncFilterBadges(group);
             });
         }
         return node;
@@ -238,7 +236,7 @@ export default function initialize() {
             target.appendChild(icon);
         }
 
-        const text = element('span', 'ake-ui-select__option-text', option.textContent?.trim() || '');
+        const text = element('span', 'ake-ui-select__option-text', gameTextContent(data.akeGameText || option.textContent?.trim() || ''));
         if (data.akeUiRichColor) text.style.color = data.akeUiRichColor;
         if (data.akeUiRichBold === 'true') text.style.fontWeight = '700';
         if (data.akeUiRichUnderline === 'true') text.style.textDecoration = 'underline';
@@ -269,8 +267,15 @@ export default function initialize() {
         const connector = element('div', 'ake-ui-select__connector');
         connector.hidden = true;
 
+        const labelledBy = select.getAttribute('aria-labelledby');
         const accessibleLabel = select.getAttribute('aria-label') || select.labels?.[0]?.textContent?.trim();
-        if (accessibleLabel) trigger.setAttribute('aria-label', accessibleLabel);
+        if (labelledBy) {
+            const value = trigger.querySelector('.ake-ui-select__value');
+            value.id = `${menu.id}-value`;
+            trigger.setAttribute('aria-labelledby', `${labelledBy} ${value.id}`);
+        } else if (accessibleLabel) {
+            trigger.setAttribute('aria-label', accessibleLabel);
+        }
 
         const instance = { select, shell, trigger, menu, list, connector, items: [], activeIndex: -1 };
         selectInstances.set(select, instance);
@@ -327,7 +332,6 @@ export default function initialize() {
             const selected = select.selectedOptions[0];
             renderSelectOptionContent(trigger.querySelector('.ake-ui-select__value'), selected);
             trigger.disabled = select.disabled;
-            shell.classList.toggle('is-disabled', select.disabled);
             instance.items.forEach(item => {
                 const selectedItem = item.dataset.value === select.value;
                 item.classList.toggle('is-selected', selectedItem);
@@ -344,7 +348,7 @@ export default function initialize() {
             instance.items = [];
             optionEntries(select).forEach(entry => {
                 if (entry.type === 'group') {
-                    const group = element('div', 'ake-ui-select__group', entry.label);
+                    const group = element('div', 'ake-ui-select__group', gameTextContent(entry.label));
                     list.appendChild(group);
                     return;
                 }
@@ -406,7 +410,8 @@ export default function initialize() {
 
         trigger.addEventListener('click', () => menu.hidden ? open() : close());
         trigger.addEventListener('keydown', event => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !menu.hidden) {
+                event.preventDefault();
                 close();
                 return;
             }
@@ -455,17 +460,71 @@ export default function initialize() {
     }
 
     function badge(data) {
+        if (isNode(data)) return data;
         if (!isPresent(data)) return null;
         const definition = typeof data === 'object' ? data : { label: data };
         if (!isPresent(definition.label)) return null;
         const classes = ['ake-ui-badge'];
         if (definition.className) classes.push(...String(definition.className).split(/\s+/).filter(Boolean));
-        const node = element('span', classes.join(' '), definition.label);
+        const node = element(definition.element || 'span', classes.join(' '), gameTextContent(definition.label));
         if (definition.tone) node.dataset.tone = definition.tone;
-        if (definition.title) node.title = definition.title;
+        if (definition.title) node.title = gamePlainText(definition.title);
         applyAttributes(node, definition.attributes);
         return node;
     }
+
+    function filterControl(group, value) {
+        if (value === undefined) return null;
+        const control = document.getElementById(group);
+        if (control instanceof HTMLSelectElement) return Array.from(control.options).some(option => option.value === String(value)) ? control : null;
+        return control?.querySelector('button[data-ake-filter-value="' + CSS.escape(String(value)) + '"]');
+    }
+
+    function filterBadge(group, value, options) {
+        const control = filterControl(group, value);
+        if (!control || control.disabled) return badge(options);
+        const pressed = control instanceof HTMLSelectElement
+            ? control.value === String(value) : control.getAttribute('aria-pressed') === 'true';
+        return badge({
+            ...options,
+            element: 'button',
+            attributes: {
+                ...options.attributes, type: 'button', 'aria-pressed': String(pressed),
+                'data-ake-filter-group': group, 'data-ake-filter-value': String(value)
+            }
+        });
+    }
+
+    function syncFilterBadges(group) {
+        document.querySelectorAll('button[data-ake-filter-group="' + CSS.escape(group) + '"]').forEach(trigger => {
+            const value = trigger.dataset.akeFilterValue;
+            const control = filterControl(group, value);
+            const pressed = control instanceof HTMLSelectElement
+                ? control.value === value : control?.getAttribute('aria-pressed') === 'true';
+            trigger.setAttribute('aria-pressed', String(pressed));
+        });
+    }
+
+    document.addEventListener('change', event => {
+        if (event.target instanceof HTMLSelectElement && event.target.id) syncFilterBadges(event.target.id);
+    });
+
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest?.('button[data-ake-filter-group]');
+        if (!trigger) return;
+        const { akeFilterGroup: group, akeFilterValue: value } = trigger.dataset;
+        const control = filterControl(group, value);
+        if (!control || control.disabled) return;
+        const panel = control.closest('.ake-ui-filter');
+        filterPanelInstances.get(panel)?.setExpanded(true);
+        if (control instanceof HTMLSelectElement) {
+            control.value = control.value === value ? (control.options[0]?.value ?? '') : value;
+            control.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+            control.click();
+        }
+        syncFilterBadges(group);
+    });
 
     function metaGrid(items, options = {}) {
         const visibleItems = (items || []).filter(item => item && isPresent(item.value));
@@ -482,10 +541,10 @@ export default function initialize() {
                 icon.alt = '';
                 label.appendChild(icon);
             }
-            if (isPresent(item.label)) appendContent(label, item.label);
+            if (isPresent(item.label)) appendContent(label, gameTextContent(item.label));
             if (label.childNodes.length) row.appendChild(label);
-            row.appendChild(element('dd', null, item.value));
-            if (isPresent(item.note)) row.appendChild(element('small', 'ake-ui-meta-grid__note', item.note));
+            row.appendChild(element('dd', null, gameTextContent(item.value)));
+            if (isPresent(item.note)) row.appendChild(element('small', 'ake-ui-meta-grid__note', gameTextContent(item.note)));
             grid.appendChild(row);
         });
         return grid;
@@ -546,7 +605,7 @@ export default function initialize() {
                 image.alt = item.icon.alt || '';
                 button.appendChild(image);
             }
-            if (isPresent(item.label)) button.appendChild(element('span', null, item.label));
+            if (isPresent(item.label)) button.appendChild(element('span', null, gameTextContent(item.label)));
             if (isPresent(item.count)) button.appendChild(element('small', null, item.count));
             applyAttributes(button, item.attributes);
             group.appendChild(button);
@@ -566,7 +625,7 @@ export default function initialize() {
             columns.forEach(column => {
                 const cell = document.createElement('th');
                 cell.scope = 'col';
-                appendContent(cell, typeof column === 'object' ? column.label : column);
+                appendContent(cell, gameTextContent(typeof column === 'object' ? column.label : column));
                 row.appendChild(cell);
             });
         }
@@ -574,10 +633,20 @@ export default function initialize() {
         rows.forEach(rowData => {
             const row = body.insertRow();
             const values = Array.isArray(rowData) ? rowData : columns.map(column => rowData?.[column.key]);
-            values.forEach(value => appendContent(row.insertCell(), value));
+            values.forEach(value => appendContent(row.insertCell(), gameTextContent(value)));
         });
         shell.appendChild(table);
         return shell;
+    }
+
+    function wrapArticleTables(content) {
+        for (const table of content.querySelectorAll('table.ake-ui-table')) {
+            if (table.parentElement?.classList.contains('ake-ui-table-shell')) continue;
+            const shell = element('div', 'ake-ui-table-shell');
+            shell.tabIndex = 0;
+            table.before(shell);
+            shell.append(table);
+        }
     }
 
     function section(definition = {}) {
@@ -588,8 +657,8 @@ export default function initialize() {
         if (definition.variant) node.dataset.variant = definition.variant;
         if (isPresent(definition.title)) {
             const header = element('header', 'ake-ui-section__header');
-            header.appendChild(element('h3', 'ake-ui-section__title', definition.title));
-            if (isPresent(definition.meta)) header.appendChild(element('span', 'ake-ui-section__meta', definition.meta));
+            header.appendChild(element('h3', 'ake-ui-section__title', gameTextContent(definition.title)));
+            if (isPresent(definition.meta)) header.appendChild(element('span', 'ake-ui-section__meta', gameTextContent(definition.meta)));
             node.appendChild(header);
         }
 
@@ -598,12 +667,12 @@ export default function initialize() {
         if (definition.type === 'table') content = dataTable(definition);
         if (definition.type === 'list') {
             const list = element('ul', 'ake-ui-list');
-            (definition.items || []).filter(isPresent).forEach(item => list.appendChild(element('li', null, item)));
+            (definition.items || []).filter(isPresent).forEach(item => list.appendChild(element('li', null, gameTextContent(item))));
             content = list.childElementCount ? list : null;
         }
         if (isPresent(content)) {
             const body = element('div', 'ake-ui-section__body');
-            appendContent(body, content);
+            appendContent(body, gameTextContent(content));
             node.appendChild(body);
         }
         return node.childElementCount || definition.preserveEmpty ? node : null;
@@ -643,8 +712,8 @@ export default function initialize() {
             const header = element('header', 'ake-ui-card__header');
             if (media) header.appendChild(media);
             const copy = element('div', 'ake-ui-card__heading');
-            if (isPresent(headerData.title)) copy.appendChild(element('h3', 'ake-ui-card__title', headerData.title));
-            if (isPresent(headerData.subtitle)) copy.appendChild(element('p', 'ake-ui-card__subtitle', headerData.subtitle));
+            if (isPresent(headerData.title)) copy.appendChild(element('h3', 'ake-ui-card__title', gameTextContent(headerData.title)));
+            if (isPresent(headerData.subtitle)) copy.appendChild(element('p', 'ake-ui-card__subtitle', gameTextContent(headerData.subtitle)));
             if (isPresent(headerData.id)) copy.appendChild(element('small', 'ake-ui-card__id', headerData.id));
             if (copy.childElementCount) header.appendChild(copy);
             if (hasItems(headerData.badges)) {
@@ -697,7 +766,7 @@ export default function initialize() {
         setWaveCardActive(node, options.active);
 
         const meta = element('span', 'ake-ui-card__meta');
-        const number = element('span', 'v2d-wave-num', options.label);
+        const number = element('span', 'v2d-wave-num', gameTextContent(options.label));
         number.dataset.waveIdx = waveIndex;
         meta.appendChild(number);
         (options.flags || []).forEach(flag => {
@@ -734,7 +803,7 @@ export default function initialize() {
         if (options.layout) node.dataset.layout = options.layout;
         if (options.indicator === false || options.spinner === false) node.dataset.indicator = 'none';
         if (options.icon) appendContent(node, options.icon);
-        if (isPresent(options.title)) node.appendChild(element('strong', 'ake-ui-state__title', options.title));
+        if (isPresent(options.title)) node.appendChild(element('strong', 'ake-ui-state__title', gameTextContent(options.title)));
         if (isPresent(options.message)) node.appendChild(element('p', 'ake-ui-state__message', options.message));
         if (isPresent(options.action)) appendContent(node, options.action);
         enhanceState(node);
@@ -774,8 +843,8 @@ export default function initialize() {
         if (typeof entry === 'object' && entry.src) {
             const image = element('img', 'ake-ui-directory__item-meta-icon');
             image.src = entry.src;
-            image.alt = entry.label || entry.alt || '';
-            if (entry.tooltip !== false) image.title = entry.label || entry.title || '';
+            image.alt = gamePlainText(entry.label || entry.alt || '');
+            if (entry.tooltip !== false) image.title = gamePlainText(entry.label || entry.title || '');
             image.loading = 'lazy';
             image.decoding = 'async';
             if (entry.kind) image.dataset.kind = entry.kind;
@@ -783,7 +852,7 @@ export default function initialize() {
         }
         const label = typeof entry === 'object' ? entry.label : entry;
         if (!isPresent(label)) return null;
-        const tag = element('span', 'ake-ui-directory__item-tag', label);
+        const tag = element('span', 'ake-ui-directory__item-tag', gameTextContent(label));
         if (typeof entry === 'object' && entry.kind) tag.dataset.kind = entry.kind;
         return tag;
     }
@@ -848,21 +917,21 @@ export default function initialize() {
         const copy = element('span', 'ake-ui-directory__item-copy');
         if (options.layout === 'entity') {
             const heading = element('span', 'ake-ui-directory__item-heading');
-            if (isPresent(options.title)) heading.appendChild(element('strong', 'ake-ui-directory__item-title', options.title));
+            if (isPresent(options.title)) heading.appendChild(element('strong', 'ake-ui-directory__item-title', gameTextContent(options.title)));
             (options.titleMeta || []).map(directoryItemMeta).filter(Boolean).forEach(item => heading.appendChild(item));
             if (isPresent(options.count)) heading.appendChild(element('span', 'ake-ui-directory__item-count', options.count));
             if (heading.childElementCount) copy.appendChild(heading);
 
             const supporting = element('span', 'ake-ui-directory__item-supporting');
             if (isPresent(options.id)) supporting.appendChild(element('small', 'ake-ui-directory__item-id', options.id));
-            else if (isPresent(options.subtitle)) supporting.appendChild(element('small', 'ake-ui-directory__item-subtitle', options.subtitle));
+            else if (isPresent(options.subtitle)) supporting.appendChild(element('small', 'ake-ui-directory__item-subtitle', gameTextContent(options.subtitle)));
             const meta = element('span', 'ake-ui-directory__item-meta');
             (options.meta || []).map(directoryItemMeta).filter(Boolean).forEach(item => meta.appendChild(item));
             if (meta.childElementCount) supporting.appendChild(meta);
             if (supporting.childElementCount) copy.appendChild(supporting);
         } else {
-            if (isPresent(options.title)) copy.appendChild(element('strong', 'ake-ui-directory__item-title', options.title));
-            if (isPresent(options.subtitle)) copy.appendChild(element('small', 'ake-ui-directory__item-subtitle', options.subtitle));
+            if (isPresent(options.title)) copy.appendChild(element('strong', 'ake-ui-directory__item-title', gameTextContent(options.title)));
+            if (isPresent(options.subtitle)) copy.appendChild(element('small', 'ake-ui-directory__item-subtitle', gameTextContent(options.subtitle)));
         }
         if (copy.childElementCount) node.appendChild(copy);
         if (isPresent(options.trailing)) {
@@ -943,11 +1012,11 @@ export default function initialize() {
         if (hasCopy) {
             copy = element('div', 'ake-ui-detail-copy');
             if (isPresent(options.beforeTitle)) appendContent(copy, options.beforeTitle);
-            if (isPresent(options.eyebrow)) copy.appendChild(element('div', 'ake-ui-detail-eyebrow', options.eyebrow));
+            if (isPresent(options.eyebrow)) copy.appendChild(element('div', 'ake-ui-detail-eyebrow', gameTextContent(options.eyebrow)));
             if (isPresent(options.title) || isPresent(options.id) || hasItems(options.badges)) {
                 const titleRow = element('div', 'ake-ui-detail-title-row');
                 if (isPresent(options.title)) {
-                    const title = element(options.titleElement || 'h2', 'ake-ui-detail-title', options.title);
+                    const title = element(options.titleElement || 'h2', 'ake-ui-detail-title', gameTextContent(options.title));
                     applyAttributes(title, options.titleAttributes);
                     titleRow.appendChild(title);
                 }
@@ -958,10 +1027,10 @@ export default function initialize() {
                 if (isPresent(options.id)) titleRow.appendChild(element('small', 'ake-ui-detail-id', options.id));
                 if (titleRow.childElementCount) copy.appendChild(titleRow);
             }
-            if (isPresent(options.subtitle)) copy.appendChild(element('p', 'ake-ui-detail-subtitle', options.subtitle));
+            if (isPresent(options.subtitle)) copy.appendChild(element('p', 'ake-ui-detail-subtitle', gameTextContent(options.subtitle)));
             const meta = metaGrid(options.meta, options.metaOptions);
             if (meta) copy.appendChild(meta);
-            if (isPresent(options.content)) appendContent(copy, options.content);
+            if (isPresent(options.content)) appendContent(copy, gameTextContent(options.content));
         }
 
         const useIdentity = options.layout === 'showcase' || isPresent(options.visual) || isPresent(options.mainAfter);
@@ -1009,6 +1078,125 @@ export default function initialize() {
         if (isPresent(options.after)) appendContent(header, options.after);
 
         return header.childElementCount ? header : null;
+    }
+
+    function artworkPreview({ src, name = '' } = {}) {
+        if (!src) return null;
+        const t = window.akeI18n.scope('common');
+        const preview = element('details', 'ake-ui-details ake-ui-artwork');
+        preview.dataset.artworkNarrow = String(artworkViewport.matches);
+        preview.open = !artworkViewport.matches;
+        const summary = element('summary', null, element('span', null, t('artwork')));
+        summary.appendChild(icon('disclosure'));
+        const image = element('img', 'ake-ui-artwork__image');
+        image.src = src;
+        image.alt = name;
+        image.loading = 'lazy';
+        const fullscreen = element('button', 'ake-ui-icon-button ake-ui-artwork__fullscreen', icon('fullscreen'));
+        fullscreen.type = 'button';
+        fullscreen.title = t('fullscreenArtwork');
+        fullscreen.setAttribute('aria-label', fullscreen.title);
+        fullscreen.setAttribute('aria-haspopup', 'dialog');
+        const frame = element('div', 'ake-ui-artwork__frame', image);
+        frame.appendChild(fullscreen);
+        preview.append(summary, frame);
+        return preview;
+    }
+
+    function detailChapters(title, sections) {
+        const entries = sections.filter(([content]) => content);
+        if (entries.length < 2) return null;
+        const nav = element('nav', 'ake-ui-detail-chapters');
+        nav.dataset.variant = 'mobile';
+        applyAttributes(nav, { 'aria-label': title });
+        for (const [, id, label] of entries) {
+            const link = element('a', null, label);
+            link.href = '#' + id;
+            nav.appendChild(link);
+        }
+        return nav;
+    }
+
+    function updateDetailChapters(container) {
+        const nav = container?.querySelector('.ake-ui-detail-chapters');
+        if (!nav?.offsetHeight) return;
+        const links = Array.from(nav.querySelectorAll('a'));
+        const activationLine = container.getBoundingClientRect().top + nav.offsetHeight + 24;
+        let active = links[0];
+        for (const link of links) {
+            const target = container.querySelector(link.hash);
+            if (target && target.getBoundingClientRect().top <= activationLine) active = link;
+        }
+        if (container.scrollTop > 0 && container.scrollTop + container.clientHeight >= container.scrollHeight - 2) {
+            active = links.at(-1);
+        }
+        if (!active || active.getAttribute('aria-current') === 'location') return;
+        links.forEach(link => {
+            if (link === active) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+        });
+        const visible = nav.getBoundingClientRect();
+        const selected = active.getBoundingClientRect();
+        if (selected.left < visible.left) nav.scrollBy({ left: selected.left - visible.left });
+        else if (selected.right > visible.right) nav.scrollBy({ left: selected.right - visible.right });
+    }
+
+    function trackDetailChapters(container) {
+        let frame = 0;
+        container?.addEventListener('scroll', () => {
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                updateDetailChapters(container);
+            });
+        }, { passive: true });
+    }
+
+    function syncArtworkLayout(root) {
+        const previews = root.matches('.ake-ui-artwork') ? [root] : root.querySelectorAll('.ake-ui-artwork');
+        const narrow = String(artworkViewport.matches);
+        for (const preview of previews) {
+            if (preview.dataset.artworkNarrow === narrow) continue;
+            preview.dataset.artworkNarrow = narrow;
+            preview.open = !artworkViewport.matches;
+        }
+    }
+
+    function openPreviewDialog({ anchor, content, label, closeLabel, className, returnFocus }) {
+        const dialog = element('dialog', className);
+        dialog.setAttribute('aria-label', label);
+        const form = element('form', 'ake-ui-preview-dialog__actions');
+        form.method = 'dialog';
+        const close = element('button', 'ake-ui-icon-button', icon('close'));
+        close.type = 'submit';
+        close.dataset.variant = 'quiet';
+        close.setAttribute('aria-label', closeLabel);
+        close.autofocus = true;
+        form.appendChild(close);
+        dialog.append(content, form);
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            const returnTarget = returnFocus();
+            if (returnTarget?.isConnected) returnTarget.focus({ preventScroll: true });
+        }, { once: true });
+        anchor.after(dialog);
+        dialog.showModal();
+        return dialog;
+    }
+
+    function openArtworkPreview(trigger) {
+        const preview = trigger.closest('.ake-ui-artwork');
+        const artwork = preview?.querySelector('.ake-ui-artwork__image');
+        if (!artwork) return;
+        const t = window.akeI18n.scope('common');
+        const image = element('img', 'ake-ui-artwork-dialog__image');
+        image.src = artwork.currentSrc || artwork.src;
+        image.alt = artwork.alt;
+        openPreviewDialog({
+            anchor: preview, content: image, label: artwork.alt || t('fullscreenArtwork'),
+            closeLabel: t('closeArtwork'), className: 'ake-ui-artwork-dialog',
+            returnFocus: () => preview.open ? trigger : preview.querySelector('summary')
+        });
     }
 
     function directory(options = {}) {
@@ -1063,6 +1251,7 @@ export default function initialize() {
 
     function materialItem(data = {}) {
         const square = data?.variant === 'square';
+        const compact = data?.variant === 'compact';
         const placeholder = square && isNode(data.iconPlaceholder) ? data.iconPlaceholder : null;
         if (!data || (!isPresent(data.name) && !isPresent(data.icon) && !placeholder)) return null;
         const classes = ['ake-ui-material__item'];
@@ -1070,10 +1259,12 @@ export default function initialize() {
         const item = element(data.element || 'span', classes.join(' '));
         applyAttributes(item, data.attributes);
         if (isPresent(data.description)) item.title = String(data.description);
-        const media = square ? element('span', 'ake-ui-material__square') : item;
-        if (square) {
-            item.dataset.variant = 'square';
-            if (isPresent(data.rarityColor)) item.style.setProperty('--ake-ui-material-rarity', data.rarityColor);
+        const framed = square || (compact && isPresent(data.icon));
+        const media = framed ? element('span', 'ake-ui-material__square') : item;
+        if (framed) {
+            item.dataset.variant = data.variant;
+            const rarityColor = itemRarityColor(data.rarity);
+            if (rarityColor) item.style.setProperty('--ake-ui-material-rarity', rarityColor);
             item.appendChild(media);
         }
         if (isPresent(data.icon)) {
@@ -1086,14 +1277,14 @@ export default function initialize() {
         } else if (placeholder) {
             media.appendChild(placeholder);
         }
-        if (isPresent(data.name)) item.appendChild(element('span', 'ake-ui-material__item-name', data.name));
+        if (isPresent(data.name)) item.appendChild(element('span', 'ake-ui-material__item-name', gameTextContent(data.name)));
         if (isPresent(data.count)) {
             const count = element('strong', 'ake-ui-material__item-count', `×${data.count}`);
             if (square) {
                 count.classList.add('ake-ui-badge');
                 count.dataset.density = 'compact';
             }
-            media.appendChild(count);
+            (square ? media : item).appendChild(count);
         }
         return item;
     }
@@ -1103,16 +1294,16 @@ export default function initialize() {
         const id = String(options.id || '').trim();
         if (!plugin || (!id && !options.moduleOnly)) return null;
         const link = element('a', options.className || '');
-        const attributes = window.__akeRouter?.entryAttributes?.(plugin, id, options.label) || {
+        const attributes = window.__akeRouter?.entryAttributes?.(plugin, id, gamePlainText(options.label)) || {
             href: `/?plugin=${encodeURIComponent(plugin)}${id ? '&id=' + encodeURIComponent(id) : ''}`,
             'data-ake-entry-plugin': plugin,
             'data-ake-entry-id': id
         };
         applyAttributes(link, { ...attributes, ...(options.attributes || {}) });
-        if (options.title) link.title = String(options.title);
+        if (options.title) link.title = gamePlainText(options.title);
         if (isPresent(options.contentHtml)) link.appendChild(fragment(options.contentHtml));
         else if (isPresent(options.content)) appendContent(link, options.content);
-        else if (isPresent(options.label)) appendContent(link, options.label);
+        else if (isPresent(options.label)) appendContent(link, gameTextContent(options.label));
         return link;
     }
 
@@ -1151,6 +1342,8 @@ export default function initialize() {
         }
         return popover({
             label: options.label,
+            trigger: options.trigger,
+            ariaLabel: options.ariaLabel,
             placement: options.placement,
             className: ['ake-ui-material', options.className || ''].filter(Boolean).join(' '),
             triggerClassName: 'ake-ui-material__trigger',
@@ -1166,7 +1359,7 @@ export default function initialize() {
         if (isPresent(options.content)) {
             appendContent(stat, options.content);
         } else {
-            if (isPresent(options.label)) stat.appendChild(element('span', null, options.label));
+            if (isPresent(options.label)) stat.appendChild(element('span', null, gameTextContent(options.label)));
             if (isPresent(options.value)) stat.appendChild(element('strong', null, options.value));
         }
         if (isPresent(options.meta)) appendContent(stat, options.meta);
@@ -1193,7 +1386,7 @@ export default function initialize() {
             appendContent(content, options.content);
         } else if (isPresent(options.title) || isPresent(options.description)) {
             content = element('div', 'ake-ui-progression__copy');
-            if (isPresent(options.title)) content.appendChild(element('div', 'ake-ui-progression__title', options.title));
+            if (isPresent(options.title)) content.appendChild(element('div', 'ake-ui-progression__title', gameTextContent(options.title)));
             if (isPresent(options.description)) content.appendChild(element('div', 'ake-ui-progression__description', options.description));
         }
         if (content) row.appendChild(content);
@@ -1332,12 +1525,18 @@ export default function initialize() {
         const anchor = event.target.closest?.('.ake-ui-popover-anchor, [data-ake-popover-anchor]');
         if (anchor) scheduleAnchoredPopover(anchor);
     }, true);
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest?.('.ake-ui-artwork__fullscreen');
+        if (trigger) openArtworkPreview(trigger);
+    });
+    artworkViewport.addEventListener('change', () => syncArtworkLayout(document.documentElement));
     new MutationObserver(records => {
         records.forEach(record => {
             record.addedNodes.forEach(node => {
                 if (node instanceof Element && node.isConnected) {
                     enhanceSelects(node);
                     enhanceStates(node);
+                    if (node.matches('.ake-ui-directory, .ake-ui-detail, .ake-ui-artwork')) syncArtworkLayout(node);
                 }
             });
             record.removedNodes.forEach(node => {
@@ -1432,6 +1631,7 @@ export default function initialize() {
         fragment,
         icon,
         filterButton,
+        filterBadge,
         setFilterButtonPressed,
         updateFilterPanel,
         refreshSelect,
@@ -1442,6 +1642,7 @@ export default function initialize() {
         timelineTrack,
         tabs,
         dataTable,
+        wrapArticleTables,
         section,
         card,
         waveCard,
@@ -1452,6 +1653,11 @@ export default function initialize() {
         setDirectoryItemActive,
         animateTreeToggle,
         detailHeader,
+        artworkPreview,
+        openPreviewDialog,
+        detailChapters,
+        updateDetailChapters,
+        trackDetailChapters,
         disclosureButton,
         setDisclosureButtonExpanded,
         directory,

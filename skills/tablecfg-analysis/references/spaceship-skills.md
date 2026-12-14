@@ -12,7 +12,7 @@
 | `SpaceshipRoomTypeTable[roomType]` | 舱室名称、图标和颜色 |
 | `I18nTextTable_CN[文本id]` | 核对中文名称与描述 |
 
-已有角色模块的参考位置：`plugin/js/v3-table-data.js` 的 `characterManifest`，以及 `plugin/js/v2-character.js` 的后勤技能转换与渲染。当前帝江号数值适配还可查看 `plugin/js/spaceship-skills.js`，但不能把这个适配器当作游戏底层实现的证据。
+已有角色模块的参考位置：`plugin/js/table-data.js` 的 `characterManifest`，以及 `plugin/js/character.js` 的后勤技能转换与渲染。当前帝江号数值适配还可查看 `plugin/js/spaceship-skills.js`，但不能把这个适配器当作游戏底层实现的证据。
 
 角色模块使用的素材约定：
 

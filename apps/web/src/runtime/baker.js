@@ -1,6 +1,8 @@
+import { gameTextHtml } from './game-text.js';
+import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
     'use strict';
-    let pendingRouteId = window.__deepLinkId;
+    const pendingRouteId = window.__deepLinkId;
     window.__deepLinkId = null;
 
     const root = document.getElementById('bakerModule');
@@ -11,7 +13,6 @@ export default function initialize() {
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
     // Legacy ordinal mapping: see skills/akedatabase-development/references/data-contracts.md.
     const LEGACY_STICKER_PACK_SIZES = [16, 18, 20, 16, 16, 16, 16, 16];
-    const indexedStickers = new Map();
     const unresolvedStickers = new Set();
     const CHAT_TYPES = {
         1: { label: t('contacts'), order: 2 },
@@ -52,13 +53,9 @@ export default function initialize() {
         filters: document.getElementById('bakerTypeFilter'),
         list: document.getElementById('bakerContactList'),
         conversation: document.getElementById('bakerConversation'),
-        mobile: document.getElementById('bakerMobileButton'),
-        backdrop: document.getElementById('bakerMobileBackdrop')
     };
     window.AKEUI?.updateFilterPanel(elements.filterPanel, { summary: t('filter') });
     elements.filters.setAttribute('aria-label', t('types'));
-    elements.mobile.setAttribute('aria-label', t('openContacts'));
-    elements.backdrop.setAttribute('aria-label', t('closeContacts'));
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -68,7 +65,7 @@ export default function initialize() {
 
     function richText(value) {
         const source = String(value || '');
-        return window.parseText ? window.parseText(source, '/public/images/') : escapeHtml(source).replace(/\n/g, '<br>');
+        return gameTextHtml(source);
     }
 
     function naturalCompare(left, right) {
@@ -108,11 +105,12 @@ export default function initialize() {
     }
 
     function stickerUrl(resourceId) {
-        const resource = String(resourceId || '').toLowerCase();
-        if (indexedStickers.get(resource)) return asset(indexedStickers.get(resource));
-        if (/^sns_sticker_\d{3}$/.test(resource)) {
-            return asset(`${IMAGE_ROOT}/sns/sticker/${resource}.png`);
+        const resource = String(resourceId || '').trim().replace(/\\/g, '/').toLowerCase();
+        if (/^sns_sticker_(?:\d{3}|\d{2}\/sns_sticker_\d{2}_\d{2})$/.test(resource)) {
+            return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
         }
+        const packed = resource.match(/^(sns_sticker_\d{2})_\d{2}$/);
+        if (packed) return `${IMAGE_ROOT}/sns/sticker/${packed[1]}/${resource}.png`;
         const emojiMatch = resource.match(/^sns_emoji_(\d{3})$/);
         if (!emojiMatch) {
             if (resource) unresolvedStickers.add(resource);
@@ -121,30 +119,40 @@ export default function initialize() {
         let index = Number(emojiMatch[1]);
         for (let packIndex = 0; packIndex < LEGACY_STICKER_PACK_SIZES.length; packIndex += 1) {
             const packSize = LEGACY_STICKER_PACK_SIZES[packIndex];
-            if (index <= packSize) {
+            if (index > 0 && index <= packSize) {
                 const pack = String(packIndex + 1).padStart(2, '0');
                 const item = String(index).padStart(2, '0');
-                return asset(`${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`);
+                return `${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`;
             }
             index -= packSize;
         }
-        unresolvedStickers.add(resource);
-        return '';
+        return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
     }
 
-    async function loadStickerIndex() {
+    async function loadSticker(image) {
+        const { bakerSticker: path, stickerId, stickerLabel } = image.dataset;
+        const showLabel = () => {
+            unresolvedStickers.add(stickerId);
+            image.closest('button')?.classList.remove('baker-option--emoji');
+            image.replaceWith(document.createTextNode(stickerLabel));
+        };
         try {
-            const index = await window.akeAssetIndex.load();
-            for (const path of Object.keys(index.datasets.images?.files || {})) {
-                const match = path.match(/(?:^|\/)sns\/sticker\/(?:[^/]+\/)*(sns_(?:emoji|sticker)_[^/]+)\.png$/i);
-                if (!match) continue;
-                const key = match[1].toLowerCase();
-                const url = `/public/images/${path}`;
-                if (!indexedStickers.has(key)) indexedStickers.set(key, url);
-                else if (indexedStickers.get(key) !== url) indexedStickers.set(key, null);
+            let blob = await window.akeDataLoader.loadImage(path);
+            const name = stickerId.trim().toLowerCase();
+            const named = `${IMAGE_ROOT}/sns/sticker/${name}.png`;
+            if (!blob && image.isConnected && /^sns_emoji_\d{3}$/.test(name) && named !== path) {
+                blob = await window.akeDataLoader.loadImage(named);
             }
+            if (!image.isConnected) return;
+            if (!blob) { showLabel(); return; }
+            unresolvedStickers.delete(stickerId);
+            const url = URL.createObjectURL(blob);
+            image.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+            image.addEventListener('error', () => { URL.revokeObjectURL(url); showLabel(); }, { once: true });
+            image.src = url;
         } catch (error) {
-            console.warn('Baker sticker index unavailable; retaining explicit legacy mappings', error);
+            if (image.isConnected) showLabel();
+            console.warn('Baker sticker could not be loaded', path, error);
         }
     }
 
@@ -270,7 +278,7 @@ export default function initialize() {
         return `<div class="baker-message${speaker.isSelf ? ' is-self' : ''}">
             ${speaker.isSelf ? '<span class="baker-avatar baker-avatar--self" aria-hidden="true">E</span>' : avatarHtml(speaker.chat, speaker.name)}
             <div class="baker-message__main">
-                <div class="baker-message__speaker">${escapeHtml(speaker.name)}</div>
+                <div class="baker-message__speaker">${gameTextHtml(speaker.name)}</div>
                 <div class="baker-bubble">${body}</div>
             </div>
         </div>`;
@@ -306,24 +314,23 @@ export default function initialize() {
             const people = (reaction.npcIds || []).map(id => chatName(state.chats[id])).join('、');
             const resourceId = reaction.emojiResPath || '';
             const source = stickerUrl(resourceId);
-            const emoji = source ? `<img class="baker-reaction__emoji" src="${escapeHtml(source)}" alt="${escapeHtml(t('emoji'))}" loading="lazy">` : escapeHtml(showHidden() ? resourceId || t('emoji') : t('emoji'));
+            const label = showHidden() ? resourceId || t('emoji') : t('emoji');
+            const emoji = source ? `<img class="baker-reaction__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="${escapeHtml(t('emoji'))}">` : escapeHtml(label);
             return `<span class="baker-reaction">${emoji}<span>${escapeHtml(people || t('people', { count: reaction.npcCount || 0 }))}</span></span>`;
         }).join('')}</div>`;
     }
 
     function renderNode(node, row) {
         const type = Number(node.contentType || 1);
-        const text = contentText(node);
-        if (type === 7) return text ? `<div class="baker-system-message">${richText(text)}</div>` : '';
         if (type === 9) return reactionHtml(node);
-        if (type === 1) {
-            if (!text) return '';
-            return bubbleMessage(node, row, `<div class="baker-bubble__text">${richText(text)}</div>`);
-        }
+        const text = contentText(node);
+        const textHtml = text && type !== 5 ? richText(text).trim() : '';
+        if (type === 7) return textHtml ? `<div class="baker-system-message">${textHtml}</div>` : '';
+        const caption = textHtml ? `<div class="baker-bubble__text">${textHtml}</div>` : '';
+        if (type === 1) return caption ? bubbleMessage(node, row, caption) : '';
         if (type === 2) {
-            const pictures = pictureHtml(node);
-            const caption = text ? `<div class="baker-bubble__text">${richText(text)}</div>` : '';
-            return bubbleMessage(node, row, pictures + caption);
+            const body = pictureHtml(node) + caption;
+            return body ? bubbleMessage(node, row, body) : '';
         }
 
         let attachment = '';
@@ -344,7 +351,6 @@ export default function initialize() {
             const missionId = node.linkMissionId || params[0] || '';
             attachment = attachmentHtml(CONTENT_LABELS[type], showHidden() ? missionId : CONTENT_LABELS[type], t('missionAttachment'), '!', { plugin: 'v3_mission', id: missionId });
         } else attachment = attachmentHtml(CONTENT_LABELS[type] || t('messageType', { type }), text, showHidden() ? params.join(' · ') : '', '?');
-        const caption = text && type !== 5 ? `<div class="baker-bubble__text">${richText(text)}</div>` : '';
         return bubbleMessage(node, row, attachment + caption);
     }
 
@@ -358,7 +364,7 @@ export default function initialize() {
             const resourceId = option.optionResPath || '';
             const source = stickerUrl(resourceId);
             const label = option.optionDesc?.text || (showHidden() ? resourceId || id : t('emoji'));
-            const content = source ? `<img class="baker-option__emoji" src="${escapeHtml(source)}" alt="" loading="lazy">` : escapeHtml(label);
+            const content = source ? `<img class="baker-option__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="">` : escapeHtml(label);
             return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${content}</button>`;
         }).join('')}</div>`;
     }
@@ -393,9 +399,12 @@ export default function initialize() {
         return result;
     }
 
+    function renderDialogNodes(nodes, dialog, row) {
+        return nodes.map(node => `${renderNode(node, row)}${optionButtons(dialog, node)}`).join('');
+    }
+
     function renderDialog(dialog, row) {
-        const path = dialogPath(dialog);
-        const content = path.map(node => `${renderNode(node, row)}${optionButtons(dialog, node)}`).join('');
+        const content = renderDialogNodes(dialogPath(dialog), dialog, row);
         const metadata = [showHidden() ? dialog.dialogId : '', dialog.relatedMissionId ? (showHidden() ? t('missionId', { id: dialog.relatedMissionId }) : t('mission')) : '', dialog.noticeType ? t('notice') : '']
             .filter(Boolean).join(' · ');
         return `<section class="baker-dialog">${metadata ? `<div class="baker-dialog__meta">${escapeHtml(metadata)}</div>` : ''}${content || `<div class="baker-system-message">${escapeHtml(t('emptyDialog'))}</div>`}</section>`;
@@ -441,15 +450,20 @@ export default function initialize() {
             ${header.outerHTML}
             <div class="baker-thread-list">${threads}</div>
         `;
+        elements.conversation.querySelectorAll('[data-baker-sticker]').forEach(loadSticker);
     }
 
     function selectChat(id, updateUrl = true) {
         const row = state.rowById.get(id) || state.rows.find(item => item.chatId === id);
         if (!row) return false;
-        state.selectedId = row.id;
-        renderContacts();
-        renderConversation();
-        root.classList.remove('is-mobile-open');
+        if (state.selectedId !== row.id) {
+            state.selectedId = row.id;
+            const active = elements.list.querySelector(`[data-baker-chat="${CSS.escape(row.id)}"]`);
+            window.AKEUI.setDirectoryItemActive(elements.list, active);
+            renderConversation();
+            elements.conversation.scrollTop = 0;
+        }
+        closeDirectoryDrawer(root);
         if (updateUrl) window.__akeRouter?.updateUrl('baker', row.id);
         return true;
     }
@@ -468,7 +482,6 @@ export default function initialize() {
         state.options = options || {};
         state.topics = topics || {};
         state.items = items || {};
-        await loadStickerIndex();
         buildRows();
     }
 
@@ -501,25 +514,38 @@ export default function initialize() {
 
     elements.conversation.addEventListener('click', event => {
         const button = event.target.closest('[data-baker-option]');
-        if (!button) return;
-        const scrollTop = elements.conversation.scrollTop;
-        state.choices.set(`${button.dataset.bakerDialog}:${button.dataset.bakerNode}`, button.dataset.bakerOption);
-        renderConversation();
-        elements.conversation.scrollTop = scrollTop;
+        if (!button || button.getAttribute('aria-pressed') === 'true') return;
+        const { bakerDialog, bakerNode, bakerOption } = button.dataset;
+        const row = state.rowById.get(state.selectedId);
+        const dialog = row?.dialogs.find(entry => entry.dialogId === bakerDialog);
+        if (!dialog) return;
+        state.choices.set(`${bakerDialog}:${bakerNode}`, bakerOption);
+
+        const path = dialogPath(dialog);
+        const index = path.findIndex(node => String(node.contentId) === bakerNode);
+        if (index === -1) return;
+        const options = button.parentElement;
+        for (const option of options.children) {
+            const selected = option === button;
+            option.classList.toggle('is-selected', selected);
+            option.setAttribute('aria-pressed', String(selected));
+        }
+
+        const tail = window.AKEUI.fragment(renderDialogNodes(path.slice(index + 1), dialog, row));
+        const stickers = tail.querySelectorAll('[data-baker-sticker]');
+        while (options.nextElementSibling) options.nextElementSibling.remove();
+        options.after(tail);
+        stickers.forEach(loadSticker);
     });
 
-    elements.mobile.addEventListener('click', () => root.classList.add('is-mobile-open'));
-    elements.backdrop.addEventListener('click', () => root.classList.remove('is-mobile-open'));
 
     const ready = loadData().then(() => {
         renderContacts();
-        const deepLinkId = pendingRouteId;
-        pendingRouteId = null;
-        if (deepLinkId && !selectChat(deepLinkId, false)) {
-            window.__akeRouter?.onDeepLinkNotFound?.(deepLinkId, false);
+        if (pendingRouteId) {
+            if (!selectChat(pendingRouteId, false)) window.__akeRouter?.onDeepLinkNotFound?.(pendingRouteId, false);
             return;
         }
-        const initial = deepLinkId || state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
+        const initial = state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
         if (initial) selectChat(initial, false);
         else renderConversation();
     }).catch(error => {

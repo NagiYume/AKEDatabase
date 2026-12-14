@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterable
 
 from .errors import ValidationError
 from .file_facts import file_digest
+from .file_copy import is_directory_link, is_linked_file
 from .image_paths import IMAGE_PROFILE_FULL, IMAGE_PROFILE_STANDARD, normalize_image_profile
 from .public_http import public_download_headers
 
@@ -244,13 +245,30 @@ class AssetMapHistoryLoader:
                 record["publishedAt"],
                 "validated_cache_hit",
             )
-        map_url = urllib.parse.urljoin(self.manifest_url, record["file"])
-        try:
-            payload = self._read_url(map_url)
-        except urllib.error.HTTPError as exc:
-            raise ValidationError(
-                f"历史 Asset map HTTP {exc.code}，拒绝退化为全量解析"
-            ) from exc
+        # Previous runs may already contain the precise published bytes. The
+        # remote manifest, never the local version label, is the authority.
+        payload = None
+        runs = cache_root.parent / "image-runs" / normalized_profile
+        if runs.is_dir() and not is_directory_link(runs) and not is_directory_link(runs.parent):
+            for candidate in runs.glob("*/assets.remote.map"):
+                try:
+                    if (not is_directory_link(candidate.parent) and not is_linked_file(candidate)
+                            and candidate.is_file() and candidate.stat().st_size == record["size"]
+                            and sha256_file(candidate) == record["sha256"]):
+                        payload = candidate.read_bytes()
+                        break
+                except OSError:
+                    continue
+        source = "validated_cache_hit"
+        if payload is None:
+            source = "download"
+            map_url = urllib.parse.urljoin(self.manifest_url, record["file"])
+            try:
+                payload = self._read_url(map_url)
+            except urllib.error.HTTPError as exc:
+                raise ValidationError(
+                    f"历史 Asset map HTTP {exc.code}，拒绝退化为全量解析"
+                ) from exc
         if len(payload) != record["size"]:
             raise ValidationError(
                 f"历史 Asset map 大小校验失败：期望 {record['size']}，实际 {len(payload)}"
@@ -275,7 +293,7 @@ class AssetMapHistoryLoader:
             record["sha256"],
             record["entryCount"],
             record["publishedAt"],
-            "download",
+            source,
         )
 
 

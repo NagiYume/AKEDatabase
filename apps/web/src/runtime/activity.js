@@ -1,4 +1,6 @@
-import { cnRange, cnTimestamp, formatCnRange } from './game-time.js'
+import { gamePlainText, gameTextHtml } from './game-text.js';
+import { closeDirectoryDrawer } from './directory-drawer.js'
+import { cnRange, cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
 
 export default function initialize() {
         let pendingRouteId = window.__deepLinkId;
@@ -8,11 +10,15 @@ export default function initialize() {
         let allActivities = [];
         let rawAllActivities = [];
         let activeActivityId = null;
-        let isInitialized = false;
+        const listeners = new AbortController();
+        const narrowLayout = window.matchMedia('(max-width: 800px)');
+        let manifestRequest = 0;
+        let detailRequest = 0;
         let searchTerm = '';
         let selectedTagIds = new Set();
         let selectedStatus = null;
         let gachaMode = false;
+        let gachaButton;
 
         const IMAGE_BASE_PATH = '/public/images/';
 
@@ -28,16 +34,27 @@ export default function initialize() {
             return window.parseText(text, IMAGE_BASE_PATH);
         }
 
+        function setGachaMode(active) {
+            gachaMode = active;
+            gachaButton?.setAttribute('aria-pressed', String(active));
+        }
+
         async function renderGachaRecords() {
             const detail = document.getElementById('activityDetail');
             const list = document.getElementById('activityList');
             if (!detail || !window.AKEV3?.table) return;
+            const request = ++detailRequest;
+            setGachaMode(true);
+            closeDirectoryDrawer(list);
+            hideTimelineTooltip();
+            detail.scrollTop = 0;
             detail.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const [chars, weapons, times, jumps, activities] = await Promise.all([
                     window.AKEV3.table('GachaCharPoolTable'), window.AKEV3.table('GachaWeaponPoolTable'), window.AKEV3.table('TimeRangeTable'),
                     window.AKEV3.table('SystemJumpTable', undefined, { optional: true }), window.AKEV3.table('ActivityTable')
                 ]);
+                if (request !== detailRequest || !detail.isConnected) return;
                 const records = [];
                 const add = (type, poolId, row, kind, timeId) => {
                     records.push({ type, poolId, kind, name: row.name?.text || (getCurrentShowHidden() ? poolId : t('unnamedPool')), ...cnRange(times, timeId) });
@@ -52,13 +69,55 @@ export default function initialize() {
                 });
                 Object.entries(weapons || {}).forEach(([id, row]) => add(t('gacha.weapon'), id, row, t('periods.featured'), row.clientTopTimeId));
                 records.sort((a, b) => (cnTimestamp(a.open) || Infinity) - (cnTimestamp(b.open) || Infinity) || a.poolId.localeCompare(b.poolId));
-                list.innerHTML = '';
-                detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="gacha"><section class="ake-ui-section"><div class="ake-ui-section__header"><h2 class="ake-ui-section__title">${t('gachaRecords')}</h2></div><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr><th>${t('gacha.type')}</th><th>${t('gacha.pool')}</th><th>${t('periods.schedule')}</th></tr></thead><tbody>${records.map(row => `<tr><td>${row.type}</td><td>${parseText(row.name)}</td><td>${row.open || row.close ? `${row.kind} · ${formatCnRange(row.open, row.close)}` : '—'}</td></tr>`).join('')}</tbody></table></div></section></article>`;
+                detail.innerHTML = `
+                    <article class="ake-ui-detail" data-detail-kind="gacha">
+                        <section class="ake-ui-section">
+                            <div class="ake-ui-section__header"><h2 class="ake-ui-section__title" id="activity-gacha-heading">${t('gachaRecords')}</h2></div>
+                            <div class="ake-ui-table-shell" role="region" aria-labelledby="activity-gacha-heading" tabindex="0">
+                                <table class="ake-ui-table">
+                                    <thead><tr><th>${t('gacha.type')}</th><th>${t('gacha.pool')}</th><th>${t('periods.schedule')}</th></tr></thead>
+                                    <tbody>${records.map(renderGachaRecord).join('')}</tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </article>`;
+                const heading = detail.querySelector('.ake-ui-section__header');
+                heading.appendChild(gachaBackButton());
                 const timeline = renderGachaTimeline(records);
-                if (timeline) detail.querySelector('article')?.prepend(timeline);
+                if (timeline) heading.after(timeline);
             } catch (error) {
-                detail.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: error.message })}</div>`;
+                if (request !== detailRequest || !detail.isConnected) return;
+                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }), action: gachaBackButton() });
             }
+        }
+
+        function renderGachaRecord(row) {
+            const period = formatCnRangeParts(row.open, row.close);
+            const schedule = period.length
+                ? `<span class="activity-gacha-period-kind">${row.kind}</span><span class="activity-gacha-period">${period.map(value => `<span>${value}</span>`).join(' ')}</span>`
+                : '—';
+            return `<tr>
+                <td>${row.type}</td>
+                <td>${parseText(row.name)}<span class="activity-gacha-type">${row.type}</span></td>
+                <td>${schedule}</td>
+            </tr>`;
+        }
+
+        function gachaBackButton() {
+            const back = window.AKEUI.element('button', 'ake-ui-button ake-ui-button--secondary activity-gacha-control', t('overview.title'));
+            back.type = 'button';
+            back.addEventListener('click', showActivityOverview);
+            return back;
+        }
+
+        function showActivityOverview() {
+            clearActivitySelection();
+            renderActivityList();
+        }
+
+        function clearActivitySelection() {
+            activeActivityId = null;
+            window.__akeRouter?.updateUrl('v3_activity');
         }
 
         function getActivityStatus(openTime, closeTime) {
@@ -115,6 +174,23 @@ export default function initialize() {
             });
         }
 
+        function resetFilters() {
+            searchTerm = '';
+            const searchInput = document.getElementById('activitySearchInput');
+            if (searchInput) searchInput.value = '';
+            selectedTagIds.clear();
+            selectedStatus = null;
+        }
+
+        function activityTagPresentation(tag) {
+            const label = tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'));
+            if (!/^[\da-f]{6}$/i.test(tag.bgColor || '')) return { label };
+            const backgroundColor = `#${tag.bgColor}`;
+            const [red, green, blue] = tag.bgColor.match(/../g).map(channel => parseInt(channel, 16));
+            const color = 0.299 * red + 0.587 * green + 0.114 * blue >= 128 ? '#111' : '#fff';
+            return { label, attributes: { style: `background-color:${backgroundColor};color:${color}` } };
+        }
+
         function generateTypeButtons() {
             const container = document.getElementById('activityTypeFilter');
             if (!container) return;
@@ -124,15 +200,15 @@ export default function initialize() {
             }));
             container.innerHTML = '';
             tags.forEach(tag => {
+                const { label, attributes } = activityTagPresentation(tag);
                 const btn = window.AKEUI.filterButton({
-                    label: tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag')),
+                    label,
                     pressed: selectedTagIds.has(tag.tagId),
-                    attributes: { 'data-tag-id': tag.tagId },
+                    attributes: { ...attributes, 'data-ake-filter-value': tag.tagId },
                     onChange: pressed => {
                         pressed ? selectedTagIds.add(tag.tagId) : selectedTagIds.delete(tag.tagId);
                         updateFilterSummary();
                         renderActivityList();
-                        if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
                     }
                 });
                 container.appendChild(btn);
@@ -156,29 +232,16 @@ export default function initialize() {
                     label: s.label,
                     pressed: selectedStatus === s.value,
                     mode: 'single',
+                    attributes: { 'data-ake-filter-value': s.value ?? '' },
                     onChange: () => {
                         selectedStatus = s.value;
                         updateFilterSummary();
                         renderActivityList();
-                        if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
                     }
                 });
                 container.appendChild(btn);
             });
             updateFilterSummary();
-        }
-
-        async function loadActivityManifest(showHidden) {
-            try {
-                const all = await window.AKEV3.manifest('activity');
-                rawAllActivities = all;
-                let activities = showHidden ? all : all.filter(a => !a.hidden);
-                activities.sort((a, b) => (a.priority || 999) - (b.priority || 999));
-                return activities;
-            } catch (err) {
-                console.error('加载活动清单失败:', err);
-                return [];
-            }
         }
 
         const TIMELINE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -209,7 +272,7 @@ export default function initialize() {
 
         function showTimelineTooltip(item, x, y) {
             const tooltip = getTimelineTooltip();
-            tooltip.textContent = `${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`;
+            tooltip.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`)));
             tooltip.hidden = false;
             positionTimelineTooltip(tooltip, x, y);
         }
@@ -241,6 +304,36 @@ export default function initialize() {
             return { CH: 'zh-CN', TC: 'zh-TW', JP: 'ja-JP', KR: 'ko-KR', EN: 'en-US' }[language] || 'en-US';
         }
 
+        function wrapTimeline(viewport, label, alignViewport) {
+            const ui = window.AKEUI;
+            const section = ui.element('details', 'ake-ui-details activity-timeline');
+            section.open = !narrowLayout.matches;
+            const summary = ui.element('summary', null, ui.element('span', null, label));
+            summary.appendChild(ui.icon('disclosure'));
+            viewport.tabIndex = 0;
+            viewport.setAttribute('role', 'region');
+            viewport.setAttribute('aria-label', label);
+            viewport.addEventListener('scroll', hideTimelineTooltip, { passive: true });
+            section.append(summary, viewport);
+            if (alignViewport) {
+                if (section.open) requestAnimationFrame(alignViewport);
+                else section.addEventListener('toggle', () => {
+                    if (section.open) alignViewport();
+                }, { once: true });
+            }
+            return section;
+        }
+
+        function attachTimelineTooltip(bar, item) {
+            bar.addEventListener('pointerenter', event => {
+                if (event.pointerType !== 'touch') showTimelineTooltip(item, event.clientX, event.clientY);
+            });
+            bar.addEventListener('pointermove', event => {
+                if (event.pointerType !== 'touch') positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY);
+            });
+            bar.addEventListener('pointerleave', hideTimelineTooltip);
+        }
+
         function renderGachaTimeline(records) {
             const timed = records.map(record => ({
                 record,
@@ -251,14 +344,10 @@ export default function initialize() {
             const rangeStart = startOfWeek(Math.min(...timed.map(entry => entry.open.getTime())));
             const rangeEnd = new Date(startOfWeek(Math.max(...timed.map(entry => entry.close.getTime()))).getTime() + TIMELINE_WEEK_MS);
             const weekCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_WEEK_MS));
-            const section = document.createElement('section');
-            section.className = 'activity-timeline';
-            section.setAttribute('aria-label', t('gacha.timeline', null, '寻访时间轴'));
-            section.classList.add('activity-timeline--weekly');
-            section.style.setProperty('--timeline-days', weekCount);
-            section.style.setProperty('--timeline-day-width', `${GACHA_TIMELINE_WEEK_WIDTH}px`);
             const viewport = document.createElement('div');
             viewport.className = 'activity-timeline__viewport';
+            viewport.style.setProperty('--timeline-days', weekCount);
+            viewport.style.setProperty('--timeline-day-width', `${GACHA_TIMELINE_WEEK_WIDTH}px`);
             const canvas = document.createElement('div');
             canvas.className = 'activity-timeline__canvas';
             const axis = document.createElement('div');
@@ -295,18 +384,15 @@ export default function initialize() {
                 bar.style.width = `${durationWeeks * GACHA_TIMELINE_WEEK_WIDTH}px`;
                 const title = document.createElement('span');
                 title.className = 'activity-timeline__bar-title';
-                title.textContent = `${record.name} · ${record.kind}`;
+                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${record.name} · ${record.kind}`)));
                 bar.appendChild(title);
                 const tooltipItem = { name: record.name, activityId: record.poolId, openTime: record.open, closeTime: record.close, periodLabel: record.kind };
-                bar.addEventListener('pointerenter', event => showTimelineTooltip(tooltipItem, event.clientX, event.clientY));
-                bar.addEventListener('pointermove', event => positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY));
-                bar.addEventListener('pointerleave', hideTimelineTooltip);
+                attachTimelineTooltip(bar, tooltipItem);
                 row.appendChild(bar);
                 canvas.appendChild(row);
             });
             viewport.appendChild(canvas);
-            section.appendChild(viewport);
-            return section;
+            return wrapTimeline(viewport, t('gacha.timeline', null, '寻访时间轴'));
         }
 
         function renderActivityTimeline(items, container) {
@@ -344,15 +430,12 @@ export default function initialize() {
 
             visibleItems.sort((a, b) => a.open - b.open || a.close - b.close || String(a.item.name).localeCompare(String(b.item.name), timelineLocale()));
             const dayCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_DAY_MS));
-
-            const section = document.createElement('section');
-            section.className = 'activity-timeline';
-            section.setAttribute('aria-label', t('overview.title'));
-            section.style.setProperty('--timeline-days', dayCount);
-            section.style.setProperty('--timeline-day-width', `${TIMELINE_DAY_WIDTH}px`);
+            const todayOffset = (now - rangeStart) / TIMELINE_DAY_MS;
 
             const viewport = document.createElement('div');
             viewport.className = 'activity-timeline__viewport';
+            viewport.style.setProperty('--timeline-days', dayCount);
+            viewport.style.setProperty('--timeline-day-width', `${TIMELINE_DAY_WIDTH}px`);
             const canvas = document.createElement('div');
             canvas.className = 'activity-timeline__canvas';
 
@@ -364,6 +447,7 @@ export default function initialize() {
                 const tick = document.createElement('div');
                 tick.className = 'activity-timeline__tick';
                 if (date.getUTCDate() === 1 || index === 0) tick.classList.add('is-month-start');
+                if (index === Math.floor(todayOffset)) tick.setAttribute('aria-current', 'date');
                 tick.textContent = new Intl.DateTimeFormat(locale, {
                     timeZone: 'UTC', month: date.getUTCDate() === 1 || index === 0 ? 'numeric' : undefined,
                     day: '2-digit'
@@ -389,7 +473,7 @@ export default function initialize() {
                 bar.style.width = `${visibleDurationDays * TIMELINE_DAY_WIDTH}px`;
                 const title = document.createElement('span');
                 title.className = 'activity-timeline__bar-title';
-                title.textContent = activityName(item);
+                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(activityName(item))));
                 bar.appendChild(title);
                 if (item.tabImg) {
                     const image = document.createElement('img');
@@ -399,11 +483,10 @@ export default function initialize() {
                     image.loading = 'lazy';
                     bar.appendChild(image);
                 }
-                bar.setAttribute('aria-label', `${activityName(item)} · ${formatCnRange(item.openTime, item.closeTime)}`);
-                bar.addEventListener('pointerenter', event => showTimelineTooltip(item, event.clientX, event.clientY));
-                bar.addEventListener('pointermove', event => positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY));
-                bar.addEventListener('pointerleave', hideTimelineTooltip);
+                bar.setAttribute('aria-label', `${gamePlainText(activityName(item))} · ${formatCnRange(item.openTime, item.closeTime)}`);
+                attachTimelineTooltip(bar, item);
                 bar.addEventListener('focus', () => {
+                    if (!bar.matches(':focus-visible')) return;
                     const rect = bar.getBoundingClientRect();
                     showTimelineTooltip(item, rect.left + Math.min(rect.width, 160), rect.bottom);
                 });
@@ -417,8 +500,7 @@ export default function initialize() {
                 canvas.appendChild(row);
             });
 
-            if (now >= rangeStart && now <= rangeEnd) {
-                const todayOffset = (now - rangeStart) / TIMELINE_DAY_MS;
+            if (todayOffset >= 0 && todayOffset < dayCount) {
                 const marker = document.createElement('div');
                 marker.className = 'activity-timeline__today';
                 marker.style.setProperty('--today-offset', todayOffset);
@@ -426,12 +508,12 @@ export default function initialize() {
             }
 
             viewport.appendChild(canvas);
-            section.appendChild(viewport);
-            container.querySelector('.ake-overview-heading[data-level="page"]')?.after(section);
-            requestAnimationFrame(() => {
-                const todayOffset = (now - rangeStart) / TIMELINE_DAY_MS;
-                if (todayOffset >= 0) viewport.scrollLeft = Math.max(0, todayOffset * TIMELINE_DAY_WIDTH - viewport.clientWidth * 0.3);
+            const section = wrapTimeline(viewport, t('overview.timeline'), () => {
+                if (todayOffset >= 0 && todayOffset < dayCount) {
+                    viewport.scrollLeft = Math.max(0, todayOffset * TIMELINE_DAY_WIDTH - viewport.clientWidth * 0.3);
+                }
             });
+            container.querySelector('.ake-overview-heading[data-level="page"]')?.after(section);
         }
 
         function renderActivityOverview(items, container) {
@@ -448,7 +530,8 @@ export default function initialize() {
                     const status = getActivityStatus(item.openTime, item.closeTime);
                     const outlines = { 'status-active': 'status-active', 'status-upcoming': 'status-upcoming', 'status-closed': 'status-closed' };
                     return { ...item, id: item.activityId, name: activityName(item), image: item.tabImg, fallback: t('overview.fallback'), outline: outlines[status.class],
-                        tags: [...(item.tags || []).map(tag => tag.name || (getCurrentShowHidden() ? tag.tagId : t('unnamedTag'))), formatCnRange(item.openTime, item.closeTime)].filter(Boolean) };
+                        tags: (item.tags || []).map(activityTagPresentation),
+                        period: formatCnRangeParts(item.openTime, item.closeTime) };
                 })
             });
         }
@@ -481,14 +564,18 @@ export default function initialize() {
         function renderActivityList() {
             const container = document.getElementById('activityList');
             const detailContainer = document.getElementById('activityDetail');
-            if (!container) return;
+            if (!container || !detailContainer) return;
+            setGachaMode(false);
+            hideTimelineTooltip();
 
             const filtered = filterActivities(allActivities);
             container.innerHTML = '';
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="ake-ui-state">${t('noMatches')}</div>`;
-                if (detailContainer) detailContainer.innerHTML = `<div class="ake-ui-state">${t('select')}</div>`;
-                activeActivityId = null;
+                detailRequest++;
+                window.AKEUI.setState(container, { state: 'empty', message: t('noMatches') });
+                window.AKEUI.setState(detailContainer, { state: 'empty', message: t('noMatches') });
+                if (activeActivityId) clearActivitySelection();
+                detailContainer.scrollTop = 0;
                 return;
             }
 
@@ -497,6 +584,8 @@ export default function initialize() {
                     active: act.activityId === activeActivityId
                         || (index === 0 && !activeActivityId && !window.AKEModuleOverview?.isActive('activity')),
                     onSelect: () => {
+                        setGachaMode(false);
+                        closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeActivityId = act.activityId;
                         if (window.__akeRouter) window.__akeRouter.updateUrl('activity', act.activityId);
@@ -522,8 +611,10 @@ export default function initialize() {
             const activeExists = filtered.some(a => a.activityId === activeActivityId);
             if (!activeExists && filtered.length > 0) {
                 if (window.AKEModuleOverview?.isActive('activity')) {
-                    activeActivityId = null;
+                    detailRequest++;
+                    if (activeActivityId) clearActivitySelection();
                     renderActivityOverview(filtered, detailContainer);
+                    detailContainer.scrollTop = 0;
                     return;
                 }
                 activeActivityId = filtered[0].activityId;
@@ -534,7 +625,7 @@ export default function initialize() {
             } else if (activeExists) {
                 const activeAct = filtered.find(a => a.activityId === activeActivityId);
                 if (activeAct) {
-                    const activeItem = container.querySelector(`.ake-ui-directory__item[data-activity-id="${activeActivityId}"]`);
+                    const activeItem = container.querySelector(`.ake-ui-directory__item[data-activity-id="${CSS.escape(activeActivityId)}"]`);
                     if (activeItem) window.AKEUI.setDirectoryItemActive(container, activeItem);
                     if (window.__akeRouter) window.__akeRouter.updateUrl('activity', activeActivityId);
                     loadActivityDetail(activeAct, detailContainer);
@@ -543,12 +634,19 @@ export default function initialize() {
         }
 
         async function loadActivityDetail(activity, container) {
+            if (!container) return;
+            const request = ++detailRequest;
+            hideTimelineTooltip();
+            container.scrollTop = 0;
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const data = await window.AKEV3.detail('activity', activity.activityId);
+                if (request !== detailRequest || !container.isConnected) return;
                 container.innerHTML = renderDetail(data, activity);
                 window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, activity) : '');
+                window.AKEUI.updateDetailChapters(container);
             } catch (err) {
+                if (request !== detailRequest || !container.isConnected) return;
                 container.innerHTML = `<div class="ake-ui-state" data-state="error">${t('loadFailed', { message: err.message })}</div>`;
             }
         }
@@ -559,9 +657,11 @@ export default function initialize() {
             rewardList.forEach(reward => {
                 const name = reward.name || (getCurrentShowHidden() ? reward.id : t('unnamedItem'));
                 const item = window.AKEUI.materialItem({
+                    variant: 'compact',
                     className: 'ake-ui-item',
                     element: reward.id ? 'a' : 'span',
                     icon: reward.picpath || '',
+                    rarity: reward.rarity,
                     name,
                     count: reward.count,
                     attributes: reward.id ? window.__akeRouter?.entryAttributes?.('v3_item', reward.id, name)
@@ -616,7 +716,7 @@ export default function initialize() {
 
         function renderRewardGroups(groups, period) {
             if (!groups || groups.length === 0) return '';
-            let html = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.rewardDetails')}</h3></header><div class="ake-ui-card-grid" data-size="regular">`;
+            let html = `<section class="ake-ui-section" id="activity-reward-details"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.rewardDetails')}</h3></header><div class="ake-ui-card-grid" data-size="regular">`;
             groups.forEach((group, index) => {
                 html += detailCard({ kind: 'activity-reward', title: rewardGroupTitle(group, index), description: group.desc,
                     meta: windowText(group.range, period), rewards: group.rewarddetail, badge: group.keyReward ? t('rewards.keyReward') : '',
@@ -628,7 +728,7 @@ export default function initialize() {
 
         function renderStages(stageList, period) {
             if (!stageList || Object.keys(stageList).length === 0) return '';
-            let html = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.stages')}</h3></header>`;
+            let html = `<section class="ake-ui-section" id="activity-stages"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.stages')}</h3></header>`;
             const stages = Object.entries(stageList);
             stages.sort(([, a], [, b]) => (a.sortId || 0) - (b.sortId || 0));
             const batches = new Map();
@@ -669,38 +769,38 @@ export default function initialize() {
 
             let conditionsHtml = '';
             if (data.conditions && data.conditions.length) {
-                conditionsHtml = `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.conditions')}</h3></div><ul class="ake-ui-list">${data.conditions.map(c => `<li>${parseText(c)}</li>`).join('')}</ul></div>`;
+                conditionsHtml = `<section class="ake-ui-section" id="activity-conditions"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.conditions')}</h3></div><ul class="ake-ui-list">${data.conditions.map(c => `<li>${parseText(c)}</li>`).join('')}</ul></section>`;
             }
 
             let instructionHtml = '';
             if (data.instruction?.content) {
                 const instructionTitle = data.instruction.title || t('sections.instructions');
-                instructionHtml = `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${parseText(instructionTitle)}</h3></header><div class="ake-ui-section__body">${parseText(data.instruction.content)}</div></section>`;
+                instructionHtml = `<section class="ake-ui-section" id="activity-instructions"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${parseText(instructionTitle)}</h3></header><div class="ake-ui-section__body">${parseText(data.instruction.content)}</div></section>`;
             }
 
             let rewardsHtml = '';
             if (data.rewarddetail && data.rewarddetail.length) {
-                rewardsHtml = `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('rewards.activity')}</h3></div>${renderRewards(data.rewarddetail)}</div>`;
+                rewardsHtml = `<section class="ake-ui-section" id="activity-rewards"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('rewards.activity')}</h3></div>${renderRewards(data.rewarddetail)}</section>`;
             }
 
             const stagesHtml = renderStages(data.stageList, period);
             const rewardGroupsHtml = renderRewardGroups(data.rewardGroups, period);
             const schedulesHtml = data.schedules?.length
-                ? `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('periods.schedule')}</h3></header><ul class="ake-ui-list">${data.schedules.map(entry =>
+                ? `<section class="ake-ui-section" id="activity-schedule"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('periods.schedule')}</h3></header><ul class="ake-ui-list">${data.schedules.map(entry =>
                     `<li>${t('periods.' + entry.kind)} · ${formatCnRange(entry.open, entry.close)}${entry.title ? ` · ${parseText(entry.title)}` : ''}</li>`
                 ).join('')}</ul></section>` : '';
             const tagsHtml = (data.tags || []).length
-                ? data.tags.map(tag => tag.name ? `<span class="ake-ui-badge">${tag.name}</span>` : '').join('')
+                ? data.tags.map(tag => window.AKEUI.filterBadge('activityTypeFilter', tag.tagId, activityTagPresentation(tag)).outerHTML).join('')
                 : '';
             const detailHeader = window.AKEUI.detailHeader({
                 title: data.name || activityName(activity),
-                badges: [{
+                badges: [window.AKEUI.filterBadge('activityStatusFilter', status.class, {
                     label: status.text,
                     attributes: {
                         'data-accent': 'status',
                         'data-accent-value': status.class.replace('status-', '')
                     }
-                }],
+                })],
                 content: window.AKEUI.fragment(`
                     <div class="ake-ui-detail-meta">
                         <span>${t('periods.open')} · ${formatCnRange(period.open, period.close) || '—'} · ${window.akeI18n.t('gameTime.zone')}</span>
@@ -710,10 +810,19 @@ export default function initialize() {
                     ${data.desc ? `<div class="ake-ui-detail-subtitle">${parseText(data.desc)}</div>` : ''}
                 `)
             });
+            const chapters = window.AKEUI.detailChapters(t('title'), [
+                [schedulesHtml, 'activity-schedule', t('periods.schedule')],
+                [instructionHtml, 'activity-instructions', t('sections.instructions')],
+                [conditionsHtml, 'activity-conditions', t('sections.conditions')],
+                [rewardsHtml, 'activity-rewards', t('rewards.activity')],
+                [rewardGroupsHtml, 'activity-reward-details', t('sections.rewardDetails')],
+                [stagesHtml, 'activity-stages', t('sections.stages')]
+            ]);
 
             return `
                 <div class="ake-ui-detail" data-detail-kind="activity">
                     ${detailHeader?.outerHTML || ''}
+                    ${chapters?.outerHTML || ''}
                     ${schedulesHtml}
                     ${instructionHtml}
                     ${conditionsHtml}
@@ -728,86 +837,73 @@ export default function initialize() {
             const list = document.getElementById('activityList');
             const detail = document.getElementById('activityDetail');
             if (!list || !detail) return;
-            const showHidden = getCurrentShowHidden();
-            const acts = await loadActivityManifest(showHidden);
-            allActivities = acts;
+            const request = ++manifestRequest;
+            try {
+                const activities = await window.AKEV3.manifest('activity');
+                if (request !== manifestRequest || !list.isConnected) return;
+                rawAllActivities = activities;
+                allActivities = (getCurrentShowHidden() ? activities.slice() : activities.filter(activity => !activity.hidden))
+                    .sort((a, b) => (a.priority || 999) - (b.priority || 999));
+            } catch (error) {
+                if (request !== manifestRequest || !list.isConnected || gachaMode) return;
+                detailRequest++;
+                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }) });
+                return;
+            }
             generateTypeButtons();
             generateStatusButtons();
-            renderActivityList();
-            if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
-        }
-
-        // 移动端列表
-        const mobileBtn = document.getElementById('activityMobileListBtn');
-        const mobileOverlay = document.getElementById('activityMobileListOverlay');
-        const mobileContent = document.getElementById('activityMobileListContent');
-
-        function buildMobileList() {
-            if (!mobileContent) return;
-            const filtered = filterActivities(allActivities);
-            mobileContent.innerHTML = '';
-            filtered.forEach(act => {
-                const item = createActivityDirectoryItem(act, {
-                    active: act.activityId === activeActivityId,
-                    onSelect: () => {
-                        activeActivityId = act.activityId;
-                        if (window.__akeRouter) window.__akeRouter.updateUrl('activity', act.activityId);
-                        loadActivityDetail(act, document.getElementById('activityDetail'));
-                        closeMobileList();
-                        const desktopList = document.getElementById('activityList');
-                        const activeItem = desktopList?.querySelector(`.ake-ui-directory__item[data-activity-id="${act.activityId}"]`);
-                        if (activeItem) window.AKEUI.setDirectoryItemActive(desktopList, activeItem);
-                    }
-                });
-                mobileContent.appendChild(item);
-            });
-        }
-
-        function openMobileList() {
-            buildMobileList();
-            if (mobileOverlay) mobileOverlay.classList.add('is-open'); mobileOverlay.setAttribute('aria-hidden', 'false');
-        }
-
-        function closeMobileList() {
-            if (mobileOverlay) mobileOverlay.classList.remove('is-open'); mobileOverlay.setAttribute('aria-hidden', 'true');
+            if (!gachaMode) renderActivityList();
         }
 
         async function initModule() {
-            if (isInitialized) return;
-            isInitialized = true;
             if (window.configLoaded) await window.configLoaded;
-            const gachaButton = document.createElement('button');
-            gachaButton.type = 'button'; gachaButton.className = 'ake-ui-button'; gachaButton.textContent = t('gachaRecords', null, '寻访记录');
-            gachaButton.addEventListener('click', () => { gachaMode = !gachaMode; gachaMode ? renderGachaRecords() : refreshModule(); });
+            if (listeners.signal.aborted) return;
+            const listenerOptions = { signal: listeners.signal };
+            gachaButton = window.AKEUI.element('button', 'ake-ui-button ake-ui-button--secondary activity-gacha-control', t('gachaRecords'));
+            gachaButton.type = 'button';
+            gachaButton.setAttribute('aria-pressed', 'false');
+            gachaButton.addEventListener('click', () => {
+                if (gachaMode) {
+                    closeDirectoryDrawer(gachaButton);
+                    showActivityOverview();
+                } else renderGachaRecords();
+            }, listenerOptions);
             document.querySelector('#activitySearchInput')?.parentElement?.insertAdjacentElement('afterend', gachaButton);
 
-            window.addEventListener('globalConfigChanged', (e) => {
-                searchTerm = '';
-                const searchInput = document.getElementById('activitySearchInput');
-                if (searchInput) searchInput.value = '';
-                selectedTagIds.clear();
-                selectedStatus = null;
+            window.addEventListener('globalConfigChanged', () => {
+                detailRequest++;
+                setGachaMode(false);
+                resetFilters();
                 refreshModule();
-            });
+            }, listenerOptions);
 
             document.getElementById('activitySearchInput')?.addEventListener('input', (e) => {
                 searchTerm = e.target.value;
                 renderActivityList();
-                if (mobileOverlay?.classList.contains('is-open')) buildMobileList();
-            });
+            }, listenerOptions);
 
-            if (mobileBtn) mobileBtn.addEventListener('click', openMobileList);
-            if (mobileOverlay) mobileOverlay.addEventListener('click', (e) => {
-                if (e.target === mobileOverlay) closeMobileList();
-            });
-
+            const detail = document.getElementById('activityDetail');
+            detail?.addEventListener('click', event => {
+                const badge = event.target.closest('button:is([data-ake-filter-group="activityTypeFilter"], [data-ake-filter-group="activityStatusFilter"])');
+                // AKEUI applies the filter when the click reaches the document.
+                if (badge) clearActivitySelection();
+            }, listenerOptions);
+            window.AKEUI.trackDetailChapters(detail);
             await refreshModule();
         }
 
         window.__akeRouter?.registerDirectoryEntrySelector('v3_activity', id => allActivities.find(entry => entry.activityId === id), entry => {
-            gachaMode = false;
+            if (!filterActivities([entry]).length) {
+                resetFilters();
+                generateTypeButtons();
+                generateStatusButtons();
+            }
             activeActivityId = entry.activityId;
-            closeMobileList();
-            loadActivityDetail(entry, document.getElementById('activityDetail'));
+            closeDirectoryDrawer(document.getElementById('activityList'));
+            renderActivityList();
         }, initModule());
+        return () => {
+            listeners.abort();
+            document.getElementById('activityTimelineTooltip')?.remove();
+        };
     }

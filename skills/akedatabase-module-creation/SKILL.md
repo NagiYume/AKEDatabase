@@ -18,6 +18,8 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 
 ## 先建立数据契约
 
+新模块必须遵循[复用、请求合并与索引](../akedatabase-development/references/table-data.md#复用请求合并与索引)。先列出可复用的适配器、加载器和组件；模块 skill 记录派生索引的作用域与失效条件。不要复制公共加载逻辑、按命中反复全表扫描，或按现有文件样本限制未来收录。
+
 涉及游戏数据时读取 [TableCfg 分析方法](../tablecfg-analysis/SKILL.md)，确认主表、关联表、键、文本引用、枚举、数值单位和素材字段，再写展示逻辑。
 
 - 按真实记录枚举条目，并保留来源表与来源键。定义收录条件、缺失关联和未知类型的处理，不复制示例中的实体白名单。用户明确限定的页面范围属于业务范围，应同时反映到搜索解析中。
@@ -32,7 +34,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 | 场景 | 优先参考 | 判断要点 |
 | --- | --- | --- |
 | 数据目录、搜索列表与详情 | `apps/web/src/pages/SpaceshipPage.vue`、`apps/web/src/runtime/ake-catalog.js` | 使用共享 `AKECatalog.mount`，由业务脚本提供数据转换与详情 |
-| 已有对象的独立数据范围 | `apps/web/src/pages/MonumentPage.vue`、`apps/web/src/runtime/v3-table-data.js`、`apps/web/src/runtime/v2-dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
+| 已有对象的独立数据范围 | `apps/web/src/pages/MonumentPage.vue`、`apps/web/src/runtime/table-data.js`、`apps/web/src/runtime/dungeon.js` | 复用既有适配器与渲染器；不要因模块名不同就复制整套业务代码 |
 | 特殊交互子视图 | `apps/web/src/runtime/spaceship-skills.js` 及其调用处 | 通过详情挂载与清理接口接入，独立管理交互状态 |
 
 这些文件包含各自的业务特例。例如帝江号的固定舱室范围、颜色与图标规则不应自动成为新模块的要求；旧页面中遗留的专属布局也不优先于公共组件。
@@ -50,7 +52,8 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 - 图标从源字段和已知资产路径取得，沿用现有资源地址处理。缺图和空名称提供可读回退；不能只按猜测的文件名生成大量失效链接。
 - 明确加载中、合法空列表、无匹配结果、缺失条目和加载失败的显示。筛选应改变实际数据集合，排序使用语义一致的原始值，不比较格式化文本。
 - 使用稳定条目 ID 恢复选择与处理深链。无匹配深链应走现有未找到流程，不悄悄选中第一项造成“跳转成功”的错觉。
-- 非富文本内容转义，富文本复用现有解析器；不要直接把原始字段拼入 HTML。
+- 游戏 TextTable 字段在所有可见位置复用公共富文本解析，包括名称、描述、目录、筛选项、条目标签、表格和提示。搜索词、无障碍文案和原生控件的纯文本回退使用去标记后的文字，筛选键和路由继续使用数据 ID。HTML 内容使用 `gameTextHtml`，纯文本使用 `gamePlainText`。
+- 条目详情中与筛选项对应的标签使用可键盘操作的按钮。点击标签与点击对应筛选项走同一状态更新，保留模块原有的单选或多选规则，并同步列表、筛选控件和标签选中态。参考物品模块；使用公共按钮或下拉时可通过 `AKEUI.filterBadge` 接入。
 - 将页面监听器、详情监听器、异步请求、定时器与临时视图绑定到正确生命周期。详情切换时释放上一个详情，模块销毁时清理资源；迟到的异步结果不能覆盖新条目或已离开的页面。复用组件已有清理能力，不重复注册全局监听器。
 - 隐藏技术信息遵循当前 `showHidden` 设置，设置变化后不能残留先前显示的 ID、原始字段或调试徽章。某项数值是否属于普通内容依据产品需求决定，不能机械照搬其他模块的徽章限制。
 
@@ -64,7 +67,7 @@ description: 在 AKEDatabase 中创建新页面模块，规范数据适配、共
 | `apps/web/src/runtime/` | 新业务转换或复用适配器；必要的挂载、选择和释放能力 |
 | `apps/web/public/plugin/manifest.json` | 唯一 `id`、标题键、`page`、`defaultMenu`（`primary` / `secondary`）、`priority` 及适用的图标/可见性字段 |
 | `apps/web/public/public/CH/i18n.json`、`apps/web/public/public/EN/i18n.json` | 导航及模块界面文案，保留占位符语义 |
-| `apps/web/src/runtime/search-index.js` | 实际用到的主表、关联表和代码来源，包含动态依赖 |
+| `apps/web/src/runtime/search-index.js` | 按[搜索与预加载规则](../akedatabase-development/references/search.md)登记主表、关联表、动态依赖和代码来源，按需列出首屏比对用的 `baselineTables` |
 | `apps/web/src/runtime/search-data.js` | 根据命中字段、记录键和真实关联生成模块与条目 ID |
 | `version.json` | 按项目规范更新实际受影响的模块、脚本及资源版本 |
 | 模块 skill、索引与项目记忆 | 同轮创建本模块独立 skill，登记索引并写入记忆；路径、内容和后续维护要求见[开发规则的「接续项目工作」](../akedatabase-development/SKILL.md#接续项目工作) |

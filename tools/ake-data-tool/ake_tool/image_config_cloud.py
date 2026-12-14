@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import time
 from copy import deepcopy
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -9,12 +8,12 @@ from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
-from .asset_index import validate_asset_index
+from .asset_index import ASSET_INDEX_KEY, validate_asset_index
 from .image_paths import IMAGE_PROFILES, ImageParsingConfig
 from .public_http import read_public_bytes
 
 
-PUBLIC_ASSET_INDEX_URL = "https://data.akedata.wiki/asset-sync-index.json"
+PUBLIC_ASSET_INDEX_URL = f"https://data.akedata.wiki/{ASSET_INDEX_KEY}"
 
 
 @dataclass(frozen=True)
@@ -29,21 +28,20 @@ class CloudImageConfigLoader:
         self,
         timeout: int = 60,
         opener: Callable[..., object] = urlopen,
-        clock: Callable[[], float] = time.time,
         retries: int = 3,
     ) -> None:
         self.timeout = timeout
         self.opener = opener
-        self.clock = clock
         self.retries = retries
 
     def load(
         self,
         local_configs: dict[str, ImageParsingConfig],
     ) -> dict[str, ImageConfigResolution]:
-        url = f"{PUBLIC_ASSET_INDEX_URL}?t={int(self.clock() * 1000)}"
         try:
-            body = read_public_bytes(url, self.timeout, retries=self.retries, opener=self.opener)
+            body = read_public_bytes(
+                PUBLIC_ASSET_INDEX_URL, self.timeout, retries=self.retries, opener=self.opener
+            )
             payload = json.loads(body.decode("utf-8-sig"))
             configs = payload.get("imageParsingConfigs") if isinstance(payload, dict) else None
             structural = deepcopy(payload)

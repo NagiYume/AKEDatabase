@@ -9,7 +9,6 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from .helpers.EndfieldBundle import Cursor
 from .helpers.EndfieldManifest import EndfieldAssetInfo as EndfieldAssetInfo
 from .helpers.EndfieldManifest import EndfieldBundleInfo as EndfieldBundleInfo
 from .helpers.EndfieldManifest import EndfieldManifest, normalize_path
@@ -17,7 +16,6 @@ from .helpers.EndfieldManifest import EndfieldManifest, normalize_path
 PC_KEY = base64.b64decode("6VsxesT4KFadI6hr8nHctT6Eb6dckk1nHbqOOPTKUuE=")
 ANDROID_KEY = base64.b64decode("eU1cu+MYQiaYdVherRzV86pv/N/lIU/9gIk+5n5Vj4Y=")
 BUNDLE_GROUPS = ("0CE8FA57", "7064D8E2")
-PATCH_TAG = 0x00209C855B11B951
 
 
 def _decrypt(data, key, nonce):
@@ -47,59 +45,18 @@ class EndfieldEntry:
 
 
 def _read_index(path, key, groups):
-    raw = path.read_bytes()
-    if len(raw) < 12:
-        raise ValueError("Truncated Endfield BLC")
-    r = Cursor(raw[:12] + _decrypt(raw[12:], key, raw[:12]))
-    version = r.number("<I")
-    if version > 10:
-        version = 3
-    r.take(8)
-    fmt, _ = r.unpack("<II")
-    if fmt not in range(6):
-        raise ValueError("Unsupported Endfield BLC version %d (incorrect key?)" % fmt)
+    from ake_tool.blc import read_index
 
-    def string():
-        return r.take(r.number("<H")).decode("utf8")
-
-    def tag():
-        value = r.number("<Q" if fmt == 5 else "<I")
-        if fmt == 5 and value not in (0, PATCH_TAG):
-            raise ValueError("Unsupported Endfield v5 file tag")
-        return value == PATCH_TAG if fmt == 5 else (value & 255) == 1
-
-    self_group_name = string()
-    group = r.take(4).hex().upper()
-    if group != path.stem.upper():
-        raise ValueError("Endfield BLC group hash mismatch (incorrect key?)")
+    group = path.stem.upper()
     if group not in groups:
         raise ValueError("Unsupported Endfield VFS group")
-    r.take(4)
-    _, _, block_type, chunks = r.unpack("<iQBi")
-    if block_type not in groups.values() or not 0 <= chunks <= len(raw) // 45:
-        raise ValueError("Invalid Endfield bundle group %r" % self_group_name)
-    for _ in range(chunks):
-        chunk_name = r.take(16).hex().upper() + ".chk"
-        r.take(16)
-        chunk_size, _ = r.unpack("<QB")
-        tag()
-        count = r.number("<i")
-        if not 0 <= count <= len(raw) // 60:
-            raise ValueError("Invalid Endfield file count")
-        chunk = path.parent / chunk_name
-        for _ in range(count):
-            name = string()
-            r.take(8)
-            file_chunk = r.take(16)
-            md5 = r.take(16)
-            offset, size, kind, encrypted = r.unpack("<QQBB")
-            seed = r.number("<Q") if encrypted else 0
-            patch = tag()
-            if kind not in groups.values() or file_chunk.hex().upper() + ".chk" != chunk_name:
-                raise ValueError("Invalid Endfield bundle location")
-            if offset + size > chunk_size:
-                raise ValueError("Endfield entry exceeds chunk bounds")
-            yield EndfieldEntry(name, chunk, offset, size, bool(encrypted), seed, version, md5, patch, group)
+
+    def make(name, chunk, offset, size, encrypted, seed, md5, patch, version):
+        return EndfieldEntry(name, chunk, offset, size, encrypted, seed, version, md5, bool(patch), group)
+
+    _, entries = read_index(path, key, lambda data, nonce, k: _decrypt(data, k, nonce),
+                            make, group=group, kind=groups[group])
+    yield from entries
 
 
 class EndfieldVFS:

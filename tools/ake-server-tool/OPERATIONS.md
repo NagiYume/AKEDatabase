@@ -4,15 +4,17 @@
 
 ## 运行边界
 
-- 只下载 main/initial 索引中的 TableCfg 区块，只调用 `VFSTableCfgExtractor`。
+- 只下载 main/initial 索引中的 TableCfg 区块，用 `ake_server.tablecfg_extract` 子进程导出。
 - TableCfg 输出虽然使用 JSON 格式，但不涉及游戏 Json 区块或 `public/Json`。
 - 默认每次检查完成后等待 5 秒；登录后可设置 1–86400 秒的整数间隔。失败时退避到最多 300 秒，成功后恢复所设置的间隔。
-- 自动监听只轮询官方版本，不再每五分钟重复核验 TableCfg。已完成且 SDK 未变化的版本复用持久完成记录；启动或恢复监听时仅核对远端版本清单，不重新解析、扫描或核验表文件。新版本、未完成任务或 SDK 变化仍执行完整校验；显式 validate/once 命令保留主动核验能力。
+- 自动监听轮询官方版本。已完成且解析器未变化的版本复用持久完成记录，启动或恢复监听时仅核对远端版本清单。新版本、未完成任务或解析器变化时，根据导出计划核对远端缺失对象。
 - 自动写入限于 `akedatabase/public/<game>/<hotfix>/TableCfg/**`、根 `asset-sync-index.json` 的 `tableCfgData.versions` 与索引修订，以及根 `manifest.json` 的版本记录、latest、updatedAt。TableCfg 文件上传并核验后，先提交逐表索引，再提交版本清单。根清单的 sharedRevision 和共享索引的其他数据集原样保留。
 - 现存文件不同则拒绝覆盖。缺失文件使用 `If-None-Match: *` 上传；清单使用 ETag / `If-Match` 条件提交，防止丢失并发修改。历史版本已有清单记录时不抢占 latest。
 - 图片、Json 和 Map 的对象及索引由各自发布流程管理。TableCfg 服务没有远端删除流程。
-- 当前官方版本发生变化时，在写入/提交前重新核对；变化则停止旧清单提交并进入下一轮。任务中途崩溃可以复用下载文件、校验过的解析产物和远端已上传文件。
-- 所有表逐个验证 JSON。关键表为 ItemTable、CharacterTable、EnemyTable；不是表文件收录白名单。不会把 724 当作固定总数。
+- 写入和提交前重新核对官方版本。发生变化时停止旧清单提交并进入下一轮。任务中途崩溃可以复用下载文件、已保存的导出计划和远端已上传文件。
+- 解包时用写出的字节生成文件大小、MD5 和 SHA-256。导出成功后直接按计划上传，省去逐表回读、JSON 根节点和必需表检查。上传保留路径、文件大小、Content-MD5 和条件写入约束。内容格式或缺表问题不再由独立校验阶段拦截。
+- 缓存按 BLC 中每个条目的相对路径、正文长度、正文 MD5 和解析器指纹查找。只有实读正文的 MD5 相符时才写入索引对应的缓存。缺失、全零或不匹配时按正文 SHA-256 复用或重新解析。每次导出均生成当前版本完整的本地文件集。
+- 每个热更目录独立存放当前清单的全部 TableCfg 对象。普通发布优先从已发布目录里按大小及单段 MD5 ETag 选取复制来源。桶内复制对来源指定 `CopySourceIfMatch`，对目标签入 `cf-copy-destination-if-none-match: *`。无可用来源或复制失败时执行本地条件上传。模拟重传仍按原 ETag 逐个重传。最终核对整个目标目录，缺失、冲突或多余文件均阻止版本提交。
 
 ## 环境与配置
 
@@ -35,7 +37,7 @@ python -m ake_server once --config /etc/ake-tablecfg/config.json
 python -m ake_server serve --config /etc/ake-tablecfg/config.json
 ```
 
-- `validate`：下载、解析、验证、核对远端、生成计划；即使配置启用上传也不上传。
+- `validate` 生成或复用导出计划并核对远端，即使配置启用上传也不上传。
 - `probe-r2`：先要求有 validate 报告；读取真实 TableCfg 对象并比对 SHA-256；上传最多 8 MiB 分片后中止，不调用 CompleteMultipartUpload、不提交对象、不更新 manifest。持久化分片 ID 供异常清理。
 - `once`：执行一轮；仅配置开启 `upload_enabled` 时允许发布。
 - `serve`：启动监听和 HTTPS 状态服务。
@@ -85,7 +87,7 @@ systemctl start ake-tablecfg.service
 
 ### 实时任务进度与模拟
 
-公开页面显示任务类型、阶段、当前文件名、文件序号/总数及阶段、字节进度条。下载以两个索引合并后的 TableCfg 文件总数和总字节计数；解析实时读取 SDK 输出，按实际完成的数据块计数；逐表校验显示每张表文件；上传显示正在发送的文件、文件字节数，以及服务器确认完成的文件数。未知总量时显示不定进度，不编造百分比。SDK 详细近期输出仍需登录查看。
+公开页面显示任务类型、阶段、当前文件名、文件序号/总数及阶段、字节进度条。下载按两个索引合并后的 TableCfg 文件总数和总字节计数。解包按实际导出的表数计数。上传显示正在发送的文件、文件字节数及服务器确认完成的文件数。未知总量时显示不定进度。详细近期输出仍需登录查看。
 
 模拟任务通过 `/var/lib/ake-tablecfg/replay-status.json` 向页面发布状态，不与暂停的自动监听混淆。文件包含任务标识、进程身份及最新阶段；进程意外退出时页面标记 interrupted，不继续宣称运行中。实际文件传输期间最多约每半秒刷新字节状态，网页每两秒读取。自动任务与模拟任务共用 operation.lock，避免并发发布；模拟运行时禁止从网页启动自动监听。
 
@@ -96,7 +98,7 @@ python -m ake_server.replay plan --config /etc/ake-tablecfg/config.json --versio
 python -m ake_server.replay execute --config /etc/ake-tablecfg/config.json --version 1.5.3@10506507-7 --directory /var/lib/ake-tablecfg/replays/<run-id>
 ```
 
-必须先暂停自动监听。plan 在独立目录重新下载、解析、验证并保存远端 ETag 和原 manifest；execute 实际重传相同内容，使用原 ETag 的 If-Match 条件，完成后只更新该版本 publishedAt 和根 updatedAt，保留一个版本条目。已上传列表持久化，重试只传剩余文件。版本、计划、SDK 或 manifest 身份变化时拒绝继续。
+必须先暂停自动监听。plan 在独立目录下载、解包并保存远端 ETag 和原 manifest。execute 使用原 ETag 的 If-Match 条件重传，完成后只更新该版本 publishedAt 和根 updatedAt，保留一个版本条目。已上传列表持久化，重试只传剩余文件。版本、计划、解析器或 manifest 身份变化时拒绝继续。
 
 用户为本次模拟指定了“下载、解析、校验之前再次确认”的人工确认点：等待确认期间只展示 waiting_confirmation，不启动 plan 或 execute。2026-10-08 第一轮按用户新要求暂停于 93/724 个文件，尚未提交 manifest；记录保留在 `replays/20261008-1.5.3-10506507-7`。接入实时进度后，下一轮使用新的独立 run-id，回到上述确认点。
 

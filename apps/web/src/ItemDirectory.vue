@@ -1,4 +1,5 @@
 <script setup>
+import { gameTextHtml } from './runtime/game-text.js'
 defineProps({ items: Array, selected: String, categoryName: Function })
 defineEmits(['select'])
 const vChange = (node, {value}) => window.AKEModuleOverview.markVersionChange(node, value)
@@ -9,8 +10,8 @@ const vChange = (node, {value}) => window.AKEModuleOverview.markVersionChange(no
     :aria-current="item.itemId === selected ? 'true' : undefined" :class="{'is-active': item.itemId === selected}" @click="$emit('select', item)">
     <span v-if="item.icon" class="ake-ui-directory__item-media"><img class="ake-ui-directory__item-icon" :src="item.icon" alt="" loading="lazy" decoding="async"></span>
     <span class="ake-ui-directory__item-copy">
-      <span class="ake-ui-directory__item-heading"><strong class="ake-ui-directory__item-title">{{ item.name }}</strong></span>
-      <span class="ake-ui-directory__item-supporting"><small class="ake-ui-directory__item-id">{{ item.itemId }}</small><span class="ake-ui-directory__item-meta"><span class="ake-ui-directory__item-tag" data-kind="item-category">{{ categoryName(item) }}</span></span></span>
+      <span class="ake-ui-directory__item-heading"><strong class="ake-ui-directory__item-title" v-html="gameTextHtml(item.name)"></strong></span>
+      <span class="ake-ui-directory__item-supporting"><small class="ake-ui-directory__item-id">{{ item.itemId }}</small><span class="ake-ui-directory__item-meta"><span class="ake-ui-directory__item-tag" data-kind="item-category" v-html="gameTextHtml(categoryName(item))"></span></span></span>
     </span>
   </button>
 </template>

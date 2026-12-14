@@ -1,5 +1,5 @@
-import { cnRange, formatCnRange } from './game-time.js';
-import { rangeState, showTaskPeriods } from './misc-task-periods.js';
+import { cnRange } from './game-time.js';
+import { rangeState, showTaskPeriods, taskDateRange } from './misc-task-periods.js';
 import { renderTaskRewards } from './misc-task-rewards.js';
 
 export default function createController(context) {
@@ -54,7 +54,7 @@ export default function createController(context) {
                     const label = (key, fallback, params) => window.akeI18n.t(`modules.misc.takestwoCompletionTasks.${key}`, params, fallback);
                     const ui = window.AKEUI;
                     const rewardContext = { rewards, items, text, showHidden };
-                    const interval = range => formatCnRange(range.open, range.close);
+                    const interval = range => taskDateRange(range.open, range.close);
                     const periodIds = Object.values(activities || {}).filter(activity => activity.type === 41).map(activity => activity.id);
 
                     function renderPeriod(periodId) {
@@ -85,8 +85,8 @@ export default function createController(context) {
                         meta.replaceChildren(ui.metaGrid([
                             field('activity', '活动', text(activity.name)),
                             field('state', '状态', rangeState(activityRange.open, activityRange.close)),
-                            field('activityTime', '活动时间（国服）', interval(activityRange)),
-                            field('tasks', '任务数量', taskRows.length)
+                            field('tasks', '任务数量', taskRows.length),
+                            field('activityTime', '活动时间（国服）', interval(activityRange))
                         ]));
 
                         function dungeonAvailability(id) {
@@ -109,7 +109,7 @@ export default function createController(context) {
                             const hardId = raidMap?.[id];
                             const hard = activeDungeons.has(hardId) ? dungeonAvailability(hardId) : null;
                             const normalTime = interval(normal);
-                            const hardTime = hard ? interval(hard) : '';
+                            const hardTime = hard ? interval(hard) : null;
                             return ui.card({
                                 density: 'compact',
                                 attributes: { 'data-card-kind': 'tournament-event' },
@@ -120,12 +120,14 @@ export default function createController(context) {
                                     field('state', '状态', normalTime ? rangeState(normal.open, normal.close) : ''),
                                     field('eventTime', '赛事时间（国服）', normalTime),
                                     field('hard', '全功率模式', hard ? label('available', '有') : label('none', '无')),
-                                    field('hardTime', '全功率时间（国服）', hardTime !== normalTime ? hardTime : '')
+                                    field('hardTime', '全功率时间（国服）', hardTime?.textContent !== normalTime?.textContent ? hardTime : null)
                                 ]
                             }).outerHTML;
                         }).join('');
 
                         const thresholdCards = completionTasks.map(task => {
+                            const subtitle = document.createDocumentFragment();
+                            if (task.time) subtitle.append(label('taskTime', '任务时间（国服）'), ' · ', task.time);
                             const diagnostics = showHidden ? [
                                 { label: '普通关卡完成数', value: task.target == null ? '未能解析' : `${task.target} / ${normalDungeonIds.length}` },
                                 task.condition
@@ -136,7 +138,7 @@ export default function createController(context) {
                                 density: 'compact',
                                 header: {
                                     title: ui.fragment(rich(text(task.desc, showHidden ? task.taskId : '任务描述不可用'))),
-                                    subtitle: task.time ? `${label('taskTime', '任务时间（国服）')} · ${task.time}` : '',
+                                    subtitle: task.time ? subtitle : null,
                                     id: showHidden ? task.taskId : undefined,
                                     badges: showHidden && task.sortId != null ? [{ label: String(task.sortId) }] : []
                                 },
@@ -156,11 +158,16 @@ export default function createController(context) {
                             <ol class="ake-ui-list">${stageDetails.map(stage => {
                             const range = cnRange(times, stage.timeId);
                             const description = text(stage.phaseDesc) || text(stage.desc);
-                            return `<li><strong>${escape(stageName(stage))}</strong> ${escape(interval(range))}${description ? `<p>${rich(description)}</p>` : ''}${showHidden ? ` <code>${escape(stage.stageId)}</code>` : ''}</li>`;
+                            return `<li><strong>${escape(stageName(stage))}</strong> ${interval(range)?.outerHTML || ''}${description ? `<p>${rich(description)}</p>` : ''}${showHidden ? ` <code>${escape(stage.stageId)}</code>` : ''}</li>`;
                         }).join('')}</ol></section>` : '';
-                        content.innerHTML = `${stagesHtml}<section class="ake-ui-section" aria-labelledby="takestwo-events">
+                        const eventsLabel = escape(label('events', '赛事项目'));
+                        const jumps = `<nav class="tournament-jumps" aria-labelledby="takestwoCompletionTasksTitle">
+                            <a class="ake-ui-button ake-ui-button--secondary" href="#takestwo-events">${eventsLabel}</a>
+                            ${completionTasks.length ? '<a class="ake-ui-button ake-ui-button--secondary" href="#takestwo-thresholds">完成度奖励节点</a>' : ''}
+                        </nav>`;
+                        content.innerHTML = `${jumps}${stagesHtml}<section class="ake-ui-section" aria-labelledby="takestwo-events">
                             <header class="ake-ui-section__header">
-                                <h3 class="ake-ui-section__title" id="takestwo-events">${escape(label('events', '赛事项目'))}</h3>
+                                <h3 class="ake-ui-section__title" id="takestwo-events">${eventsLabel}</h3>
                                 <span class="ake-ui-section__meta">${normalDungeonIds.length}</span>
                             </header>
                             <div class="ake-ui-card-grid" data-size="regular">${eventGrid}</div>

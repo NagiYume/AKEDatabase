@@ -381,6 +381,23 @@ class Host:
                         raise RuntimeError('il2cpp_method_get_from_reflection returned null')
                     return closed
 
+    def vfs_types(self):
+        """Report only type and field names. Native offsets are not wire offsets."""
+        image = self.all_images().get('Common.Beyond.dll')
+        if not image:
+            return
+        for index in range(self.image_get_class_count(image)):
+            cls = self.image_get_class(image, index)
+            if not cls or not self.class_get_namespace(cls).startswith(b'Beyond.VFS'):
+                continue
+            name = self.class_get_name(cls).decode()
+            if not any(word in name.lower() for word in ('block', 'chunk', 'fileinfo', 'fileentry', 'index')):
+                continue
+            fields = [self.field_get_name(field).decode() for field in self.iterate(self.class_get_fields, cls)
+                      if not self.field_get_flags(field) & 0x10]
+            if fields:
+                yield name, fields
+
     def common_key(self):
         type_ = self.klass('Common.Beyond.dll', 'Beyond.VFS', 'VirtualFileSystem')
         self.ensure_class(type_)

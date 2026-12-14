@@ -1,5 +1,6 @@
 <script setup>
 import { ref, onActivated } from 'vue'
+import PrimaryPreload from '../PrimaryPreload.vue'
 const windowApi = window.akeData
 const theme = ref(windowApi.getConfig().theme)
 const showHidden = ref(windowApi.getConfig().showHidden)
@@ -13,8 +14,8 @@ onActivated(() => {
 <section class="ake-ui-section">
     <h3 data-i18n="modules.settings.basicTitle">modules.settings.basicTitle</h3>
     <div class="ake-ui-form-row">
-        <label for="themeSelect" data-i18n="settings.theme">settings.theme</label>
-        <select id="themeSelect" v-model="theme" @change="windowApi.setTheme(theme)">
+        <label id="settingsThemeLabel" for="themeSelect" data-i18n="settings.theme">settings.theme</label>
+        <select class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel" v-model="theme" @change="windowApi.setTheme(theme)">
             <option value="light" data-i18n="settings.themes.light">settings.themes.light</option>
             <option value="dark" data-i18n="settings.themes.dark">settings.themes.dark</option>
         </select>
@@ -24,6 +25,7 @@ onActivated(() => {
         <input type="checkbox" id="showHiddenCheck" v-model="showHidden" @change="windowApi.toggleShowHidden(showHidden)">
     </div>
 </section>
+<PrimaryPreload />
 <section class="ake-ui-section">
     <h3 data-i18n="modules.settings.aboutTitle">modules.settings.aboutTitle</h3>
     <p data-i18n="modules.settings.aboutBody">modules.settings.aboutBody</p>

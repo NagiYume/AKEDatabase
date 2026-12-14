@@ -4,29 +4,33 @@
 
 | 范围 | 关联与收录规则 |
 | --- | --- |
-| v3 列表 | `v3-table-data.js` 的各 manifest 从主表枚举；装备以 EquipTable 检查单件收录，不仅检查套组 |
+| 主表目录 | `table-data.js` 的各 manifest 从主表枚举；装备以 EquipTable 检查单件收录，不仅检查套组 |
 | 活动通用阶段/奖励 | `ACTIVITY_DETAIL_TABLES` 声明数据源，按 activity ID 关联；不按 panelId 限制通用表读取 |
 | 活动特殊结构 | 无 activity ID 的生日阶段表仍按对应 panel 分派；`dungeon_fighting` 的专有表没有通用归属字段，不推测其他活动归属 |
 | 装备配方 | `EquipFormulaTable.level -> EquipFormulaChainTable.chainList`；一个配方可有多条材料组合，两个页面共用 `AKEV3.equipmentRecipeVariants` |
 | 工业环境 | `FactoryEnvDisplayTable.GenEnv`、`EnvIconAtlas`；两个页面共用 `AKEV3.factoryEnvironment` |
-| 战争回响 | `SeasonTowerTable.weeks.includeGameIdList -> SeasonTowerGameGroupTable.stars.gameId -> DungeonTable.sceneId`；按场景读取资产索引，不固定系列/场景/星数 |
-| 资产 | `akeAssetIndex` 的 Json 与 images 数据集；失败请求淘汰缓存，后续调用可以重试 |
+| 副本战斗配置 | 普通副本、影拓丰碑、战争回响和危机合约按 `DungeonTable.dungeonId → GameplayConfig/SubGameInstanceDataTable.dataTable[id].bindScriptId` 取主脚本。`LevelBasicInfoTable.idNum` 仅定位候选场景，按 `LevelConfig.levelDataPaths → LevelData.levelScriptBriefDataDict[id].dataPath` 核对归属及脚本 ID。刷怪器按放置记录的 `configId` 读取，不枚举资产索引。 |
+| 战争回响 | `SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gameId → DungeonTable`。按实际星级读取主脚本及启用的附加脚本。多难度共享附加脚本时核对事件、组内后缀与实际出怪名单和等级，归属不明保留主配置并标记不完整。 |
+| 资产 | 已知路径直接请求。枚举文件或读取业务元数据时使用 `akeAssetIndex` |
 
 主表默认必需。仅显式 `{ optional: true }` 的表允许 HTTP 404 返回空对象；网络、其他 HTTP 状态、解析和结构错误仍失败。可选模式与必需模式分别缓存。历史基线必需表失败时，由差分调用方降级为不标记差分。
+
+已知路径的资源共用 `akeFetch` 请求策略。404 仅按解析后的 URL 记录在页面内存。其他 HTTP 或网络失败最多额外重试三次，取消时停止。可选候选路径的 404 不弹缺失提示。固定路径的 Prefab 和指定图片通过 HTTP 重新验证缓存。
 
 ## 危机合约数据
 
 - `ActivityContingencyContractTable.gameId → ContingencyContractTable.contractGroupMap.contractMap.tagId → CcTagTable` 决定词条收录；`CcTagTable.name.id`、`desc.id` 是可能超出 JavaScript 安全整数范围的文本 ID。任务则从活动的 `activityId` 经 `ActivityConditionalMultiStageTaskConfigTable.TaskConfigMap.taskGroupId` 关联任务组。按实际记录和精确 ID 匹配，不能从名称或排序推断关系。
-- `plugin/js/v2-cc.js` 的 `attachContractValues` 读取数据域 `public/<gameId>.json`，用资产索引 `ccData.files` 的 MD5 作为请求版本；本地 `public/cc_data/` 不纳入 Git。schema 1 的 `tags` 同时兼容第一期 `tagTerms` 和第二期服务端 `text.name`、`text.desc` 多语言数组及 `serverBlackboards`。文件和索引的游戏版本与网站版本、其他资产 revision 独立。
+- `cc.js` 的 `attachContractValues` 按 `gameId` 直接读取数据域 `public/<gameId>.json` 并通过 HTTP 重新验证缓存；本地 `public/cc_data/` 不纳入 Git。schema 1 的 `tags` 同时兼容第一期 `tagTerms` 和第二期服务端 `text.name`、`text.desc` 多语言数组及 `serverBlackboards`。文件和索引的游戏版本与网站版本、其他资产 revision 独立。
 - 本会话对 1.6 的游戏二进制分析和实际抓包表明：消息 2550 `ScSyncMultiLangConfig` 的 repeated bytes 字段 1 是多语言正文；当次数据采用 `lz4:<解压长度>:<Base64>`，解压为文本 ID 到 14 语言字符串数组，简中下标 0、英文下标 1。消息 2551 `ScSyncClientConfig` 的 `config_type=1` 下发词条黑板；当次块经 Protobuf 解析得到 `tagId` 和有序黑板，不应把 bytes 在 JSON 里显示成 Base64 误认为内部格式就是 JSON。不能由黑板值反推效果类型或 Buff ID。
 - 描述可能以 `{key:格式}` 或 `{@其他tagId@表达式:格式}` 引用值。`buildBlackboardValueMap` 优先读取服务端有序黑板，再用已知 `tagTerms` 补充，重复键保留首个值；`replacePlaceholders` 处理跨词条引用。未找到的值保持未解析，不能把缺失当成 0，也不能把 Buff 默认参数当作正式合约值。实际敌人计算另需可靠的 Buff 映射，`mappingUnavailable` 是明确缺口，不因抓到文本和黑板就自动补全。
-- 合约副本关系为 `gameId → DungeonTable.dungeonSeriesId`，同一系列可包含多个 `gameId`。共用的系列详情返回系列内全部关卡，合约页应在 `v2-cc.js` 按当前 `gameId` 选出关卡，再消费场景刷怪数据；不能改成让所有副本调用方只收到一个关卡。
+- 合约按 `gameId → DungeonTable.dungeonSeriesId` 查系列。合约页调用 `dungeonSeries(seriesId, gameId)` 在加载战斗配置前限定当期。未传 `gameId` 的调用方仍读取完整系列。
+- `cc-spawner-conditions.js` 从脚本启动时的全局 Buff 非零检查、事件及 `ResumeSpawner` 分支识别词条与配置。只匹配当期可选词条。经过 `CallServer` 的事件不能证明服务端具体赋值。二期 `112303` 的额外半血敌人仅用于推定替换配置，不生成 `tagTerms` 或修改属性。额外场边敌人独立判断。没有匹配结果时保留所有刷怪器。
 
 ## 怪物变种与属性计算
 
 - 先由 `EnemyTable.attrTemplateId → EnemyAttributeTemplateTable` 取得对应等级的原始属性；`EnemyTable.attrModifiers` 属于怪物变种自身的修正，先单独结算，再把结果作为后续 Buff 的基础值。出生 Buff、刷怪器 `enemyLibrary[].bornBuffList` 和已选合约指标 Buff 在后续阶段按其属性与乘区聚合；条件性脚本 Buff 仅在对应预览中参与，不视为恒定生效。具体生效范围仍须以关联和实际条件为准。
 - `plugin/js/ake-stats.js` 的 `analyzeAttrWithModifiers` 接收独立的 `variantModifiers`；同阶段 `BaseMultiplier`、`Multiplier` 按 `max(1 + 各项之和, 0)` 聚合，`BaseFinalMultiplier`、`FinalMultiplier` 按值相乘。各阶段顺序为基础加算、基础乘算、基础最终加算、基础最终乘算、加算、乘算、最终加算、最终乘算；原始属性覆盖在相应阶段的修正之前。`combineModifiers` 的展示汇总应与该聚合方式一致。公式仅在系数小于零时显示 `max`，保留变种与 Buff 的括号边界。
-- 危机合约 `v2-cc.js` 的初次卡片和切换指标刷新、副本及影拓丰碑 `v2-dungeon.js`、敌人 `v2-enemy.js`、战争回响 `season-tower.js` 经 `ake-enemy-renderer.js` 或直接调用共享计算器；修改其中一侧时同时追踪其他入口。合约中 `enemyIdPrefix` 约束图片映射的目标敌人；`buff_cc_eny_damage_resist` 的 `DuringBuffEnable → OverrideRawAttributeAction.attributeOverrides` 是原始抗性覆盖，不是普通加成。
+- 危机合约 `cc.js` 的初次卡片和切换指标刷新、副本及影拓丰碑 `dungeon.js`、敌人 `enemy.js`、战争回响 `season-tower.js` 经 `ake-enemy-renderer.js` 或直接调用共享计算器；修改其中一侧时同时追踪其他入口。合约中 `enemyIdPrefix` 约束图片映射的目标敌人；`buff_cc_eny_damage_resist` 的 `DuringBuffEnable → OverrideRawAttributeAction.attributeOverrides` 是原始抗性覆盖，不是普通加成。
 - 对照算例：60 级 `eny_0097_hsmino2_cc`，模板生命 297005、变种 `attrModifiers` 的 `Multiplier` 为 1.5；第二期刷怪器对该敌人传入 `buff_common_maxhpup.ratio=0.3`，已映射指标 `buff_cc_enemy_common_hp_up_mult.hp_up=1.2`，期望 `(297005 × (1 + 1.5)) × (1 + 0.3 + 1.2) = 1856281.25`。参见 `public/TableCfg/EnemyTable.json`、`EnemyAttributeTemplateTable.json`、`public/Json/SpawnerConfig/indie_ccdg002/` 和 `public/cc_data/indie_contract002.json`。这是静态算例；完整属性上下限钳制、条件效果和游戏内结果仍需核验，不能宣称已完整模拟战斗。
 
 ## 解析工具的运行与验收边界
@@ -38,6 +42,8 @@
 - 获得解析验证授权时，可先做每类小样本，再跑完整流水线；使用独立输出及隔离状态，记录 VFS/运行时版本、选中数、成功数、失败数、未支持与辅助项。复读产出 JSON 并检查根及关键字段，不把成功数视为完整语义证明；无实际样本的类型保留未验证状态。子进程由调用方直接管理取消和超时。桌面 Json 允许逐项失败，要求宿主报告计数自洽且有成功导出才提升运行目录。失败路径在本地发布时保留旧文件，并排除在后续 R2 文件与索引差异之外。解析验证与上传 R2 是独立动作，本会话“不要上传 R2”适用于当次验证，不是全仓禁止发布规则。
 
 ## 桌面增量发布与历史保留
+
+AKE Data Tool 和 AKE Stream Tool 共用 `image_config_cloud.py` 和 `release.py`。云端图片配置与资产比较直接请求 `https://data.akedata.wiki/asset-sync-index.json`，重试和同步前复读也不拼时间戳。保留 `public_http.py` 的缓存请求头。两套桌面工具发布 TableCfg 和 Linux 服务端读写索引都直接使用 R2 根对象 `asset-sync-index.json`，保留 ETag 条件写入和回读。
 
 以下边界来自桌面 `ake-data-tool` 的单用户串行使用决定及提交 `c2baaf55`，不自动适用于服务端或多个进程同时修改同一输出。该优化当次仅静态复读，未完成运行回归。
 
@@ -51,7 +57,7 @@
 ## 明确保留的例外
 
 - 环境文本 ID 和颜色：来自现有四环境显示映射，`FactoryEnvDisplayTable` 本身没有名称/颜色字段。本轮只合并实现，不将特效资源名视为颜色证据。适用于已映射的 GenEnv 1-4；未知值显示 `gasEnv ID`，标记 `unmapped`，不排除配方。
-- Baker `sns_emoji_NNN`：旧八包顺序容量来自已有实现，当前 SNS 表未提供该序号到分包资源的明确关系。优先匹配资产索引中同名资源；旧范围保持原映射，新序号不按新增图片的排序猜测。未解析 ID 留在页面并可查看诊断。
+- Baker `sns_emoji_NNN`：旧八包顺序容量来自已有实现，当前 SNS 表未提供该序号到分包资源的明确关系。已映射序号按旧分包路径读取，范围外按原名请求 `sns/sticker` 下的文件。缺失时显示文字并记录诊断。
 - 商店每日轮换：现有 21 日排期、2026-01-22 起点及刷新偏移是沿用的历史排期，不声称由 TableCfg 推导或已获当前版本验证。商品列表仍由商店/奖励表枚举；排期未覆盖商品进入诊断，不能按表中顺序编造日期。周轮换使用独立的国服配置窗口；按显式时段或带版本及周号的商品编号绑定。1.0 使用武器编号的老商品按 sortId 两件一周关联 time_weapon_shop_week_1_0_N。完整表从 2026-01-22 起按每七个日历日排一行，周武器的悬停时间从对应配置读取。未定位到期次的商品保留在周商店。
 - 现金礼包的售卖起止仅取所选版本 TimeRangeTable 的国服项。商品显式 timeId 优先。协议回音收藏包对应 time_concert_01，EPIC 礼包对应 time_epic_giftpack_01，免费和付费信息更新支援包按商品期号对应 time_resetid_card_N。自动下架要求商品自己的窗口含 closeTime。按版本刷新的限购次数单独显示当前版本周期。
 - 战争回响周时间 ID 仍遵循现有 `time_activity_seasontower_season_<season>_week_<week>` 约定，赛季周表没有显式 timeId；缺失时间不显示为进行中。有多个 ActivitySeasonTower 活动但无赛季关联时，使用模块名称而不任取一个活动。

@@ -7,16 +7,18 @@ from __future__ import annotations
 
 import base64
 import struct
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .blc import NeedsRuntime, read_index
 from .errors import ValidationError
 from .models import CancellationToken
 
 
 TABLE_BLOCK = "42A8FCA6"
+_NUMBERS = {code: struct.Struct("<" + code) for code in "BHiIqQfd"}
+_SCALARS = {1: "B", 2: "i", 4: "f", 6: "i"}
 PC_KEY = base64.b64decode("6VsxesT4KFadI6hr8nHctT6Eb6dckk1nHbqOOPTKUuE=")
 
 
@@ -27,13 +29,13 @@ def require_crypto() -> None:
         raise ValidationError("TableCfg Python 解析需要 cryptography，请安装工具 requirements.txt") from exc
 
 
-def decrypt(payload: bytes, nonce: bytes, token: CancellationToken) -> bytes:
+def decrypt(payload: bytes, nonce: bytes, token: CancellationToken, key=PC_KEY) -> bytes:
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 
     if len(nonce) != 12:
         raise ValidationError("TableCfg ChaCha20 nonce 长度错误")
     # Same 16-byte state as openssl enc -chacha20: counter=1 + VFS nonce.
-    cipher = Cipher(algorithms.ChaCha20(PC_KEY, struct.pack("<I", 1) + nonce), None)
+    cipher = Cipher(algorithms.ChaCha20(key, struct.pack("<I", 1) + nonce), None)
     context = cipher.decryptor()
     result = bytearray()
     for start in range(0, len(payload), 1024 * 1024):
@@ -64,7 +66,13 @@ class BinaryCursor:
         return result
 
     def number(self, code: str) -> Any:
-        return struct.unpack("<" + code, self.read(struct.calcsize("<" + code)))[0]
+        self.token.raise_if_cancelled()
+        fmt = _NUMBERS[code]
+        start = self.position
+        if start + fmt.size > len(self.payload):
+            raise ValidationError(f"二进制数据截断：{start} + {fmt.size}")
+        self.position += fmt.size
+        return fmt.unpack_from(self.payload, start)[0]
 
     def count(self) -> int:
         value = self.number("i")
@@ -136,8 +144,8 @@ class SparkDecoder(BinaryCursor):
         kind = field.kind
         if kind == 0:
             return bool(self.number("B"))
-        if kind in (1, 2, 4, 6):
-            return self.number({1: "B", 2: "i", 4: "f", 6: "i"}[kind])
+        if kind in _SCALARS:
+            return self.number(_SCALARS[kind])
         if kind in (3, 5):
             self.align(8)
             return self.number("q" if kind == 3 else "d")
@@ -156,7 +164,7 @@ class SparkDecoder(BinaryCursor):
         if field.key.kind not in (2, 3, 7):
             raise ValidationError(f"不支持的 Spark Map 键类型：{field.key.kind}")
         size = self.count()
-        self.read(size * 8)  # Lookup index, followed by ordered key/value pairs.
+        self.move(self.position + size * 8)  # Skip lookup index without copying it.
         result = {}
         for _ in range(size):
             key = str(self.scalar(field.key))
@@ -245,69 +253,36 @@ class TableEntry:
     length: int
     encrypted: bool
     seed: int
+    content_md5: bytes = b""
 
 
-def read_table_index(block: Path, token: CancellationToken) -> tuple[int, list[TableEntry]]:
-    raw = block.read_bytes()
-    if len(raw) < 16:
-        raise ValidationError("TableCfg BLC 文件头截断")
-    decoded = raw[:12] + decrypt(raw[12:], raw[:12], token)
-    cursor = BinaryCursor(decoded, token)
-    version = cursor.number("I")
-    if version > 10:
-        version = 3
-    cursor.read(8)
-    layout = cursor.number("i")
-    if layout not in range(6):
-        raise ValidationError(f"不支持的 BLC 格式：{layout}，或解密密钥不匹配")
-    if layout == 5:
-        checksum = struct.unpack("<I", decoded[-4:])[0]
-        if zlib.crc32(decoded[12:-4]) != checksum:
-            raise ValidationError("TableCfg BLC v5 CRC 不匹配")
-        cursor.payload = decoded[:-4]
-    cursor.read(4)
-    cursor.text(prefixed=True)
-    if cursor.read(4).hex().upper() != TABLE_BLOCK:
-        raise ValidationError("BLC 不是 TableCfg 区块，或解密密钥不匹配")
-    cursor.read(4)
-    expected_files = cursor.count()
-    expected_bytes = cursor.number("Q")
-    block_type = cursor.number("B")
-    entries = []
-    total_bytes = 0
+def read_table_index(block: Path, token: CancellationToken, *, key=PC_KEY) -> tuple[int, list[TableEntry]]:
+    def make(name, chunk, offset, length, encrypted, seed, md5, patch, version):
+        return TableEntry(name, chunk, offset, length, encrypted, seed, md5)
 
-    def tag() -> None:
-        value = cursor.number("Q" if layout == 5 else "I")
-        known = value in (0, 0x00209C855B11B951) if layout == 5 else (value & 255) in (0, 1)
-        if not known:
-            raise ValidationError(f"未知 BLC 文件标记：{value}，格式 {layout}")
+    return read_index(block, key, lambda data, nonce, k: decrypt(data, nonce, token, k),
+                      make, group=TABLE_BLOCK, kind=18, token=token)
 
-    for _ in range(cursor.count()):
-        chunk_hash = cursor.read(16)
-        chunk = block.parent / (chunk_hash.hex().upper() + ".chk")
-        cursor.read(16)
-        chunk_size = cursor.number("Q")
-        total_bytes += chunk_size
-        if cursor.number("B") != block_type:
-            raise ValidationError(f"BLC chunk 区块类型不一致：{chunk.name}")
-        tag()
-        for _ in range(cursor.count()):
-            name = cursor.text(prefixed=True)
-            cursor.read(8)
-            if cursor.read(16) != chunk_hash:
-                raise ValidationError(f"BLC chunk 引用不匹配：{name}")
-            cursor.read(16)
-            offset, length = cursor.number("Q"), cursor.number("Q")
-            if offset > chunk_size or length > chunk_size - offset:
-                raise ValidationError(f"BLC 文件范围越界：{name}")
-            if cursor.number("B") != block_type:
-                raise ValidationError(f"BLC 文件区块类型不一致：{name}")
-            encrypted = cursor.number("B")
-            if encrypted not in (0, 1):
-                raise ValidationError(f"BLC 非法加密标志：{name}")
-            seed = cursor.number("Q") if encrypted else 0
-            tag()
-            entries.append(TableEntry(name, chunk, offset, length, bool(encrypted), seed))
-    if len(entries) != expected_files or total_bytes != expected_bytes:
-        raise ValidationError("BLC 文件数或 chunk 总长度不匹配")
-    return version, entries
+
+def runtime_table_key(config, latest, client, downloader, token, progress):
+    """Use the same version-scoped, isolated Windows host as image extraction."""
+    from .image_assets import ImageAssetPipeline
+
+    pipeline = ImageAssetPipeline(config, progress, token, client, downloader)
+    runtime = pipeline._prepare_runtime(latest, 'unpack')
+    encoded = pipeline._resolve_vfs_key(latest, runtime, 'unpack', describe_vfs=True)
+    return base64.b64decode(encoded, validate=True)
+
+
+def open_table(block, token, resolve_key, reader=read_table_index):
+    try:
+        version, entries = reader(block, token)
+        return version, entries, PC_KEY
+    except NeedsRuntime:
+        if resolve_key is None:
+            raise
+        key = resolve_key(block)
+        if key == PC_KEY:
+            raise
+        version, entries = reader(block, token, key=key)
+        return version, entries, key

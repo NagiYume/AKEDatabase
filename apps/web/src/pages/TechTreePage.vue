@@ -1,4 +1,5 @@
 <script setup>
+import AkeIcon from '../AkeIcon.vue'
 import { onMounted } from 'vue'
 import initAkeCatalog from '../runtime/ake-catalog.js'
 import initTechTreeView from '../runtime/tech-tree-view.js'
@@ -52,7 +53,10 @@ onMounted(() => {
         <aside class="ake-ui-tech-tree__drawer" id="tech_treeDrawer" data-tech-drawer hidden aria-labelledby="tech_treeDrawerTitle">
             <header class="ake-ui-tech-tree__drawer-header">
                 <h3 id="tech_treeDrawerTitle" data-i18n="modules.tech_tree.details"></h3>
-                <button class="ake-ui-button ake-ui-button--secondary" type="button" data-tech-action="close" data-i18n="modules.catalog.close"></button>
+                <button class="ake-ui-icon-button" type="button" data-variant="quiet" data-tech-action="close"
+                    data-i18n-aria-label="modules.catalog.close" data-i18n-title="modules.catalog.close">
+                    <AkeIcon name="close" />
+                </button>
             </header>
             <main id="tech_treeDetail" data-catalog-detail></main>
         </aside>

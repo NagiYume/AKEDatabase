@@ -1,18 +1,14 @@
-export default function initialize() {
-    const root = document.getElementById('akeResearchModule');
+import { closeDirectoryDrawer, isDirectoryDrawerOpen } from './directory-drawer.js'
+export default function initialize(root) {
     const detail = root.querySelector('#researchDetail');
     const directory = root.querySelector('#researchList');
     const search = root.querySelector('#researchSearchInput');
-    const mobileButton = root.querySelector('#researchMobileListBtn');
-    const mobileOverlay = root.querySelector('#researchMobileListOverlay');
-    const mobileList = root.querySelector('#researchMobileListContent');
-    const mobileSearch = root.querySelector('#researchMobileSearch');
     const toc = root.querySelector('#researchToc');
     const tocNav = toc.querySelector('nav');
-    const tocToggle = root.querySelector('#researchTocToggle');
-    const lightbox = root.querySelector('#researchImagePreview');
-    const lightboxImage = lightbox.querySelector('img');
-    const lightboxClose = lightbox.querySelector('button');
+    const tocSummary = toc.querySelector('summary');
+    const wideReadingLayout = window.matchMedia('(min-width: 1301px)');
+    const listeners = new AbortController();
+    const { signal } = listeners;
     const t = window.akeI18n.scope('modules.research');
     const ui = window.AKEUI;
     const overview = window.AKEModuleOverview;
@@ -27,7 +23,6 @@ export default function initialize() {
     let headingLinks = [];
     let currentHeading = null;
     let tocFrame = 0;
-    let imageTrigger = null;
 
     function categoryFor(doc) {
         return {
@@ -89,7 +84,7 @@ export default function initialize() {
                     title: doc.name,
                     shortcutId: doc.id,
                     active: doc.id === activeDocId,
-                    onSelect: () => selectDocument(doc, { focusDetail: list === mobileList })
+                    onSelect: () => selectDocument(doc, { focusDetail: isDirectoryDrawerOpen(root) })
                 });
                 overview.markVersionChange(item, doc);
                 section.append(item);
@@ -101,41 +96,23 @@ export default function initialize() {
 
     function syncDirectories(records = filteredDocs()) {
         renderDirectory(directory, records);
-        if (mobileOverlay.classList.contains('is-open')) renderDirectory(mobileList, records);
     }
 
-    function setTocExpanded(expanded) {
-        toc.classList.toggle('is-open', expanded);
-        tocToggle.setAttribute('aria-expanded', String(expanded));
+    function syncTocLayout() {
+        toc.open = !toc.hidden && wideReadingLayout.matches;
     }
 
     function resetToc() {
         headingLinks = [];
         currentHeading = null;
         tocNav.replaceChildren();
-        setTocExpanded(false);
-        toc.hidden = tocToggle.hidden = true;
-    }
-
-    function setSearch(value) {
-        search.value = mobileSearch.value = value;
-    }
-
-    function setMobileDirectory(open, restoreFocus = false) {
-        mobileOverlay.classList.toggle('is-open', open);
-        mobileOverlay.setAttribute('aria-hidden', String(!open));
-        mobileButton.setAttribute('aria-expanded', String(open));
-        if (open) {
-            renderDirectory(mobileList, filteredDocs());
-            root.querySelector('#researchMobileListClose').focus();
-        } else if (restoreFocus) {
-            mobileButton.focus();
-        }
+        toc.open = false;
+        toc.hidden = true;
     }
 
     function showOverview(resetSearch = false) {
         clearArticle();
-        if (resetSearch) setSearch('');
+        if (resetSearch) search.value = '';
         const items = filteredDocs();
         syncDirectories(items);
         if (!items.length) {
@@ -175,10 +152,8 @@ export default function initialize() {
 
     function selectDocument(doc, { focusDetail = false } = {}) {
         activeDocId = doc.id;
-        for (const list of [directory, mobileList]) {
-            ui.setDirectoryItemActive(list, list.querySelector(documentSelector(doc.id)));
-        }
-        setMobileDirectory(false);
+        ui.setDirectoryItemActive(directory, directory.querySelector(documentSelector(doc.id)));
+        closeDirectoryDrawer(root, { restoreFocus: !focusDetail });
         if (focusDetail) detail.focus({ preventScroll: true });
         router.updateUrl('research', doc.id);
         void loadDocDetail(doc);
@@ -220,17 +195,18 @@ export default function initialize() {
             link.textContent = heading.textContent.trim();
             link.addEventListener('click', event => {
                 event.preventDefault();
-                if (toc.classList.contains('is-open')) {
+                if (!wideReadingLayout.matches) {
+                    toc.open = false;
                     heading.tabIndex = -1;
                     heading.focus({ preventScroll: true });
                 }
-                setTocExpanded(false);
                 scrollToHeading(heading);
             });
             return { heading, link };
         });
         tocNav.replaceChildren(...headingLinks.map(entry => entry.link));
-        toc.hidden = tocToggle.hidden = false;
+        toc.hidden = false;
+        syncTocLayout();
         updateActiveHeading();
     }
 
@@ -249,6 +225,7 @@ export default function initialize() {
             article.className = 'research-document';
             const content = document.createElement('div');
             content.className = 'article-content';
+            ui.wrapArticleTables(fragment);
             content.append(fragment);
             article.append(content);
             detail.replaceChildren(article);
@@ -271,14 +248,6 @@ export default function initialize() {
         }
     }
 
-    function closeLightbox() {
-        lightbox.classList.remove('is-open');
-        lightbox.setAttribute('aria-hidden', 'true');
-        lightboxImage.removeAttribute('src');
-        imageTrigger?.focus();
-        imageTrigger = null;
-    }
-
     detail.addEventListener('click', event => {
         const anchor = event.target.closest('a.anchor-link');
         if (anchor) {
@@ -291,12 +260,21 @@ export default function initialize() {
         }
         const image = event.target.closest('.md-img');
         if (image) {
-            imageTrigger = image;
-            lightboxImage.src = image.currentSrc || image.src;
-            lightboxImage.alt = image.alt;
-            lightbox.classList.add('is-open');
-            lightbox.setAttribute('aria-hidden', 'false');
-            lightboxClose.focus();
+            event.preventDefault();
+            const preview = ui.element('img', 'ake-ui-artwork-dialog__image');
+            preview.src = image.currentSrc || image.src;
+            preview.alt = image.alt;
+            const dialog = ui.openPreviewDialog({
+                anchor: detail,
+                content: preview,
+                label: image.alt || t('document.imagePreview'),
+                closeLabel: t('document.closeImage'),
+                className: 'ake-ui-artwork-dialog research-image-preview',
+                returnFocus: () => image
+            });
+            dialog.addEventListener('click', click => {
+                if (click.target === dialog) dialog.close();
+            });
         }
     });
     detail.addEventListener('scroll', () => {
@@ -308,39 +286,25 @@ export default function initialize() {
         }
     }, { passive: true });
 
-    for (const input of [search, mobileSearch]) {
-        input.addEventListener('input', () => {
-            setSearch(input.value);
-            if (activeDocId) syncDirectories();
-            else showOverview();
-        });
-    }
+    search.addEventListener('input', () => {
+        if (activeDocId) syncDirectories();
+        else showOverview();
+    });
     root.querySelector('#researchHome').addEventListener('click', () => {
         showOverview(true);
         router.updateUrl('research');
     });
-    mobileButton.addEventListener('click', () => setMobileDirectory(true));
-    root.querySelector('#researchMobileListClose').addEventListener('click', () => setMobileDirectory(false, true));
-    tocToggle.addEventListener('click', () => {
-        const expanded = !toc.classList.contains('is-open');
-        setTocExpanded(expanded);
-        if (expanded) (currentHeading || headingLinks[0]?.link)?.focus();
+    wideReadingLayout.addEventListener('change', syncTocLayout, { signal });
+    toc.addEventListener('toggle', () => {
+        if (!toc.open || wideReadingLayout.matches || !currentHeading) return;
+        tocNav.scrollTop += currentHeading.getBoundingClientRect().top - tocNav.getBoundingClientRect().top;
     });
-    lightboxClose.addEventListener('click', closeLightbox);
-    root.addEventListener('click', event => {
-        if (event.target === lightbox) closeLightbox();
-        if (event.target === mobileOverlay) setMobileDirectory(false, true);
-        if (!toc.contains(event.target) && !tocToggle.contains(event.target)) setTocExpanded(false);
-    });
-    root.addEventListener('keydown', event => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return;
-        if (lightbox.classList.contains('is-open')) closeLightbox();
-        else if (mobileOverlay.classList.contains('is-open')) setMobileDirectory(false, true);
-        else if (toc.classList.contains('is-open')) {
-            setTocExpanded(false);
-            tocToggle.focus();
-        } else return;
+    toc.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || wideReadingLayout.matches || !toc.open) return;
+        event.preventDefault();
         event.stopPropagation();
+        toc.open = false;
+        tocSummary.focus({ preventScroll: true });
     });
 
     async function init() {
@@ -355,6 +319,7 @@ export default function initialize() {
         } catch (error) {
             manifestError = error;
         }
+        if (signal.aborted) return;
         if (pendingRouteId && !manifestError) {
             const doc = visibleDocs().find(entry => entry.id === pendingRouteId);
             if (doc) {
@@ -369,20 +334,26 @@ export default function initialize() {
 
     window.addEventListener('globalConfigChanged', () => {
         if (!root.isConnected || manifestError) return;
-        setSearch('');
+        search.value = '';
         if (activeDocId && visibleDocs().some(doc => doc.id === activeDocId)) {
             syncDirectories();
         } else {
             showOverview();
             router.updateUrl('research');
         }
-    });
+    }, { signal });
 
     router.registerDirectoryEntrySelector('research', id => visibleDocs().find(entry => entry.id === id), doc => {
         if (!filteredDocs().includes(doc)) {
-            setSearch('');
+            search.value = '';
             syncDirectories();
         }
         selectDocument(doc);
     }, init());
+
+    return () => {
+        listeners.abort();
+        articleRequest++;
+        cancelAnimationFrame(tocFrame);
+    };
 }

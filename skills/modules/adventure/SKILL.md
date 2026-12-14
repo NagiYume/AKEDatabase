@@ -10,7 +10,7 @@ AdventureTaskTable 通过 belongingGroup 关联任务组，阶段奖励、世界
 ## 从哪里开始
 
 - 注册入口 `/?plugin=adventure`，隐藏。页面在[AdventurePage.vue](../../../apps/web/src/pages/AdventurePage.vue)。
-- 相关脚本包括 [v3-table-data.js](../../../apps/web/src/runtime/v3-table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[adventure.js](../../../apps/web/src/runtime/adventure.js)。
+- 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js)、[adventure.js](../../../apps/web/src/runtime/adventure.js)。
 
 ## 源码定位
 

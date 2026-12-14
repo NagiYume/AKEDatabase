@@ -46,15 +46,16 @@ export function energyPointHandbookDrops(stages, enemies, drops, handbookItems, 
 }
 
 export async function loadEnergyPointSpawners(sceneId, groupId, signal) {
-    const index = window.akeAssetIndex;
-    const entries = await index.listJsonFiles(`LevelData/${sceneId}`);
-    const load = entry => window.akeDataLoader.loadJson(entry.contentFile, {
-        signal, priority: 'dependency', cacheKey: entry.md5
+    const scene = encodeURIComponent(sceneId);
+    const load = (path, optional404 = false) => window.akeDataLoader.loadJson(path, {
+        signal, priority: 'dependency', optional404, revalidate: true
+    }).catch(error => {
+        if (error.status === 404) return null;
+        throw error;
     });
-    const levels = await Promise.all(entries
-        .filter(entry => /_lv_data(?:_sub_(?:world_)?energypoint)?$/i.test(entry.id))
-        .map(load));
-    const bindings = levels.flatMap(level => {
+    const levels = await Promise.all(['', '_sub_energypoint', '_sub_world_energypoint'].map(suffix =>
+        load(`/public/Json/LevelData/${scene}/${scene}_lv_data${suffix}.json`, true)));
+    const bindings = levels.filter(Boolean).flatMap(level => {
         if (level.sceneId !== sceneId) return [];
         const points = (level.interactives || []).filter(entity =>
             entity.componentProperties?.WorldEnergyPointSystemComponent?.some(property =>
@@ -68,11 +69,11 @@ export async function loadEnergyPointSpawners(sceneId, groupId, signal) {
         script.levelScriptType === 'ControlledGame' && script.refWorldEntityIdList?.includes(point.levelLogicId));
     if (scripts.length !== 1) return null;
     const [brief] = scripts;
-    const scriptFile = String(brief.dataPath || '').match(/^Data\/Json\/(LevelScriptData\/.+\.json)$/)?.[1];
-    const scriptEntry = scriptFile && await index.getJsonFile(scriptFile);
-    if (!scriptEntry) return null;
-    const script = await load(scriptEntry);
-    if (script.scriptId !== brief.scriptId) return null;
+    const scriptPath = String(brief.dataPath || '').match(/^Data\/Json\/(LevelScriptData\/.+\.json)$/)?.[1];
+    const segments = scriptPath?.split('/');
+    if (!segments || segments.some(part => !part || part === '.' || part === '..' || /[\\\r\n]/.test(part))) return null;
+    const script = await load('/public/Json/' + segments.map(encodeURIComponent).join('/'));
+    if (!script || script.scriptId !== brief.scriptId) return null;
 
     const spawnerIds = new Set(Object.values(script.modules || {}).map(module => module.spawnerId).filter(Boolean));
     for (const { value } of brief.properties || []) {
@@ -86,10 +87,8 @@ export async function loadEnergyPointSpawners(sceneId, groupId, signal) {
     const ids = [...new Set(placements.map(placement => placement.configId))];
     if (!ids.length || ids.some(id => !id)) return null;
     const configs = await Promise.all(ids.map(async id => {
-        const entry = await index.getJsonFile(`SpawnerConfig/${sceneId}/${id}.json`);
-        if (!entry) return null;
-        const config = await load(entry);
-        return config.configId === id ? config : null;
+        const config = await load(`/public/Json/SpawnerConfig/${scene}/${encodeURIComponent(id)}.json`);
+        return config && config.configId === id ? config : null;
     }));
     if (!configs.every(Boolean)) return null;
     return {

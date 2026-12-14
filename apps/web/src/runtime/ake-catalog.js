@@ -1,5 +1,15 @@
+import { gameTextHtml, gamePlainText } from './game-text.js';
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
+import { closeDirectoryDrawer } from './directory-drawer.js'
+
+const SPRITE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/';
+
+export function catalogImagePath(directory, resource) {
+    const name = String(resource || '').trim().replace(/\\/g, '/').replace(/\.png$/i, '');
+    if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(name)) return '';
+    return `${SPRITE_ROOT}${directory ? directory + '/' : ''}${name}.png`;
+}
 
 export default function initialize() {
     'use strict';
@@ -9,10 +19,10 @@ export default function initialize() {
     const t = (key, params) => window.akeI18n.t(`modules.catalog.${key}`, params);
     const hidden = () => window.akeData?.getConfig?.().showHidden === true;
     const text = value => window.AKEV3.text(value);
-    const name = (value, id) => text(value).replace(/<[^>]*>/g, '') || (hidden() && id !== undefined && id !== null && id !== '' ? String(id) : t('unnamed'));
+    const name = (value, id) => text(value) || (hidden() && id !== undefined && id !== null && id !== '' ? String(id) : t('unnamed'));
     const rich = value => {
         const content = text(value);
-        return content ? (window.parseText ? window.parseText(content, '/public/images/') : h(content)) : '';
+        return content ? (gameTextHtml(content)) : '';
     };
     const values = table => Object.values(table || {});
     const entries = table => Object.entries(table || {});
@@ -20,11 +30,11 @@ export default function initialize() {
     const number = value => value === undefined || value === null ? '—' : window.renderRawValueTip?.(h(value), value) || h(value);
     const state = message => `<div class="ake-ui-state" data-state="empty" data-density="compact">${h(message || t('empty'))}</div>`;
     const section = (title, content, open = false) => `<details class="ake-ui-details"${open ? ' open' : ''}>
-        <summary><span>${h(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+        <summary><span>${gameTextHtml(title)}</span>${window.AKEUI.icon('disclosure').outerHTML}</summary>
         <div class="ake-ui-details__body">${content || state()}</div>
     </details>`;
     const table = (headings, rows) => rows.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr>${headings.map(label => `<th scope="col">${h(label)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell ?? '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : state();
-    const link = (plugin, id, label) => id === undefined || id === null || id === '' ? h(label || t('unavailable')) : window.AKEUI.entryLinkHtml({ plugin, id: String(id), label, contentHtml: h(label), className: 'ake-ui-badge' });
+    const link = (plugin, id, label) => id === undefined || id === null || id === '' ? h(label || t('unavailable')) : window.AKEUI.entryLinkHtml({ plugin, id: String(id), label, contentHtml: gameTextHtml(label), className: 'ake-ui-badge' });
     const raw = row => hidden() ? section(t('source'), `<pre>${h(JSON.stringify(row, null, 2))}</pre>`) : '';
     const iconTile = (image, background) => {
         const tile = document.createElement('span');
@@ -47,11 +57,13 @@ export default function initialize() {
             if (spec.itemIcons) {
                 const label = name(row?.name, id);
                 const content = window.AKEUI.materialItem({
+                    variant: 'compact',
+                    rarity: row?.rarity,
                     name: label,
-                    icon: row ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${row.iconId || id}.png` : undefined
+                    icon: row ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${row.iconId || id}.png` : undefined,
+                    count
                 });
-                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: String(id), label, contentHtml: content.outerHTML })
-                    + (count === undefined || count === null ? '' : ` × ${number(count)}`);
+                return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: String(id), label, content });
             }
             return link('v3_item', id, name(row?.name, id)) + (count === undefined || count === null ? '' : ` × ${number(count)}`);
         };
@@ -99,13 +111,11 @@ export default function initialize() {
         const listen = (node, type, handler) => node?.addEventListener(type, handler, { signal: abort.signal });
         const search = root.querySelector('[data-catalog-search]');
         const filter = root.querySelector('[data-catalog-filter]');
+        if (filter && !filter.id) filter.id = spec.id + '-catalog-group-filter';
         const directory = root.querySelector('[data-catalog-list]');
-        const mobile = root.querySelector('[data-catalog-mobile-list]');
-        const overlay = root.querySelector('[data-catalog-overlay]');
         const detail = root.querySelector('[data-catalog-detail]');
         if (!spec.createView) {
             directory?.replaceChildren();
-            mobile?.replaceChildren();
         }
         const count = root.querySelector('[data-catalog-count]');
         let rows = [], ctx = null, activeId = null, generation = 0, destroyed = false, loading = false;
@@ -129,7 +139,6 @@ export default function initialize() {
             if (row.iconOriginalColors) tile.style.setProperty('--ake-spaceship-icon-filter', 'none');
             return tile;
         };
-        const close = () => { overlay?.classList.remove('is-open'); overlay?.setAttribute('aria-hidden', 'true'); };
         // Optional presentation adapter; loading, details, links and diagnostics stay shared.
         const view = spec.createView?.({ root, select, reload: load });
         function renderDetail() {
@@ -142,10 +151,15 @@ export default function initialize() {
                 disposeDetail = spec.mountOverview?.(detail, rows, ctx) || null;
                 return;
             }
-            const header = window.AKEUI.detailHeader({ title: row.name, subtitle: row.group, icon: entryIcon(row), id: hidden() ? row.id : undefined,
+            const headerOptions = spec.detailHeaderOptions?.(row, ctx) || {};
+            const groupBadge = !view && filter && row.group && !Object.hasOwn(headerOptions, 'subtitle')
+                ? window.AKEUI.filterBadge(filter.id, row.group, { label: row.group }) : null;
+            const header = window.AKEUI.detailHeader({ title: row.name, subtitle: groupBadge ? undefined : row.group,
+                badges: groupBadge ? [groupBadge] : undefined, icon: entryIcon(row), id: hidden() ? row.id : undefined,
+                ...headerOptions,
                 attributes: {
                     'data-ake-shortcut-id': row.id,
-                    'data-ake-shortcut-label': row.name,
+                    'data-ake-shortcut-label': gamePlainText(row.name),
                     style: row.iconBackground ? `--ake-ui-detail-accent: ${row.iconBackground}` : undefined
                 } });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
@@ -155,7 +169,7 @@ export default function initialize() {
             const overview = id === null && (view || spec.renderOverview);
             if (!overview && !rows.some(row => row.id === id)) return false;
             activeId = id;
-            renderList(); renderDetail(); close();
+            renderList(); renderDetail(); closeDirectoryDrawer(root);
             if (update) {
                 if (spec.navigate) spec.navigate(id);
                 else window.__akeRouter?.updateUrl(spec.id, id);
@@ -168,14 +182,12 @@ export default function initialize() {
             const query = search.value.trim().toLocaleLowerCase();
             const filtered = rows.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
             if (count) count.textContent = t('count', { count: filtered.length, total: rows.length });
-            for (const target of [directory, mobile]) {
-                if (target) render(vnode(CatalogList, {
-                    rows: filtered,
-                    activeId,
-                    showIds: hidden(),
-                    emptyMessage: t('noMatches')
-                }), target);
-            }
+            if (directory) render(vnode(CatalogList, {
+                rows: filtered,
+                activeId,
+                showIds: hidden(),
+                emptyMessage: t('noMatches')
+            }), directory);
         }
         function rebuild(preferred) {
             rows = spec.build(ctx);
@@ -187,7 +199,11 @@ export default function initialize() {
             if (!view && filter) {
                 const selectedGroup = filter.value;
                 filter.replaceChildren(new Option(t('all'), ''));
-                [...new Set(rows.map(row => row.group).filter(Boolean))].forEach(group => filter.add(new Option(group, group)));
+                [...new Set(rows.map(row => row.group).filter(Boolean))].forEach(group => {
+                    const option = new Option(gamePlainText(group), group);
+                    option.dataset.akeGameText = group;
+                    filter.add(option);
+                });
                 filter.value = [...filter.options].some(option => option.value === selectedGroup) ? selectedGroup : '';
                 window.AKEUI.refreshSelect?.(filter);
             }
@@ -237,11 +253,8 @@ export default function initialize() {
         listen(search, 'input', renderList);
         listen(filter, 'change', renderList);
         const onListClick = event => { const button = event.target.closest('[data-catalog-id]'); if (button) select(button.dataset.catalogId); };
-        listen(directory, 'click', onListClick); listen(mobile, 'click', onListClick);
+        listen(directory, 'click', onListClick);
         for (const button of overviewButtons) listen(button, 'click', () => select(null));
-        listen(root.querySelector('[data-catalog-open]'), 'click', () => { overlay.classList.add('is-open'); overlay.setAttribute('aria-hidden', 'false'); });
-        listen(overlay, 'click', event => { if (event.target === overlay || event.target.closest('[data-catalog-close]')) close(); });
-        listen(root, 'keydown', event => { if (event.key === 'Escape') close(); });
         listen(detail, 'click', event => {
             if (event.target.closest('[data-catalog-retry]')) { load(); return; }
             const anchor = event.target.closest('[data-ake-entry-plugin][data-ake-entry-id]');
@@ -251,34 +264,34 @@ export default function initialize() {
             const media = event.target.closest('[data-catalog-media]');
             if (media) showMedia(media, generation);
         });
-        // Only indexed image assets are used. Video events are not guessed into URLs.
         async function showMedia(button, token) {
-            const mediaId = button.dataset.catalogMedia;
+            const path = button.dataset.catalogMedia;
             button.disabled = true;
             try {
-                const index = await window.akeAssetIndex.load();
+                const blob = await window.akeDataLoader.loadImage(path, { signal: abort.signal });
                 if (destroyed || token !== generation || !root.contains(button)) return;
-                const needle = mediaId.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\.[^.\/]+$/, '').toLowerCase();
-                const matches = Object.keys(index.datasets.images?.files || {}).filter(path => {
-                    const base = path.replace(/\.[^.\/]+$/, '').toLowerCase();
-                    return base === needle || base.endsWith('/' + needle);
-                });
-                if (matches.length !== 1) {
-                    ctx.issue('unresolved-media', 'WikiTutorialPageTable', mediaId, matches.length);
-                    button.textContent = t('mediaUnavailable'); button.disabled = false; return;
+                if (!blob) {
+                    ctx.issue('missing-media', spec.id, path, 404);
+                    button.textContent = t('mediaUnavailable');
+                    return;
                 }
                 const frame = document.createElement('div'); frame.className = 'ake-ui-table-shell';
                 const image = document.createElement('img'); image.alt = button.dataset.mediaTitle || '';
                 // Scroll the original image using the shared overflow container; do not crop teaching diagrams.
                 frame.appendChild(image);
-                image.addEventListener('error', () => { if (frame.parentNode) frame.replaceWith(button); button.textContent = t('mediaUnavailable'); button.disabled = false; }, { once: true });
-                image.src = '/public/images/' + matches[0].split('/').map(encodeURIComponent).join('/');
+                const url = URL.createObjectURL(blob);
+                image.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+                image.addEventListener('error', () => {
+                    URL.revokeObjectURL(url);
+                    if (frame.parentNode) frame.replaceWith(button);
+                    button.textContent = t('mediaUnavailable');
+                }, { once: true });
+                image.src = url;
                 button.replaceWith(frame);
-                window.akeDataSource?.rewriteDomAssets?.(frame);
             } catch (error) {
-                if (destroyed || token !== generation) return;
+                if (destroyed || token !== generation || !root.contains(button)) return;
                 button.textContent = t('mediaRetry'); button.disabled = false;
-                ctx.issue('media-load-failed', 'asset-index', mediaId, error.message);
+                ctx.issue('media-load-failed', spec.id, path, error.message);
             }
         }
         listen(window, 'globalConfigChanged', () => {
@@ -286,7 +299,6 @@ export default function initialize() {
             lastHidden = hidden();
             if (ctx && !destroyed) rebuild(activeId);
         });
-        listen(window, 'ake:module-deactivate', event => { if (event.detail?.moduleId === spec.id) close(); });
         listen(window, 'ake:module-activate', event => {
             if (event.detail?.moduleId !== spec.id || destroyed) return;
             if (pendingNotFound) {
@@ -300,7 +312,7 @@ export default function initialize() {
             abort.abort();
             disposeDetail?.();
             view?.destroy?.();
-            if (!view) for (const target of [directory, mobile]) if (target) render(null, target);
+            if (!view && directory) render(null, directory);
         }, diagnostics() { return structuredClone(diagnostics); } };
         controllers.set(spec.id, controller);
         const titleElement = root.querySelector('[data-catalog-title]');

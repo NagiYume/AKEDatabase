@@ -1,5 +1,9 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import AkeIcon from './AkeIcon.vue'
+import BrandArtwork from './BrandArtwork.vue'
+import MobileDrawer from './MobileDrawer.vue'
+import PrimaryPreload from './PrimaryPreload.vue'
 import ModuleMenu from "./ModuleMenu.vue"
 import { createModuleMenuDrag } from "./module-menu-drag.js"
 import { navigation } from "./navigation.js"
@@ -33,6 +37,11 @@ const contentDropHint = computed(() => {
 const mobileSecondaryButton = ref(null)
 const mobileSecondaryBack = ref(null)
 
+function openMobileMenu() {
+    navigation.mobileSecondaryOpen = navigation.secondary.some(module => module.id === navigation.active)
+    navigation.mobileMenuOpen = true
+}
+
 async function setMobileSecondary(open) {
     navigation.mobileSecondaryOpen = open
     await nextTick()
@@ -42,15 +51,16 @@ async function setMobileSecondary(open) {
 </script>
 
 <template>
-<div class="app" @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
+<div class="app" :inert="navigation.settingsOpen || navigation.announcementOpen || undefined"
+    @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
     @pointerup="moduleDrag.finish" @pointercancel="moduleDrag.cancel"
     @lostpointercapture="moduleDrag.cancel" @dragstart="moduleDrag.preventNativeDrag" @click.capture="moduleDrag.click">
         <div class="sidebar">
             <div class="brand" id="brandHome" title="返回起始页" data-i18n-title="nav.home" data-ake-shell-part hidden
                 @click="desktopMenu = 'primary'">
-                <img class="brand-mark" src="icon_AKEData_background.png" alt="" aria-hidden="true">
+                <BrandArtwork class="brand-mark" variant="mark" />
                 <span class="brand-copy">
-                    <strong class="brand-name">AKEData</strong>
+                    <BrandArtwork class="brand-name" variant="wordmark" />
                     <span class="brand-badge">Wiki</span>
                 </span>
             </div>
@@ -81,10 +91,11 @@ async function setMobileSecondary(open) {
                 </button>
             </div>
             <div class="sidebar-footer" data-ake-shell-part hidden>
-                <div class="settings-button" id="settingsButton" title="全局设置" data-i18n-title="settings.title">
+                <button class="settings-button" id="settingsButton" type="button" title="全局设置" data-i18n-title="settings.title"
+                    aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen">
                     <img class="sidebar-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
                     <span class="sidebar-tool-label" data-i18n="settings.title">全局设置</span>
-                </div>
+                </button>
                 <div class="export-button" id="exportButton" title="导出长图" data-i18n-title="nav.export">
                     <img class="sidebar-tool-icon" data-optical-scale="large" data-database-src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_snapshot_icon.png" alt="" aria-hidden="true" data-no-image-fallback>
                     <span class="sidebar-tool-label" data-i18n="nav.export">导出长图</span>
@@ -93,13 +104,22 @@ async function setMobileSecondary(open) {
         </div>
 
         <div class="mobile-bottom-bar" data-ake-shell-part hidden>
-            <div class="mobile-menu-btn" id="mobileMenuBtn">☰</div>
-            <div class="mobile-settings-btn" id="mobileSettingsBtn" aria-label="全局设置" data-i18n-aria-label="settings.title">
+            <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileMenuBtn"
+                aria-controls="mobileModuleDialog" :aria-expanded="navigation.mobileMenuOpen" aria-haspopup="dialog"
+                @click="openMobileMenu">
+                <AkeIcon name="menu" />
+                <span data-i18n="nav.moduleList">模块列表</span>
+            </button>
+            <div id="mobileDirectorySlot"></div>
+            <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileSettingsBtn"
+                aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen">
                 <img class="mobile-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
-            </div>
-            <div class="mobile-export-btn" id="mobileExportBtn" aria-label="导出长图" data-i18n-aria-label="nav.export">
+                <span data-i18n="settings.title">全局设置</span>
+            </button>
+            <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileExportBtn">
                 <img class="mobile-tool-icon" data-optical-scale="large" data-database-src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_snapshot_icon.png" alt="" aria-hidden="true" data-no-image-fallback>
-            </div>
+                <span data-i18n="nav.export">导出长图</span>
+            </button>
         </div>
 
         <div class="main-content" data-menu-content-drop
@@ -120,14 +140,9 @@ async function setMobileSecondary(open) {
         </span>
     </div>
 
-    <div class="app-modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsDialogTitle" hidden>
-        <div class="app-dialog">
-            <div class="app-dialog-header">
-                <h3 class="app-dialog-title" id="settingsDialogTitle" data-i18n="settings.title">全局设置</h3>
-                <button class="app-dialog-close" id="closeSettings" type="button" aria-label="Close">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                </button>
-            </div>
+    <MobileDrawer id="settingsModal" desktop-modal title-key="settings.title"
+        trigger-id="mobileSettingsBtn" desktop-trigger-id="settingsButton"
+        :model-value="navigation.settingsOpen" @update:model-value="navigation.closeSettings?.()">
             <div class="app-dialog-body">
                 <div class="app-section">
                     <h4 class="app-section-title">
@@ -270,6 +285,7 @@ async function setMobileSecondary(open) {
                     <div class="app-status" id="tokenStatus"></div>
                 </div>
 
+                <PrimaryPreload />
                 <div class="app-section app-section--standalone-action">
                     <button class="ake-ui-button ake-ui-button--primary" id="forceRefreshCacheBtn" type="button" data-i18n="settings.cache.forceRefresh">强制刷新网页缓存</button>
                     <p class="app-help" data-i18n="settings.cache.description">由于服务器数据存在延迟，若您显示的页面中没有最新的数据，可以点击此按钮获取最新数据</p>
@@ -282,58 +298,52 @@ async function setMobileSecondary(open) {
                     <button class="ake-ui-button ake-ui-button--secondary" id="replayTutorialBtn" type="button" data-i18n="tutorial.replay">Reread the tutorial</button>
                 </div>
             </div>
-        </div>
-    </div>
+    </MobileDrawer>
 
-    <div class="app-modal" id="tipModal" role="dialog" aria-modal="true" aria-labelledby="tipModalTitle" hidden>
-        <div class="app-dialog app-dialog--announcement">
-            <div class="app-dialog-header">
-                <h3 class="app-dialog-title" id="tipModalTitle" data-i18n="home.announcement">网站公告</h3>
-                <button class="app-dialog-close" id="closeTipModal" type="button" aria-label="Close">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                </button>
-            </div>
-            <div class="app-dialog-body tip-modal-body" id="tipModalBody"></div>
-        </div>
-    </div>
+    <MobileDrawer id="tipModal" desktop-modal title-key="home.announcement" trigger-id="homeTipButton"
+        :model-value="navigation.announcementOpen" @update:model-value="navigation.closeAnnouncement?.()">
+        <div class="app-dialog-body tip-modal-body" id="tipModalBody"></div>
+    </MobileDrawer>
 
     <div id="hyperlink-tooltip-1" class="hyperlink-tooltip ake-ui-popover" data-position="manual" data-placement="bottom"></div>
     <div id="hyperlink-tooltip-2" class="hyperlink-tooltip ake-ui-popover" data-position="manual" data-placement="bottom"></div>
 
-    <div id="mobileMenuOverlay" class="mobile-menu-overlay">
-        <div class="mobile-menu-container" role="dialog" aria-modal="true" aria-labelledby="mobileModuleTitle">
-            <div class="mobile-menu-header mobile-module-heading">
-                <span id="mobileModuleTitle">
-                    <span v-if="navigation.mobileSecondaryOpen" data-i18n="nav.secondaryMenu">二级菜单</span>
-                    <span v-else data-i18n="nav.selectModule">选择模块</span>
-                </span>
-                <button v-if="navigation.mobileSecondaryOpen" ref="mobileSecondaryBack" class="ake-ui-button ake-ui-button--secondary"
-                    type="button" data-i18n="nav.backToModules" @click="setMobileSecondary(false)">返回模块列表</button>
-                <button v-else class="ake-ui-button ake-ui-button--secondary" id="mobileHomeButton"
-                    type="button" data-i18n="nav.home" @click="navigation.home?.()">返回首页</button>
-            </div>
-            <div class="module-menu-viewport">
-                <div class="module-menu-track" :class="{ 'is-secondary': navigation.mobileSecondaryOpen }">
-                    <div class="module-menu-slide" :inert="navigation.mobileSecondaryOpen">
-                        <div class="mobile-menu-list" id="mobileMenuList"><ModuleMenu position="mobile" /></div>
-                        <div class="mobile-module-footer">
-                            <button ref="mobileSecondaryButton" type="button" class="mobile-menu-item module-menu-toggle"
-                                :aria-expanded="navigation.mobileSecondaryOpen" aria-controls="mobile-secondary-modules"
-                                @click="setMobileSecondary(true)">
-                                <span data-i18n="nav.secondaryMenu">二级菜单</span>
-                                <span aria-hidden="true">›</span>
-                            </button>
-                        </div>
+    <MobileDrawer v-model="navigation.mobileMenuOpen" id="mobileModuleDialog" class="mobile-module-drawer"
+        :title-key="navigation.mobileSecondaryOpen ? 'nav.secondaryMenu' : 'nav.selectModule'" trigger-id="mobileMenuBtn">
+        <template #leading>
+            <button v-if="navigation.mobileSecondaryOpen" ref="mobileSecondaryBack" class="ake-ui-icon-button" data-variant="quiet"
+                type="button" data-mobile-menu-back :aria-label="tr('nav.backToModules')"
+                data-i18n-aria-label="nav.backToModules" @click="setMobileSecondary(false)">
+                <AkeIcon name="chevron-left" />
+            </button>
+        </template>
+        <div class="module-menu-viewport">
+            <div class="module-menu-track" :class="{ 'is-secondary': navigation.mobileSecondaryOpen }">
+                <div class="module-menu-slide" :inert="navigation.mobileSecondaryOpen">
+                    <div class="ake-ui-directory__list mobile-module-list" id="mobileMenuList"><ModuleMenu position="mobile" /></div>
+                    <div class="mobile-module-footer">
+                        <button v-if="navigation.active" type="button" class="ake-ui-button ake-ui-button--secondary mobile-module-home"
+                            @click="navigation.home?.()">
+                            <AkeIcon name="home" />
+                            <span data-i18n="nav.home">返回起始页</span>
+                        </button>
+                        <button ref="mobileSecondaryButton" type="button" class="ake-ui-button ake-ui-button--secondary"
+                            data-mobile-menu-forward
+                            :aria-expanded="navigation.mobileSecondaryOpen" aria-controls="mobile-secondary-modules"
+                            @click="setMobileSecondary(true)">
+                            <span data-i18n="nav.secondaryMenu">二级菜单</span>
+                            <AkeIcon name="chevron-right" />
+                        </button>
                     </div>
-                    <div class="module-menu-slide" :inert="!navigation.mobileSecondaryOpen">
-                        <div class="mobile-menu-list" id="mobile-secondary-modules">
-                            <ModuleMenu position="mobile" secondary />
-                        </div>
+                </div>
+                <div class="module-menu-slide" :inert="!navigation.mobileSecondaryOpen">
+                    <div class="ake-ui-directory__list mobile-module-list" id="mobile-secondary-modules">
+                        <ModuleMenu position="mobile" secondary />
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </MobileDrawer>
 
     <div id="toast-container"></div>
 </template>

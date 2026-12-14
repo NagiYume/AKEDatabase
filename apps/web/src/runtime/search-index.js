@@ -1,8 +1,17 @@
 export default function initialize() {
+if (window.AKESearchIndex) return;
 // Module table dependencies, not proof that every field is displayed.
 // Shared I18nTextTable_<language> hydration is infrastructure, not module ownership.
 // Maintain alongside module adapters; see the repository development skill.
 window.AKESearchIndex = {
+  "gamble": {
+    "tables": ["ItemTable", "RewardTable", "GambleBattleHandTypeTable", "GambleBattleCardTable", "GambleBattleCardPoolTable", "GambleBattleEnemyBuffTable", "ActivityCommonUIMilestoneTable", "GambleBattleHandTypePoolTable", "GambleBattleConst", "ActivityCommonCoinRewardTable", "EnemyTable", "EnemyTemplateDisplayInfoTable", "ActivityTable", "DungeonTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageMilestoneTable"],
+    "sources": ["apps/web/src/pages/GamblePage.vue", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"]
+  },
+  "recipe_flow_viewer": {
+    "tables": ["ItemTable", "FactoryMachineCraftTable", "FactoryMachineCraftGroupTable", "FactoryManualCraftTable", "FactoryHubCraftTable", "FactoryBuildingTable", "FactoryEnvDisplayTable", "EquipFormulaTable", "EquipFormulaChainTable", "SpaceshipGrowCabinFormulaTable", "SpaceshipGrowCabinSeedFormulaTable", "SpaceshipManufactureFormulaTable", "FactoryFuelItemTable", "FactoryPowerStationTable", "FactoryMinerTable", "FactoryGasMinerTable", "FactoryFluidPumpInTable", "FactoryFluidConsumeItemTable", "FactoryFluidConsumeTable", "FactoryVaporizerTable", "WikiDefaultCraftTable", "WikiEntryDataReverseTable", "WikiCraftJumpTable", "DungeonSeriesTable", "FactoryBuildingItemReverseTable"],
+    "sources": ["apps/web/src/pages/RecipeFlowViewerPage.vue", "apps/web/src/runtime/recipe-data.js", "apps/web/src/runtime/misc-recipe-flow-viewer.js"]
+  },
   "businesscard": {
     "tables": ["BusinessCardTopicTable", "ItemTable", "CharacterTable", "UserAvatarTable", "UserAvatarTableFrame", "CharProfessionTable", "CharTypeTable", "RarityColorTable", "CharLevelUpTable", "GlobalConst", "ActivityTable", "ActivityContingencyContractTable", "TextTable", "DomainDataTable", "AchievementTable", "SeasonTowerTable", "SeasonTowerRankTable", "TimeRangeTable", "BattlePassSeasonTable"],
     "sources": ["apps/web/src/pages/BusinesscardPage.vue", "apps/web/src/runtime/businesscard.js", "apps/web/src/BusinesscardEditor.vue", "apps/web/src/BusinesscardPreview.vue", "apps/web/src/runtime/ake-catalog.js"],
@@ -98,7 +107,6 @@ window.AKESearchIndex = {
     "tables": [
       "CharacterTable",
       "ItemTable",
-      "RarityColorTable",
       "RewardTable",
       "SpaceshipCharSkillTable",
       "SpaceshipClueDataIndex2IdTable",
@@ -164,7 +172,6 @@ window.AKESearchIndex = {
       "WikiTutorialPageTable"
     ],
     "sources": [
-      "apps/web/src/runtime/ake-asset-index.js",
       "apps/web/src/runtime/ake-catalog.js",
       "apps/web/src/runtime/tutorial.js",
       "apps/web/src/pages/TutorialPage.vue"
@@ -203,9 +210,9 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-buff-data.js",
-      "apps/web/src/runtime/v3-buff.js",
-      "apps/web/src/pages/V3BuffPage.vue"
+      "apps/web/src/runtime/buff-data.js",
+      "apps/web/src/runtime/buff.js",
+      "apps/web/src/pages/BuffPage.vue"
     ],
     "coverage": "BuffData assets determine buff membership; listed tables supply ownership."
   },
@@ -220,12 +227,12 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-skill-data.js",
+      "apps/web/src/runtime/skill-data.js",
       "apps/web/src/runtime/ake-action-graph.js",
       "apps/web/src/runtime/ake-action-graph-view.js",
       "plugin/js/vendor/dagre-3.1.1/dagre.min.js",
-      "apps/web/src/runtime/v3-skill.js",
-      "apps/web/src/pages/V3SkillPage.vue"
+      "apps/web/src/runtime/skill.js",
+      "apps/web/src/pages/SkillPage.vue"
     ],
     "coverage": "SkillData assets determine skill membership; listed tables supply descriptions and ownership."
   },
@@ -314,13 +321,13 @@ window.AKESearchIndex = {
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "character_skill_popup_generator": {
-    "tables": [],
-    "sources": ["apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue", "apps/web/src/runtime/ake-watermark.js"],
+    "tables": ["CharacterTable", "CharGrowthTable", "SkillPatchTable", "HyperlinkTextTable", "RichTextStyleTable", "PotentialTalentEffectTable"],
+    "sources": ["apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue", "apps/web/src/runtime/ake-watermark.js", "apps/web/src/runtime/misc-character-skill-popup-generator.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "guide_image_generator": {
-    "tables": [],
-    "sources": ["apps/web/src/pages/GuideImageGeneratorPage.vue", "apps/web/src/runtime/misc-guide-reference-draw.js"],
+    "tables": ["CharacterTable", "CharGrowthTable", "SkillPatchTable", "ItemTable", "WeaponBasicTable", "EquipTable", "AttributeFilterTable", "AttributeShowConfigTable"],
+    "sources": ["apps/web/src/pages/GuideImageGeneratorPage.vue", "apps/web/src/runtime/misc-guide-reference-draw.js", "apps/web/src/runtime/misc-guide-image-generator.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "watermark_decoder": {
@@ -343,6 +350,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_archive": {
+    "baselineTables": ["PrtsFirstLv", "PrtsAllItem", "PrtsReading", "DialogTextTable", "PrtsInvestigate", "PrtsNote", "RichContentTable"],
     "tables": [
       "DialogTextTable",
       "DomainDataTable",
@@ -362,13 +370,14 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/ake-voice-player.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-archive.js",
+      "apps/web/src/runtime/archive.js",
       "apps/web/src/runtime/ake-asset-index.js",
-      "apps/web/src/pages/V3ArchivePage.vue"
+      "apps/web/src/pages/ArchivePage.vue"
     ],
     "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
   },
   "v3_cc": {
+    "baselineTables": ["ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
     "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
     "tables": [
       "ActivityConditionalMultiStageTable",
@@ -381,7 +390,11 @@ window.AKESearchIndex = {
       "ContingencyContractKeyLockTable",
       "ContingencyContractLevelTable",
       "ContingencyContractTable",
+      "DungeonSeriesTable",
       "DungeonTable",
+      "EnemyAttributeTemplateTable",
+      "EnemyTable",
+      "EnemyTemplateDisplayInfoTable",
       "ItemTable",
       "RewardTable",
       "ShopGoodsTable",
@@ -394,9 +407,12 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-cc.js",
-      "apps/web/src/runtime/v3-table-data.js#cc",
-      "apps/web/src/pages/V3CcPage.vue"
+      "apps/web/src/runtime/cc.js",
+      "apps/web/src/runtime/cc-spawner-conditions.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/table-data.js#dungeon",
+      "apps/web/src/runtime/table-data.js#cc",
+      "apps/web/src/pages/CcPage.vue"
     ]
   },
   "season_tower": {
@@ -424,6 +440,8 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/season-tower.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-extra-spawners.js",
       "apps/web/src/pages/SeasonTowerPage.vue"
     ]
   },
@@ -432,6 +450,7 @@ window.AKESearchIndex = {
     "sources": ["apps/web/src/pages/CardgamePage.vue", "apps/web/src/runtime/cardgame.js", "apps/web/src/runtime/ake-catalog.js"]
   },
   "monument": {
+    "baselineTables": ["ActivityTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageCompleteConditionTable", "HighDifficultyGameIdToSeriesIdTable", "TimeRangeTable", "DungeonTable", "HighDifficultySeriesTable", "DungeonSeriesTable", "HighDifficultyBossGroupTable", "HighDifficultyBossGameTable"],
     "tables": [
       "ActivityConditionalMultiStageCompleteConditionTable",
       "ActivityConditionalMultiStageTable",
@@ -454,12 +473,15 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-dungeon.js",
-      "apps/web/src/runtime/v3-table-data.js#monument",
+      "apps/web/src/runtime/dungeon.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-stage.js",
+      "apps/web/src/runtime/table-data.js#monument",
       "apps/web/src/pages/MonumentPage.vue"
     ]
   },
   "v3_achievement": {
+    "baselineTables": ["AchievementTypeTable", "AchievementTable", "TimeRangeTable", "ActivityAchievementDataTable", "ActivityTable", "HighDifficultySeriesTable", "HighDifficultyBossGroupTable"],
     "tables": [
       "AchievementTable",
       "AchievementTypeTable",
@@ -472,17 +494,19 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/achievement.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-table-data.js#achievement",
-      "apps/web/src/pages/V3AchievementPage.vue"
+      "apps/web/src/runtime/table-data.js#achievement",
+      "apps/web/src/pages/AchievementPage.vue"
     ]
   },
   "v3_dungeon": {
+    "baselineTables": ["DungeonSeriesTable", "DungeonTable", "ActivityTable", "ActivityConditionalMultiStageTable", "TimeRangeTable", "ActivityDungeonTable", "ActivityDungeonState", "ActivityGameEntranceGameTable", "HighDifficultyBossGroupTable", "HighDifficultyBossGameTable", "ActivityConditionalMultiStageCompleteConditionTable", "HighDifficultyGameIdToSeriesIdTable", "HighDifficultySeriesTable"],
     "tables": [
       "DungeonSeriesTable",
       "DungeonTable",
       "EnemyAttributeTemplateTable",
       "EnemyTable",
       "EnemyTemplateDisplayInfoTable",
+      "GameMechanicTable",
       "ItemTable",
       "RewardTable",
       "ActivityConditionalMultiStageCompleteConditionTable",
@@ -502,11 +526,13 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-enemy-renderer.js",
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-dungeon.js",
+      "apps/web/src/runtime/dungeon.js",
+      "apps/web/src/runtime/dungeon-combat-data.js",
+      "apps/web/src/runtime/dungeon-extra-spawners.js",
       "apps/web/src/runtime/dungeon-stage.js",
       "apps/web/src/runtime/dungeon-spawn-map.js",
-      "apps/web/src/runtime/v3-table-data.js#dungeon",
-      "apps/web/src/pages/V3DungeonPage.vue"
+      "apps/web/src/runtime/table-data.js#dungeon",
+      "apps/web/src/pages/DungeonPage.vue"
     ]
   },
   "energy_point": {
@@ -526,6 +552,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_item": {
+    "baselineTables": ["ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
     "tables": [
       "BusinessCardTopicTable",
       "EnemyTable",
@@ -534,11 +561,13 @@ window.AKESearchIndex = {
       "EquipFormulaChainTable",
       "EquipFormulaTable",
       "EquipItemTable",
+      "EquipTable",
+      "EquipSuitTable",
+      "FactoryBatteryItemTable",
       "FactoryBuildingTable",
       "FactoryItemTable",
       "FactoryBuildingItemTable",
       "FactoryBuildingItemReverseTable",
-      "RarityColorTable",
       "FactoryEnvDisplayTable",
       "FactoryHubCraftTable",
       "FactoryMachineCraftGroupTable",
@@ -565,22 +594,24 @@ window.AKESearchIndex = {
       "WikiCraftJumpTable",
       "DungeonSeriesTable",
       "UseItemTable",
+      "WeaponBasicTable",
       "GiftItemTable",
       "TimeRangeTable"
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v2-item.js",
+      "apps/web/src/runtime/item.js",
       "apps/web/src/runtime/enemy-drop-data.js",
       "apps/web/src/runtime/recipe-row.js",
       "apps/web/src/runtime/recipe-data.js",
       "apps/web/src/runtime/misc-recipe-flow-viewer.js",
       "apps/web/src/pages/RecipeFlowViewerPage.vue",
-      "apps/web/src/runtime/v3-table-data.js#item",
-      "apps/web/src/pages/V3ItemPage.vue"
+      "apps/web/src/runtime/table-data.js#item",
+      "apps/web/src/pages/ItemPage.vue"
     ]
   },
   "v3_shop": {
+    "baselineTables": true,
     "tables": [
       "ActivityShopAdditionalTable",
       "ActivityTable",
@@ -610,10 +641,10 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-shop.js",
+      "apps/web/src/runtime/shop.js",
       "apps/web/src/runtime/shop-rotation.js",
       "apps/web/src/runtime/shop-sale-periods.js",
-      "apps/web/src/pages/V3ShopPage.vue"
+      "apps/web/src/pages/ShopPage.vue"
     ]
   },
   "region": {
@@ -677,12 +708,15 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/runtime/mission.js",
+      "apps/web/src/runtime/mission-flow.js",
+      "apps/web/src/runtime/mission-details.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/pages/V3MissionPage.vue"
+      "apps/web/src/pages/MissionPage.vue"
     ],
-    "coverage": "MissionRuntimeAsset and its asset index determine mission membership; listed tables provide auxiliary text."
+    "coverage": "MissionRuntimeAsset defines mission membership and quest dependencies. MissionAreaTable, NPC proxies and level scripts supply trigger context. Dialogue and SNS tables provide linked text."
   },
   "v3_activity": {
+    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable"],
     "tables": [
       "ActivityArknightsBirthMultiStageTable",
       "ActivityBenefitsTable",
@@ -712,11 +746,12 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/activity.js",
       "apps/web/src/runtime/module-overview.js",
-      "apps/web/src/runtime/v3-table-data.js#activity",
-      "apps/web/src/pages/V3ActivityPage.vue"
+      "apps/web/src/runtime/table-data.js#activity",
+      "apps/web/src/pages/ActivityPage.vue"
     ]
   },
   "v3_equip": {
+    "baselineTables": ["EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
     "tables": [
       "AdventureLevelTable",
       "AttributeFilterTable",
@@ -733,7 +768,6 @@ window.AKESearchIndex = {
       "EquipTable",
       "EquipTechConst",
       "ItemTable",
-      "RarityColorTable",
       "RewardTable",
       "ShopChannelDevelopmentTable",
       "ShopGoodsTable",
@@ -747,13 +781,14 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-equip.js",
+      "apps/web/src/runtime/equip.js",
       "apps/web/src/runtime/recipe-row.js",
-      "apps/web/src/runtime/v3-table-data.js#equip",
-      "apps/web/src/pages/V3EquipPage.vue"
+      "apps/web/src/runtime/table-data.js#equip",
+      "apps/web/src/pages/EquipPage.vue"
     ]
   },
   "v3_enemy": {
+    "baselineTables": ["EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
     "tables": [
       "DisplayEnemyTypeTable",
       "DistributionInfoTable",
@@ -763,6 +798,9 @@ window.AKESearchIndex = {
       "EnemyTemplateDisplayInfoTable",
       "ItemTable",
       "WikiEnemyDropTable",
+      "WikiGroupTable",
+      "WikiEntryTable",
+      "WikiEntryDataTable",
       "SystemJumpTable",
       "WorldEnergyPointGroupTable",
       "WorldEnergyPointTable"
@@ -771,14 +809,15 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-stats.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-enemy.js",
+      "apps/web/src/runtime/enemy.js",
       "apps/web/src/runtime/enemy-drop-data.js",
       "apps/web/src/runtime/energy-point-data.js",
-      "apps/web/src/runtime/v3-table-data.js#enemy",
-      "apps/web/src/pages/V3EnemyPage.vue"
+      "apps/web/src/runtime/table-data.js#enemy",
+      "apps/web/src/pages/EnemyPage.vue"
     ]
   },
   "v3_weapon": {
+    "baselineTables": ["WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
     "tables": [
       "ForesightGrowthStageTable",
       "ForesightWeaponGemwishlistTable",
@@ -800,12 +839,13 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-weapon.js",
-      "apps/web/src/runtime/v3-table-data.js#weapon",
-      "apps/web/src/pages/V3WeaponPage.vue"
+      "apps/web/src/runtime/weapon.js",
+      "apps/web/src/runtime/table-data.js#weapon",
+      "apps/web/src/pages/WeaponPage.vue"
     ]
   },
   "v3_character": {
+    "baselineTables": ["CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
     "tables": [
       "AIBarkText",
       "AudioDialog",
@@ -837,9 +877,9 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/ake-voice-player.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
-      "apps/web/src/runtime/v2-character.js",
-      "apps/web/src/runtime/v3-table-data.js#character",
-      "apps/web/src/pages/V3CharacterPage.vue"
+      "apps/web/src/runtime/character.js",
+      "apps/web/src/runtime/table-data.js#character",
+      "apps/web/src/pages/CharacterPage.vue"
     ]
   }
 };

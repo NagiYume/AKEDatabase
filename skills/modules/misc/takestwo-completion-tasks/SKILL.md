@@ -28,4 +28,6 @@ description: 维护 AKEDatabase 的竞技大会完成度任务模块（takestwo_
 
 期次使用 AKEUI 下拉，赛事项目和完成度奖励节点使用通用紧凑卡片。奖励与奇境任务共用 [renderTaskRewards](../../../../apps/web/src/runtime/misc-task-rewards.js)，保留概率奖励标签和百科跳转。
 
+窄屏把期次标签和下拉放在同一行，赛事卡片的短属性并排，赛事与全功率时段各占整行。活动摘要下的页内链接直达赛事项目与完成度奖励。
+
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)
