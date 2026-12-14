@@ -6683,37 +6683,6 @@ body { background-color: var(--ake-shell-page); color: var(--text-color); }
     flex: 0 0 auto;
     text-align: end;
 }
-.ake-ui-directory[data-ake-module="asset"] .asset-search-result {
-    min-height: 46px;
-    display: grid;
-    grid-template-columns: 31px minmax(0, 1fr);
-    justify-content: stretch;
-    padding: 6px 5px;
-    border-left: 0;
-}
-.ake-ui-directory[data-ake-module="asset"] .asset-search-result__kind {
-    min-width: 0;
-    padding: 3px 2px;
-    overflow: hidden;
-    color: var(--desc-color);
-    border: var(--ake-ui-border);
-    border-radius: var(--ake-ui-radius-sm);
-    background: var(--ake-ui-surface);
-    font: 600 .52rem/1.1 Consolas, monospace;
-    text-align: center;
-    text-overflow: ellipsis;
-}
-.ake-ui-directory[data-ake-module="asset"] .asset-search-result__copy {
-    min-width: 0;
-    display: grid;
-    gap: 2px;
-}
-.ake-ui-directory[data-ake-module="asset"] .asset-search-result .ake-ui-tree__item-subtitle {
-    max-width: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
 .ake-ui-directory[data-ake-module="asset"] .asset-browser__pages {
     position: sticky;
     top: 0;

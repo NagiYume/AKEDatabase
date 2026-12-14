@@ -26,7 +26,7 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 「加载全部数据」由全局弹窗与独立设置页共享。目标取当前 `navigation.primary`，快捷方式还原为所属模块，再与已通过可见性和令牌检查的 `navigation.configurable` 交集去重，排除外链。关闭弹窗继续执行；停止、一级模块集合变化或强制刷新时停止派发，已发出的公共请求可继续供其他页面使用。
 
-页面只执行 `importPageModule`，不调用 prepare、挂载、控制器或详情接口。按 [用表清单](../../../apps/web/src/runtime/search-index.js) 的 tables 读取当前版本，存在 comparison.baseline 时另取 baselineTables。先准备公共文本映射，最多三个任务并发，表通过 AKEV3.table 进入正常缓存。预取失败不记入当前页面缺失提示；错误和未登记依赖不能显示为全部成功。不要预取 Json、Prefab 或图片，也不以预加载成功代表页面已渲染。
+页面只执行 `importPageModule`，不调用 prepare、挂载、控制器或详情接口。按 [用表清单](../../../apps/web/src/runtime/search-index.js) 的 tables 读取当前版本，存在 comparison.baseline 时另取 baselineTables。页面导入与表任务交错派发，最多八个任务并发。公共文本映射和表请求同时启动，经公共加载器合并，同用八个请求槽位，排队时优先处理前台请求。表通过 AKEV3.table 进入正常缓存。预取失败不记入当前页面缺失提示；错误和未登记依赖不能显示为全部成功。不要预取 Json、Prefab 或图片，也不以预加载成功代表页面已渲染。
 
 改主题、数据版本、怪物属性项目、打开新标签页等用户日常操作，先定位首页弹窗控件及其配置读写，再找使用该配置的具体模块。
 

@@ -1472,6 +1472,40 @@
                 "loading": "Loading Baker conversations"
             },
             "asset": {
+                "advanced": {
+                    "title": "Advanced search",
+                    "name": "File name contains",
+                    "nameHint": "File names must contain every term.",
+                    "addName": "Add file name term",
+                    "removeName": "Remove this file name term",
+                    "path": "File path contains",
+                    "type": "File type",
+                    "allTypes": "All types",
+                    "noExtension": "No extension",
+                    "searching": "Searching assets",
+                    "clear": "Clear search",
+                    "openLocation": "Locate in folder"
+                },
+                "bulk": {
+                    "title": "Bulk download",
+                    "limitTitle": "Download denied: limit exceeded",
+                    "limitHelp": "For large asset downloads, contact the administrators to request data collaboration.",
+                    "contactGroup": "QQ group: 1091817282",
+                    "contactEmail": "Email: ",
+                    "directory": "Download current folder",
+                    "results": "Download all matching files",
+                    "recursive": "Includes files in the current folder and all nested subfolders.",
+                    "estimate": "Estimated {count} files, about {size}",
+                    "warning": "Bulk downloads may include many files and use significant bandwidth and disk space.",
+                    "bufferWarning": "The browser builds the entire ZIP first. Large downloads may be limited by available memory.",
+                    "cancel": "Cancel",
+                    "confirm": "Download ZIP",
+                    "preparing": "Preparing ZIP",
+                    "downloadProgress": "Downloaded {done} of {count} files",
+                    "progress": "Packed {done} of {count} files",
+                    "failed": "Bulk download failed: {message}",
+                    "complete": "ZIP ready"
+                },
                 "preview": { "action": "View file", "close": "Close preview", "loading": "Loading preview", "unavailable": "No preview for this file type", "empty": "This file is empty", "failed": "Preview failed: {message}", "truncated": "Showing the first {size}. Open the original for the full file." },
                 "pagination": { "title": "File list pagination", "previous": "Previous", "next": "Next", "page": "Page number", "range": "{start}–{end} of {total} items" },
                 "title": "Assets",
@@ -1546,7 +1580,6 @@
                 "directory": {
                     "title": "Asset directory",
                     "searchResults": "Search results",
-                    "resultLimit": "Showing the first {count} items",
                     "groupCount": "{count} items"
                 },
                 "counts": {

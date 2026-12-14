@@ -7,7 +7,7 @@ export default function initialize() {
     const ordered = Object.values(queues);
     const shared = new Map();
     const stats = { queued: 0, active: 0, completed: 0, failed: 0, bytes: 0 };
-    const concurrency = Math.min(8, window.matchMedia?.('(max-width: 700px)').matches ? 4 : 6);
+    const concurrency = 8;
     let tableLoader = null;
     let i18nLoader = null;
 

@@ -43,5 +43,5 @@ export default defineConfig({
       }
     }
   ],
-  build: {target: 'es2022'}
+  build: {target: 'es2022', license: {fileName: 'dependency-licenses.md'}}
 })

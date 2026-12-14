@@ -29,6 +29,33 @@ onMounted(() => {
             <span class="ake-ui-directory__search-icon" aria-hidden="true"></span>
             <input id="akeAssetSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="modules.asset.search" data-i18n-aria-label="modules.asset.search" placeholder="搜索文件名或完整路径" aria-label="搜索文件名或完整路径">
         </label>
+        <details class="asset-advanced-search">
+            <summary data-i18n="modules.asset.advanced.title">高级检索</summary>
+            <div id="akeAssetAdvancedSearch" class="asset-advanced-search__fields">
+                <div>
+                    <span id="akeAssetNameLabel" data-i18n="modules.asset.advanced.name">文件名包含</span>
+                    <p id="akeAssetNameHint" data-i18n="modules.asset.advanced.nameHint">文件名必须包含每一项。</p>
+                    <div id="akeAssetNameTerms">
+                        <div class="asset-advanced-search__term">
+                            <input class="ake-ui-control" type="search" autocomplete="off" spellcheck="false"
+                                aria-labelledby="akeAssetNameLabel" aria-describedby="akeAssetNameHint">
+                        </div>
+                    </div>
+                    <button class="ake-ui-button ake-ui-button--secondary" id="akeAssetAddNameTerm" type="button"
+                        data-i18n="modules.asset.advanced.addName">添加文件名条件</button>
+                </div>
+                <label for="akeAssetPathFilter">
+                    <span data-i18n="modules.asset.advanced.path">文件路径包含</span>
+                    <input class="ake-ui-control" id="akeAssetPathFilter" type="search" autocomplete="off" spellcheck="false">
+                </label>
+                <label for="akeAssetTypeFilter">
+                    <span data-i18n="modules.asset.advanced.type">文件类型</span>
+                    <select class="ake-ui-control" id="akeAssetTypeFilter">
+                        <option value="*" data-i18n="modules.asset.advanced.allTypes">全部类型</option>
+                    </select>
+                </label>
+            </div>
+        </details>
         <div class="asset-sidebar-controls">
             <button class="ake-ui-filter__button" id="akeAssetNewOnly" type="button" data-i18n="modules.asset.filters.newOnly" aria-pressed="false">仅看新增</button>
             <span class="ake-ui-popover-anchor asset-index-info">
@@ -46,6 +73,28 @@ onMounted(() => {
             <div><h2 data-i18n="modules.asset.title">资产</h2><p data-i18n="modules.asset.loading.index">正在读取统一索引</p></div>
         </div>
     </main>
+    <dialog id="akeAssetBulkDownload" class="asset-bulk-download" aria-labelledby="akeAssetBulkTitle">
+        <header class="ake-ui-section__header">
+            <h2 class="ake-ui-section__title" id="akeAssetBulkTitle" data-bulk-title>批量下载</h2>
+        </header>
+        <p data-bulk-scope></p>
+        <p data-bulk-recursive data-i18n="modules.asset.bulk.recursive" hidden>包含当前目录及所有层级子文件夹中的文件。</p>
+        <p data-bulk-estimate aria-live="polite"></p>
+        <p data-bulk-warning></p>
+        <div data-bulk-limit-help hidden>
+            <p data-i18n="modules.asset.bulk.limitHelp">如有大批量资产下载请求，请通过以下方式向管理员提交数据合作请求</p>
+            <p data-i18n="modules.asset.bulk.contactGroup">QQ群：1091817282</p>
+            <p><span data-i18n="modules.asset.bulk.contactEmail">邮箱：</span><a href="mailto:contact@akedata.wiki">contact@akedata.wiki</a></p>
+        </div>
+        <progress data-bulk-progress aria-describedby="akeAssetBulkStatus" hidden></progress>
+        <p id="akeAssetBulkStatus" data-bulk-status role="status"></p>
+        <div class="ake-ui-card__actions">
+            <button class="ake-ui-button ake-ui-button--secondary" type="button" data-bulk-cancel
+                data-i18n="modules.asset.bulk.cancel" autofocus>取消</button>
+            <button class="ake-ui-button ake-ui-button--primary" type="button" data-bulk-confirm
+                data-i18n="modules.asset.bulk.confirm">下载 ZIP</button>
+        </div>
+    </dialog>
     <dialog id="akeAssetPreview" class="asset-preview" aria-labelledby="akeAssetPreviewTitle">
         <div class="asset-preview__layout">
             <header class="ake-ui-section__header asset-preview__header">
