@@ -1,3 +1,4 @@
+import { fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRangeParts } from './game-time.js';
@@ -107,7 +108,7 @@ export default function initialize(root) {
                 if (signal.aborted || request !== detailRequest) return;
                 detail.innerHTML = renderDetail(data);
                 detail.scrollTop = 0;
-                window.AKEModuleOverview?.renderVersionDiff(detail, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline) : '');
+                window.AKEModuleOverview?.renderVersionDiff(detail, data);
             } catch (err) {
                 if (signal.aborted || request !== detailRequest) return;
                 window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: err.message }) });
@@ -127,17 +128,18 @@ export default function initialize(root) {
             return badges;
         }
 
-        function renderAchievementLevels(achv) {
+        function renderAchievementLevels(achv, old) {
             const levels = achv.level || [];
             let levelsHtml = '';
             levels.forEach(lvl => {
+                const before = old?.level?.find(entry => entry.level === lvl.level);
                 const conditions = lvl.conditions || [];
                 const progress = lvl.progressToCompare || [];
                 let conditionsHtml = '';
                 conditions.forEach((cond, idx) => {
                     const progVal = progress[idx] !== undefined ? progress[idx] : '';
-                    const progText = progVal !== '' ? ` <span class="progress-value">(${progVal})</span>` : '';
-                    conditionsHtml += `<div class="condition-item">${parseText(cond)}${progText}</div>`;
+                    const progText = progVal !== '' ? ` <span class="progress-value">(${fieldHtml(before?.progressToCompare?.[idx], progVal, String)})</span>` : '';
+                    conditionsHtml += `<div class="condition-item">${fieldHtml(before?.conditions?.[idx], cond, parseText)}${progText}</div>`;
                 });
 
                 const iconSrc = lvl.icon || '';
@@ -147,7 +149,7 @@ export default function initialize(root) {
                             <img src="${iconSrc}" alt="" loading="lazy">
                         </div>
                         <div class="level-info">
-                            <div class="level-desc">${parseText(lvl.desc || '')}</div>
+                            <div class="level-desc">${fieldHtml(before?.desc, lvl.desc || '', parseText)}</div>
                             <div class="level-conditions">${conditionsHtml}</div>
                         </div>
                     </div>
@@ -161,8 +163,8 @@ export default function initialize(root) {
                     const value = progress[index];
                     const progressHtml = value === undefined || value === null || value === ''
                         ? ''
-                        : ` <span class="progress-value">(${value})</span>`;
-                    return `<div class="condition-item">${parseText(condition)}${progressHtml}</div>`;
+                        : ` <span class="progress-value">(${fieldHtml(old?.plating?.progressToCompare?.[index], value, String)})</span>`;
+                    return `<div class="condition-item">${fieldHtml(old?.plating?.conditions?.[index], condition, parseText)}${progressHtml}</div>`;
                 }).join('');
                 levelsHtml += `
                     <div class="level-item">
@@ -186,7 +188,7 @@ export default function initialize(root) {
             return range;
         }
 
-        function renderGroupAchievements(achvMap, addedAchievementIds) {
+        function renderGroupAchievements(achvMap, addedAchievementIds, previous) {
             const achvList = Object.entries(achvMap).map(([id, achv]) => ({ id, ...achv }));
             achvList.sort((a, b) => {
                 const addedOrder = Number(addedAchievementIds.has(b.id)) - Number(addedAchievementIds.has(a.id));
@@ -205,7 +207,7 @@ export default function initialize(root) {
                 });
                 const body = document.createElement('div');
                 body.className = 'ake-ui-card__body achievement-levels';
-                body.innerHTML = renderAchievementLevels(achv);
+                body.innerHTML = renderAchievementLevels(achv, previous[achv.id]);
                 const periods = window.AKEUI.element('div', 'achievement-periods');
                 const visibility = renderPeriod(achv.unownedVisible?.open, achv.unownedVisible?.close);
                 if (visibility.childElementCount) {
@@ -249,6 +251,7 @@ export default function initialize(root) {
 
         function renderDetail(data) {
             const group = data.group || {};
+            const previous = Object.assign({}, ...Object.values(data.__versionDiff?.baseline.group || {}));
             const groupKeys = Object.keys(group);
             const addedAchievementIds = new Set(data.__versionAddedAchievementIds || []);
 
@@ -256,7 +259,7 @@ export default function initialize(root) {
                 return `
                     <div class="ake-ui-detail" data-detail-kind="achievement"><h2 class="ake-ui-detail-title">${t('detail.title', { name: data.categoryName || '' })}</h2>
                     <div class="ake-ui-card-grid" data-size="regular" data-achievement-layout="columns">
-                        ${renderGroupAchievements(group.default, addedAchievementIds)}
+                        ${renderGroupAchievements(group.default, addedAchievementIds, previous)}
                     </div></div>
                 `;
             } else {
@@ -269,7 +272,7 @@ export default function initialize(root) {
                         <div class="ake-ui-section">
                             <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${groupName}</h3></div>
                             <div class="ake-ui-card-grid" data-size="regular" data-achievement-layout="columns">
-                                ${renderGroupAchievements(achvMap, addedAchievementIds)}
+                                ${renderGroupAchievements(achvMap, addedAchievementIds, previous)}
                             </div>
                         </div>
                     `;

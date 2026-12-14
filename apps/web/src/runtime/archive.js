@@ -266,17 +266,13 @@ export default function initialize() {
         });
     }
 
-    function readingEntrySignatures(table) {
+    function readingEntrySignatures(table, contents) {
         const result = new Map();
         Object.entries(table || {}).forEach(([sourceId, reading]) => {
             Object.entries(reading?.list || {}).forEach(([listId, entry]) => {
-                result.set(`${sourceId}:${listId}`, stableSignature({
-                    contentId: entry?.contentId || '',
-                    order: entry?.order,
-                    overrideRadioId: entry?.overrideRadioId || '',
-                    prtsId: entry?.prtsId || '',
-                    uniqId: entry?.uniqId || ''
-                }));
+                const rich = contents?.[entry?.contentId];
+                const visible = rich ? [gameText(rich.title), (rich.contentList || []).map(line => gameText(line.content))] : [];
+                result.set(`${sourceId}:${listId}`, stableSignature(visible));
             });
         });
         return result;
@@ -285,9 +281,20 @@ export default function initialize() {
     function dialogSignatures(table) {
         const result = new Map();
         dialogLineIndex(table).forEach((lines, dialogId) => {
-            result.set(dialogId, stableSignature(lines));
+            result.set(dialogId, stableSignature(lines.map(line => [gameText(line.actorName), gameText(line.dialogText), gameText(line.hint)])));
         });
         return result;
+    }
+
+    function investigationSignature(row) {
+        return stableSignature([gameText(row.name), gameText(row.desc), row.collectionIdList || [], row.unlockPrts || '',
+            (row.categoryDataList || []).map(category => [gameText(category.name), category.collectionIdList || [], category.noteIdList || []])]);
+    }
+
+    function documentSignature(item, contents) {
+        const rich = contents?.[item.contentId];
+        return stableSignature([gameText(item.name), gameText(item.desc), item.type, gameText(rich?.title),
+            (rich?.contentList || []).map(entry => gameText(entry.content))]);
     }
 
     function compareEntitySignatures(current, baseline, changes) {
@@ -335,10 +342,11 @@ export default function initialize() {
                 if (!baselineItemIds.has(id)) state.addedItemIds.add(id);
             });
         }
+        const compareDocuments = Object.keys(baselineRaw.RichContentTable || {}).length > 0;
         if (Object.keys(baselineRaw.PrtsReading || {}).length) {
             compareEntitySignatures(
-                readingEntrySignatures(raw.PrtsReading),
-                readingEntrySignatures(baselineRaw.PrtsReading),
+                readingEntrySignatures(raw.PrtsReading, compareDocuments ? raw.RichContentTable : null),
+                readingEntrySignatures(baselineRaw.PrtsReading, baselineRaw.RichContentTable),
                 state.readingChanges
             );
         }
@@ -351,15 +359,15 @@ export default function initialize() {
         }
         if (Object.keys(baselineRaw.PrtsInvestigate || {}).length) {
             compareEntitySignatures(
-                new Map(Object.entries(raw.PrtsInvestigate || {}).map(([id, row]) => [id, stableSignature(row)])),
-                new Map(Object.entries(baselineRaw.PrtsInvestigate).map(([id, row]) => [id, stableSignature(row)])),
+                new Map(Object.entries(raw.PrtsInvestigate || {}).map(([id, row]) => [id, investigationSignature(row)])),
+                new Map(Object.entries(baselineRaw.PrtsInvestigate).map(([id, row]) => [id, investigationSignature(row)])),
                 state.investigationChanges
             );
         }
         if (Object.keys(baselineRaw.PrtsNote || {}).length) {
             compareEntitySignatures(
-                new Map(Object.entries(raw.PrtsNote || {}).map(([id, row]) => [id, stableSignature(row)])),
-                new Map(Object.entries(baselineRaw.PrtsNote).map(([id, row]) => [id, stableSignature(row)])),
+                new Map(Object.entries(raw.PrtsNote || {}).map(([id, row]) => [id, gameText(row.desc)])),
+                new Map(Object.entries(baselineRaw.PrtsNote).map(([id, row]) => [id, gameText(row.desc)])),
                 state.investigationNoteChanges
             );
         }
@@ -372,31 +380,16 @@ export default function initialize() {
                 if (!item) return;
                 if (!previous) {
                     if (includeAdded) state.investigationItemChanges.set(id, 'added');
-                } else if (stableSignature(item) !== stableSignature(previous)) {
+                } else if (documentSignature(item, compareDocuments ? raw.RichContentTable : null) !== documentSignature(previous, baselineRaw.RichContentTable)) {
                     state.investigationItemChanges.set(id, 'modified');
                 }
             });
         }
-        if (Object.keys(baselineRaw.RichContentTable || {}).length) {
-            investigationItemIds.forEach(id => {
-                const item = raw.PrtsAllItem?.[id];
-                const contentId = String(item?.contentId || '');
-                if (!contentId || state.investigationItemChanges.get(id) === 'added') return;
-                const content = raw.RichContentTable?.[contentId];
-                const previous = baselineRaw.RichContentTable[contentId];
-                if (!content) return;
-                if (!previous) {
-                    if (includeAdded) state.investigationItemChanges.set(id, 'added');
-                } else if (stableSignature(content) !== stableSignature(previous)) {
-                    state.investigationItemChanges.set(id, 'modified');
-                }
-            });
-        }
-        if (!includeAdded) {
-            for (const changes of [state.readingChanges, state.dialogChanges, state.investigationChanges, state.investigationNoteChanges]) {
-                for (const [key, change] of changes) {
-                    if (change === 'added') changes.delete(key);
-                }
+        const includeModified = window.akeData?.getConfig?.().showVersionChanges === true;
+        for (const changes of [state.readingChanges, state.dialogChanges, state.investigationChanges,
+            state.investigationNoteChanges, state.investigationItemChanges]) {
+            for (const [key, change] of changes) {
+                if (change === 'added' ? !includeAdded : !includeModified) changes.delete(key);
             }
         }
         state.comparisonVersion = baselineVersion;
@@ -602,7 +595,7 @@ export default function initialize() {
     }
 
     function comparisonLabel(value = state.comparisonVersion) {
-        return String(value || '').split('@')[0];
+        return String(value || '');
     }
 
     function popupForItem(item) {
@@ -679,7 +672,7 @@ export default function initialize() {
             const dialogIds = record.meta.narrativeDialogIds;
             if (!dialogIds.length) return;
             const filename = path.split('/').pop().replace(/\.json$/i, '');
-            const gameVersion = comparisonLabel(record.version);
+            const gameVersion = String(record.version || '').split('@')[0];
             dialogIds.forEach(dialogId => {
                 const groupId = `map_text:${path}:${dialogId}`;
                 const itemId = `${groupId}:entry`;

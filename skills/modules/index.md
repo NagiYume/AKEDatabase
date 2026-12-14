@@ -69,6 +69,7 @@
 | [全站搜索](search/SKILL.md) | `search` | 置顶搜索 |
 | [全局设置](settings/SKILL.md) | `settings` | 底部设置 |
 | [资产](asset/SKILL.md) | `asset` | 资源与工具 |
+| [版本变更](version-changes/SKILL.md) | `version_changes` | 资源与工具 |
 | [研究](research/SKILL.md) | `research` | 档案与世界观 |
 | [关于](about/SKILL.md) | `about` | 更多 |
 | [隐藏模块示例](hidden-example/SKILL.md) | `hidden-example` | 隐藏 |

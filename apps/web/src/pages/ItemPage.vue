@@ -75,7 +75,7 @@ async function select(item, keepFlow = false, viewerTop = null) {
     detail.value.style.minHeight = ''
     detail.value.innerHTML = render(data, item)
     flowItemId.value = keepFlow || data.industrial || data.craftrecipes?.length ? item.itemId : null
-    window.AKEModuleOverview.renderVersionDiff(detail.value, data, data.__versionDiff?.baseline ? render(data.__versionDiff.baseline, item) : '')
+    window.AKEModuleOverview.renderVersionDiff(detail.value, data)
     for (const badge of detail.value.querySelectorAll('[data-item-category-filter]')) {
       badge.setAttribute('aria-pressed', String(selectedCategories.has('type:' + badge.dataset.itemCategoryFilter)))
     }

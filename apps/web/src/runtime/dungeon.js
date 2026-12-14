@@ -1,3 +1,4 @@
+import { fieldHtml } from './version-changes.js';
 import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody } from './dungeon-stage.js'
 import { cnTimestamp, formatCnRangeParts, formatCnTime } from './game-time.js'
 
@@ -292,7 +293,7 @@ export default function initialize(moduleRoot, closeDirectory) {
                 if (buffIds.size) await loadAllBuffs([...buffIds]);
                 if (signal.aborted || revision !== detailRequest) return;
                 container.innerHTML = renderDetail(data, seriesItem);
-                window.AKEModuleOverview?.renderVersionDiff(container, data, baseline ? renderDetail(baseline, data.__versionDiff.baselineSeries || seriesItem) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, data);
                 addStageChapters(container);
                 container.scrollTop = 0;
                 window.AKEUI.updateDetailChapters(container);
@@ -318,21 +319,22 @@ export default function initialize(moduleRoot, closeDirectory) {
             stages.before(window.AKEUI.detailChapters(title, chapters));
         }
 
-        function renderDungeonCard(dungeonId, dungeon, schedules = []) {
+        function renderDungeonCard(dungeonId, dungeon, previous, schedules = []) {
             const name = dungeon.dungeonName?.text || (getCurrentShowHidden() ? dungeonId : commonT('unknown'));
             const level = dungeon.dungeonLevelDesc?.text || '';
-            const desc = dungeon.dungeonDesc?.text ? parseText(dungeon.dungeonDesc.text) : '';
-            const featureDesc = dungeon.featureDesc?.text ? parseText(dungeon.featureDesc.text) : '';
+            const compareText = key => fieldHtml(previous ? previous[key]?.text || '' : undefined, dungeon[key]?.text || '', parseText);
+            const desc = compareText('dungeonDesc');
+            const featureDesc = compareText('featureDesc');
             const costStamina = dungeon.costStamina !== undefined ? dungeon.costStamina : 0;
             const recommendLv = dungeon.recommendLv || '?';
             const picPath = dungeon.dungeonPicPath || '';
             const dungeonImg = dungeon.dungeonImg || '';
 
-            const mainGoal = dungeon.mainGoalDesc?.text || '';
-            const extraGoal = dungeon.extraGoalDesc?.text || '';
+            const mainGoal = compareText('mainGoalDesc');
+            const extraGoal = compareText('extraGoalDesc');
             let goalsHtml = '';
-            if (mainGoal) goalsHtml += `<div><strong>${t('goals.main')}</strong>${parseText(mainGoal)}</div>`;
-            if (extraGoal) goalsHtml += `<div><strong>${t('goals.extra')}</strong>${parseText(extraGoal)}</div>`;
+            if (mainGoal) goalsHtml += `<div><strong>${t('goals.main')}</strong>${mainGoal}</div>`;
+            if (extraGoal) goalsHtml += `<div><strong>${t('goals.extra')}</strong>${extraGoal}</div>`;
             if (goalsHtml) goalsHtml = `<div class="v2d-stage-goals">${goalsHtml}</div>`;
 
             const rewardTable = dungeon.rewardTable || {};
@@ -368,8 +370,8 @@ export default function initialize(moduleRoot, closeDirectory) {
             const dungeonIconHtml = dungeonIconSrc ? `<img class="v2d-card-icon" src="${dungeonIconSrc}" alt="">` : '';
 
             const meta = window.AKEUI.metaGrid([
-                { label: t('meta.recommendedLevel'), value: String(recommendLv) },
-                ...(costStamina > 0 ? [{ label: t('meta.staminaCost'), value: String(costStamina) }] : []),
+                { label: t('meta.recommendedLevel'), value: window.AKEUI.fragment(fieldHtml(previous?.recommendLv, recommendLv, value => escH(String(value)))) },
+                ...(costStamina > 0 ? [{ label: t('meta.staminaCost'), value: window.AKEUI.fragment(fieldHtml(previous?.costStamina, costStamina, value => escH(String(value)))) }] : []),
                 ...schedules.map(schedule => ({
                     label: schedule.name || t('unlockSchedule'),
                     value: schedule.hours === undefined ? renderTimeRange(schedule.open, schedule.close)
@@ -382,8 +384,8 @@ export default function initialize(moduleRoot, closeDirectory) {
             return `<section class="ake-ui-section v2d-stage" data-card-kind="dungeon">
                 <div class="ake-ui-section__header">
                     ${dungeonIconHtml}
-                    <h3 class="ake-ui-section__title">${escH(name)}</h3>
-                    ${level && level !== name ? `<span class="ake-ui-badge">${escH(level)}</span>` : ''}
+                    <h3 class="ake-ui-section__title">${fieldHtml(previous?.dungeonName?.text, name, escH)}</h3>
+                    ${level && level !== name ? `<span class="ake-ui-badge">${fieldHtml(previous?.dungeonLevelDesc?.text, level, escH)}</span>` : ''}
                     ${dungeon.combatIncomplete ? `<span class="ake-ui-badge" data-tone="danger">${t('combatIncomplete')}</span>` : ''}
                     ${getCurrentShowHidden() ? `<small class="ake-ui-section__meta">${escH(dungeonId)}</small>` : ''}
                     ${stageArt}
@@ -427,10 +429,10 @@ export default function initialize(moduleRoot, closeDirectory) {
                 dungeonsHtml += `<div class="ake-ui-section__header v2d-monument-boss-header"><h3 class="ake-ui-section__title">${escH(boss.label)}</h3>${range ? `<span class="ake-ui-section__meta">${range.outerHTML}</span>` : ''}</div>`;
                 for (const id of ids) {
                     remaining.delete(id);
-                    dungeonsHtml += renderDungeonCard(id, dungeons[id]);
+                    dungeonsHtml += renderDungeonCard(id, dungeons[id], data.__versionDiff?.baseline.dungeontable?.[id]);
                 }
             }
-            for (const id of remaining) dungeonsHtml += renderDungeonCard(id, dungeons[id], data.schedules?.[id]);
+            for (const id of remaining) dungeonsHtml += renderDungeonCard(id, dungeons[id], data.__versionDiff?.baseline.dungeontable?.[id], data.schedules?.[id]);
 
             if (isMonument) {
                 const status = getMonumentStatus(seriesItem);
@@ -462,7 +464,7 @@ export default function initialize(moduleRoot, closeDirectory) {
                 return `<article class="ake-ui-detail" data-detail-kind="monument">
                     ${header?.outerHTML || ''}
                     ${periods?.outerHTML || ''}
-                    ${seriesDesc ? `<div class="ake-ui-section__body v2d-monument-intro">${parseText(seriesDesc)}</div>` : ''}
+                    ${seriesDesc ? `<div class="ake-ui-section__body v2d-monument-intro">${fieldHtml(data.__versionDiff?.baseline.dungeonseriestable?.desc?.text, seriesDesc, parseText)}</div>` : ''}
                     <div class="v2d-dungeons">${dungeonsHtml}</div>
                 </article>`;
             }
@@ -483,7 +485,7 @@ export default function initialize(moduleRoot, closeDirectory) {
 
             return `<article class="ake-ui-detail" data-detail-kind="dungeon">
                 ${header?.outerHTML || ''}
-                ${seriesDesc ? `<div class="ake-ui-section__body v2d-series-desc">${parseText(seriesDesc)}</div>` : ''}
+                ${seriesDesc ? `<div class="ake-ui-section__body v2d-series-desc">${fieldHtml(data.__versionDiff?.baseline.dungeonseriestable?.desc?.text, seriesDesc, parseText)}</div>` : ''}
                 <div class="v2d-dungeons">
                     ${dungeonsHtml}
                 </div>

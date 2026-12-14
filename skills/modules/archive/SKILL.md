@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的档案库模块（v3_archive）。buildIndexe
 
 # 档案库
 
+[版本变更](../version-changes/SKILL.md)　独立比较阅读关联、对白及调查展示内容，原有新增与修改开关分别生效。
+
 buildIndexes 汇合 Prts 系列表、RichContentTable、RadioTable、地图与关卡脚本引用，生成可按类别和地区定位的条目。阅读弹窗类型有时需经 ReadingPopUpTable 转成正文 contentId。
 
 ## 从哪里开始

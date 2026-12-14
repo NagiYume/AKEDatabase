@@ -1,3 +1,5 @@
+import { formatPatch } from './display-effects.js';
+import { changedTitle, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
@@ -256,44 +258,6 @@ export default function initialize() {
         }
     }
 
-    function replacePlaceholders(desc, valueMap) {
-        const lowerValueMap = {};
-        for (const [key, val] of Object.entries(valueMap)) {
-            lowerValueMap[key.toLowerCase()] = val;
-        }
-        return desc.replace(/\{([^}]+)\}/g, (match, p1) => {
-            const parts = p1.split(':');
-            const expr = parts[0].replace(/\s+/g, '');
-            const format = parts[1] ? parts[1].trim() : '';
-            const varNames = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-            const missingVar = varNames.find(name => !(name.toLowerCase() in lowerValueMap));
-            if (missingVar) return match;
-            let evalExpr = expr;
-            for (const name of varNames) {
-                const value = lowerValueMap[name.toLowerCase()];
-                evalExpr = evalExpr.replace(new RegExp(`\\b${name}\\b`, 'g'), `(${value})`);
-            }
-            let result;
-            try { result = new Function('return ' + evalExpr)(); } catch (e) { return match; }
-            let formatted;
-            if (format.includes('%')) formatted = (result * 100).toFixed(1) + '%';
-            else if (format.includes('.')) {
-                const precision = format.split('.')[1]?.length || 1;
-                formatted = result.toFixed(precision);
-            }
-            else if (format.includes('0')) formatted = Math.round(result).toString();
-            else formatted = result.toString();
-            const bindings = Object.fromEntries(varNames.map(name => [name, lowerValueMap[name.toLowerCase()]]));
-            const changed = !(varNames.length === 1 && expr.toLowerCase() === varNames[0].toLowerCase());
-            const rawValue = varNames.length === 1 ? bindings[varNames[0]] : Object.entries(bindings).map(([key, value]) => `${key}=${value}`).join(', ');
-            return window.renderRawValueTip ? window.renderRawValueTip(formatted, {
-                rawValue, value: result, changed, expression: expr,
-                formula: changed ? `${evalExpr} = ${result}` : undefined,
-                bindings
-            }) : formatted;
-        });
-    }
-
     function renderSkills(data) {
         const basicTable = data.weaponbasictable || {};
         const skillIds = basicTable.weaponSkillList || [];
@@ -326,10 +290,12 @@ export default function initialize() {
                         ? skill.bundle.find(entry => Number(entry.level) === rankLevel)
                         : skill.bundle[rankIndex];
                     if (!rank) return '<td>-</td>';
-                    const valueMap = {};
-                    (rank.blackboard || []).forEach(entry => { valueMap[entry.key] = entry.value; });
-                    const description = rank.description?.text || '';
-                    const processed = parseText(replacePlaceholders(description, valueMap));
+                    const previous = data.__versionDiff?.baseline.skillpatchtable?.[skill.id]?.SkillPatchDataBundle;
+                    const oldRank = dataRanks.length ? previous?.find(entry => Number(entry.level) === rankLevel) : previous?.[rankIndex];
+                    const processed = fieldHtml(oldRank, rank, entry => {
+                        const values = Object.fromEntries((entry.blackboard || []).map(field => [field.key, field.value]));
+                        return parseText(formatPatch(entry.description?.text || '', values, window.renderRawValueTip));
+                    });
                     return `<td><div class="weapon-skill-rank-copy">${processed || '-'}</div></td>`;
                 }).join('')}
             </tr>
@@ -532,6 +498,9 @@ export default function initialize() {
         if (!upgradeData || !upgradeData.list) return '';
 
         const levels = upgradeData.list;
+        const previous = data.__versionDiff?.baseline;
+        const oldLevels = new Map((previous?.weaponupgradetemplatetable?.[previous.weaponbasictable.levelTemplateId]?.list || [])
+            .map(entry => [entry.weaponLv, entry.baseAtk]));
         if (!levels.length) return '';
         const configured = Boolean(weaponLevelsToShow?.length);
         const lastLevel = Number(levels.at(-1).weaponLv);
@@ -540,7 +509,7 @@ export default function initialize() {
         const hasExtraLevels = levels.some(entry => !preferredLevels.has(Number(entry.weaponLv)));
         const rows = levels.map(entry => {
             const level = window.renderRawValueTip ? window.renderRawValueTip(entry.weaponLv, entry.weaponLv) : entry.weaponLv;
-            const atk = window.renderRawValueTip ? window.renderRawValueTip(entry.baseAtk, entry.baseAtk) : entry.baseAtk;
+            const atk = fieldHtml(oldLevels.get(entry.weaponLv), entry.baseAtk, value => window.renderRawValueTip ? window.renderRawValueTip(value, value) : value);
             const extra = preferredLevels.has(Number(entry.weaponLv)) ? '' : ' data-weapon-extra-level';
             return `<tr${extra}><td>${level}</td><td>${atk}</td></tr>`;
         }).join('');
@@ -575,6 +544,8 @@ export default function initialize() {
         const basicTable = data.weaponbasictable || {};
         const itemTable = data.itemtable || {};
         const weaponItem = itemTable[weapon.weaponId] || {};
+        const previous = data.__versionDiff?.baseline;
+        const oldItem = previous?.itemtable?.[weapon.weaponId];
 
         const name = weaponItem.name?.text || weapon.name;
         const desc = weaponItem.desc?.text || '';
@@ -585,12 +556,12 @@ export default function initialize() {
         const skillHtml = renderSkills(data);
         const breakHtml = renderBreakthrough(data, itemTable);
         const trainingHtml = trainingMaterialsHtml(data.trainingmaterials, itemTable, t('sections.trainingMaterials'));
-        const storyHtml = weaponDesc ? `
+        const storyHtml = weaponDesc || previous?.weaponbasictable.weaponDesc?.text ? `
             <section class="ake-ui-section weapon-story-section" id="weapon-story">
                 <div class="ake-ui-section__header">
                     <h3 class="ake-ui-section__title">${t('sections.story')}</h3>
                 </div>
-                <div class="weapon-desc">${parseText(weaponDesc)}</div>
+                <div class="weapon-desc">${fieldHtml(previous ? previous.weaponbasictable.weaponDesc?.text || '' : undefined, weaponDesc, parseText)}</div>
             </section>
         ` : '';
         const ui = window.AKEUI;
@@ -606,10 +577,10 @@ export default function initialize() {
             const name = period.name ? ` · ${gameTextHtml(period.name)}` : '';
             return `<div><dt>${escapeHtml(label)}${name}</dt><dd>${escapeHtml(formatCnRange(period.open, period.close))}</dd></div>`;
         }).join('');
-        const summary = (desc || decoDesc) ? `
+        const summary = (desc || decoDesc || oldItem?.desc?.text || oldItem?.decoDesc?.text) ? `
             <div class="ake-ui-detail-summary">
-                ${desc ? `<div>${gameTextHtml(desc)}</div>` : ''}
-                ${decoDesc ? `<div>${gameTextHtml(decoDesc)}</div>` : ''}
+                ${desc || oldItem?.desc?.text ? `<div>${fieldHtml(oldItem ? oldItem.desc?.text || '' : undefined, desc, gameTextHtml)}</div>` : ''}
+                ${decoDesc || oldItem?.decoDesc?.text ? `<div>${fieldHtml(oldItem ? oldItem.decoDesc?.text || '' : undefined, decoDesc, gameTextHtml)}</div>` : ''}
             </div>
         ` : '';
         const tags = [
@@ -633,7 +604,7 @@ export default function initialize() {
             icon: {
                 src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/itemiconbig/${iconId}.png`
             },
-            title: name,
+            title: changedTitle(oldItem?.name?.text, name),
             content: headerContent,
             mainAfter: ui.fragment(navigation + atkHtml),
             visual: { content: artwork }
@@ -715,7 +686,7 @@ export default function initialize() {
             const data = await window.AKEV3.detail('weapon', weapon.weaponId);
             if (request !== detailRequest || !container.isConnected) return;
             container.innerHTML = renderDetail(data, weapon);
-            window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, weapon) : '');
+            window.AKEModuleOverview?.renderVersionDiff(container, data);
             bindWeaponLevelToggle(container);
             window.AKEUI.updateDetailChapters(container);
         } catch (err) {

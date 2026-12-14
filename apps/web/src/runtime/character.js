@@ -1,3 +1,5 @@
+import { formatCharacter } from './display-effects.js';
+import { changedTitle, changedHtml, fieldHtml } from './version-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
@@ -159,73 +161,8 @@ export default function initialize() {
             return parts.length ? parts : [maxLevel];
         }
 
-        function formatPlaceholderValue(value, format) {
-            const formatMatch = String(format || '').match(/^0(?:\.(0+))?(%)?$/);
-            if (!formatMatch) return String(value);
-
-            const precision = formatMatch[1]?.length || 0;
-            const formattedValue = formatMatch[2] ? value * 100 : value;
-            return formattedValue.toFixed(precision) + (formatMatch[2] || '');
-        }
-
-        function removeDynamicFloorSegments(text) {
-            return String(text || '').replace(/[（(][^（）()]*\{floor:[^{}]+\}[^（）()]*[）)]/gi, '');
-        }
-
         function replacePlaceholders(desc, valueMap, modifierTypes, showModTag) {
-            const normalizePlaceholderValue = value => {
-                if (!value || typeof value !== 'object') return value;
-                for (const key of ['value', 'valueFloat', 'valueDouble', 'valueInt', 'floatValue', 'paramValue', 'attrValue']) {
-                    if (value[key] !== undefined && value[key] !== value) return normalizePlaceholderValue(value[key]);
-                }
-                return value;
-            };
-            const lowerValueMap = {};
-            for (const [key, val] of Object.entries(valueMap || {})) {
-                lowerValueMap[String(key).toLowerCase()] = normalizePlaceholderValue(val);
-            }
-            const lowerModTypes = {};
-            if (modifierTypes) {
-                for (const [key, val] of Object.entries(modifierTypes)) {
-                    lowerModTypes[String(key).toLowerCase()] = val;
-                }
-            }
-            return removeDynamicFloorSegments(desc).replace(/\{([^}]+)\}/g, (match, p1) => {
-                const parts = p1.split(':');
-                const expr = parts[0].replace(/\s+/g, '');
-                const format = parts[1] ? parts[1].trim() : '';
-                const varNames = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-                const missingVar = varNames.find(name => !(name.toLowerCase() in lowerValueMap));
-                if (missingVar) return match;
-                let evalExpr = expr;
-                for (const name of varNames) {
-                    const value = lowerValueMap[name.toLowerCase()];
-                    const regex = new RegExp(`\\b${name}\\b`, 'g');
-                    evalExpr = evalExpr.replace(regex, `(${value})`);
-                }
-                let result;
-                try {
-                    result = new Function('return ' + evalExpr)();
-                } catch (e) {
-                    return match;
-                }
-                let formatted = formatPlaceholderValue(result, format);
-                if (showModTag && lowerModTypes) {
-                    const matchedModType = varNames.map(name => lowerModTypes[name.toLowerCase()]).find(v => v != null);
-                    if (matchedModType != null) {
-                        const modName = modifierTypeMap[String(matchedModType)] || '';
-                        if (modName) formatted += ` <span class="attr-node-modifier-tag">${modName}</span>`;
-                    }
-                }
-                const bindings = Object.fromEntries(varNames.map(name => [name, lowerValueMap[name.toLowerCase()]]));
-                const changed = !(varNames.length === 1 && expr.toLowerCase() === varNames[0].toLowerCase());
-                const rawValue = varNames.length === 1 ? bindings[varNames[0]] : Object.entries(bindings).map(([key, value]) => `${key}=${value}`).join(', ');
-                return window.renderRawValueTip ? window.renderRawValueTip(formatted, {
-                    rawValue, value: result, changed, expression: expr,
-                    formula: changed ? `${evalExpr} = ${result}` : undefined,
-                    bindings
-                }) : formatted;
-            });
+            return formatCharacter(desc, valueMap, modifierTypes, showModTag && modifierTypeMap, window.renderRawValueTip);
         }
 
         async function loadMaps() {
@@ -600,14 +537,17 @@ export default function initialize() {
                 const rawData = await window.AKEV3.detail('character', character.charId);
                 if (generation !== detailGeneration || !container.isConnected) return;
                 const data = normalizeV2ToLegacy(character, rawData);
+                const diff = rawData.__versionDiff;
+                if (diff) {
+                    const old = normalizeV2ToLegacy(diff.previous || character, diff.baseline);
+                    data.previous = old;
+                    for (const skill of Object.values(data.skill || {})) skill.previous = old.skill?.[skill.skillKey];
+                }
                 currentCharData = data;
                 currentCharacter = character;
                 container.innerHTML = renderDetail(data);
                 container.firstElementChild.dataset.characterDetailId = character.charId;
-                const baselineData = rawData.__versionDiff?.baseline
-                    ? normalizeV2ToLegacy(character, rawData.__versionDiff.baseline)
-                    : null;
-                window.AKEModuleOverview?.renderVersionDiff(container, rawData, baselineData ? renderDetail(baselineData) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, rawData);
                 initCharacterDetailNav(container);
                 const modelSlot = container.querySelector('[data-character-model-slot]');
                 if (modelSlot && window.akeMountCharacterModelViewer) {
@@ -1219,11 +1159,11 @@ export default function initialize() {
             return legacy;
         }
 
-        function getVisibleLevels(levelCount, configuredLevels, isExpanded) {
+        function getVisibleLevels(levelCount, configuredLevels, isExpanded, changed) {
             const allLevels = Array.from({ length: levelCount }, (_, index) => index + 1);
             if (isExpanded || !configuredLevels) return allLevels;
             const configuredSet = new Set(configuredLevels);
-            const visibleLevels = allLevels.filter(level => configuredSet.has(level));
+            const visibleLevels = allLevels.filter(level => configuredSet.has(level) || changed?.(level - 1));
             if (visibleLevels.length || configuredLevels.length === 0) return visibleLevels;
             const fallbackLevel = Math.max(...configuredLevels);
             return allLevels.includes(fallbackLevel) ? [fallbackLevel] : [];
@@ -1236,7 +1176,11 @@ export default function initialize() {
             const showHiddenGrowth = getCurrentShowHidden();
             const firstAttr = attributes.find(attr => growth[attr] && growth[attr].length);
             const levelCount = firstAttr ? growth[firstAttr].length : 0;
-            const visibleLevels = getVisibleLevels(levelCount, charLevelsToShow, isExpanded);
+            const visibleLevels = getVisibleLevels(levelCount, charLevelsToShow, isExpanded, index =>
+                data.previous && attributes.some(id => {
+                    const precision = preciseAttrs.has(id) ? 3 : 2;
+                    return data.previous.growth?.[id]?.[index]?.toFixed(precision) !== growth[id]?.[index]?.toFixed(precision);
+                }));
             const header = `
                 <tr>
                     <th scope="col">${t('level')}</th>
@@ -1250,7 +1194,9 @@ export default function initialize() {
                     if (val === undefined) return '<td>-</td>';
                     const display = Number(val).toFixed(precision);
                     const detail = data.growthDetails?.[attribute.id]?.[level - 1];
-                    const html = window.renderRawValueTip ? window.renderRawValueTip(display, detail || val) : display;
+                    const rendered = window.renderRawValueTip ? window.renderRawValueTip(display, detail || val) : display;
+                    const previous = data.previous?.growth?.[attribute.id]?.[level - 1];
+                    const html = changedHtml(previous != null && previous !== val ? Number(previous).toFixed(precision) : null, rendered);
                     const raw = detail?.rawValue ?? val;
                     return `<td data-growth-level="${level}"${Number.isFinite(raw) ? ` data-growth-raw="${raw}"` : ''}>${html}</td>`;
                 }).join('');
@@ -1322,7 +1268,14 @@ export default function initialize() {
             if (visibleRows.length === 0) return '';
 
             const levelCount = Math.max(0, ...visibleRows.map(row => (subDescValues[row.field] || values[row.field] || []).length));
-            const visibleLevels = getVisibleLevels(levelCount, skillLevelsToShow, isExpanded);
+            const visibleLevels = getVisibleLevels(levelCount, skillLevelsToShow, isExpanded, index =>
+                skillDetail.previous && visibleRows.some(({ field }) => {
+                    const old = skillDetail.previous;
+                    const before = (old.subDescValues?.[field] || old.values?.[field])?.[index];
+                    const after = (subDescValues[field] || values[field])?.[index];
+                    const display = value => typeof value === 'number' ? value.toFixed(2) : value;
+                    return display(before) !== display(after);
+                }));
             const header = `
                 <tr>
                     <th scope="col">${t('level')}</th>
@@ -1339,17 +1292,20 @@ export default function initialize() {
                 }
                 const cells = visibleLevels.map(level => {
                     if (hasSubDesc && subDescValues[field] !== undefined) {
-                        return `<td class="character-matrix-description">${subDescValues[field][level - 1] ?? ''}</td>`;
+                        return `<td class="character-matrix-description">${changedHtml(skillDetail.previous?.subDescValues?.[field]?.[level - 1], subDescValues[field][level - 1] ?? '')}</td>`;
                     }
                     const valuesForField = values[field];
                     let value = valuesForField
                         ? (valuesForField[level - 1] !== undefined ? valuesForField[level - 1] : valuesForField[valuesForField.length - 1])
                         : '';
-                    if (typeof value === 'number') {
-                        const display = value.toFixed(2);
-                        value = window.renderRawValueTip ? window.renderRawValueTip(display, value, field) : display;
-                    }
-                    return `<td>${value}</td>`;
+                    const oldValues = skillDetail.previous?.values?.[field];
+                    const previous = oldValues?.[level - 1] ?? oldValues?.at(-1);
+                    const html = fieldHtml(previous, value, number => {
+                        if (typeof number !== 'number') return number ?? '';
+                        const display = number.toFixed(2);
+                        return window.renderRawValueTip ? window.renderRawValueTip(display, number, field) : display;
+                    });
+                    return `<td>${html}</td>`;
                 }).join('');
                 return `<tr${row.kind === 'hidden' ? ' class="character-skill-field-row"' : ''} data-row-depth="${row.depth}"><th scope="row">${label}</th>${cells}</tr>`;
             }).join('');
@@ -1557,13 +1513,13 @@ export default function initialize() {
                     ${(data.trialPeriods || []).map(period => `<div><dt>${t('trialPeriod')}</dt><dd>${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
                     ${data.featuredPools?.length ? `<div><dt>${t('featuredPools')}</dt><dd>${data.featuredPools.map(pool => gameTextHtml(pool.name || commonT('unknown'))).join(' · ')}</dd></div>` : ''}
                     ${(data.giftPeriods || []).map(period => `<div><dt>${t('giftEvent')}</dt><dd>${window.AKEUI.entryLinkHtml({ plugin: 'v3_activity', id: period.activityId, label: period.name || t('giftEvent'), contentHtml: gameTextHtml(period.name || t('giftEvent')) })} ${escapeAttribute(formatCnRange(period.open, period.close))}</dd></div>`).join('')}
-                    ${!data.isForesight ? `<div><dt>${t('meta.voiceActor')}</dt><dd>${(data.cvName || []).join(' / ') || '-'}</dd></div>` : ''}
+                    ${!data.isForesight ? `<div><dt>${t('meta.voiceActor')}</dt><dd>${fieldHtml(data.previous?.cvName, data.cvName || [], names => gameTextHtml(names.join(' / ') || '-'))}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.mainAttribute')}</dt><dd>${data.mainAttrType || '-'}</dd></div>` : ''}
                     ${!data.isForesight ? `<div class="character-detail-fact--key"><dt>${t('meta.subAttribute')}</dt><dd>${data.subAttrType || '-'}</dd></div>` : ''}
                 </dl>
                 ${(data.profile || data.feature) ? `<div class="ake-ui-detail-summary">
-                    ${data.profile ? `<div>${parseText(data.profile)}</div>` : ''}
-                    ${data.feature ? `<div>${parseText(data.feature)}</div>` : ''}
+                    ${data.profile ? `<div>${fieldHtml(data.previous?.profile, data.profile, parseText)}</div>` : ''}
+                    ${data.feature ? `<div>${fieldHtml(data.previous?.feature, data.feature, parseText)}</div>` : ''}
                 </div>` : ''}
             `);
             const detailHeader = window.AKEUI.detailHeader({
@@ -1571,7 +1527,7 @@ export default function initialize() {
                 className: 'character-detail-hero',
                 attributes: { id: 'character-overview' },
                 icon: { src: data.icon || '' },
-                title: data.name,
+                title: changedTitle(data.previous?.name, data.name),
                 content: headerContent,
                 visual: !data.isForesight ? {
                     element: 'figure',
@@ -1649,8 +1605,8 @@ export default function initialize() {
                         </div>
                         <div class="ake-ui-card__body character-talent-levels">
                             ${group.levels.map((talent, index) => {
-                                const valueMap = talent.values || {};
-                                const desc = parseText(replacePlaceholders(talent.description, valueMap, talent.modifierTypes, showHiddenAttr));
+                                const old = data.previous?.talents?.find(entry => entry.groupIndex === talent.groupIndex && entry.level === talent.level);
+                                const desc = fieldHtml(old, talent, entry => parseText(replacePlaceholders(entry.description, entry.values || {}, entry.modifierTypes, showHiddenAttr)));
                                 const displayLevel = talent.level || index + 1;
                                 return `
                                     <div class="character-talent-level">
@@ -1667,9 +1623,8 @@ export default function initialize() {
             const potentials = data.potentials || [];
             const potentialLevelOffset = potentials.some(pot => Number(pot.level) === 0) ? 1 : 0;
             const potentialRows = potentials.map((pot, index) => {
-                const valueMap = pot.values || {};
-                let desc = replacePlaceholders(pot.description, valueMap, pot.modifierTypes, showHiddenAttr);
-                desc = parseText(desc);
+                const old = data.previous?.potentials?.find(entry => entry.level === pot.level);
+                const desc = fieldHtml(old, pot, entry => parseText(replacePlaceholders(entry.description, entry.values || {}, entry.modifierTypes, showHiddenAttr)));
                 const costIconIds = (pot.costItems || []).map(it => it.id);
                 const rawLevel = pot.level == null ? NaN : Number(pot.level);
                 const displayLevel = Number.isFinite(rawLevel) ? rawLevel + potentialLevelOffset : index + 1;
@@ -1748,14 +1703,13 @@ export default function initialize() {
                 const skillDetail = data.skill?.[group.skillKey];
                 if (!skillDetail) return '';
 
-                const values = skillDetail.values || {};
-                const level1Values = {};
-                for (const [key, val] of Object.entries(values)) {
-                    if (Array.isArray(val) && val.length > 0) level1Values[key] = val[0];
-                    else level1Values[key] = val;
-                }
-
-                const groupDesc = parseText(replacePlaceholders(group.description || '', level1Values));
+                const oldGroup = data.previous?.skills?.find(entry => entry.skillKey === group.skillKey);
+                const describe = (entry, detail) => {
+                    const first = Object.fromEntries(Object.entries(detail?.values || {}).map(([key, values]) =>
+                        [key, Array.isArray(values) ? values[0] : values]));
+                    return parseText(replacePlaceholders(entry.description || '', first));
+                };
+                const groupDesc = changedHtml(oldGroup && describe(oldGroup, skillDetail.previous), describe(group, skillDetail));
                 const prefixIndex = SKILL_GROUP_ORDER[group.groupType] ?? group.groupType;
                 const prefix = skillTypePrefix[prefixIndex] || t('sections.skills');
                 const displayName = `${prefix}·${group.name}`;
@@ -1840,21 +1794,23 @@ export default function initialize() {
                 </div>
             ` : '';
 
-            const profileRecordsHtml = (data.profileRecord || []).map(rec => `
+            const profileRecordsHtml = (data.profileRecord || []).map((rec, index) => `
                 <div class="ake-ui-card" data-card-kind="character-profile" data-density="regular">
-                    <div class="ake-ui-card__title">${rec.title}</div>
-                    <div class="ake-ui-card__body">${parseText(rec.desc)}</div>
+                    <div class="ake-ui-card__title">${fieldHtml(data.previous?.profileRecord?.[index]?.title, rec.title, gameTextHtml)}</div>
+                    <div class="ake-ui-card__body">${fieldHtml(data.previous?.profileRecord?.[index]?.desc, rec.desc, parseText)}</div>
                 </div>
             `).join('');
 
             const voiceHtml = (data.profileVoice || []).length ? `
                 <div class="character-voice-list">
-                    ${(data.profileVoice || []).map(v => `
+                    ${(data.profileVoice || []).map(v => {
+                        const before = data.previous?.profileVoice?.find(entry => entry.voId === v.voId);
+                        return `
                         <div class="character-voice-row">
-                            <div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${gameTextHtml(v.title)}</span></div>
-                            <div class="voice-desc">${v.desc}</div>
+                            <div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${fieldHtml(before?.title, v.title, gameTextHtml)}</span></div>
+                            <div class="voice-desc">${fieldHtml(before?.desc, v.desc, gameTextHtml)}</div>
                         </div>
-                    `).join('')}
+                    `; }).join('')}
                 </div>
             ` : `<p>${t('none')}</p>`;
             const specialVoiceHtml = (data.specialVoices || []).length ? `<div class="character-voice-list character-special-voice-list">${data.specialVoices.map(v => `<div class="character-voice-row"><div class="voice-title">${voiceButtonHtml(v.voId)}<span class="voice-title__text">${gameTextHtml(v.title)}</span></div><div class="voice-desc">${v.desc}</div></div>`).join('')}</div>` : `<p>${t('none')}</p>`;

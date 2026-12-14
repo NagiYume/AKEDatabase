@@ -22,6 +22,11 @@ window.AKESearchIndex = {
     "sources": ["apps/web/src/pages/InnPage.vue", "apps/web/src/runtime/inn.js", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"],
     "coverage": "Grouped inn and farming categories with recipe cards, topic summaries and combined operator bonus rules. Chef routes remain compatible but individual character bonuses are not displayed or indexed."
   },
+  "version_changes": {
+    "tables": [],
+    "sources": ["apps/web/src/pages/VersionChangesPage.vue", "apps/web/src/runtime/version-changes.js", "apps/web/src/runtime/table-data.js"],
+    "coverage": "Manual comparison only. Dependencies come from the source modules at run time. Links belong to their original modules."
+  },
   "search": {
     "tables": [],
     "sources": [
@@ -377,7 +382,7 @@ window.AKESearchIndex = {
     "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
   },
   "v3_cc": {
-    "baselineTables": ["ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
+    "baselineTables": ["CcTagTable", "ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
     "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
     "tables": [
       "ActivityConditionalMultiStageTable",
@@ -552,7 +557,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_item": {
-    "baselineTables": ["ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
+    "baselineTables": ["UseItemTable", "EquipItemTable", "ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
     "tables": [
       "BusinessCardTopicTable",
       "EnemyTable",
@@ -716,7 +721,7 @@ window.AKESearchIndex = {
     "coverage": "MissionRuntimeAsset defines mission membership and quest dependencies. MissionAreaTable, NPC proxies and level scripts supply trigger context. Dialogue and SNS tables provide linked text."
   },
   "v3_activity": {
-    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable"],
+    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable", "InstructionBook", "RewardTable"],
     "tables": [
       "ActivityArknightsBirthMultiStageTable",
       "ActivityBenefitsTable",
@@ -751,7 +756,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_equip": {
-    "baselineTables": ["EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
+    "baselineTables": ["SkillPatchTable", "EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
     "tables": [
       "AdventureLevelTable",
       "AttributeFilterTable",
@@ -788,7 +793,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_enemy": {
-    "baselineTables": ["EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
+    "baselineTables": ["EnemyAttributeTemplateTable", "EnemyAbilityDescTable", "EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
     "tables": [
       "DisplayEnemyTypeTable",
       "DistributionInfoTable",
@@ -817,7 +822,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_weapon": {
-    "baselineTables": ["WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
+    "baselineTables": ["SkillPatchTable", "WeaponBreakThroughTemplateTable", "WeaponUpgradeTemplateTable", "WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
     "tables": [
       "ForesightGrowthStageTable",
       "ForesightWeaponGemwishlistTable",
@@ -845,7 +850,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_character": {
-    "baselineTables": ["CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
+    "baselineTables": ["SkillPatchTable", "CharacterPotentialTable", "PotentialTalentEffectTable", "ItemTable", "CharProfessionTable", "CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
     "tables": [
       "AIBarkText",
       "AudioDialog",

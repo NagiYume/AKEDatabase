@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的装备模块（v3_equip）。equipManifest / 
 
 # 装备
 
+[版本变更](../version-changes/SKILL.md)　分开匹配套装和装备子项，属性强化值与套装技能在详情原位标记。
+
 equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。目录按套组组织，收录和版本新增判断仍需落实到单件装备，包含未归组装备。
 
 ## 从哪里开始

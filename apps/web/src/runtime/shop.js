@@ -1,3 +1,4 @@
+import { fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
@@ -130,36 +131,41 @@ export default function initialize() {
         return items.map(entry => `${entry.id} ${gameText(entry.item.name, entry.id)}`).join(' ');
     }
 
-    function signature(value) {
-        return JSON.stringify(value, function (key, child) {
-            if (key === 'text' && this && Object.prototype.hasOwnProperty.call(this, 'id')) return undefined;
-            return child;
-        });
+    function rewardContents(tables, id) {
+        return (tables.rewards?.[id]?.itemBundles || []).map(item => [item.id, item.count]);
+    }
+
+    function visibleConditions(row) {
+        return [gameText(row.lockDesc), ...conditionRows(row).map(condition => gameText(condition.desc)).filter(Boolean)];
     }
 
     function normalGoodsSignature(tables, goodsId) {
         const goods = tables.goods?.[goodsId];
         if (!goods) return '';
-        return signature([
-            goods,
-            tables.rewards?.[goods.rewardId],
-            tables.weaponPools?.[goods.weaponGachaPoolId],
-            cnRange(tables.times, weeklyShopTimeId(goods)),
-            cnRange(tables.times, tables.weaponPools?.[goods.weaponGachaPoolId]?.clientTopTimeId)
+        const { current, original, discount } = discountedPrice(goods);
+        const pool = tables.weaponPools?.[goods.weaponGachaPoolId];
+        const tag = tables.goodsTags?.[goods.goodsTagId] || tables.commonGoodsTags?.[goods.goodsTagId];
+        return JSON.stringify([
+            goods.moneyId, formatNumber(current), formatNumber(original), discount < 1 ? Math.round((1 - discount) * 100) : '',
+            limitLabel({ goods }), visibleConditions(goods), gameText(tag?.tagName), rewardContents(tables, goods.rewardId),
+            gameText(pool?.name), pool?.upWeaponIds?.[0], cnRange(tables.times, weeklyShopTimeId(goods)),
+            cnRange(tables.times, pool?.clientTopTimeId)
         ]);
     }
 
     function cashGoodsSignature(tables, goodsId) {
         const goods = tables.cashGoods?.[goodsId];
         if (!goods) return '';
-        return signature([
-            goods,
-            tables.rewards?.[goods.rewardId],
-            tables.cashGoodsMeta?.[goodsId],
-            tables.cashHidden?.[goodsId],
-            tables.salePeriods.get(goodsId),
-            tables.cashRecharge?.[goodsId],
-            tables.monthlyRewards?.[goodsId]
+        const meta = tables.cashGoodsMeta?.[goodsId] || {};
+        const product = { goods, meta, kind: 'cash' };
+        const monthly = tables.monthlyRewards?.[goodsId];
+        const sale = tables.salePeriods.get(goodsId);
+        return JSON.stringify([
+            gameText(goods.goodsName), cashAmount(product), limitLabel(product), visibleConditions(goods),
+            rewardContents(tables, goods.rewardId), rewardContents(tables, tables.cashRecharge?.[goodsId]?.bonusRewardId),
+            [1, 2, 3].filter(i => monthly?.['rewardId' + i]).map(i => [monthly['rewardId' + i], monthly['rewardCount' + i]]),
+            meta.hideInGame === true || tables.cashHidden?.[goodsId]?.hideInGame === true,
+            gameText(tables.cashHints?.[goodsId]?.hintText), formatCnRange(sale?.open, sale?.close)
         ]);
     }
 
@@ -187,7 +193,8 @@ export default function initialize() {
                 .filter(([, row]) => row.timeId)
                 .map(([level, row]) => [channelId, level, cnRange(tables.times, row.timeId)]))
             .sort(([idA, a], [idB, b]) => idA.localeCompare(idB) || Number(a) - Number(b));
-        return signature([group, tables.cashGroups?.[id], id === 'shop_pay_recommend' ? tables.recommendations : null,
+        return JSON.stringify([gameText(group.shopGroupName), group.shopGroupType, visibleConditions(group),
+            rawGroupProducts(group, tables).map(product => product.id).sort(),
             cnRange(tables.times, activity?.timeId), levels]);
     }
 
@@ -284,6 +291,7 @@ export default function initialize() {
             hint: '',
             recommendation,
             hidden: false,
+            previous: state.changes.normal[goodsId] === 'modified' ? state.baseline.goods[goodsId] : undefined,
             changeType: state.changes.normal[goodsId] || '',
             changeBaseVersion: state.comparisonVersion,
             searchText: `${goods.goodsId} ${name} ${goods.moneyId} ${gameText(currency.name)} ${rewardSearchText(rewards)} ${recommendation?.name || ''} ${conditionSearchText(goods)}`.toLowerCase()
@@ -320,6 +328,9 @@ export default function initialize() {
             hidden,
             salePeriod,
             recommendation,
+            previous: state.changes.cash[goodsId] === 'modified' ? {
+                goods: state.baseline.cashGoods[goodsId], meta: state.baseline.cashGoodsMeta?.[goodsId] || {}
+            } : undefined,
             changeType: state.changes.cash[goodsId] || '',
             changeBaseVersion: state.comparisonVersion,
             searchText: `${goods.cashGoodsId} ${gameText(goods.goodsName)} ${rewardSearchText(rewards)} ${recommendation?.name || ''} ${conditionSearchText(goods)}`.toLowerCase()
@@ -672,8 +683,7 @@ export default function initialize() {
         return t(`refresh.${known[type] || 'unknown'}`, { type }, fallback);
     }
 
-    function normalPrice(product) {
-        const goods = product.goods;
+    function discountedPrice(goods) {
         const discount = Number(goods.cnDiscount || 1);
         let current = Number(goods.price || 0);
         let original = 0;
@@ -683,23 +693,35 @@ export default function initialize() {
             original = current;
             current = Math.ceil(current * discount);
         }
+        return { current, original, discount };
+    }
+
+    function normalPrice(product) {
+        const goods = product.goods;
+        const { current, original, discount } = discountedPrice(goods);
+        const previous = product.previous?.moneyId === goods.moneyId && product.previous
+            ? discountedPrice(product.previous).current : undefined;
         const currencyName = gameText(product.currency.name, showIds() ? goods.moneyId : t('unknown'));
         const currencyIcon = window.AKEUI.materialItem({ variant: 'compact', ...materialAppearance(product.currency.iconId, product.currency.rarity) });
         return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: goods.moneyId, label: currencyName, className: 'akeshop-price', contentHtml: `
             ${currencyIcon?.outerHTML || ''}
-            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${formatNumber(current)}</strong><span>${gameTextHtml(currencyName)}</span>
+            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${fieldHtml(previous, current, formatNumber)}</strong><span>${gameTextHtml(currencyName)}</span>
             ${discount < 1 ? `<em>-${Math.round((1 - discount) * 100)}%</em>` : ''}
         ` });
     }
 
-    function cashPrice(product) {
+    function cashAmount(product) {
         const goods = product.goods;
         const isFree = product.meta.isFree === true || (!Number(goods.priceCNY) && !Number(goods.priceUSD));
-        if (isFree) return `<div class="akeshop-price"><strong>${escapeHtml(t('free'))}</strong></div>`;
+        if (isFree) return escapeHtml(t('free'));
         const parts = [];
         if (Number(goods.priceCNY) > 0) parts.push(`¥${formatNumber(goods.priceCNY)}`);
         if (Number(goods.priceUSD) > 0) parts.push(`$${formatNumber(goods.priceUSD)}`);
-        return `<div class="akeshop-price"><strong>${parts.join(' / ')}</strong></div>`;
+        return parts.join(' / ');
+    }
+
+    function cashPrice(product) {
+        return `<div class="akeshop-price"><strong>${fieldHtml(product.previous, product, cashAmount)}</strong></div>`;
     }
 
     function productIcon(product) {

@@ -1,3 +1,5 @@
+import { replaceEffectPlaceholders } from './display-effects.js';
+import { changedTitle, fieldHtml } from './version-changes.js';
 import { gamePlainText } from './game-text.js';
 import { renderRecipeRow } from './recipe-row.js';
 import { formatCnRange } from './game-time.js';
@@ -56,116 +58,68 @@ export function createItemDetailRenderer(itemTypeMap) {
 
         function renderPropertySection(title, props) {
             const ui = window.AKEUI;
-            const grid = ui.metaGrid(props.map(({ label, value, raw, field, wide }) => {
-                const content = field ? ui.fragment(String(valueTip(value, raw, field))) : value;
+            const grid = ui.metaGrid(props.map(({ label, value, raw, field, wide, previous }) => {
+                const content = field ? ui.fragment(fieldHtml(previous, value, entry => String(valueTip(entry, entry === value ? raw : entry, field)))) : value;
                 return { label, value: wide ? ui.element('span', 'v2i-property-wide', content) : content };
             }), { layout: 'auto' });
             return grid ? ui.section({ title, content: grid }).outerHTML : '';
         }
 
-        function renderProperties(it, itt, periods) {
+        function renderProperties(it, itt, periods, old) {
             const props = [];
-            if (it.maxStackCount !== undefined && it.maxStackCount !== -1)
-                props.push({ label: t('properties.maxStack'), value: it.maxStackCount });
-            if (it.maxBackpackStackCount !== undefined && it.maxBackpackStackCount !== -1)
-                props.push({ label: t('properties.backpackStackLimit'), value: it.maxBackpackStackCount });
-            if (itt.storageSpace !== undefined)
-                props.push({ label: t('properties.storageSpace'), value: itt.storageSpace });
+            const add = (label, current, previous) => {
+                if (current == null && previous == null) return;
+                props.push({ label, value: current ?? '', previous: old ? previous ?? '' : undefined });
+            };
+            const stack = value => value === -1 ? undefined : value;
+            add(t('properties.maxStack'), stack(it.maxStackCount), stack(old?.itemtable?.maxStackCount));
+            add(t('properties.backpackStackLimit'), stack(it.maxBackpackStackCount), stack(old?.itemtable?.maxBackpackStackCount));
+            add(t('properties.storageSpace'), itt.storageSpace, old?.itemtypetable?.storageSpace);
             for (const [key, range] of Object.entries(periods || {})) {
-                if (range?.open || range?.close) {
-                    props.push({ label: t(key), value: formatCnRange(range.open, range.close), wide: true });
-                }
+                const before = old?.periods?.[key];
+                const value = formatCnRange(range?.open, range?.close);
+                const previous = formatCnRange(before?.open, before?.close);
+                if (value || previous) props.push({ label: t(key), value, wide: true, previous: old ? previous : undefined });
             }
             return renderPropertySection(t('sections.properties'), props.map(prop => ({ ...prop, raw: prop.value, field: prop.label })));
-        }
-
-        function replaceEffectPlaceholders(desc, useItem, equipItem) {
-            const values = {};
-            const scopedValues = {};
-            (useItem?.useActions || []).forEach(action => {
-                [action.buffBBData, action.skillBBData].forEach(data => {
-                    (data?.blackboard || []).forEach(row => {
-                        const key = String(row.key).toLowerCase();
-                        const value = row.valueStr || row.value;
-                        values[key] = value;
-                        const scopeId = data.buffId || data.skillId;
-                        if (scopeId) scopedValues[`${String(scopeId).toLowerCase()}\\${key}`] = value;
-                    });
-                });
-            });
-            (equipItem?.condParams || []).forEach((value, index) => {
-                const numeric = Number(value);
-                if (Number.isFinite(numeric)) values[`param${index + 1}`] = numeric;
-            });
-            if (equipItem?.chargeCount !== undefined) values.count = equipItem.chargeCount;
-            return String(desc || '').replace(/\{([^}]+)\}/g, (match, expression) => {
-                const parts = expression.split(':');
-                let source = parts[0].replace(/\s+/g, '');
-                const format = parts[1] || '';
-                let missingScopedValue = false;
-                source = source.replace(/([a-zA-Z_][a-zA-Z0-9_]*)\\([a-zA-Z_][a-zA-Z0-9_]*)/g, (scopedMatch, scopeId, key) => {
-                    const scopedKey = `${scopeId.toLowerCase()}\\${key.toLowerCase()}`;
-                    if (!(scopedKey in scopedValues)) {
-                        missingScopedValue = true;
-                        return scopedMatch;
-                    }
-                    return `(${Number(scopedValues[scopedKey])})`;
-                });
-                if (missingScopedValue) return match;
-                const names = source.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-                if (names.some(name => !(name.toLowerCase() in values))) return match;
-                let resolved = source;
-                names.forEach(name => { resolved = resolved.replace(new RegExp(`\\b${name}\\b`, 'g'), `(${Number(values[name.toLowerCase()])})`); });
-                let result;
-                try {
-                    result = Function(`"use strict"; return (${resolved});`)();
-                } catch {
-                    return match;
-                }
-                if (!Number.isFinite(result)) return match;
-                let formatted;
-                if (format.includes('%')) {
-                    const precision = format.includes('.') ? format.split('.')[1].replace('%', '').length : 0;
-                    formatted = `${(result * 100).toFixed(precision)}%`;
-                } else {
-                    const precision = format.includes('.') ? format.split('.')[1].length : 0;
-                    formatted = precision ? result.toFixed(precision) : String(result);
-                }
-                const originalExpr = parts[0].replace(/\s+/g, '');
-                const changed = resolved !== originalExpr && /[+\-*/()]/.test(originalExpr);
-                return valueTip(formatted, {
-                    rawValue: changed ? originalExpr : result,
-                    value: result,
-                    changed,
-                    expression: originalExpr,
-                    formula: changed ? `${resolved} = ${result}` : undefined
-                });
-            });
         }
 
         function renderUseEffects(data) {
             const useItem = data.useitemtable;
             const equipItem = data.equipitemtable;
-            if (!useItem && !equipItem) return '';
+            const old = data.__versionDiff?.baseline;
+            const oldEquip = old?.equipitemtable;
+            if (!useItem && !equipItem && !old?.useitemtable && !oldEquip) return '';
             let html = `<div class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.useEffects')}</h3></div><div class="ake-ui-card-grid" data-size="regular">`;
-            if (useItem?.itemUseDesc?.text) {
-                const desc = replaceEffectPlaceholders(useItem.itemUseDesc.text, useItem, equipItem);
-                html += `<div class="ake-ui-card" data-card-kind="item-effect" data-density="regular"><div class="ake-ui-card__title">${t('effects.afterUse')}</div><div class="ake-ui-card__body">${parseText(desc)}</div>`;
-                if (useItem.duration > 0) html += `<div class="ake-ui-card__meta">${t('effects.duration', { duration: valueTip(commonT('time.seconds', { count: useItem.duration }), useItem.duration, 'duration') })}</div>`;
+            if (useItem?.itemUseDesc?.text || old?.useitemtable?.itemUseDesc?.text) {
+                const desc = fieldHtml(data.__versionDiff?.baseline, data, entry => parseText(replaceEffectPlaceholders(
+                    entry.useitemtable?.itemUseDesc?.text || '', entry.useitemtable, entry.equipitemtable, valueTip)));
+                html += `<div class="ake-ui-card" data-card-kind="item-effect" data-density="regular"><div class="ake-ui-card__title">${t('effects.afterUse')}</div><div class="ake-ui-card__body">${desc}</div>`;
+                const duration = fieldHtml(old, data, entry => {
+                    const use = entry.useitemtable;
+                    if (!use?.itemUseDesc?.text || !(use.duration > 0)) return '';
+                    return t('effects.duration', { duration: valueTip(commonT('time.seconds', { count: use.duration }), use.duration, 'duration') });
+                });
+                if (duration) html += `<div class="ake-ui-card__meta">${duration}</div>`;
                 html += '</div>';
             }
-            if (equipItem) {
-                const descriptions = [equipItem.equipDesc?.text, equipItem.equipExtraDesc?.text].filter(Boolean);
+            if (equipItem || oldEquip) {
+                const descriptions = ['equipDesc', 'equipExtraDesc'].filter(key => equipItem?.[key]?.text || oldEquip?.[key]?.text);
                 html += `<div class="ake-ui-card" data-card-kind="item-effect" data-density="regular"><div class="ake-ui-card__title">${t('effects.afterEquip')}</div><div class="ake-ui-card__body">`;
-                descriptions.forEach(desc => {
-                    html += `<div>${parseText(replaceEffectPlaceholders(desc, useItem, equipItem))}</div>`;
+                descriptions.forEach(key => {
+                    const diff = fieldHtml(data.__versionDiff?.baseline, data, entry => parseText(replaceEffectPlaceholders(
+                        entry.equipitemtable?.[key]?.text || '', entry.useitemtable, entry.equipitemtable, valueTip)));
+                    html += `<div>${diff}</div>`;
                 });
-                const meta = [];
-                if (equipItem.chargeCount !== undefined) meta.push(t('effects.useCount', { count: equipItem.chargeCount }));
-                if (equipItem.cooldown > 0) meta.push(t('effects.cooldown', { duration: commonT('time.seconds', { count: equipItem.cooldown }) }));
-                if (equipItem.castTime > 0) meta.push(t('effects.castTime', { duration: commonT('time.seconds', { count: equipItem.castTime }) }));
-                if (equipItem.recoverUpperCount > 0) meta.push(t('effects.recoverCount', { count: equipItem.recoverUpperCount }));
-                if (equipItem.recoverTime > 0) meta.push(t('effects.recoveryInterval', { duration: commonT('time.seconds', { count: equipItem.recoverTime }) }));
+                const meta = ['chargeCount', 'cooldown', 'castTime', 'recoverUpperCount', 'recoverTime'].map(key =>
+                    fieldHtml(old, data, entry => {
+                        const count = entry.equipitemtable?.[key];
+                        if (key === 'chargeCount') return count === undefined ? '' : t('effects.useCount', { count });
+                        if (!(count > 0)) return '';
+                        if (key === 'recoverUpperCount') return t('effects.recoverCount', { count });
+                        return t('effects.' + (key === 'recoverTime' ? 'recoveryInterval' : key),
+                            { duration: commonT('time.seconds', { count }) });
+                    })).filter(Boolean);
                 html += '</div>';
                 if (meta.length) html += `<div class="ake-ui-card__meta">${meta.join(' · ')}</div>`;
                 html += '</div>';
@@ -243,6 +197,7 @@ export function createItemDetailRenderer(itemTypeMap) {
         }
 
         function renderDetail(data, item) {
+            const old = data.__versionDiff?.baseline.itemtable;
             const it = data.itemtable || {};
             const itt = data.itemtypetable || {};
             const name = it.name?.text || data.name || item.name;
@@ -301,7 +256,7 @@ export function createItemDetailRenderer(itemTypeMap) {
             const detailHeader = window.AKEUI.detailHeader({
                 icon: iconTile,
                 iconClassName: 'ake-ui-detail-media ake-ui-detail-media--item',
-                title: name,
+                title: changedTitle(old?.name?.text, name),
                 id: data.itemId || item.itemId,
                 content: headerContent.childElementCount ? headerContent : undefined
             });
@@ -311,10 +266,11 @@ export function createItemDetailRenderer(itemTypeMap) {
                     ${detailHeader?.outerHTML || ''}
             `;
 
-            if (desc) html += `<div class="ake-ui-detail-description">${parseText(desc)}</div>`;
-            if (showDeco) html += `<div class="v2i-deco-desc">${parseText(decoDesc)}</div>`;
+            const oldDeco = old?.decoDesc?.text === old?.desc?.text ? '' : old?.decoDesc?.text || '';
+            if (desc || old?.desc?.text) html += `<div class="ake-ui-detail-description">${fieldHtml(old ? old.desc?.text || '' : undefined, desc, parseText)}</div>`;
+            if (showDeco || oldDeco) html += `<div class="v2i-deco-desc">${fieldHtml(old ? oldDeco : undefined, showDeco ? decoDesc : '', parseText)}</div>`;
             html += renderUseEffects(data);
-            html += renderProperties(it, itt, data.periods);
+            html += renderProperties(it, itt, data.periods, data.__versionDiff?.baseline);
             html += renderCraftRecipes(data);
             html += renderObtainWays(data);
             html += renderExtraTables(data);

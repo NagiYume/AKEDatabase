@@ -1,3 +1,4 @@
+import { changedTitle, fieldHtml } from './version-changes.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderDropEntry } from './enemy-drop-data.js';
 
@@ -617,10 +618,12 @@ export default function initialize() {
                 if (!isCurrent()) return;
                 const data = normalizeV2ToLegacy(enemy, rawData);
                 const baselineData = rawData.__versionDiff?.baseline
-                    ? normalizeV2ToLegacy(enemy, rawData.__versionDiff.baseline)
+                    ? normalizeV2ToLegacy(rawData.__versionDiff.previous || enemy, rawData.__versionDiff.baseline)
                     : null;
+                data.previous = baselineData;
+                for (const variant of data.variants) variant.previous = baselineData?.variants.find(old => old.enemyId === variant.enemyId);
                 container.innerHTML = renderDetail(data);
-                window.AKEModuleOverview?.renderVersionDiff(container, rawData, baselineData ? renderDetail(baselineData) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, rawData);
 
                 container.querySelectorAll('[data-enemy-level-toggle]').forEach(button => {
                     button.addEventListener('click', () => {
@@ -646,16 +649,14 @@ export default function initialize() {
             const count = variant.levels.length;
             let allRows = '';
             for (let i = 0; i < count; i++) {
-                const hpRaw = variant.hp[i];
-                const atkRaw = variant.atk[i];
-                const defRaw = variant.def[i];
-                const hp = typeof hpRaw === 'number' ? (Number.isInteger(hpRaw) ? hpRaw : hpRaw.toFixed(2)) : hpRaw;
-                const atk = typeof atkRaw === 'number' ? (Number.isInteger(atkRaw) ? atkRaw : atkRaw.toFixed(2)) : atkRaw;
-                const def = typeof defRaw === 'number' ? (Number.isInteger(defRaw) ? defRaw : defRaw.toFixed(2)) : defRaw;
+                const oldIndex = variant.previous?.levels.indexOf(variant.levels[i]);
+                const cell = key => fieldHtml(variant.previous?.[key]?.[oldIndex], variant[key][i], value => {
+                    const display = typeof value === 'number' && !Number.isInteger(value) ? value.toFixed(2) : value;
+                    const details = value === variant[key][i] ? variant[key + 'Details']?.[i] : variant.previous?.[key + 'Details']?.[oldIndex];
+                    return window.renderRawValueTip ? window.renderRawValueTip(display, details || value) : display;
+                });
                 const lvHtml = window.renderRawValueTip ? window.renderRawValueTip(variant.levels[i], variant.levels[i]) : variant.levels[i];
-                const hpHtml = window.renderRawValueTip ? window.renderRawValueTip(hp, variant.hpDetails?.[i] || hpRaw) : hp;
-                const atkHtml = window.renderRawValueTip ? window.renderRawValueTip(atk, variant.atkDetails?.[i] || atkRaw) : atk;
-                const defHtml = window.renderRawValueTip ? window.renderRawValueTip(def, variant.defDetails?.[i] || defRaw) : def;
+                const hpHtml = cell('hp'), atkHtml = cell('atk'), defHtml = cell('def');
                 const extra = preferredLevels.has(Number(variant.levels[i])) ? '' : ' data-enemy-extra-level';
                 allRows += `<tr${extra}><th scope="row">${lvHtml}</th><td>${hpHtml}</td><td>${atkHtml}</td><td>${defHtml}</td></tr>`;
             }
@@ -728,12 +729,12 @@ export default function initialize() {
                     ${data.factions.map(({ id, name }) => ui.filterBadge('v2enemyFactionFilter', id, { label: name || commonT('unknown') }).outerHTML).join('')}
                     ${distribution}
                 </div>` : ''}
-                ${data.description ? `<div class="ake-ui-detail-summary"><div>${parseText(data.description)}</div></div>` : ''}
+                ${data.description ? `<div class="ake-ui-detail-summary"><div>${fieldHtml(data.previous?.description, data.description, parseText)}</div></div>` : ''}
             `);
             const detailHeader = ui.detailHeader({
                 layout: 'showcase',
                 className: 'enemy-detail-hero',
-                title: data.name,
+                title: changedTitle(data.previous?.name, data.name),
                 icon: { src: data.icon || '' },
                 content: headerContent,
                 visual: {

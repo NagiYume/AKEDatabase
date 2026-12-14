@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的奖章模块（v3_achievement）。achievemen
 
 # 奖章
 
+[版本变更](../version-changes/SKILL.md)　按奖章和等级匹配展示条件与进度，忽略 order。
+
 achievementManifest 读 AchievementTypeTable.achievementGroupData 与 AchievementTable。目录可按分类显示，新增标记的业务单位是具体奖章。
 
 ## 从哪里开始

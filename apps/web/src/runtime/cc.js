@@ -1,3 +1,4 @@
+import { fieldHtml } from './version-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { ccSpawnerConditions } from './cc-spawner-conditions.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
@@ -424,7 +425,7 @@ export default function initialize() {
             ccBuffCache = buffs;
             selectedTagIds.clear();
             container.innerHTML = renderDetail(data, game);
-            window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, game) : '');
+            window.AKEModuleOverview?.renderVersionDiff(container, data);
             bindTagEvents();
             updateSelectedSummary(data.cctagtable || {});
             container.scrollTop = 0;
@@ -1485,8 +1486,8 @@ export default function initialize() {
             beforeTitle: game.activityId
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: game.activityId, label: t('detail.activityLink'), content: t('detail.activityLink') })
                 : null,
-            subtitle: renderDateRange(data.schedule?.activityTime.open, data.schedule?.activityTime.close)
-                || renderDateRange(game.openTime, game.closeTime),
+            subtitle: window.AKEUI.fragment(fieldHtml(data.__versionDiff?.baseline.schedule?.activityTime, data.schedule?.activityTime,
+                period => (period ? renderDateRange(period.open, period.close) : renderDateRange(game.openTime, game.closeTime))?.outerHTML || '')),
             content: counts,
             visual: game.image ? { src: game.image, alt: '', frame: true } : null
         });

@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的物品模块（v3_item）。itemManifest / it
 
 # 物品
 
+[版本变更](../version-changes/SKILL.md)　比较名称、描述、可见堆叠上限、使用及装备效果等，排除 sortId2 等排序配置。
+
 itemManifest / itemDetail 从 ItemTable 建立目录和详情，将用途、获取、制造与环境关联到同一物品。列表按物品身份查，源配方可能有多个产物及多个输入方案。
 
 ## 从哪里开始

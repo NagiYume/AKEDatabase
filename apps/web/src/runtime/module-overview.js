@@ -1,3 +1,4 @@
+import { changeLabel } from './version-changes.js';
 import { h, render as renderVue } from 'vue'
 import ModuleOverview from '../ModuleOverview.vue'
 
@@ -41,108 +42,52 @@ export default function initialize(root = document) {
         element.dataset.akeChangeLabel = label;
     }
 
-    function visibleTextTokens(root, maxTokens = 1200) {
-        const tokens = [];
-        let truncated = false;
-        const visit = node => {
-            if (tokens.length >= maxTokens) { truncated = true; return; }
-            if (node.nodeType === Node.TEXT_NODE) {
-                const value = String(node.textContent || '').replace(/\s+/g, ' ').trim();
-                if (value) tokens.push(value);
-                return;
-            }
-            if (!(node instanceof Element) || node.matches('.ake-version-diff, script, style, template')) return;
-            const style = getComputedStyle(node);
-            if (node.hidden || style.display === 'none' || style.visibility === 'hidden') return;
-            Array.from(node.childNodes).forEach(visit);
-        };
-        visit(root);
-        return { tokens, truncated };
-    }
-
-    function diffVisibleTokens(current, baseline, limit = 500) {
-        const currentValues = current.tokens;
-        const baselineValues = baseline.tokens;
-        const columns = currentValues.length + 1;
-        const matrix = new Uint16Array((baselineValues.length + 1) * columns);
-        for (let oldIndex = baselineValues.length - 1; oldIndex >= 0; oldIndex -= 1) {
-            for (let newIndex = currentValues.length - 1; newIndex >= 0; newIndex -= 1) {
-                const offset = oldIndex * columns + newIndex;
-                matrix[offset] = baselineValues[oldIndex] === currentValues[newIndex]
-                    ? matrix[(oldIndex + 1) * columns + newIndex + 1] + 1
-                    : Math.max(matrix[(oldIndex + 1) * columns + newIndex], matrix[offset + 1]);
-            }
-        }
-        const changes = [];
-        let oldIndex = 0;
-        let newIndex = 0;
-        while (oldIndex < baselineValues.length || newIndex < currentValues.length) {
-            if (changes.length >= limit) break;
-            if (oldIndex < baselineValues.length && newIndex < currentValues.length && baselineValues[oldIndex] === currentValues[newIndex]) {
-                oldIndex += 1;
-                newIndex += 1;
-            } else if (oldIndex < baselineValues.length &&
-                (newIndex >= currentValues.length || matrix[(oldIndex + 1) * columns + newIndex] >= matrix[oldIndex * columns + newIndex + 1])) {
-                changes.push({ kind: 'removed', value: baselineValues[oldIndex] });
-                oldIndex += 1;
-            } else {
-                changes.push({ kind: 'added', value: currentValues[newIndex] });
-                newIndex += 1;
-            }
-        }
-        return {
-            changes,
-            truncated: current.truncated || baseline.truncated || oldIndex < baselineValues.length || newIndex < currentValues.length
-        };
-    }
-
-    function renderVersionDiff(container, data, baselineHtml) {
-        container?.querySelector?.('.ake-version-diff')?.remove();
+    function renderVersionDiff(container, data) {
         const diff = data?.__versionDiff;
-        if (!container || !diff?.baseline || !baselineHtml) return;
-        const baselineRoot = document.createElement('div');
-        baselineRoot.className = container.className;
-        baselineRoot.style.cssText = 'position:fixed;left:-100000px;top:0;width:1000px;visibility:visible;pointer-events:none;';
-        baselineRoot.innerHTML = baselineHtml;
-        document.body.appendChild(baselineRoot);
-        const currentTokens = visibleTextTokens(container);
-        const baselineTokens = visibleTextTokens(baselineRoot);
-        baselineRoot.remove();
-        const result = diffVisibleTokens(currentTokens, baselineTokens);
-        if (!result.changes.length) return;
-        const baseVersion = String(diff.baseVersion || '').split('@')[0];
-        const details = document.createElement('details');
-        details.className = 'ake-version-diff';
-        details.open = true;
+        if (!container || !diff?.changes?.length) return;
+        const box = document.createElement('section');
+        box.className = 'ake-version-diff';
+        const label = document.createElement('strong');
+        label.textContent = window.akeI18n.t('versionDiff.detailTitle', { version: diff.baseVersion });
+        box.append(label);
+        const kinds = new Map();
+        for (const change of diff.changes) kinds.set(change.kind, (kinds.get(change.kind) || 0) + 1);
+        const summary = document.createElement('span');
+        summary.textContent = Array.from(kinds, ([kind, count]) => changeLabel(kind) + ' × ' + count).join(' · ');
+        box.append(summary);
 
-        const summary = document.createElement('summary');
-        const title = document.createElement('strong');
-        title.textContent = window.akeData?.t('versionDiff.detailTitle', { version: baseVersion }, `字段差异 · 相比 ${baseVersion}`) || `字段差异 · 相比 ${baseVersion}`;
-        const count = document.createElement('span');
-        count.textContent = window.akeData?.t('versionDiff.changeCount', { count: result.changes.length }, `${result.changes.length} 处变更`) || `${result.changes.length} 处变更`;
-        summary.append(title, count);
-        details.appendChild(summary);
-
-        const body = document.createElement('div');
-        body.className = 'ake-version-diff__body';
-        result.changes.forEach(change => {
-            const line = document.createElement('div');
-            line.className = `ake-version-diff__line ake-version-diff__line--${change.kind}`;
-            const marker = document.createElement('b');
-            marker.textContent = change.kind === 'removed' ? '−' : '+';
-            const value = document.createElement('span');
-            value.textContent = change.value;
-            line.append(marker, value);
-            body.appendChild(line);
-        });
-        if (result.truncated) {
-            const note = document.createElement('p');
-            note.className = 'ake-version-diff__truncated';
-            note.textContent = window.akeData?.t('versionDiff.truncated', null, '差异过多，仅显示前 500 项。') || '差异过多，仅显示前 500 项。';
-            body.appendChild(note);
+        // Targets are regenerated by level filters. Resolve them again on each jump.
+        const targets = () => [...container.querySelectorAll('.ake-version-value')];
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.className = 'ake-ui-button ake-ui-button--secondary';
+        jump.textContent = changeLabel('jump');
+        let cursor = 0;
+        jump.onclick = () => {
+            const nodes = targets();
+            if (!nodes.length) return;
+            const node = nodes[cursor++ % nodes.length];
+            for (let parent = node.parentElement; parent && parent !== container; parent = parent.parentElement) {
+                if (parent.tagName === 'DETAILS') parent.open = true;
+                if (parent.classList.contains('collapsible-section') && !parent.classList.contains('is-open')) {
+                    parent.querySelector(':scope > .ake-ui-section__header')?.click();
+                }
+            }
+            const hiddenRow = node.closest('tr[hidden], tr[data-weapon-extra-level], tr[data-enemy-extra-level]');
+            if (hiddenRow && !hiddenRow.getClientRects().length) {
+                hiddenRow.closest('section, [data-card-kind]')?.querySelector('[data-enemy-level-toggle], .toggle-weapon-levels-btn')?.click();
+            }
+            node.tabIndex = -1;
+            node.focus({ preventScroll: true });
+            node.scrollIntoView({ block: 'center', inline: 'nearest' });
+        };
+        if (targets().length) box.append(jump);
+        else {
+            const note = document.createElement('small');
+            note.textContent = changeLabel('unmapped');
+            box.append(note);
         }
-        details.appendChild(body);
-        container.prepend(details);
+        container.prepend(box);
     }
 
     function render(container, options) {
@@ -151,7 +96,7 @@ export default function initialize(root = document) {
         const items = options.items || [];
         const groups = new Map();
         items.forEach((item) => {
-            const baseVersion = String(item.changeBaseVersion || '').split('@')[0];
+            const baseVersion = String(item.changeBaseVersion || '');
             const group = item.changeType
                 ? { id: '__version_diff__', name: baseVersion
                     ? (window.akeData?.t('versionDiff.group', { version: baseVersion }, `版本差异 · 相比 ${baseVersion}`) || `版本差异 · 相比 ${baseVersion}`)
