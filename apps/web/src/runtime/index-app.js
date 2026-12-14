@@ -29,6 +29,22 @@ export default function initialize() {
     const visitedPages = new Map();
     const entrySelectors = new Map();
     const menuPreferences = createModuleMenuPreferences(storage);
+    const categoryIcons = {
+        combat: 'v3_skill', industry: 'factory', play: 'v3_achievement',
+        archive: 'v3_archive', tools: 'asset', more: 'about'
+    };
+    const expandedKey = 'akedata-expandedCategory';
+    navigation.expandedCategory = storage.get(expandedKey) || '';
+    navigation.expandCategory = id => {
+        navigation.expandedCategory = id;
+        if (id) storage.set(expandedKey, id);
+        else storage.remove(expandedKey);
+    };
+
+    function revealModule(id) {
+        const group = navigation.categories.find(group => group.modules.some(item => item.id === id));
+        if (group) navigation.expandCategory(group.id);
+    }
     const entryShortcuts = createModuleEntryShortcuts(storage);
     const bootstrapVersion = window.__akeBootstrapVersion || {};
 
@@ -695,6 +711,7 @@ export default function initialize() {
                 window.akeI18n?.translateDOM(contentArea);
                 if (!success) {
                     navigation.active = module.id;
+                    revealModule(module.id);
                     window.__akeRouter.updateUrl(module.id, entryId);
                     return false;
                 }
@@ -737,8 +754,7 @@ export default function initialize() {
                 label: translateModuleField(module, 'title'),
                 summary: translateModuleField(module, 'description'),
                 pinned,
-                unread,
-                promoted: !pinned && unread && menuPreferences.canPromote(module)
+                unread
             };
         };
         const visible = sortModulesByPriority(filterModules(allModules)).map(describe);
@@ -758,11 +774,16 @@ export default function initialize() {
                 icon: module.icon
             }];
         });
-        navigation.primary = [
-            ...menuPreferences.sort('primary', [...visible.filter(module => module.pinned), ...shortcuts]),
-            ...menuPreferences.sort('promoted', visible.filter(module => module.promoted))
-        ];
-        navigation.secondary = menuPreferences.sort('secondary', visible.filter(module => !module.pinned && !module.promoted));
+        navigation.primary = menuPreferences.sort('primary', [...visible.filter(module => module.pinned), ...shortcuts]);
+        const others = menuPreferences.sort('secondary', visible.filter(module => !module.pinned));
+        navigation.categories = Object.entries(categoryIcons).map(([id, iconId]) => {
+            const modules = others.filter(module => module.category === id);
+            return {
+                id, label: tr('nav.categories.' + id), modules,
+                icon: byId.get(iconId),
+                unread: modules.filter(module => module.unread).length
+            };
+        }).filter(group => group.modules.length);
         navigation.top = sortModulesByPriority(allModules.filter(module => module.special === 'top' && canOpenModule(module))).map(describe);
         navigation.updatesEnabled = menuPreferences.updatesEnabled;
         navigation.ready = true;
@@ -776,6 +797,7 @@ export default function initialize() {
     navigation.setPinned = (module, pinned) => {
         menuPreferences.setPinned(module.id, pinned);
         renderModuleMenus();
+        if (!pinned) revealModule(module.id);
     };
 
     function menuOrderWithDrop(group, id, targetId, after) {
@@ -800,15 +822,17 @@ export default function initialize() {
         if (!module || moduleId === targetId) return;
 
         const tutorialPosition = onboarding.beforeModuleDrop(moduleId);
-        const orderGroup = group === 'primary' && module.promoted ? 'promoted' : group;
-        menuPreferences.move(module, orderGroup, menuOrderWithDrop(orderGroup, moduleId, targetId, after));
+        menuPreferences.move(module, group, menuOrderWithDrop(group, moduleId, targetId, after));
         renderModuleMenus();
+        if (group === 'secondary') revealModule(moduleId);
         onboarding.afterModuleDrop(tutorialPosition);
     };
 
     navigation.resetLayout = () => {
         menuPreferences.resetLayout();
+        navigation.expandCategory('');
         renderModuleMenus();
+        revealModule(navigation.active);
     };
 
     navigation.getEntryShortcutSource = (element) => {
@@ -895,6 +919,7 @@ export default function initialize() {
         const loaded = await loadModuleContent(module, directEntry);
         if (!loaded || loaded.generation !== moduleLoadGeneration) return false;
         navigation.active = module.id;
+        revealModule(module.id);
         if (directEntry && loaded.reused) {
             if (loaded.routeId !== directEntry) {
                 try {
@@ -1311,6 +1336,7 @@ export default function initialize() {
                 .filter(m => m?.id && m.title)
                 .map(m => ({
                     ...m,
+                    category: Object.hasOwn(categoryIcons, m.category) ? m.category : 'more',
                     externalUrl: typeof m.externalUrl === 'string' && m.externalUrl.startsWith('https://')
                         ? m.externalUrl
                         : null,

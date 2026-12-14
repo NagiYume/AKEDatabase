@@ -1,4 +1,7 @@
 const paths = Object.freeze({
+    pin: 'M8 3h8l-1 7 3 3v2H6v-2l3-3-1-7ZM12 15v6',
+    unpin: 'M3 3l18 18M8 3h8l-1 7 3 3M8 11l-2 2v2h9m-3 0v6',
+    external: 'M13 4h7v7m0-7-10 10m0-9H4v15h15v-6',
     fullscreen: 'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4',
     'exit-fullscreen': 'M4 8h4V4m12 4h-4V4M8 20v-4H4m12 4v-4h4',
     download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',

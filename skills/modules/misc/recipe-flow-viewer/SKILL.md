@@ -9,7 +9,7 @@ normalizeRecipes 将制造机、手工、枢纽、装备、飞船等来源转换
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=recipe_flow_viewer`，默认位于二级菜单。页面在[RecipeFlowViewerPage.vue](../../../../apps/web/src/pages/RecipeFlowViewerPage.vue)。
+- 注册入口 `/?plugin=recipe_flow_viewer`，默认位于「工业与建设」。页面在[RecipeFlowViewerPage.vue](../../../../apps/web/src/pages/RecipeFlowViewerPage.vue)。
 - 相关脚本包括 [misc-recipe-flow-viewer.js](../../../../apps/web/src/runtime/misc-recipe-flow-viewer.js)。
 - 内嵌与独立页面共用 RecipeFlowViewerPage 和控制器。内嵌模式由物品详情指定主物品，切换链路或查看百科调用物品页的 select 并复用画布。独立入口提供搜索与物品 ID 定位。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。

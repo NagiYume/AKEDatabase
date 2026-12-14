@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的协议通行证任务模块（protocol_pass_t
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=protocol_pass_tasks`，默认位于二级菜单。页面在[ProtocolPassTasksPage.vue](../../../../apps/web/src/pages/ProtocolPassTasksPage.vue)。
+- 注册入口 `/?plugin=protocol_pass_tasks`，默认位于「玩法与任务」。页面在[ProtocolPassTasksPage.vue](../../../../apps/web/src/pages/ProtocolPassTasksPage.vue)。
 - 相关脚本包括 [misc-protocol-pass-tasks.js](../../../../apps/web/src/runtime/misc-protocol-pass-tasks.js)。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 

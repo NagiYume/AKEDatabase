@@ -2,22 +2,22 @@ export function createModuleMenuPreferences(storage) {
     const layoutKey = 'akedata-moduleMenuLayout';
     const baselineKey = 'akedata-moduleUpdateBaseline';
     const readPrefix = 'akedata-moduleUpdateRead:';
-    const defaultOrder = () => ({ primary: [], secondary: [], promoted: [] });
+    const defaultOrder = () => ({ primary: [], secondary: [] });
 
     function readLayout() {
         try {
             const saved = JSON.parse(storage.get(layoutKey));
+            const primary = Array.isArray(saved?.order?.primary) ? saved.order.primary : [];
+            const secondary = Array.isArray(saved?.order?.secondary) ? saved.order.secondary : [];
+            // Older primary lists also ranked modules that now live in categories.
+            const categoryOrder = saved?.categories === true ? secondary
+                : [...new Set([...secondary, ...primary.filter(id => typeof id === 'string' && !id.startsWith('?'))])];
             return {
                 pinned: new Map(Array.isArray(saved) ? saved : saved?.pinned),
-                order: {
-                    primary: Array.isArray(saved?.order?.primary) ? saved.order.primary : [],
-                    secondary: Array.isArray(saved?.order?.secondary) ? saved.order.secondary : [],
-                    promoted: Array.isArray(saved?.order?.promoted) ? saved.order.promoted : []
-                },
-                demotedUpdates: new Map(saved?.demotedUpdates)
+                order: { primary, secondary: categoryOrder }
             };
         } catch {
-            return { pinned: new Map(), order: defaultOrder(), demotedUpdates: new Map() };
+            return { pinned: new Map(), order: defaultOrder() };
         }
     }
 
@@ -36,9 +36,9 @@ export function createModuleMenuPreferences(storage) {
 
     function saveLayout() {
         storage.set(layoutKey, JSON.stringify({
+            categories: true,
             pinned: [...layout.pinned],
-            order: layout.order,
-            demotedUpdates: [...layout.demotedUpdates]
+            order: layout.order
         }));
     }
 
@@ -53,27 +53,22 @@ export function createModuleMenuPreferences(storage) {
     }
 
     return {
-        isPinned: module => layout.pinned.get(module.id) ?? (module.defaultMenu === 'primary'),
-        canPromote: module => layout.demotedUpdates.get(module.id) !== module.updateMarker,
+        isPinned: module => layout.pinned.get(module.id) ?? Number.isFinite(module.favoriteOrder),
         sort(group, modules) {
             const ranks = new Map(layout.order[group].map((id, index) => [id, index]));
-            return [...modules].sort((a, b) => (ranks.get(a.id) ?? ranks.size) - (ranks.get(b.id) ?? ranks.size));
+            return [...modules].sort((a, b) => {
+                const rank = (ranks.get(a.id) ?? ranks.size) - (ranks.get(b.id) ?? ranks.size);
+                if (rank || group !== 'primary') return rank;
+                return (a.favoriteOrder ?? Number.MAX_SAFE_INTEGER) - (b.favoriteOrder ?? Number.MAX_SAFE_INTEGER);
+            });
         },
         setPinned(moduleId, value) {
             layout.pinned.set(moduleId, value);
-            if (value) layout.demotedUpdates.delete(moduleId);
             saveLayout();
         },
         move(module, group, order) {
             layout.order[group] = order;
-            if (group !== 'promoted' && module.pinned !== (group === 'primary')) {
-                layout.pinned.set(module.id, group === 'primary');
-            }
-            if (group === 'secondary' && hasUnread(module)) {
-                layout.demotedUpdates.set(module.id, module.updateMarker);
-            } else if (group === 'primary') {
-                layout.demotedUpdates.delete(module.id);
-            }
+            layout.pinned.set(module.id, group === 'primary');
             saveLayout();
         },
         setPrimaryOrder(order) {
@@ -89,7 +84,6 @@ export function createModuleMenuPreferences(storage) {
         resetLayout() {
             layout.pinned.clear();
             layout.order = defaultOrder();
-            layout.demotedUpdates.clear();
             storage.remove(layoutKey);
         },
         get updatesEnabled() { return baseline !== null; },

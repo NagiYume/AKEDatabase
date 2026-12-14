@@ -1,8 +1,7 @@
 import { shallowRef } from 'vue'
 
-const viewportSelector = '[data-module-menu]'
+const viewportSelector = '#moduleListContainer .module-list'
 const listSelector = '[data-module-menu-list]'
-const switchSelector = '[data-module-menu-switch]'
 const itemSelector = '[data-module-draggable]'
 const shortcutSelector = '[data-entry-shortcut]'
 const rowSelector = `${itemSelector}, ${shortcutSelector}`
@@ -10,7 +9,7 @@ const contentDropSelector = '[data-menu-content-drop]'
 const dragThreshold = 5
 const scrollEdge = 28
 
-export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, addShortcut, moveShortcut, removeShortcut }) {
+export function createModuleMenuDrag({ moveModule, getEntry, addShortcut, moveShortcut, removeShortcut }) {
   const preview = shallowRef(null)
   let gesture = null
   let indicator = null
@@ -26,7 +25,7 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, a
 
   function end(target) {
     if (!gesture) return
-    const { pointerId, root, source, origin, active, kind, entry, shortcut } = gesture
+    const { pointerId, root, source, active, kind, entry, shortcut } = gesture
     gesture = null
     if (!active) return
 
@@ -38,10 +37,7 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, a
     window.removeEventListener('keydown', keyDown, true)
     if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId)
     suppressClick = true
-    if (!target) {
-      setMenu(origin)
-      return
-    }
+    if (!target) return
     const targetId = target.anchor?.dataset.id
     if (target.remove) {
       removeShortcut(shortcut)
@@ -71,48 +67,32 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, a
     const entry = !shortcut && !module && getEntry(event.target)
     const source = shortcut || module || (entry && event.target.closest('[data-ake-shortcut-id], a[href], [data-ake-entry-id]'))
     if (!source) return
-    const origin = getMenu()
+    const origin = source.closest(listSelector)?.dataset.moduleMenuList
     gesture = {
-      source, root: event.currentTarget, pointerId: event.pointerId, origin,
+      source, root: event.currentTarget, pointerId: event.pointerId,
       startX: event.clientX, startY: event.clientY, label: entry?.label || source.title,
       kind: shortcut ? 'shortcut' : entry ? 'entry' : 'module',
       oppositeLevel: origin === 'primary' ? 'secondary' : 'primary',
       entry, shortcut: shortcut?.dataset.entryShortcut,
-      active: false, onSwitch: false
+      active: false
     }
   }
 
   function menuAt(element) {
-    const viewport = element?.closest(viewportSelector)
-    return viewport?.querySelector(`${listSelector}[data-module-menu-list="${getMenu()}"]`)
+    return element?.closest(listSelector)
   }
 
   function destination(menu, element, clientY) {
     if (!menu) return null
-    const { source, origin, kind } = gesture
-    const level = menu.dataset.moduleMenuList
-    if (kind !== 'module' && level !== 'primary') return null
-    const rows = [...menu.querySelectorAll(rowSelector)]
-    // While sliding, use the destination list's vertical rows across the whole viewport.
-    const item = menu.contains(element) ? element.closest(rowSelector) : rows.find(row => {
-      const bounds = row.getBoundingClientRect()
-      return clientY >= bounds.top && clientY < bounds.bottom
-    })
-    const sourceId = kind === 'entry' ? null : source.dataset.id
-    if (item && item.dataset.id === sourceId) return null
-    if (!item) return { menu, anchor: null, after: true }
-
-    const promoted = kind === 'module' && level === 'primary' && origin === 'primary'
-      && source.hasAttribute('data-module-promoted')
-    if (promoted === item.hasAttribute('data-module-promoted')) {
-      const bounds = item.getBoundingClientRect()
-      return { menu, anchor: item, after: clientY >= bounds.top + bounds.height / 2 }
+    const { source, kind } = gesture
+    if (menu.dataset.moduleMenuList !== 'primary') {
+      if (kind !== 'module' || source.dataset.category !== menu.dataset.category) return null
     }
-
-    // Keep temporary promotions below the regular modules and shortcuts.
-    const group = rows.filter(entry => entry.dataset.id !== sourceId
-      && entry.hasAttribute('data-module-promoted') === promoted)
-    return { menu, anchor: promoted ? group[0] : group.at(-1), after: !promoted }
+    const item = element.closest('.module-row')?.querySelector(rowSelector)
+    if (!item) return { menu, anchor: null, after: true }
+    if (item === source) return null
+    const bounds = item.getBoundingClientRect()
+    return { menu, anchor: item, after: clientY >= bounds.top + bounds.height / 2 }
   }
 
   function updateTarget() {
@@ -122,19 +102,8 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, a
       const overContent = Boolean(element?.closest(contentDropSelector))
       if (overContent !== preview.value.overContent) preview.value = { ...preview.value, overContent }
     }
-    const switchButton = gesture.kind === 'module' && element?.closest(switchSelector)
-    if (switchButton) {
-      if (!gesture.onSwitch) {
-        gesture.onSwitch = true
-        setMenu(getMenu() === 'primary' ? 'secondary' : 'primary')
-      }
-      indicate(switchButton, 'append')
-      return
-    }
-
-    gesture.onSwitch = false
-    const menu = menuAt(element)
-    const target = destination(menu, element, y)
+    const menu = element?.closest(viewportSelector)
+    const target = destination(menuAt(element), element, y)
     const anchor = target?.anchor
     indicate(anchor || target?.menu || null, anchor ? (target.after ? 'after' : 'before') : 'append')
     if (!menu) return
@@ -165,7 +134,6 @@ export function createModuleMenuDrag({ getMenu, setMenu, moveModule, getEntry, a
       gesture.root.setPointerCapture(event.pointerId)
       gesture.source.dataset.moduleDragging = 'true'
       window.addEventListener('keydown', keyDown, true)
-      if (gesture.kind === 'entry') setMenu('primary')
     }
     event.preventDefault()
     preview.value = {
