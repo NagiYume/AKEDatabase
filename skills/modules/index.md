@@ -30,7 +30,8 @@
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
-| [战斗](skill/SKILL.md) | `v3_skill` | 普通入口 |
+| [战斗](combact/SKILL.md) | `combact` | 普通入口，按角色和技能组查看机制 |
+| [Skill](skill/SKILL.md) | `v3_skill` | 普通入口，按 SkillData 查看动作 |
 | [Buff](buff/SKILL.md) | `v3_buff` | 普通入口 |
 | [副本](dungeon/SKILL.md) | `v3_dungeon` | 普通入口 |
 | [淤积点](energy-point/SKILL.md) | `energy_point` | 普通入口 |

@@ -1,14 +1,17 @@
 import { closeDirectoryDrawer } from './directory-drawer.js'
+import { findBuffSources, getBuffSource, visibleCombatBuff, visibleCombatSkill } from './combat-sources.js'
+import { getBuffTitle, prepareBuffAttributes } from './buff-title.js'
+import { conditionNames } from './combat-effects.js'
+import {
+    buffT, combatT, t, overview, EFFECT_GROUPS, isObject, collection, isPresent, splitIdentifier,
+    enumKey, localizedEnum, unwrapped, numberValue, currentLocale, formatNumber, formatValue,
+    formatCompactValue, formatFieldValue, resolvedUnit, showHidden, normalizeAnalysis, coreMetrics,
+    fieldLabel, actionLabel, eventGroupTitle, overviewRows
+} from './combact-buffs.js'
 export default function initialize() {
     'use strict';
 
-    const buffT = window.akeI18n?.scope?.('modules.buff')
-        || ((key, params, fallback) => fallback ?? key);
-    const combatT = window.akeI18n?.scope?.('modules.combat')
-        || ((key, params, fallback) => fallback ?? key);
-    const t = (key, params, fallback) => buffT(`v3.${key}`, params, fallback);
     const MODULE_ID = 'v3_buff';
-    const HIDDEN_OWNER_PATTERN = /^buff_(?:chr_9000_endmin|eny_0057_dog)(?:_|$)/i;
     const root = document.getElementById('buffv3Module');
     if (!root || !window.AKEV3) return;
 
@@ -23,6 +26,8 @@ export default function initialize() {
     if (!elements.directory || !elements.detail) return;
 
     const pendingDeepId = String(window.__deepLinkId || '');
+    const initialParams = new URLSearchParams(window.__deepLinkParams || window.location.search);
+    window.__deepLinkParams = null;
     window.__deepLinkId = null;
     root.dataset.moduleId = MODULE_ID;
     root.dataset.moduleTitle = buffT('title', null, 'Buff');
@@ -38,6 +43,13 @@ export default function initialize() {
         activeOwner: null,
         currentItem: null,
         currentRaw: null,
+        source: null,
+        sourceParams: null,
+        sourceError: false,
+        sourceRequest: null,
+        sourceOptions: [],
+        sourceCharacter: '',
+        sourceResults: null,
         analysis: emptyAnalysis(),
         activeTab: 'events',
         showPerformance: false,
@@ -56,15 +68,6 @@ export default function initialize() {
         abilityEntities: { order: 60, key: 'groups.abilityEntities', fallback: '能力实体', icon: '·' },
         other: { order: 100, key: 'groups.other', fallback: '其他', icon: '·' }
     });
-
-    const EFFECT_GROUPS = Object.freeze([
-        ['attributes', 'sections.attributes', '属性修改'],
-        ['damage', 'sections.damage', '伤害修改'],
-        ['heal', 'sections.heal', '治疗修改'],
-        ['poise', 'sections.poise', '韧性修改'],
-        ['global', 'sections.global', '全局战斗修改'],
-        ['shields', 'sections.shields', '护盾']
-    ]);
 
     const FIELD_PRIORITY = Object.freeze([
         'attributeType', 'attrType', 'formula', 'formulaType', 'modifierType', 'type', 'processorType',
@@ -94,141 +97,8 @@ export default function initialize() {
         })[char]);
     }
 
-    function isObject(value) {
-        return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-    }
-
-    function collection(value) {
-        if (Array.isArray(value)) return value.filter(item => item !== undefined && item !== null);
-        if (!isObject(value)) return [];
-        return Object.values(value).filter(item => item !== undefined && item !== null);
-    }
-
-    function isPresent(value) {
-        return value !== undefined && value !== null && value !== '';
-    }
-
     function gameText(value, fallback) {
         return window.AKEV3.text(value, fallback || '');
-    }
-
-    function splitIdentifier(value, trimAction) {
-        let text = String(value || '')
-            .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-            .replace(/([a-z\d])([A-Z])/g, '$1 $2')
-            .replace(/[_-]+/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-        if (trimAction) text = text.replace(/(?:\s+Action)?(?:\s+Data)?$/i, '').trim();
-        return text || String(value || '');
-    }
-
-    function enumKey(value) {
-        const token = String(value ?? '').split(/[.+]/).pop().replace(/[^a-zA-Z0-9_-]/g, '');
-        return token ? token[0].toLowerCase() + token.slice(1) : 'unknown';
-    }
-
-    function localizedEnum(group, value) {
-        const token = String(value ?? '').split(/[.+]/).pop().replace(/[^a-zA-Z0-9_-]/g, '');
-        const fallback = t(`${group}.${enumKey(token)}`, null, splitIdentifier(token, false));
-        return token ? t(`${group}.${token}`, null, fallback) : fallback;
-    }
-
-    function unwrapped(value) {
-        if (!isObject(value)) return value;
-        if (Object.prototype.hasOwnProperty.call(value, 'value') && (
-            Object.prototype.hasOwnProperty.call(value, 'usesBlackboard')
-            || Object.prototype.hasOwnProperty.call(value, 'resolved')
-            || Object.prototype.hasOwnProperty.call(value, 'fallbackValue')
-            || Object.keys(value).length <= 3
-        )) {
-            return isPresent(value.value) ? value.value : value.fallbackValue;
-        }
-        return value;
-    }
-
-    function numberValue(value) {
-        const scalar = unwrapped(value);
-        const number = Number(scalar);
-        return Number.isFinite(number) ? number : null;
-    }
-
-    function currentLocale() {
-        return window.akeI18n?.getLanguageInfo?.().htmlLang || 'zh-CN';
-    }
-
-    function formatNumber(value) {
-        const number = Number(value);
-        if (!Number.isFinite(number)) return String(value ?? '');
-        return new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 4 }).format(number);
-    }
-
-    function formatValue(value, enumGroup) {
-        const scalar = unwrapped(value);
-        if (scalar === true) return t('values.yes', null, '是');
-        if (scalar === false) return t('values.no', null, '否');
-        if (scalar === null || scalar === undefined || scalar === '') return t('values.unknown', null, '未知');
-        if (typeof scalar === 'number') return formatNumber(scalar);
-        if (typeof scalar === 'string') {
-            if (enumGroup) return localizedEnum(enumGroup, scalar);
-            return scalar;
-        }
-        if (Array.isArray(scalar)) {
-            const values = scalar.map(item => formatCompactValue(item)).filter(Boolean);
-            return values.join(' · ');
-        }
-        if (isObject(scalar)) {
-            if (isPresent(scalar.tagId)) return String(scalar.tagId);
-            if (isPresent(scalar.id)) return String(scalar.id);
-            if (isPresent(scalar.name)) return String(scalar.name);
-            if (isPresent(scalar.type)) return splitIdentifier(scalar.type, false);
-            if (isPresent(scalar.$type)) return splitIdentifier(String(scalar.$type).split(',')[0].split('+')[0], true);
-        }
-        return '';
-    }
-
-    function formatCompactValue(value) {
-        const scalar = unwrapped(value);
-        if (scalar === null || scalar === undefined || scalar === '') return '';
-        if (typeof scalar === 'boolean') return formatValue(scalar);
-        if (typeof scalar === 'number') return formatNumber(scalar);
-        if (typeof scalar === 'string') return scalar;
-        if (isObject(scalar)) {
-            const type = scalar.type || scalar.processorType || scalar.$type;
-            if (type) return splitIdentifier(String(type).split(',')[0].split('+')[0], true);
-            if (isPresent(scalar.tagId)) return String(scalar.tagId);
-            if (isPresent(scalar.id)) return String(scalar.id);
-            if (isPresent(scalar.key) && isPresent(scalar.value)) return `${scalar.key}: ${formatValue(scalar.value)}`;
-        }
-        return '';
-    }
-
-    function formatFieldValue(key, value, enumGroup) {
-        const scalar = unwrapped(value);
-        if (typeof scalar !== 'string') return formatValue(value, enumGroup);
-        const field = String(key || '').toLowerCase();
-        const token = scalar.toLowerCase();
-        const attackAttributes = new Set(['physical', 'real', 'fire', 'pulse', 'cryst', 'crystal', 'lifedrain', 'natural', 'ether']);
-        if (attackAttributes.has(token) && (field.includes('damage') || field.includes('attack'))
-            && (field.includes('attribute') || field === 'damagetype')) {
-            return combatT(`enums.attackAttributes.${token}`, null, splitIdentifier(scalar, false));
-        }
-        if (['melee', 'ranged'].includes(token) && (field.includes('attackrange') || field === 'rangetype')) {
-            return combatT(`enums.attackRanges.${token}`, null, splitIdentifier(scalar, false));
-        }
-        if (['atb', 'usp', 'ultimatesp'].includes(token) && (field.includes('costtype') || field.includes('resourcetype'))) {
-            const resourceKey = token === 'atb' ? 'atb' : 'ultimateSp';
-            return combatT(`enums.costTypes.${resourceKey}`, null, splitIdentifier(scalar, false));
-        }
-        return formatValue(value, enumGroup);
-    }
-
-    function resolvedUnit(value) {
-        if (!isObject(value) || !value.usesBlackboard) return '';
-        const key = String(value.blackboardKey || '');
-        if (!key) return t('blackboardSources.empty-key-fallback', null, '空键回退值');
-        if (!showHidden()) return t('values.dynamic', null, '动态值');
-        return t('units.blackboardKey', { key }, `黑板键 ${key}`);
     }
 
     function iconPath(path) {
@@ -237,10 +107,6 @@ export default function initialize() {
         if (value.startsWith('/')) return value;
         const name = value.endsWith('.png') ? value : `${value}.png`;
         return `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/bufficon/${name}`;
-    }
-
-    function showHidden() {
-        return window.akeData?.getConfig?.()?.showHidden === true;
     }
 
     function ownerAlias(value, kind) {
@@ -465,58 +331,6 @@ export default function initialize() {
         return promise;
     }
 
-    function normalizeAnalysis(result, raw) {
-        const source = isObject(result) ? result : {};
-        const fallbackModifiers = {
-            isConvertedAttribute: raw?.attributeModifier?.isConvertedAttribute === true,
-            attributes: collection(raw?.attributeModifier?.attributeModifiers), damage: collection(raw?.damageModifier),
-            heal: collection(raw?.healModifier), poise: collection(raw?.poiseModifier),
-            global: collection(raw?.globalModifier), shields: collection(raw?.shieldConfigs)
-        };
-        const events = collection(source.events);
-        const timelineGroups = collection(source.timelineGroups);
-        const eventGroups = completeEventGroups(collection(source.eventGroups), timelineGroups, events);
-        return {
-            identity: isObject(source.identity) ? source.identity : { id: raw?.id, hasIcon: raw?.hasIcon, iconConfig: raw?.iconConfig },
-            core: isObject(source.core) ? source.core : raw || {},
-            stacking: isObject(source.stacking) ? source.stacking : (raw?.stackingSettings || {}),
-            dispel: isObject(source.dispel) ? source.dispel : (raw?.dispelConfig || {}),
-            modifiers: isObject(source.modifiers) ? source.modifiers : fallbackModifiers,
-            tags: isObject(source.tags) ? source.tags : { apply: collection(raw?.applyTags), extendAfterTrigger: collection(raw?.tagsAfterTriggerExtendBuffAction) },
-            eventGroups,
-            timelineGroups,
-            events,
-            links: collection(source.links),
-            blackboard: isObject(source.blackboard) ? source.blackboard : { entries: collection(raw?.blackboard), dependencies: [] },
-            warnings: collection(source.warnings)
-        };
-    }
-
-    function completeEventGroups(groups, timelineGroups, events) {
-        const claimed = new Set();
-        [...groups, ...timelineGroups].forEach(group => collection(group?.actionIndices).forEach(index => claimed.add(String(index))));
-        const supplements = new Map();
-        events.forEach((event, fallbackIndex) => {
-            const index = String(event.index ?? fallbackIndex);
-            if (claimed.has(index)) return;
-            const source = String(event.source || event.eventKind || 'config');
-            if (source === 'modifier-condition') return;
-            const kind = String(event.eventKind || 'combat');
-            const name = String(event.eventName || source);
-            const groupIndex = event.groupIndex ?? '';
-            const key = `${source}|${kind}|${name}|${groupIndex}`;
-            if (!supplements.has(key)) supplements.set(key, {
-                kind, source, eventName: name, groupIndex,
-                actionIndices: [], actionCount: 0, presentationActionCount: 0
-            });
-            const group = supplements.get(key);
-            group.actionIndices.push(event.index ?? fallbackIndex);
-            group.actionCount += 1;
-            if (event.presentation) group.presentationActionCount += 1;
-        });
-        return [...groups, ...supplements.values()];
-    }
-
     async function analyzeCurrent(token) {
         const analyzer = window.AKEV3BuffData?.analyzeBuff;
         let result;
@@ -524,7 +338,9 @@ export default function initialize() {
             result = { warnings: [{ code: 'ANALYZER_UNAVAILABLE' }] };
         } else {
             try {
-                result = await analyzer(state.currentRaw, { manifestItem: state.currentItem, owner: state.activeOwner });
+                result = await analyzer(state.currentRaw, {
+                    manifestItem: state.currentItem, owner: state.activeOwner, skillInputs: state.source?.assignments
+                });
             } catch (error) {
                 result = { warnings: [{ code: 'ANALYSIS_FAILED', message: error.message || error }] };
             }
@@ -543,6 +359,12 @@ export default function initialize() {
         state.activeOwner = record.owner;
         state.currentItem = record.item;
         state.currentRaw = null;
+        cancelSourceSearch();
+        state.source = null;
+        state.sourceError = false;
+        state.sourceParams = settings.params || null;
+        state.sourceResults = null;
+        state.sourceCharacter = state.sourceOptions.some(item => item.id === record.owner.id) ? record.owner.id : '';
         state.analysis = emptyAnalysis();
         state.activeTab = 'events';
         state.showPerformance = false;
@@ -553,11 +375,15 @@ export default function initialize() {
         elements.detail.scrollTop = 0;
         if (settings.focusDetail !== false) elements.detail.focus({ preventScroll: true });
         const token = ++state.detailToken;
-        if (settings.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, buffId);
+        if (settings.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, buffId, { resetCombatContext: true });
         try {
-            const raw = await fetchBuff(record.item);
+            const [raw, source] = await Promise.all([
+                fetchBuff(record.item), resolveSource(buffId, state.sourceParams)
+            ]);
             if (token !== state.detailToken) return true;
             state.currentRaw = raw;
+            state.source = source;
+            state.sourceError = !source && !!state.sourceParams?.has('fromSkill');
             await analyzeCurrent(token);
         } catch (error) {
             if (token !== state.detailToken) return true;
@@ -567,77 +393,125 @@ export default function initialize() {
         return true;
     }
 
-    function metric(label, value, unit, note) {
-        if (!isPresent(value) && value !== 0) return null;
-        return { label, value: unit ? `${value} ${unit}` : value, note };
+    function cancelSourceSearch() {
+        state.sourceRequest?.abort();
+        state.sourceRequest = null;
     }
 
-    function sourcedMetric(label, value, unit, source) {
-        const note = resolvedUnit(source);
-        return metric(label, value, note ? '' : unit, note);
-    }
-
-    function coreMetrics() {
-        const core = state.analysis.core || {};
-        const stacking = state.analysis.stacking || {};
-        const dispel = state.analysis.dispel || {};
-        const lifeType = unwrapped(core.lifeType);
-        const limited = String(lifeType || '').toLowerCase() !== 'infinity';
-        const metrics = [];
-        if (isPresent(lifeType)) metrics.push(metric(t('metrics.lifeType', null, '生命周期'),
-            localizedEnum('lifeTypes', lifeType)));
-
-        const duration = numberValue(core.duration);
-        if (limited && duration !== null && duration >= 0) metrics.push(sourcedMetric(t('metrics.duration', null, '持续时间'),
-            formatNumber(duration), t('units.secondsLabel', null, '秒'), core.duration));
-
-        const interval = numberValue(core.triggerInterval);
-        if (interval !== null && interval >= 0) metrics.push(sourcedMetric(t('metrics.triggerInterval', null, '触发间隔'),
-            formatNumber(interval), t('units.secondsLabel', null, '秒'), core.triggerInterval));
-        if (core.waitFirstTriggerInterval === true) metrics.push(metric(t('metrics.firstTriggerDelay', null, '首次触发等待间隔'),
-            t('values.yes', null, '是')));
-
-        const maximumTriggers = numberValue(core.maxTriggerCnt);
-        if (maximumTriggers !== null) metrics.push(maximumTriggers < 0
-            ? metric(t('metrics.maxTriggerCount', null, '最大触发次数'), t('values.infinite', null, '无限'))
-            : sourcedMetric(t('metrics.maxTriggerCount', null, '最大触发次数'),
-                formatNumber(maximumTriggers), t('units.timesLabel', null, '次'), core.maxTriggerCnt));
-
-        const stackingType = unwrapped(stacking.stackingType);
-        if (isPresent(stackingType)) metrics.push(metric(t('metrics.stackingType', null, '叠加规则'),
-            localizedEnum('stackingTypes', stackingType)));
-        const identifierType = unwrapped(stacking.identifierType);
-        if (isPresent(identifierType)) {
-            const identifier = localizedEnum('identifierTypes', identifierType);
-            metrics.push(metric(t('metrics.stackingIdentifier', null, '叠加标识'),
-                stacking.stackingKey ? `${identifier} · ${stacking.stackingKey}` : identifier));
+    async function resolveSource(buffId, params) {
+        if (!params?.has('fromSkill')) return null;
+        try {
+            return await getBuffSource(buffId, params);
+        } catch {
+            // The Buff itself remains readable if the referring skill cannot be loaded.
+            return null;
         }
-        const maximumStacks = numberValue(stacking.maxStackCnt);
-        if (maximumStacks !== null && maximumStacks !== 0) metrics.push(maximumStacks < 0
-            ? metric(t('metrics.maxStacks', null, '最大层数'), t('values.infinite', null, '无限'))
-            : sourcedMetric(t('metrics.maxStacks', null, '最大层数'),
-                formatNumber(maximumStacks), t('units.stacksLabel', null, '层'), stacking.maxStackCnt));
-        const priority = numberValue(stacking.priority);
-        if (priority !== null && priority !== 0) metrics.push(sourcedMetric(t('metrics.priority', null, '优先级'),
-            formatNumber(priority), '', stacking.priority));
-
-        if (Object.prototype.hasOwnProperty.call(dispel, 'canBeDispelled')) metrics.push(metric(t('metrics.dispel', null, '可驱散'),
-            formatValue(dispel.canBeDispelled)));
-        const addingCooldown = numberValue(core.addingCooldown);
-        if (core.hasAddingCooldown === true && addingCooldown !== null && addingCooldown > 0) metrics.push(sourcedMetric(
-            t('metrics.addingCooldown', null, '添加冷却'), formatNumber(addingCooldown),
-            t('units.secondsLabel', null, '秒'), core.addingCooldown));
-        if (core.ignoreTagImmune === true) metrics.push(metric(t('metrics.ignoreTagImmune', null, '忽略标签免疫'), t('values.yes', null, '是')));
-        if (core.useTimeDilationDt === true) metrics.push(metric(t('metrics.timeDilation', null, '受时间膨胀影响'), t('values.yes', null, '是')));
-        if (core.onlyUseSelfTimeDilation === true) metrics.push(metric(t('metrics.selfTimeDilationOnly', null, '仅使用自身时间膨胀'), t('values.yes', null, '是')));
-        if (core.finishOnRepatriate === true) metrics.push(metric(t('metrics.finishOnRepatriate', null, '归还时结束'), t('values.yes', null, '是')));
-        if (core.ignoreCooldownWhenAdding === true) metrics.push(metric(t('metrics.ignoreCooldownWhenAdding', null, '重复添加时忽略冷却'), t('values.yes', null, '是')));
-        return metrics.filter(Boolean);
     }
 
-    function fieldLabel(key) {
-        const fallback = combatT(`timeline.fields.${key}`, null, splitIdentifier(key, false));
-        return t(`fields.${key}`, null, fallback);
+    async function changeSource(params, focusAction) {
+        cancelSourceSearch();
+        const token = ++state.detailToken;
+        const old = elements.detail.querySelector('.buffv3-overview');
+        old?.setAttribute('aria-busy', 'true');
+        if (old) old.inert = true;
+        const source = await resolveSource(state.activeBuffId, params);
+        if (state.disposed || token !== state.detailToken) return;
+        state.source = source;
+        state.sourceParams = params;
+        state.sourceError = !!params && !source;
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('plugin') === MODULE_ID && url.searchParams.get('id') === state.activeBuffId) {
+            for (const key of ['fromSkill', 'fromLevel', 'fromPath', 'fromIndex']) {
+                if (params?.has(key)) url.searchParams.set(key, params.get(key));
+                else url.searchParams.delete(key);
+            }
+            history.replaceState(history.state, '', url);
+        }
+        await analyzeCurrent(token);
+        if (token !== state.detailToken) return;
+        const selector = `[data-buffv3-action="${focusAction}"]`;
+        elements.detail.querySelector(selector)?.focus({ preventScroll: true });
+    }
+
+    function sourceButton(action, label, attributes = '') {
+        return `<button type="button" class="ake-ui-button ake-ui-button--secondary" data-buffv3-action="${action}" ${attributes}>${escapeHtml(label)}</button>`;
+    }
+
+    function sourceContext(row) {
+        return [row.target ? overview('appliedTo', { target: row.target }) : '',
+            row.frame != null ? overview('frame', { frame: row.frame }) : combatT('overview.event'),
+            ...(row.conditions || [])].filter(Boolean).join(' · ');
+    }
+
+    function sourceResultsHtml() {
+        const rows = state.sourceResults;
+        if (!rows) return '';
+        const notice = rows.incomplete ? overview('partial') : rows.length ? '' : overview('noSource');
+        const buttons = rows.map((row, index) => sourceButton('use-source',
+            [overview('result', { index: index + 1, name: row.name, level: row.level }), sourceContext(row)].join(' · '),
+            `data-index="${index}"`));
+        return `${notice ? `<p class="buffv3-overview-note">${escapeHtml(notice)}</p>` : ''}
+            ${buttons.length ? `<div class="buffv3-source-bar">${buttons.join('')}</div>` : ''}`;
+    }
+
+    async function searchSources() {
+        cancelSourceSearch();
+        state.sourceResults = null;
+        const panel = elements.detail.querySelector('#buffv3SourceResults');
+        if (!state.sourceCharacter || !panel) return;
+        const request = new AbortController();
+        state.sourceRequest = request;
+        const status = text => {
+            if (!request.signal.aborted) panel.textContent = text;
+        };
+        status(overview('looking'));
+        try {
+            const rows = await findBuffSources(state.activeBuffId, {
+                characterId: state.sourceCharacter, signal: request.signal,
+                onProgress: (done, total) => status(overview('progress', { done, total }))
+            });
+            if (request.signal.aborted) return;
+            state.sourceResults = rows;
+            panel.innerHTML = sourceResultsHtml();
+        } catch {
+            status(overview('lookupFailed'));
+        } finally {
+            if (request === state.sourceRequest) state.sourceRequest = null;
+        }
+    }
+
+    function renderSourceControls() {
+        const source = state.source;
+        const options = state.sourceOptions.map(row =>
+            `<option value="${escapeHtml(row.id)}"${row.id === state.sourceCharacter ? ' selected' : ''}>${escapeHtml(row.name)}</option>`
+        ).join('');
+        const levels = source?.levels?.length ? source.levels : [source?.level];
+        const selection = source ? `<div class="buffv3-source-bar">
+            <span>${escapeHtml(overview('appliedBy'))}</span>
+            <a href="${escapeHtml(source.href)}">${escapeHtml(source.name)}</a>
+            <span>${escapeHtml(sourceContext(source))}</span>
+            <select class="ake-ui-control ake-ui-control--select" data-buffv3-action="source-level" aria-label="${escapeHtml(overview('level'))}">
+                ${levels.map(level => `<option value="${escapeHtml(level)}"${level === source.level ? ' selected' : ''}>${escapeHtml(overview('levelN', { level }))}</option>`).join('')}
+            </select>
+            ${sourceButton('clear-source', overview('clear'))}
+        </div>` : state.sourceError ? `<div class="buffv3-source-bar" role="status">
+            <span>${escapeHtml(overview('missing'))}</span>${sourceButton('retry-source', overview('retry'))}
+            ${sourceButton('clear-source', overview('clear'))}
+        </div>` : '';
+        const dataset = window.akeDataSource?.getState?.();
+        const warning = dataset && dataset.selection !== 'latest'
+            ? `<p class="buffv3-overview-note">${escapeHtml(combatT('sourceWarning'))}</p>` : '';
+        const lookup = `<div class="buffv3-source-bar">
+                <select class="ake-ui-control ake-ui-control--select" data-buffv3-action="source-character" aria-label="${escapeHtml(overview('character'))}">
+                    <option value="">${escapeHtml(overview('character'))}</option>${options}
+                </select>
+                ${sourceButton('find-source', overview('find'), state.sourceCharacter ? '' : 'disabled')}
+            </div>
+            <p class="buffv3-overview-note">${escapeHtml(overview('scope'))}</p>
+            <div id="buffv3SourceResults" role="status">${sourceResultsHtml()}</div>`;
+        return warning + selection + (source ? `<details class="ake-ui-details"><summary>
+            ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(overview('find'))}</summary>
+            <div class="ake-ui-details__body">${lookup}</div></details>` : lookup);
     }
 
     function displayPair(key, value) {
@@ -828,12 +702,6 @@ export default function initialize() {
         return count;
     }
 
-    function actionLabel(event) {
-        const type = String(event.type || 'UnknownAction');
-        return combatT(`timeline.actions.${type}`, null,
-            t(`actions.${type}`, null, splitIdentifier(type, true)));
-    }
-
     function eventFieldEntries(event) {
         const source = event.summaryFields;
         let entries = [];
@@ -948,15 +816,6 @@ export default function initialize() {
         return `<label class="buffv3-performance-toggle"><input type="checkbox" class="ake-ui-switch" data-buffv3-action="toggle-performance"${state.showPerformance ? ' checked' : ''}><span>${escapeHtml(t('buttons.showPerformance', null, '显示表现动作'))}</span></label>`;
     }
 
-    function eventGroupTitle(group) {
-        if (group.source === 'modifier-condition') return t('eventNames.modifierCondition', null, '修饰器生效条件');
-        if (group.source === 'stacking') return t('eventNames.stacking', null, '层数表现');
-        if (group.source === 'config') return t('eventNames.otherConfigActions', null, '其他配置动作');
-        const name = group.eventName ?? group.name ?? group.igniteType;
-        if (isPresent(name)) return localizedEnum('eventNames', name);
-        return t(`eventKinds.${enumKey(group.kind || 'buff')}`, null, splitIdentifier(group.kind || 'buff', false));
-    }
-
     function renderEventsTab() {
         const groups = state.analysis.eventGroups;
         if (!groups.length) return `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noEvents', null, '没有事件动作'))}</div>`;
@@ -967,7 +826,7 @@ export default function initialize() {
             const events = groupEvents(group);
             const count = visibleEventCount(events, children);
             const kind = t(`eventKinds.${enumKey(group.kind || 'buff')}`, null, splitIdentifier(group.kind || 'buff', false));
-            return `<details class="ake-ui-details buffv3-event-group"${index === 0 ? ' open' : ''}><summary>${disclosureIcon}<span><small>${escapeHtml(kind)}</small><strong>${escapeHtml(eventGroupTitle(group))}</strong>${group.finishAfterIgnited ? `<em>${escapeHtml(t('values.finishAfterIgnited', null, '点燃后结束'))}</em>` : ''}</span><span>${escapeHtml(t('units.actions', { count }, `${count} 个动作`))}</span></summary><div class="ake-ui-details__body buffv3-action-tree">${renderGroupActions(group)}</div></details>`;
+            return `<details class="ake-ui-details buffv3-event-group"${index === 0 ? ' open' : ''}><summary>${disclosureIcon}<span><small>${escapeHtml(kind)}</small><strong>${escapeHtml(eventGroupTitle(group))}</strong>${group.finishAfterIgnited ? `<em>${escapeHtml(t('values.finishAfterIgnited', null, '触发后结束'))}</em>` : ''}</span><span>${escapeHtml(t('units.actions', { count }, `${count} 个动作`))}</span></summary><div class="ake-ui-details__body buffv3-action-tree">${renderGroupActions(group)}</div></details>`;
         }).join('')}</div>`;
     }
 
@@ -1097,8 +956,11 @@ export default function initialize() {
         const items = dependencies.map((entry, index) => {
             const key = entry?.key || `#${index + 1}`;
             const status = entry?.status || 'external-key';
-            const value = isPresent(entry?.value) ? entry.value : entry?.fallbackValue;
-            const source = t(`blackboardSources.${enumKey(status)}`, null, splitIdentifier(status, false));
+            const value = status === 'unresolved-input' ? overview('unresolved')
+                : isPresent(entry?.value) ? entry.value : entry?.fallbackValue;
+            const source = status === 'skill-input' ? overview(entry.dynamic ? 'inputDynamic' : 'input')
+                : status === 'unresolved-input' ? overview('unresolved')
+                : t(`blackboardSources.${enumKey(status)}`, null, splitIdentifier(status, false));
             return {
                 label: key,
                 value: formatValue(value),
@@ -1152,6 +1014,26 @@ export default function initialize() {
         return `<section class="ake-ui-section buffv3-logic-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">ActionData</span><h2 class="ake-ui-section__title">${escapeHtml(logicTitle)}</h2></div></header>${tabBar.outerHTML}<div class="ake-ui-tabs__panel" id="buffv3TabPanel" role="tabpanel" aria-labelledby="buffv3Tab-${state.activeTab}">${renderActiveTab()}</div></section>`;
     }
 
+    function renderOverview(metrics) {
+        const { rows, unclassified } = overviewRows(state);
+        const renderRows = items => `<dl class="buffv3-flow">${items.map(([label, lines]) =>
+            `<div><dt>${escapeHtml(label)}</dt><dd>${lines.map(escapeHtml).join('<br>')}</dd></div>`
+        ).join('')}</dl>`;
+        const extra = rows.length > 5 ? `<details class="ake-ui-details"><summary>
+            ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(overview('more', { count: rows.length - 5 }))}
+            </summary><div class="ake-ui-details__body">${renderRows(rows.slice(5))}</div></details>` : '';
+        return `<section class="ake-ui-section buffv3-overview buffv3-core">
+            <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(overview('title'))}</h2></header>
+            ${renderSourceControls()}
+            ${window.AKEUI.metaGrid(metrics, { layout: 'auto' })?.outerHTML || ''}
+            ${rows.length ? renderRows(rows.slice(0, 5)) + extra : ''}
+            ${unclassified.size ? `<details class="ake-ui-details"><summary>
+                ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(combatT('overview.unknown', { n: unclassified.size }))}</summary>
+                <div class="ake-ui-details__body">${[...unclassified].map(escapeHtml).join(' · ')}</div></details>` : ''}
+            <p class="buffv3-overview-note">${escapeHtml(overview(rows.length ? 'note' : 'noSummary'))}</p>
+        </section>`;
+    }
+
     function renderDetail() {
         if (!state.currentItem || !state.activeOwner) {
             elements.detail.innerHTML = `<div class="ake-ui-state" data-state="empty" role="status"><div><h2>${escapeHtml(buffT('title', null, 'Buff'))}</h2><p>${escapeHtml(t('empty.select', null, '请选择 Buff'))}</p></div></div>`;
@@ -1167,21 +1049,24 @@ export default function initialize() {
         const ownerChip = ownerPlugin
             ? window.AKEUI.entryLinkHtml({ plugin: ownerPlugin, id: owner.id, label: owner.name, className: 'buffv3-owner-chip', contentHtml: `${ownerIcon}<span>${escapeHtml(owner.name)}</span>` })
             : `<span class="buffv3-owner-chip">${ownerIcon}<span>${escapeHtml(owner.name)}</span></span>`;
-        const metrics = window.AKEUI.metaGrid(coreMetrics(), { layout: 'auto' });
+        const { main, extra } = coreMetrics(state);
+        const metrics = window.AKEUI.metaGrid(extra, { layout: 'auto' });
         const detailHeader = window.AKEUI.detailHeader({
             layout: 'showcase',
             icon: buffIcon ? { src: buffIcon } : null,
             beforeTitle: window.AKEUI.fragment(`<div class="ake-ui-detail-meta">${ownerChip}<span>BuffData</span></div>`),
-            title: item.displayName,
+            title: getBuffTitle(state.currentRaw) || item.displayName,
             id: item.id,
             after: window.AKEUI.fragment(`<aside class="ake-ui-detail-aside"><strong class="ake-ui-detail-aside__title">${escapeHtml(t('header.ownerHint', null, '归属提示'))}</strong><span class="ake-ui-detail-aside__body">${escapeHtml(t('header.prefixNotice', null, '目录归属由 ID 前缀推断，不代表运行时来源。'))}</span></aside>`)
         });
         elements.detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="buff">
             ${detailHeader?.outerHTML || ''}
-            <section class="ake-ui-section buffv3-core"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">Config</span><h2 class="ake-ui-section__title">${escapeHtml(t('sections.core', null, '核心指标'))}</h2></div></header>${metrics?.outerHTML || `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noCoreMetrics', null, '没有可展示的核心指标'))}</div>`}</section>
+            ${renderOverview(main)}
+            ${metrics ? `<section class="ake-ui-section buffv3-core"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('sections.core', null, '核心指标'))}</h2></header>${metrics.outerHTML}</section>` : ''}
             ${renderEffectsPanel()}
             ${renderTabs()}
         </div>`;
+        elements.detail.querySelectorAll('.buffv3-source-bar select').forEach(control => window.AKEUI.refreshSelect(control));
     }
 
     function onDirectoryClick(event) {
@@ -1233,6 +1118,15 @@ export default function initialize() {
         const action = control.dataset.buffv3Action;
         if (action === 'switch-tab') {
             selectTab(control.dataset.tab);
+        } else if (action === 'find-source') {
+            searchSources();
+        } else if (action === 'use-source') {
+            const row = state.sourceResults?.[Number(control.dataset.index)];
+            if (row?.buffHref) changeSource(new URL(row.buffHref, window.location.href).searchParams, 'source-level');
+        } else if (action === 'clear-source') {
+            changeSource(null, 'source-character');
+        } else if (action === 'retry-source') {
+            changeSource(state.sourceParams, 'source-level');
         } else if (action === 'toggle-action-fields') {
             const panel = document.getElementById(control.getAttribute('aria-controls'));
             if (!panel) return;
@@ -1243,11 +1137,25 @@ export default function initialize() {
             selectBuff(control.dataset.buffId);
         } else if (action === 'retry' && state.currentItem) {
             state.buffCache.delete(state.currentItem.id);
-            selectBuff(state.currentItem.id);
+            selectBuff(state.currentItem.id, { params: state.sourceParams, updateUrl: false });
         }
     }
 
     function onDetailChange(event) {
+        if (event.target.dataset.buffv3Action === 'source-level' && state.sourceParams) {
+            const params = new URLSearchParams(state.sourceParams);
+            params.set('fromLevel', event.target.value);
+            changeSource(params, 'source-level');
+            return;
+        }
+        if (event.target.dataset.buffv3Action === 'source-character') {
+            cancelSourceSearch();
+            state.sourceResults = null;
+            state.sourceCharacter = event.target.value;
+            elements.detail.querySelector('#buffv3SourceResults').textContent = '';
+            elements.detail.querySelector('[data-buffv3-action="find-source"]').disabled = !state.sourceCharacter;
+            return;
+        }
         const control = event.target.closest('[data-buffv3-action="toggle-performance"]');
         if (!control) return;
         state.showPerformance = control.checked;
@@ -1286,18 +1194,26 @@ export default function initialize() {
 
     async function initialize() {
         try {
-            const [manifest, characters, growth, enemyDisplay, enemies] = await Promise.all([
+            const [manifest, characters, growth, enemyDisplay, enemies, unlocks, effects] = await Promise.all([
                 loadManifest(),
                 window.AKEV3.table('CharacterTable'),
                 window.AKEV3.table('CharGrowthTable'),
                 window.AKEV3.table('EnemyTemplateDisplayInfoTable'),
-                window.AKEV3.table('EnemyTable')
+                window.AKEV3.table('EnemyTable'),
+                window.AKEV3.table('CharacterPotentialTable', undefined, { optional: true }).catch(() => null),
+                window.AKEV3.table('PotentialTalentEffectTable', undefined, { optional: true }).catch(() => null),
+                prepareBuffAttributes()
             ]);
             if (state.disposed) return;
             state.rawManifest = collection(manifest);
-            state.manifest = state.rawManifest.filter(item => !HIDDEN_OWNER_PATTERN.test(String(item.id || ''))
-                && (showHidden() || !item.hidden));
+            state.manifest = state.rawManifest.filter(item => visibleCombatBuff(item, showHidden()));
             state.directory = buildDirectory(state.manifest, characters, growth, enemyDisplay, enemies);
+            state.conditionNames = conditionNames(growth, unlocks, effects);
+            state.sourceOptions = Object.entries(growth || {})
+                .filter(([id, row]) => visibleCombatSkill({ id }, showHidden()) && Object.keys(row?.skillGroupMap || {}).length)
+                .map(([id, row]) => ({ id, name: gameText(characters?.[id]?.name, gameText(row.name, row.engName)) }))
+                .filter(row => row.name)
+                .sort((left, right) => left.name.localeCompare(right.name, currentLocale()));
             rebuildIndex();
             renderDirectories();
             if (!state.manifest.length) {
@@ -1305,7 +1221,7 @@ export default function initialize() {
                 return;
             }
             if (state.pendingDeepId) {
-                const selected = await selectBuff(state.pendingDeepId, { updateUrl: false, focusDetail: false });
+                const selected = await selectBuff(state.pendingDeepId, { updateUrl: false, focusDetail: false, params: initialParams });
                 if (selected) return;
                 if (root.isConnected) {
                     window.__akeRouter?.onDeepLinkNotFound?.(state.pendingDeepId,
@@ -1332,6 +1248,7 @@ export default function initialize() {
     window.__akeV3BuffController = {
         destroy() {
             state.disposed = true;
+            cancelSourceSearch();
             state.detailToken += 1;
             elements.directory.removeEventListener('click', onDirectoryClick);
             elements.detail.removeEventListener('click', onDetailClick);

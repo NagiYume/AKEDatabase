@@ -105,10 +105,12 @@ export default function initialize() {
         };
         const collectReferences = node => {
             const raw = node.raw;
-            if (['CreateBuffAction', 'AddBuffAction'].includes(node.type)) {
-                (Array.isArray(raw.buffs) ? raw.buffs : []).forEach((buff, index) => reference(node, 'buff',
+            const buffField = node.type === 'AuraAction' ? 'buffInput'
+                : ['CreateBuffAction', 'AddBuffAction', 'DelayTriggerAction'].includes(node.type) ? 'buffs' : '';
+            if (buffField) {
+                (Array.isArray(raw[buffField]) ? raw[buffField] : []).forEach((buff, index) => reference(node, 'buff',
                     buff?.readIdFromBlackboard ? { useBlackboardKey: true, blackboardKey: buff.buffIdKey, value: buff.buffId } : buff?.buffId,
-                    `${node.path}.buffs[${index}].buffId`, 'buff', buff?.readIdFromBlackboard === true));
+                    `${node.path}.${buffField}[${index}].buffId`, 'buff', buff?.readIdFromBlackboard === true));
             }
             if (node.type === 'SpawnAbilityEntity') {
                 reference(node, 'abilityEntity', raw.abilityEntityId, `${node.path}.abilityEntityId`, 'spawn');
@@ -117,7 +119,7 @@ export default function initialize() {
             // Existing semantic adapters supply further links, preserving the call site.
             (linksByPath.get(node.path) || []).forEach(link => {
                 if (node.references.some(item => item.kind === link.kind && item.id === link.id)) return;
-                if (['CreateBuffAction', 'AddBuffAction'].includes(node.type) && link.kind === 'buff') return;
+                if (buffField && link.kind === 'buff') return;
                 if (node.type === 'SpawnAbilityEntity' && ['abilityEntity', 'skill'].includes(link.kind)) return;
                 reference(node, link.kind, link.resolvedId?.usesBlackboard
                     ? { useBlackboardKey: true, blackboardKey: link.resolvedId.blackboardKey, value: link.id }

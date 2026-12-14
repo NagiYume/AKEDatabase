@@ -1,3 +1,5 @@
+import { combatValues } from './combat-values.js'
+
 export default function initialize() {
 (function (global) {
     'use strict';
@@ -349,7 +351,7 @@ export default function initialize() {
         if (normalized.includes('hitstop') || normalized.includes('timedilation')
             || normalized.includes('channeling') || normalized.includes('tickinterval')
             || normalized === 'jumptoaction' || normalized.includes('pausecomboskilltime')) return 'timing';
-        if (normalized.includes('buff') || normalized.includes('aura') || normalized.includes('weakness')
+        if (normalized.includes('buff') || normalized.includes('aura') || normalized === 'delaytriggeraction' || normalized.includes('weakness')
             || normalized.includes('tagaction') || normalized.includes('dispel')) return 'buff';
         if (normalized.includes('projectile') || normalized.includes('castskill')
             || normalized.includes('spawnabilityentity') || normalized.includes('spawnenemy')) return 'spawn';
@@ -406,6 +408,7 @@ export default function initialize() {
             selectionHints: [],
             targetSearches: [],
             impactVolumes: [],
+            pulls: [],
             persistentFields: [],
             collisionVolumes: [],
             relations: [],
@@ -1501,6 +1504,16 @@ export default function initialize() {
                             confidence: 'medium',
                             targetGroupKey: action.targetGroupKey ?? '',
                             targetFaction: finder.factionTarget ?? '',
+                            autoFaction: !!finder.autoSetTargetFaction,
+                            // An empty filter list on a known area finder is evidence
+                            // about selection only. It says nothing about immunity.
+                            unrestrictedSearch: finderType.includes('+HitBoxFinder+')
+                                && Array.isArray(action.selectorData.validatorData) && !action.selectorData.validatorData.length
+                                && Array.isArray(action.selectorData.postProcessorData) && !action.selectorData.postProcessorData.length
+                                && ![finder, action.selectorData, action].some(record =>
+                                    Object.keys(record).some(key => /limitMaxNum|maxNum|maxTarget|targetLimit|targetCount/i.test(key))),
+                            priority: Array.isArray(action.selectorData?.postProcessorData)
+                                ? action.selectorData.postProcessorData.at(-1) : null,
                             targetObjectType: finder.targetObjectType ?? '',
                             continuous: normalized === 'continuousfindtargetaction',
                             anchor: Object.assign({}, parsed.anchor, {
@@ -1560,6 +1573,12 @@ export default function initialize() {
                     event.details = { auraType: action.auraType ?? '', spatialFactId: fact.id };
                 } else {
                     event.details = { auraType: action.auraType ?? '', spatialFactId: null };
+                }
+                // A field can both define geometry and apply effects to its occupants.
+                if (Array.isArray(action.buffInput)) {
+                    event.details.buffs = action.buffInput.map((buff, index) => (
+                        normalizeBuff(buff, index, event, `${path}.buffInput[${index}]`)
+                    ));
                 }
                 return;
             }
@@ -1713,14 +1732,16 @@ export default function initialize() {
                 return;
             }
 
-            if ((normalized === 'createbuffaction' || normalized === 'addbuffaction') && Array.isArray(action.buffs)) {
-                const buffs = (Array.isArray(action.buffs) ? action.buffs : []).map((buff, index) => (
+            if (['createbuffaction', 'addbuffaction', 'delaytriggeraction'].includes(normalized) && Array.isArray(action.buffs)) {
+                const buffs = action.buffs.map((buff, index) => (
                     normalizeBuff(buff, index, event, `${path}.buffs[${index}]`)
                 ));
                 event.details = {
                     count: resolveField(action.count, `${path}.count`),
                     buffs
                 };
+                // A deferred trigger does not establish an immediate protection window.
+                if (normalized === 'delaytriggeraction') return;
                 buffs.forEach(buff => {
                     const buffId = String(buff.buffId || '').toLowerCase();
                     if (buffId.includes('superarmor')) {
@@ -1736,6 +1757,7 @@ export default function initialize() {
             if (normalized.includes('launchprojectile')) {
                 const projectileId = addResolvedLink('projectile', action.projectileId, 'launch', event, `${path}.projectileId`);
                 const skillFields = [
+                    ['skillIdOnLaunch', 'projectileLaunch', 'castSkillOnLaunch'],
                     ['projectileSkillId', 'projectileHit', 'castSkillOnHit'],
                     ['skillIdOnBlock', 'projectileBlock', 'castSkillOnBlock'],
                     ['skillIdOnReach', 'projectileReach', 'castSkillOnReach'],
@@ -2041,6 +2063,42 @@ export default function initialize() {
             }));
         });
 
+        // The exported targetGroupKey is often stale for Owner, Source and
+        // Target. A nested Target gets its binding from the enclosing loop.
+        const contextGroup = (target, event) => {
+            for (let parent = events[event.parentEventIndex]; target?.targetSource === 'Target' && parent;
+                parent = events[parent.parentEventIndex]) {
+                if (parent.type === 'ChannelingAction') target = parent.raw.targetSettings;
+                if (parent.type === 'ForEachAction') target = parent.raw.target;
+            }
+            return target?.targetSource === 'Context' ? target.targetGroupKey : '';
+        };
+
+        // A pull moves an already selected target. Only reuse a search when
+        // the group has a unique writer in this action group or start frame.
+        events.forEach(event => {
+            if (!event.enabled || event.type !== 'PullAction') return;
+            const key = contextGroup(event.raw.targetSettings, event);
+            const writers = key ? events.filter(candidate => (
+                candidate.enabled && candidate.flowId === event.flowId
+                && candidate.index < event.index && candidate.raw.targetGroupKey === key
+                && (candidate.groupIndex === event.groupIndex || (
+                    event.source === 'timeline' && event.startFrame !== null && candidate.startFrame === event.startFrame
+                ))
+                && conditionsCompatible(candidate.conditions, event.conditions)
+            )) : [];
+            const searches = writers.length === 1
+                ? spatial.targetSearches.filter(search => search.eventIndex === writers[0].index) : [];
+            addSpatialFact(spatial.pulls, Object.assign(eventSpatialMetadata(event), {
+                semantic: 'pull',
+                targetGroupKey: key,
+                targetType: event.raw.pullTargetType,
+                destination: event.raw.destination?.targetSource,
+                attenuation: !!event.raw.attenuationBySuperArmor,
+                searchIds: searches.map(search => search.id)
+            }));
+        });
+
         const targetGroupsForConsumer = event => {
             if (!['damage', 'recovery', 'defense', 'control', 'buff'].includes(event.category)) return [];
             const candidates = [
@@ -2051,20 +2109,37 @@ export default function initialize() {
                 event.raw?.effectTarget
             ];
             return [...new Set(candidates
-                .map(candidate => candidate?.targetGroupKey)
+                .map(candidate => contextGroup(candidate, event))
                 .filter(value => value !== undefined && value !== null && value !== '')
                 .map(String))];
         };
 
+        const consumersByGroup = new Map();
+        for (const event of events) {
+            if (!event.enabled) continue;
+            for (const key of targetGroupsForConsumer(event)) {
+                if (!consumersByGroup.has(key)) consumersByGroup.set(key, []);
+                consumersByGroup.get(key).push(event);
+            }
+        }
+        const activeSearch = (search, event) => {
+            if (event.groupIndex === search.groupIndex) return true;
+            const source = events[search.eventIndex];
+            if (!search.continuous || source.source !== 'timeline' || source.parentEventIndex != null
+                || source.startFrame == null || source.endFrame == null || event.startFrame == null
+                || event.endFrame == null || source.startFrame > event.startFrame || source.endFrame < event.endFrame) return false;
+            // A second writer on an overlapping track makes the reference ambiguous.
+            return !events.some(other => other !== source && other.enabled && other.flowId === source.flowId
+                && other.index < event.index && other.raw.targetGroupKey === search.targetGroupKey
+                && other.startFrame <= event.endFrame && other.endFrame >= event.startFrame);
+        };
         spatial.targetSearches.forEach(search => {
             if (!search.targetGroupKey) return;
-            const consumers = events.filter(event => (
-                event.enabled !== false
-                && event.index >= search.eventIndex
-                && event.source === search.eventSource
-                && event.groupIndex === search.groupIndex
+            const consumers = (consumersByGroup.get(String(search.targetGroupKey)) || []).filter(event => (
+                event.index >= search.eventIndex
+                && event.flowId === search.flowId
+                && activeSearch(search, event)
                 && conditionsCompatible(search.conditions, event.conditions)
-                && targetGroupsForConsumer(event).includes(String(search.targetGroupKey))
             ));
             if (!consumers.length) return;
             const consumerGroups = new Map();
@@ -2153,7 +2228,7 @@ export default function initialize() {
 
         const mergeChildSpatial = childSpatial => {
             if (!isObject(childSpatial)) return;
-            ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'persistentFields', 'collisionVolumes']
+            ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'pulls', 'persistentFields', 'collisionVolumes']
                 .forEach(key => spatial[key].push(...(Array.isArray(childSpatial[key]) ? childSpatial[key] : [])));
             (Array.isArray(childSpatial.relations) ? childSpatial.relations : []).forEach(addSpatialRelation);
             (Array.isArray(childSpatial.warnings) ? childSpatial.warnings : []).forEach(warning => {
@@ -2288,12 +2363,51 @@ export default function initialize() {
             }
         }
 
+        // A parent can select a size before spawning a field. The child keeps
+        // the parent's branch references, even if its local key has a new name.
+        // Resolve the comparison only in the scope owning that controller.
+        const unlocks = metaContext.tables?.potentials?.get(data.skillId);
+        let values;
+        const spatialProfile = field => {
+            if (!unlocks?.size || !field.scenarioOnly || !field.variants?.length) return null;
+            let controller, gate;
+            const sizes = new Map();
+            for (const variant of field.variants) {
+                if (!variant.resolved || !Number.isFinite(variant.value)) return null;
+                const conditions = conditionItems(variant.condition);
+                const branches = conditions.filter(item => item.type === 'branch');
+                if (branches.length !== 1 || branches[0].controllerScope !== scopeId) return null;
+                const { controllerEventIndex, outcome } = branches[0];
+                const event = events[controllerEventIndex];
+                if (event?.type !== 'IfElseAction' || (controller && controller !== event)) return null;
+                if (!controller) {
+                    const tests = (event.raw.conditionAction?.actionData || []).filter(item => item && item.isEnable !== false);
+                    if (tests.length !== 1 || formatActionType(tests[0].$type) !== 'CompareFloat') return null;
+                    values ??= combatValues({ events, blackboard: blackboardData }, unlocks, data);
+                    controller = event;
+                    gate = values.potentialGate(tests[0], event);
+                    if (!gate) return null;
+                }
+                if (sizes.has(outcome) && sizes.get(outcome) !== variant.value) return null;
+                sizes.set(outcome, variant.value);
+            }
+            if (!sizes.has('success') || !sizes.has('failure')) return null;
+            return {
+                base: sizes.get(gate.pass ? 'failure' : 'success'),
+                upgraded: sizes.get(gate.pass ? 'success' : 'failure'),
+                level: gate.level
+            };
+        };
         const dimensionOwners = new Map();
         ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'persistentFields', 'collisionVolumes']
             .forEach(collection => {
                 spatial[collection].forEach(fact => {
                     Object.entries(fact.geometry?.dimensions || {}).forEach(([dimension, value]) => {
                         if (!value?.usesBlackboard || !value.blackboardKey) return;
+                        if (!value.profile && value.scenarioOnly) {
+                            const profile = spatialProfile(value);
+                            if (profile) value.profile = profile;
+                        }
                         const key = `${fact.skillId}|${value.blackboardKey}`;
                         if (!dimensionOwners.has(key)) dimensionOwners.set(key, []);
                         dimensionOwners.get(key).push({ factId: fact.id, dimension });
@@ -2318,7 +2432,10 @@ export default function initialize() {
             }
         });
 
-        const graph = !metaContext._spatialTraversal && global.AKEActionGraph
+        // A child and its caller may have the same event index. Resolve range
+        // conditions with the data and parameters of the owning scope.
+        metaContext.onSpatialScope?.(scopeId, data, events, blackboardData);
+        const graph = !metaContext.skipGraph && !metaContext._spatialTraversal && global.AKEActionGraph
             ? global.AKEActionGraph.buildSkillGraph(data, {
                 events, links, blackboard: blackboardData, resolveValue, formatType: formatActionType,
                 sourceFile: metaContext.manifestItem?.contentFile || ''

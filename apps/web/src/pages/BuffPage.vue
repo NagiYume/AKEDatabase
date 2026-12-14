@@ -2,10 +2,12 @@
 import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 import initV3BuffData from '../runtime/buff-data.js'
+import initV3SkillData from '../runtime/skill-data.js'
 import initModuleOverview from '../runtime/module-overview.js'
 import initV3Buff from '../runtime/buff.js'
 
 onMounted(() => {
+  if (!window.AKEV3SkillData) initV3SkillData()
   initV3BuffData()
   initModuleOverview()
   initV3Buff()

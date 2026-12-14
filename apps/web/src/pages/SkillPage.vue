@@ -27,9 +27,9 @@ onMounted(() => {
 
 <template>
 <div class="ake-ui-directory" id="combatv3Module" data-ake-module="skill">
-    <DirectoryDrawer title-key="modules.combat.buttons.selectSkill" button-key="modules.combat.buttons.skillList" aria-label="战斗技能列表" data-i18n-aria-label="modules.combat.aria.sidebar">
+    <DirectoryDrawer title-key="modules.combat.buttons.selectSkill" button-key="modules.combat.buttons.skillList" aria-label="技能列表" data-i18n-aria-label="modules.combat.aria.sidebar">
         <header class="ake-ui-directory__sidebar-header">
-            <h1 data-i18n="modules.combat.title">战斗</h1>
+            <h1 data-i18n="modules.combat.title">Skill</h1>
             <div class="ake-ui-directory__meta" id="combatv3ListMeta" aria-live="polite" data-i18n="modules.combat.loading.directory">正在读取数据</div>
         </header>
 
@@ -58,7 +58,7 @@ onMounted(() => {
     <main class="ake-ui-directory__content" id="combatv3Detail" tabindex="-1" aria-live="polite">
         <div class="ake-ui-state" data-state="loading" data-layout="page">
             <div>
-                <h2 data-i18n="modules.combat.title">战斗</h2>
+                <h2 data-i18n="modules.combat.title">Skill</h2>
                 <p data-i18n="modules.combat.loading.skillData">正在读取技能数据</p>
             </div>
         </div>

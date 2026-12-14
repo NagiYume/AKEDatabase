@@ -1511,6 +1511,16 @@ export default function initialize() {
             const params = new URLSearchParams();
             if (normalizedPlugin) params.set('plugin', normalizedPlugin);
             if (id) params.set('id', id);
+            // Re-syncing the mounted entry must keep its level or exact Buff
+            // application, without leaking the context into another entry.
+            if (id && !options?.resetCombatContext && ['v3_skill', 'v3_buff'].includes(normalizedPlugin)) {
+                const current = new URLSearchParams(window.location.search);
+                if (current.get('plugin') === normalizedPlugin && current.get('id') === String(id)) {
+                    const keys = normalizedPlugin === 'v3_skill' ? ['level']
+                        : ['fromSkill', 'fromLevel', 'fromPath', 'fromIndex'];
+                    for (const key of keys) if (current.has(key)) params.set(key, current.get(key));
+                }
+            }
             const qs = params.toString();
             const newUrl = window.location.pathname + (qs ? '?' + qs : '');
             const currentState = history.state && typeof history.state === 'object' ? history.state : {};
@@ -2194,6 +2204,8 @@ export default function initialize() {
                     window.location.replace(module.externalUrl);
                     return;
                 } else {
+                    // Capture combat context before URL synchronization can strip it.
+                    if (deepId && ['v3_skill', 'v3_buff'].includes(module.id)) window.__deepLinkParams = urlParams;
                     void openModule(module, { directEntry: deepId });
                 }
             } else {

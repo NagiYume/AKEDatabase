@@ -1,4 +1,6 @@
 import { waitForShared as wait } from './shared-request.js';
+import { visibleCombatSkill } from './combat-sources.js';
+import { skillReference } from './combat-groups.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
@@ -165,7 +167,74 @@ export default function initialize() {
         return index;
     }
 
-    async function targetsFor(hit, row, parts, { table, visible, signal, once }) {
+    // The mechanism viewer routes to a character, even when a shared action
+    // or upgrade is referenced by more than one character.
+    async function combactTargets(source, row, parts, { table, once }, add) {
+        // targetsFor receives the original path, including a possible .text.
+        // Only route text references whose ID has been checked by the worker.
+        const path = parts.at(-1) === 'text' ? parts.slice(0, -1) : parts;
+        const [key, field, slot, member] = parts;
+        const group = field === 'skillGroupMap' && row.skillGroupMap?.[slot];
+        const condition = /^condition(?:Name|Desc|PostDesc)(\d+)$/.exec(member);
+        const groupText = group && path.length === 4 && (['name', 'desc'].includes(member)
+            || (condition && group[`conditionId${condition[1]}`]));
+        const talentName = field === 'talentNodeMap' && member === 'passiveSkillNodeInfo'
+            && path.length === 5 && parts[4] === 'name' && row.talentNodeMap?.[slot]?.passiveSkillNodeInfo?.talentEffectId;
+        const bySkill = source === 'SkillPatchTable' && field === 'SkillPatchDataBundle'
+            && member === 'subDescDataList' && path.length === 6 && ['name', 'desc'].includes(parts[5]);
+        const byEffect = source === 'PotentialTalentEffectTable' && field === 'desc' && path.length === 2;
+        const characterName = field === 'name' && path.length === 2;
+        if (!(bySkill || byEffect || (source === 'CharacterTable' && characterName)
+            || (source === 'CharGrowthTable' && (groupText || talentName || characterName))
+            || (source === 'CharacterPotentialTable' && field === 'potentialUnlockBundle' && member === 'name'
+                && path.length === 4 && row.potentialUnlockBundle?.[slot]?.potentialEffectId))) return;
+        if (atPath(row, path.slice(1))?.id == null) return;
+
+        const owners = await once('combactCharacters', async () => {
+            const [growth, characters] = await Promise.all([table('CharGrowthTable'), table('CharacterTable')]);
+            const hidden = window.akeData.getConfig().showHidden === true;
+            const index = new Map();
+            for (const [id, info] of entries(growth)) {
+                if (!visibleCombatSkill({ id }, hidden) || !Object.keys(info.skillGroupMap || {}).length) continue;
+                const primary = plain(characters[id]?.name);
+                index.set(id, { info, name: primary || plain(info.name), nameSource: primary ? 'CharacterTable' : 'CharGrowthTable' });
+            }
+            return index;
+        });
+        if (!bySkill && !byEffect) {
+            const owner = owners.get(key);
+            if (owner && (!characterName || owner.nameSource === source)) add('combact', key, owner.name);
+            return;
+        }
+        const references = await once(`combactOwners:${source}`, async () => {
+            const index = new Map();
+            const patches = bySkill && await table('SkillPatchTable');
+            const potentials = byEffect && await table('CharacterPotentialTable', true);
+            for (const [id, { info }] of owners) {
+                if (bySkill) {
+                    for (const skillGroup of Object.values(info.skillGroupMap)) {
+                        // combat-groups uses a group patch only if no member has level patches.
+                        const ids = (skillGroup.skillIdList || []).filter(skill => patches[skill]?.SkillPatchDataBundle?.length);
+                        if (!ids.length && skillGroup.skillGroupId) ids.push(skillGroup.skillGroupId);
+                        for (const skill of ids) append(index, skill, id);
+                    }
+                } else {
+                    for (const node of Object.values(info.talentNodeMap || {})) {
+                        const effect = node.passiveSkillNodeInfo?.talentEffectId;
+                        if (effect) append(index, effect, id);
+                    }
+                    for (const unlock of potentials[id]?.potentialUnlockBundle || []) {
+                        if (unlock.potentialEffectId) append(index, unlock.potentialEffectId, id);
+                    }
+                }
+            }
+            return index;
+        });
+        for (const id of references.get(key) || []) add('combact', id, owners.get(id).name);
+    }
+
+    async function targetsFor(hit, row, parts, context) {
+        const { table, visible, signal, once } = context;
         const results = new Map();
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
@@ -439,6 +508,31 @@ export default function initialize() {
         if (source === 'SpaceshipSkillTable' && has('v3_character')) {
             for (const [id, skills] of entries(await table('SpaceshipCharSkillTable'))) {
                 if ((skills.skillList || []).some(skill => skill.skillId === key)) await from('CharacterTable', id, 'v3_character');
+            }
+        }
+        if (has('combact')) await combactTargets(source, row, parts, context, add);
+        if (has('v3_skill') && ((source === 'CharGrowthTable' && field === 'skillGroupMap' &&
+            /^(name|desc|condition(Name|Desc|PostDesc)\d+)$/.test(parts[3])) ||
+            (source === 'SkillPatchTable' && parts.includes('subDescDataList')))) {
+            const skills = await once('combatSkillEntries', async () => {
+                const hidden = window.akeData?.getConfig?.().showHidden === true;
+                const files = await window.akeAssetIndex.listJsonFiles('SkillData', { hidden });
+                const ids = new Set(files.filter(file => visibleCombatSkill(file, hidden)).map(file => file.id));
+                const bySkill = new Map();
+                for (const character of Object.values(await table('CharGrowthTable'))) {
+                    for (const group of Object.values(character.skillGroupMap || {})) {
+                        for (const id of group.skillIdList || []) {
+                            if (ids.has(id)) append(bySkill, id, group);
+                        }
+                    }
+                }
+                return bySkill;
+            });
+            const group = source === 'CharGrowthTable' ? row.skillGroupMap?.[parts[2]] : null;
+            for (const id of group?.skillIdList || (source === 'SkillPatchTable' ? [key] : [])) {
+                for (const entry of skills.get(id) || []) {
+                    if (!group || group === entry) add('v3_skill', id, skillReference(entry, id));
+                }
             }
         }
         if (source === 'SkillPatchTable') {

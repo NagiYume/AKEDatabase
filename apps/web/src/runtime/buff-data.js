@@ -95,6 +95,10 @@ export default function initialize() {
 
     function findBlackboardEntry(blackboard, key) {
         if (!blackboard || !key) return null;
+        // A specific CreateBuff call supplies named inputs, even when the Buff
+        // declares a default for the same key. Never overwrite the raw defaults.
+        const input = lookupContainer(blackboard.skillInputs, key);
+        if (input !== undefined) return { entry: input, scope: 'skill-input' };
         const localContainer = isObject(blackboard) && isObject(blackboard.byKey)
             ? blackboard.byKey
             : blackboard;
@@ -164,15 +168,17 @@ export default function initialize() {
         const found = findBlackboardEntry(blackboard, key);
         if (found) {
             const entry = found.entry;
+            const supplied = found.scope === 'skill-input';
+            const resolved = !supplied || (entry?.resolved === true && entry.value != null);
             return {
-                value: blackboardScalar(entry),
+                value: !resolved ? undefined : supplied ? entry.value : blackboardScalar(entry),
                 fallbackValue,
                 usesBlackboard: true,
                 blackboardKey: key,
-                resolved: true,
-                status: found.scope,
+                resolved,
+                status: resolved ? found.scope : 'unresolved-input',
                 source: found.scope,
-                dynamic: found.scope === 'external-key' || !!entry?.isDynamic
+                dynamic: supplied ? !!entry.dynamic : found.scope === 'external-key' || !!entry?.isDynamic
             };
         }
         return {
@@ -409,6 +415,7 @@ export default function initialize() {
         const blackboard = {
             entries: blackboardEntries,
             byKey: localByKey,
+            skillInputs: metaContext.skillInputs,
             externalByKey,
             dependencies,
             localCount: blackboardEntries.length,
@@ -841,6 +848,7 @@ export default function initialize() {
                 return;
             }
 
+            const enabled = inherited.enabled !== false && container.isEnable !== false;
             let parentEventIndex = inherited.parentEventIndex ?? null;
             if (isActionNode(container)) {
                 if (events.length >= MAX_EVENTS) {
@@ -858,7 +866,10 @@ export default function initialize() {
                     category: classifyAction(type),
                     presentation: isPresentationType(type),
                     synthetic: false,
-                    enabled: container.isEnable !== false,
+                    enabled,
+                    raw: container,
+                    targetSource: container.targetSettings?.targetSource ?? container.target?.targetSource
+                        ?? container.checkTarget?.targetSource ?? '',
                     serverActionIndex: container.serverActionIndex ?? null,
                     priorityLevel: container.priorityLevel ?? null,
                     priorityOffset: container.priorityOffset ?? null,
@@ -886,7 +897,7 @@ export default function initialize() {
                 if (!child || typeof child !== 'object') return;
                 const isBranch = isNestedActionKey(key);
                 walkContainer(child, Object.assign({}, inherited, {
-                    parentEventIndex,
+                    parentEventIndex, enabled,
                     relation: isBranch ? branchRelation(key) : inherited.relation,
                     branchPath: isBranch ? inherited.branchPath.concat(branchName(key)) : inherited.branchPath
                 }), `${path}.${key}`, depth + 1);
@@ -915,7 +926,7 @@ export default function initialize() {
                 wrappers.forEach((wrapper, sequenceIndex) => {
                     walkContainer(
                         wrapper,
-                        baseInherited(source, kind, eventName, groupIndex, sequenceIndex),
+                        { ...baseInherited(source, kind, eventName, groupIndex, sequenceIndex), enabled: item?.isEnable !== false },
                         `${eventField === 'buffEvent' ? 'buffEventAction' : (eventField === 'abilityEvent' ? 'abilityEventAction' : 'igniteEventAction')}[${groupIndex}].actions[${sequenceIndex}]`,
                         0
                     );
@@ -930,7 +941,7 @@ export default function initialize() {
                     buffEvent: kind === 'buff' ? eventName : null,
                     abilityEvent: kind === 'ability' ? eventName : null,
                     igniteType: kind === 'ignite' ? eventName : null,
-                    finishAfterIgnited: kind === 'ignite' ? !!item?.finishAfterIgnited : false,
+                    finishAfterIgnited: kind === 'ignite' && item?.isEnable !== false && !!item?.finishAfterIgnited,
                     wrapperCount: wrappers.length,
                     actionIndices,
                     actionCount: actionIndices.length,
