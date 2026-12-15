@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 
 # 商店
 
+[版本变更](../version-changes/SKILL.md)　独立比较展示价格、限购、商品内容和时段，不纳入跨模块汇总。分组按商品身份区分新增与既有商品调整，目录和分店允许双标签。轮换优先级仅在同类变化内生效。
+
 按商店组打开详情，组内可切换分店；商品经商店配置、ShopGoodsTable、RewardTable 与 ItemTable 展开。现金商店及调度渠道有自己的关联。
 
 ## 从哪里开始
@@ -18,6 +20,7 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 | --- | --- |
 | 分店归属 | [shop.js](../../../apps/web/src/runtime/shop.js) · `shopsForGroup` |
 | 商品来源 | [shop.js](../../../apps/web/src/runtime/shop.js) · `rawGroupProducts` |
+| 普通商品价格与版本比较 | [shop-price.js](../../../apps/web/src/runtime/shop-price.js) · `shopGoodsPrice`，供商店、危机合约和缘缘庄共用 |
 | 轮换排期 | [shop.js](../../../apps/web/src/runtime/shop.js) · `prepareWeeklyRotations`、`rotationState`；[商品时间键](../../../apps/web/src/runtime/shop-rotation.js) |
 | 轮换折叠栏 | [shop.js](../../../apps/web/src/runtime/shop.js) · `renderRotationSection`、`rotation.fullTable`，复用 `ake-ui-details` |
 | 现金礼包限购 | [shop-sale-periods.js](../../../apps/web/src/runtime/shop-sale-periods.js) · `cashShopSalePeriod`、`cashShopExpired`，供组合包、推荐和搜索共用 |
@@ -25,6 +28,8 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 ## 修改与排查
 
 商品不见时先核对 shopsForGroup 和 rawGroupProducts，再看 renderProduct 的价格、限购与解锁条件。物资调度等级与升级消耗在 renderChannelTimeline / renderChannelUnlocks。
+
+`ShopGoodsTable.cnDiscount` 表示实付比例。与整数百分比的单精度值一致时，先用原价乘该百分数再除以 100，最后向下取整，避免四折多算或七折少算。其他比例直接按原值计算。若 `randomGoodsStandardPrice > 0`，该字段为原价，`price` 已是售价。现金礼包另走 `cashAmount`。
 
 商品主图用 `AKEUI.materialItem` 方形底板。货币、商品内容、升级消耗和轮换武器图标用紧凑底板，由 `materialAppearance` 按所显示的物品取色。
 

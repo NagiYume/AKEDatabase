@@ -1,3 +1,6 @@
+import { changeLabel, changeTypes } from './version-changes.js';
+import { fillParams } from './play-views.js';
+import { blockAttribute, changeAttributes, compareRowChanges, paint, showChanges, pageChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
@@ -41,15 +44,6 @@ export default function initialize() {
 
     function parseGameText(value) {
         return gameTextHtml(value);
-    }
-
-    function fillParams(value, params) {
-        const map = Object.fromEntries((params || []).map(param => [param.key, param.valueStr || param.value]));
-        return String(value || '').replace(/\{([+-]?)([^}:]+)(?::([^}]+))?\}/g, (match, operator, key, format) => {
-            if (!(key in map)) return match;
-            const raw = operator === '-' ? -Number(map[key]) : map[key];
-            return format?.includes('%') ? `${Math.round(Number(raw) * 100)}%` : String(raw);
-        });
     }
 
     function comparableText(value) {
@@ -399,28 +393,44 @@ export default function initialize() {
 
     function renderRanks(data) {
         const thresholds = data.constants.rankStarNum || [];
-        const standard = Object.entries(data.ranks).filter(([id]) => Number(id) > 0 && Number(id) < 6).map(([id, rank], index) => `<div class="ake-ui-card" data-card-kind="tower-rank"><span class="st-rank-score">${thresholds[index] ?? '?'}<small>★</small></span><div class="ake-ui-card__content"><b class="ake-ui-card__title">${escapeHtml(text(rank.rankName, t('rank', { id })))}</b><small class="ake-ui-card__subtitle">${escapeHtml(t('rankTitle'))}</small></div></div>`).join('');
+        const standard = Object.entries(data.ranks).filter(([id]) => Number(id) > 0 && Number(id) < 6).map(([id, rank], index) => `<div class="ake-ui-card" data-card-kind="tower-rank"><span class="st-rank-score">${paint(data.diff, 'star/' + id, escapeHtml(thresholds[index] ?? '?'))}<small>★</small></span><div class="ake-ui-card__content"><b class="ake-ui-card__title">${paint(data.diff, 'rank/' + id, escapeHtml(text(rank.rankName, t('rank', { id }))), escapeHtml)}</b><small class="ake-ui-card__subtitle">${escapeHtml(t('rankTitle'))}</small></div></div>`).join('');
         const glowing = data.ranks['6'];
-        return standard + (glowing ? `<div class="ake-ui-card" data-card-kind="tower-rank" data-variant="glowing"><span class="st-rank-score">✦</span><div class="ake-ui-card__content"><b class="ake-ui-card__title">${escapeHtml(text(glowing.rankName, t('glowing')))}</b><small class="ake-ui-card__subtitle">${escapeHtml(t('glowing'))}</small></div></div>` : '');
+        return standard + (glowing ? `<div class="ake-ui-card" data-card-kind="tower-rank" data-variant="glowing"><span class="st-rank-score">✦</span><div class="ake-ui-card__content"><b class="ake-ui-card__title">${paint(data.diff, 'rank/6', escapeHtml(text(glowing.rankName, t('glowing'))), escapeHtml)}</b><small class="ake-ui-card__subtitle">${escapeHtml(t('glowing'))}</small></div></div>` : '');
     }
 
     function renderDifficulty(entry, data, options) {
         const { gameId, star, dungeon, mechanic, rewardId, feature, special } = entry;
+        const mark = (key, html, format) => paint(data.diff, options.prefix + star + '/' + key, html, format);
         const difficultyName = DIFFICULTIES[star] || t('difficulty', { id: star });
         const difficultyTitle = dungeon.dungeonSeriesId
             ? window.AKEUI.entryLinkHtml({ plugin: 'v3_dungeon', id: dungeon.dungeonSeriesId, label: difficultyName, contentHtml: escapeHtml(difficultyName) })
             : escapeHtml(difficultyName);
         return `<div class="st-difficulty st-difficulty--${star}">
-            <div class="st-difficulty-head"><span>${star} ★</span><b>${difficultyTitle}</b><small>${escapeHtml(t('recommended', { level: dungeon.recommendLv || '-' }))}</small></div>
-            <div class="st-goal">${parseGameText(text(mechanic.desc, t('defeatAll')))}</div>
-            ${options.showFeature && feature ? `<div class="st-feature">${parseGameText(feature)}</div>` : ''}
-            ${options.showSpecial && special ? `<div class="st-special"><b>${escapeHtml(t('special'))}</b>${parseGameText(special)}</div>` : ''}
-            <div class="st-rewards">${(data.rewards[rewardId]?.itemBundles || []).map(bundle => itemReward(bundle, data.items)).join('') || `<span class="st-muted">${escapeHtml(t('noRewards'))}</span>`}</div>
+            <div class="st-difficulty-head"><span>${star} ★</span><b>${difficultyTitle}</b><small>${mark('lv', escapeHtml(t('recommended', { level: dungeon.recommendLv || '-' })), level => escapeHtml(t('recommended', { level })))}</small></div>
+            <div class="st-goal">${mark('goal', parseGameText(text(mechanic.desc, t('defeatAll'))))}</div>
+            ${options.showFeature && (feature || data.diff?.fields.has(options.prefix + star + '/feature')) ? `<div class="st-feature">${mark('feature', parseGameText(feature))}</div>` : ''}
+            ${options.showSpecial && (special || data.diff?.fields.has(options.prefix + star + '/special')) ? `<div class="st-special"><b>${escapeHtml(t('special'))}</b>${mark('special', parseGameText(special))}</div>` : ''}
+            <div class="st-rewards">${mark('reward', (data.rewards[rewardId]?.itemBundles || []).map(bundle => itemReward(bundle, data.items)).join('') || `<span class="st-muted">${escapeHtml(t('noRewards'))}</span>`)}</div>
             ${renderCombat(gameId, dungeon, options.openCombat, options.isHighestDifficulty)}
         </div>`;
     }
 
-    function renderStage(baseId, data, expandHighestDifficulty) {
+    function rotationChanges(diff, prefix) {
+        if (!diff?.fields.size) return;
+        let added = false, modified = false;
+        for (const [key, field] of diff.fields) {
+            if (!key.startsWith(prefix)) continue;
+            if (field.added || field.block === 'added') added = true;
+            else modified = true;
+        }
+        return { changeTypes: changeTypes(added, modified) };
+    }
+
+    function rotationBadges(diff) {
+        return (diff?.changeTypes || []).map(type => window.AKEUI.badge({ label: changeLabel(type), tone: type }).outerHTML).join('');
+    }
+
+    function renderStage(baseId, data, expandHighestDifficulty, prefix, changes) {
         const group = data.mechanicGroups[baseId] || {};
         const towerGroup = data.gameGroups[baseId] || {};
         const entries = Object.entries(towerGroup.stars || {}).map(([starValue, row]) => {
@@ -437,16 +447,16 @@ export default function initialize() {
             };
         }).sort((a, b) => a.star - b.star);
         const highestStar = Math.max(0, ...entries.map(entry => entry.star));
-        const sameFeature = new Set(entries.map(entry => comparableText(entry.feature))).size <= 1;
-        const sameSpecial = new Set(entries.map(entry => comparableText(entry.special))).size <= 1;
+        const sameFeature = !entries.some(e => data.diff?.fields.has(prefix + e.star + '/feature')) && new Set(entries.map(entry => comparableText(entry.feature))).size <= 1;
+        const sameSpecial = !entries.some(e => data.diff?.fields.has(prefix + e.star + '/special')) && new Set(entries.map(entry => comparableText(entry.special))).size <= 1;
         const sharedFeature = sameFeature ? entries.find(entry => entry.feature)?.feature || '' : '';
         const sharedSpecial = sameSpecial ? entries.find(entry => entry.special)?.special || '' : '';
-        return `<article class="ake-ui-card" data-card-kind="tower-stage" data-density="regular">
-            <header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h3 class="ake-ui-card__title">${escapeHtml(text(group.gameGroupName, baseId))}</h3><code class="ake-ui-card__id">${escapeHtml(baseId)}</code></div><span class="ake-ui-badge">${escapeHtml(t('maxStars', { count: highestStar }))}</span></header>
+        return `<article class="ake-ui-card" data-card-kind="tower-stage" data-density="regular"${blockAttribute(data.diff, prefix)}>
+            <header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h3 class="ake-ui-card__title">${paint(data.diff, prefix + 'name', escapeHtml(text(group.gameGroupName, baseId)), escapeHtml)}</h3>${rotationBadges(changes)}<code class="ake-ui-card__id">${escapeHtml(baseId)}</code></div><span class="ake-ui-badge">${escapeHtml(t('maxStars', { count: highestStar }))}</span></header>
             <div class="ake-ui-card__body">${sharedFeature ? `<div class="st-feature st-feature--shared">${parseGameText(sharedFeature)}</div>` : ''}
             ${sharedSpecial ? `<div class="st-special st-special--shared"><b>${escapeHtml(t('special'))}</b>${parseGameText(sharedSpecial)}</div>` : ''}
             <div>${entries.map(entry => renderDifficulty(entry, data, {
-                showFeature: !sameFeature,
+                prefix, showFeature: !sameFeature,
                 showSpecial: !sameSpecial,
                 openCombat: expandHighestDifficulty && entry.star === highestStar,
                 isHighestDifficulty: entry.star === highestStar
@@ -454,13 +464,15 @@ export default function initialize() {
         </article>`;
     }
 
-    function renderWeek(week, index, data) {
+    function renderWeek(week, index, data, changes) {
+        const prefix = 'week/' + week.id + '/';
+        const stages = week.groupIds.map(id => ({ id, diff: rotationChanges(data.diff, prefix + id + '/') })).sort(compareRowChanges);
         const status = seasonStatus(week);
         const open = status.key === 'active';
         const maxStars = week.groupIds.reduce((sum, id) => sum + Math.max(0, ...Object.keys(data.gameGroups[id]?.stars || {}).map(Number)), 0);
-        return `<details class="ake-ui-details st-week st-week--${status.key}" data-week-id="${escapeHtml(week.id)}"${open ? ' open' : ''}>
-            <summary class="st-week-head"><div><h2>${gameTextHtml(week.name)}</h2><small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${escapeHtml(status.label)}</b>${renderRange(week.openTime, week.closeTime)}</div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
-            <div class="ake-ui-details__body st-week-body"><div class="ake-ui-card-grid" data-size="full">${week.groupIds.map(id => renderStage(id, data, open && !compactViewport.matches)).join('')}</div></div>
+        return `<details class="ake-ui-details st-week st-week--${status.key}" data-week-id="${escapeHtml(week.id)}"${blockAttribute(data.diff, prefix)}${open ? ' open' : ''}>
+            <summary class="st-week-head"><div><h2>${paint(data.diff, prefix + 'name', gameTextHtml(week.name))}</h2>${rotationBadges(changes)}<small>${escapeHtml(t('weekSummary', { index: index + 1, count: week.groupIds.length, stars: maxStars }))}</small></div><div class="st-week-time"><b class="st-week-status">${escapeHtml(status.label)}</b>${paint(data.diff, prefix + 'period', renderRange(week.openTime, week.closeTime))}</div>${window.AKEUI.icon('disclosure').outerHTML}</summary>
+            <div class="ake-ui-details__body st-week-body"><div class="ake-ui-card-grid" data-size="full">${stages.map(({ id, diff }) => renderStage(id, data, open && !compactViewport.matches, prefix + id + '/', diff)).join('')}</div></div>
         </details>`;
     }
 
@@ -479,7 +491,7 @@ export default function initialize() {
             icon: {
                 src: `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${data.activity.tabImg || 'activity_tab_bg_seasontower'}.png`
             },
-            title: `${text(data.activity.name, t('title'))} · ${season.name}`,
+            title: window.AKEUI.fragment(gameTextHtml(text(data.activity.name, t('title'))) + ' · ' + paint(season.diff, 'name', gameTextHtml(season.name))),
             beforeTitle: data.activity.activityId
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: data.activity.activityId, label: text(data.activity.name, t('title')), content: text(data.activity.name, t('title')) })
                 : null,
@@ -489,7 +501,9 @@ export default function initialize() {
         detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="tower">${detailHeader?.outerHTML || ''}
         ${renderIntro(data)}
         <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('ranks'))}</h2></header><div class="ake-ui-card-grid st-rank-grid" data-size="narrow">${renderRanks(data)}</div></section>
-        <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('rotations'))}</h2></header>${season.weeks.map((week, index) => renderWeek(week, index, data)).join('')}</section></div>`;
+        <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('rotations'))}</h2></header>${season.weeks.map((week, index) => ({ week, index, diff: rotationChanges(data.diff, 'week/' + week.id + '/') }))
+            .sort(compareRowChanges).map(({ week, index, diff }) => renderWeek(week, index, data, diff)).join('')}</section></div>`;
+        showChanges(detail, season.diff);
         loadOpenCombats(detail);
         detail.scrollTop = 0;
     }
@@ -507,12 +521,12 @@ export default function initialize() {
             meta: [{ label: status.label, kind: `status-${status.key}` }],
             accent: { type: 'status', value: status.key },
             active: season.id === activeSeasonId,
-            attributes: { 'data-season-id': season.id }
+            attributes: { 'data-season-id': season.id, ...changeAttributes(season.diff) }
         });
     }
 
     function renderLists() {
-        list.replaceChildren(...seasons.map(seasonButton));
+        list.replaceChildren(...[...seasons].sort(compareRowChanges).map(seasonButton));
     }
 
     function loadSeasonData(season) {
@@ -526,7 +540,7 @@ export default function initialize() {
                 .map(id => [id, { ...seasonBase.allDungeons[id] }]));
             const combat = await loadDungeonCombat(Object.values(dungeons));
             for (const [id, dungeon] of Object.entries(dungeons)) dungeon.combat = combat.get(id);
-            const data = { ...seasonBase, dungeons };
+            const data = { ...seasonBase, dungeons, diff: season.diff };
             await loadBuffs(data);
             if (!destroyed && Object.values(dungeons).every(dungeon => dungeon.combat && !dungeon.combat.incomplete)) season.data = data;
             return data;
@@ -611,12 +625,18 @@ export default function initialize() {
             seasonBase = { gameGroups, mechanicGroups, allDungeons, mechanics, towerDungeons, rewards, items, constants, ranks, enemies, enemyDisplay, enemyAttrs, activity,
                 introPages: [...(intros.season_tower?.dataArray || [])].sort((a, b) => Number(a.pageIndex) - Number(b.pageIndex)) };
             if (destroyed) return;
+            const changes = await pageChanges(MODULE_ID, {
+                SeasonTowerTable: seasonTable, SeasonTowerGameGroupTable: gameGroups, GameMechanicGroupTable: mechanicGroups,
+                DungeonTable: allDungeons, GameMechanicTable: mechanics, SeasonTowerDungeonTable: towerDungeons,
+                RewardTable: rewards, ItemTable: items, TimeRangeTable: times, SeasonTowerConst: constants, SeasonTowerRankTable: ranks
+            });
+            if (destroyed) return;
             seasons = Object.entries(seasonTable).map(([id, row]) => {
                 const weeks = Object.entries(row.weeks || {}).map(([weekId, week]) => {
                     const range = cnRange(times, `time_activity_seasontower_season_${id}_week_${weekId}`);
                     return { id: weekId, name: text(week.weekShowName, t('rotation', { id: weekId })), groupIds: week.includeGameIdList || [], openTime: range.open, closeTime: range.close };
                 });
-                return { id, name: text(row.name, t('season', { id })), weeks, openTime: weeks[0]?.openTime || '', closeTime: weeks[weeks.length - 1]?.closeTime || '', data: null };
+                return { id, diff: changes.get(id), name: text(row.name, t('season', { id })), weeks, openTime: weeks[0]?.openTime || '', closeTime: weeks[weeks.length - 1]?.closeTime || '', data: null };
             }).sort((a, b) => Number(a.id) - Number(b.id));
             const deepId = pendingRouteId;
             pendingRouteId = null;

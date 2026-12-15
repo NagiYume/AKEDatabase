@@ -1,3 +1,4 @@
+import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
@@ -171,6 +172,7 @@ export default function initialize() {
         return dialog?.relatedMissionId ? (showHidden() ? t('missionId', { id: dialog.relatedMissionId }) : t('mission')) : '';
     }
 
+    let changes = new Map();
     function buildRows() {
         state.dialogsByChat.clear();
         state.topicByDialog.clear();
@@ -208,6 +210,7 @@ export default function initialize() {
                     })) : [];
                 rows.push({
                     id: dialog?.dialogId || chatId,
+                    diff: changes.get(dialog?.dialogId || chatId),
                     chatId,
                     chat,
                     name,
@@ -220,6 +223,7 @@ export default function initialize() {
             });
         });
         state.rows = rows.sort((left, right) =>
+            compareRowChanges(left, right) ||
             chatType(left.chat).order - chatType(right.chat).order ||
             Number(right.dialogs.length > 0) - Number(left.dialogs.length > 0) ||
             naturalCompare(left.name, right.name) ||
@@ -251,7 +255,7 @@ export default function initialize() {
             titleMeta: [{ label: chatType(row.chat).label, kind: 'baker-type' }],
             meta: [{ label: row.dialogLabel, kind: 'baker-dialog' }],
             active: row.id === state.selectedId,
-            attributes: { 'data-baker-chat': row.id }
+            attributes: { 'data-baker-chat': row.id, ...changeAttributes(row.diff) }
         });
     }
 
@@ -324,7 +328,7 @@ export default function initialize() {
         const type = Number(node.contentType || 1);
         if (type === 9) return reactionHtml(node);
         const text = contentText(node);
-        const textHtml = text && type !== 5 ? richText(text).trim() : '';
+        const textHtml = type !== 5 ? paint(row.diff, 'message/' + node.contentId, text ? richText(text).trim() : '', value => richText(value).trim()) : '';
         if (type === 7) return textHtml ? `<div class="baker-system-message">${textHtml}</div>` : '';
         const caption = textHtml ? `<div class="baker-bubble__text">${textHtml}</div>` : '';
         if (type === 1) return caption ? bubbleMessage(node, row, caption) : '';
@@ -351,7 +355,7 @@ export default function initialize() {
             const missionId = node.linkMissionId || params[0] || '';
             attachment = attachmentHtml(CONTENT_LABELS[type], showHidden() ? missionId : CONTENT_LABELS[type], t('missionAttachment'), '!', { plugin: 'v3_mission', id: missionId });
         } else attachment = attachmentHtml(CONTENT_LABELS[type] || t('messageType', { type }), text, showHidden() ? params.join(' · ') : '', '?');
-        return bubbleMessage(node, row, attachment + caption);
+        return bubbleMessage(node, row, paint(row.diff, (type === 5 ? 'message/' : 'attachment/') + node.contentId, attachment) + caption);
     }
 
     function optionButtons(dialog, node) {
@@ -365,7 +369,7 @@ export default function initialize() {
             const source = stickerUrl(resourceId);
             const label = option.optionDesc?.text || (showHidden() ? resourceId || id : t('emoji'));
             const content = source ? `<img class="baker-option__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="">` : escapeHtml(label);
-            return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${content}</button>`;
+            return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${paint(changes.get(dialog.dialogId), 'option/' + id, content, escapeHtml)}</button>`;
         }).join('')}</div>`;
     }
 
@@ -434,14 +438,14 @@ export default function initialize() {
         const topicCount = groups.filter(group => group.topic).length;
         const threads = groups.length ? groups.map(group => {
             const title = group.topic?.topicName?.text || group.topic?.topicStartOptionDesc?.text || (showHidden() ? group.dialogs[0].dialogId : t('dialog'));
-            return `<section class="baker-thread ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escapeHtml(title)}</h3>${group.topic ? `<span class="ake-ui-section__meta">${escapeHtml(t('segments', { count: group.dialogs.length }))}</span>` : ''}</header>${group.dialogs.sort((a, b) => naturalCompare(a.dialogId, b.dialogId)).map(dialog => renderDialog(dialog, row)).join('')}</section>`;
+            return `<section class="baker-thread ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${paint(row.diff, 'topic', escapeHtml(title), escapeHtml)}</h3>${group.topic ? `<span class="ake-ui-section__meta">${escapeHtml(t('segments', { count: group.dialogs.length }))}</span>` : ''}</header>${group.dialogs.sort((a, b) => naturalCompare(a.dialogId, b.dialogId)).map(dialog => renderDialog(dialog, row)).join('')}</section>`;
         }).join('') : `<div class="baker-welcome"><b>${escapeHtml(t('emptyContact'))}</b></div>`;
         const iconUrl = avatarUrl(row.chat);
         const icon = iconUrl ? { src: iconUrl, alt: '' } : window.AKEUI.element('span', 'baker-avatar baker-avatar--placeholder', Array.from(row.name)[0] || '?');
         const header = window.AKEUI.detailHeader({
             className: 'baker-chat-header',
             icon,
-            title: row.name,
+            title: row.diff ? window.AKEUI.fragment(paint(row.diff, 'name', escapeHtml(row.name), escapeHtml)) : row.name,
             id: showHidden() ? row.id : '',
             subtitle: type.label,
             after: window.AKEUI.fragment(`<div class="baker-chat-header__stats">${window.AKEUI.badge(t('dialogs', { count: row.dialogs.length })).outerHTML}${window.AKEUI.badge(t('topics', { count: topicCount })).outerHTML}</div>`)
@@ -451,6 +455,7 @@ export default function initialize() {
             <div class="baker-thread-list">${threads}</div>
         `;
         elements.conversation.querySelectorAll('[data-baker-sticker]').forEach(loadSticker);
+        showChanges(elements.conversation, row.diff);
     }
 
     function selectChat(id, updateUrl = true) {
@@ -477,6 +482,9 @@ export default function initialize() {
             window.AKEV3.table('SNSDialogTopicTable'),
             window.AKEV3.table('ItemTable')
         ]);
+        changes = await pageChanges('baker', {
+            SNSChatTable: chats, SNSDialogTable: dialogs, SNSDialogOptionTable: options, SNSDialogTopicTable: topics, ItemTable: items
+        });
         state.chats = chats || {};
         state.dialogs = dialogs || {};
         state.options = options || {};
@@ -536,6 +544,7 @@ export default function initialize() {
         while (options.nextElementSibling) options.nextElementSibling.remove();
         options.after(tail);
         stickers.forEach(loadSticker);
+        showChanges(elements.conversation, row.diff);
     });
 
 

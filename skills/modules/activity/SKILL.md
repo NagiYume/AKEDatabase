@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的活动模块（v3_activity）。activityManif
 
 # 活动
 
+[版本变更](../version-changes/SKILL.md)　取活动文案、开放时段、标签、说明与奖励，排除内部排序。
+
 activityManifest 组织目录与时间轴；activityDetail 选中活动后再取说明、奖励、阶段和关卡等依赖。TimeRangeTable 提供实际起止时刻。
 
 ## 从哪里开始

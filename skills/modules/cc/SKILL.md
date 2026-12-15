@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的危机合约模块（v3_cc）。ccManifest / 
 
 # 危机合约
 
+[版本变更](../version-changes/SKILL.md)　按合约组关联 CcTagTable，取展示文案、分数与日程。
+
 ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等级、任务和商店。词条数值按 `gameId` 直接读取数据域的 `public/<gameId>.json`。战斗详情调用 `AKEV3.dungeonSeries(dungeonSeriesId, gameId)`，在副本系列的 `includeDungeonIds` 中定位当前期。由共享副本适配器按 `SubGameInstanceDataTable` 的脚本绑定读取战斗配置，合约页直接消费返回结果，无需再次枚举场景或补读脚本。
 
 `ccSchedule` 从活动主表、条件阶段和任务组解析国服日程。活动入口按 `ActivityTable.timeId`，挑战截止取 `gameplayEndStageId` 所指阶段的开始时间。指标的 `unlockActivityStage` 对应阶段解锁，任务按 `unlockTimeId` 释出；无独立任务时段的条目仅显示随活动开放。日历展示窗 `showTimeId` 与实际阶段分别读取。
@@ -19,6 +21,7 @@ ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等�
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 分期数据 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `ccDetail` |
+| 合约商店 | [cc.js](../../../apps/web/src/runtime/cc.js) 将 `shopgoodstable` 商品传给 [shopGoodsPrice](../../../apps/web/src/runtime/shop-price.js)，与商店共用折后价和折扣标签 |
 | 指标数值 | [cc.js](../../../apps/web/src/runtime/cc.js) · `buildAllTagValueMaps` |
 | 副本绑定 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonDetail`、`loadDungeonCombat` |
 | 词条与刷怪器 | [cc-spawner-conditions.js](../../../apps/web/src/runtime/cc-spawner-conditions.js) · `ccSpawnerConditions`， [cc.js](../../../apps/web/src/runtime/cc.js) · `refreshSpawnerConditions` |

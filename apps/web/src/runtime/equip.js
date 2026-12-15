@@ -1,3 +1,5 @@
+import { formatPatch } from './display-effects.js';
+import { changeLabel, compareChanges, entityChanges, changedTitle, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderRecipeRow } from './recipe-row.js';
@@ -287,8 +289,10 @@ export default function initialize() {
                 item.itemId, { name: { text: item.name }, rarity: item.rarity }
             ]));
             const groups = suits.map(suit => {
-                const previews = (suit.equipmentIndex || []).filter(equipmentMatchesTerms).map(item =>
-                    renderEquipCard(item.itemId, item, itemTable[item.itemId], '', {}, null, itemTable, null, false, itemRows)
+                const changeFor = entityChanges(suit.addedEquipIds, suit.modifiedEntityIds);
+                const previews = (suit.equipmentIndex || []).filter(equipmentMatchesTerms)
+                    .sort((a, b) => compareChanges(changeFor(a.itemId), changeFor(b.itemId))).map(item =>
+                    renderEquipCard(item.itemId, item, itemTable[item.itemId], '', {}, null, itemTable, null, changeFor(item.itemId)?.changeType, itemRows)
                 ).join('');
                 if (!previews) return '';
                 const group = ui.section({
@@ -302,7 +306,7 @@ export default function initialize() {
             return `<article class="ake-ui-detail" data-detail-kind="equipment-filter">${header.outerHTML}${groups || `<p>${t('none')}</p>`}</article>`;
         }
 
-        function renderSubStatList(displayAttrModifiers) {
+        function renderSubStatList(displayAttrModifiers, before) {
             const showHidden = getCurrentShowHidden();
             const subStats = (displayAttrModifiers || []).filter(m => m.attrIndex > 0);
             if (subStats.length === 0) return '';
@@ -311,7 +315,9 @@ export default function initialize() {
 
             const rows = subStats.map(m => {
                 const name = getAttrName(m.attrType, m.compositeAttr);
-                const baseVal = formatAttrValue(m.attrType, m.attrValue, m.compositeAttr);
+                const old = before?.find(entry => equipmentAttrKey(entry) === equipmentAttrKey(m));
+                const format = value => formatAttrValue(m.attrType, value, m.compositeAttr);
+                const baseVal = fieldHtml(old?.attrValue, m.attrValue, format);
                 const modType = modifierTypeMap[String(m.modifierType)] || '';
                 const modifierTag = showHidden && modType
                     ? `<span class="ake-ui-badge" data-density="compact" title="${escapeHtml(modType)}">${escapeHtml(modType)}</span>`
@@ -319,7 +325,7 @@ export default function initialize() {
                 const values = hasEnhance
                     ? [baseVal, ...Array.from({ length: 3 }, (_, index) => {
                         const value = m.enhancedAttrValues?.[index];
-                        return value === undefined ? '-' : formatAttrValue(m.attrType, value, m.compositeAttr);
+                        return value === undefined ? '-' : fieldHtml(old?.enhancedAttrValues?.[index], value, format);
                     })]
                     : [baseVal];
                 const labels = hasEnhance
@@ -454,7 +460,7 @@ export default function initialize() {
             return `<div class="v2eq-deco-desc"><b>${escapeHtml(t('acquisition.title', null, 'Acquisition and Unlock'))}</b><div>${gameTextHtml(templateText)}${sourceIdHtml}</div>${mapPointsHtml}${direct}</div>`;
         }
 
-        function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool) {
+        function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, changeType, recommendationPool, previous) {
             const name = itemData?.name?.text || itemId;
             const iconId = itemData?.iconId || '';
             const iconSrc = equipData.icon || getEquipIconSrc(itemId, iconId);
@@ -467,15 +473,17 @@ export default function initialize() {
 
             const mainMod = equipData.displayBaseAttrModifier;
             const mainName = getAttrName(mainMod.attrType, mainMod.compositeAttr);
-            const mainVal = formatAttrValue(mainMod.attrType, mainMod.attrValue, mainMod.compositeAttr);
+            const old = previous?.equiptable?.[itemId];
+            const oldMain = old?.displayBaseAttrModifier;
+            const mainVal = fieldHtml(oldMain, mainMod, mod => formatAttrValue(mod.attrType, mod.attrValue, mod.compositeAttr));
             const showHidden = getCurrentShowHidden();
             const mainModType = modifierTypeMap[String(mainMod.modifierType)] || '';
 
-            const subStatsHtml = renderSubStatList(equipData.displayAttrModifiers);
+            const subStatsHtml = renderSubStatList(equipData.displayAttrModifiers, old?.displayAttrModifiers);
 
             let decoHtml = '';
             if (decoDesc) {
-                decoHtml = `<div class="v2eq-deco-desc">${parseText(decoDesc)}</div>`;
+                decoHtml = `<div class="v2eq-deco-desc">${fieldHtml(previous?.itemtable?.[itemId]?.decoDesc?.text, decoDesc, parseText)}</div>`;
             }
 
             const guaranteeBtnHtml = renderGuaranteeBtn(equipData.displayAttrModifiers, guaranteeRules, enhanceConst);
@@ -496,10 +504,10 @@ export default function initialize() {
             }).join('');
             const recommendationBtn = recommendationRows ? window.AKEUI.popover({ label: t('refiningRecommendation'), placement: 'bottom', className: 'v2eq-recommend-popover', panelElement: 'div', content: window.AKEUI.fragment(recommendationRows) })?.outerHTML || '' : '';
             const hasActions = formulaBtnHtml || guaranteeBtnHtml || recommendationBtn;
-            const addedLabel = window.akeData?.t('versionDiff.added', null, '新增') || '新增';
+            const label = changeType && changeLabel(changeType);
 
             return `
-                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-density="regular"${isVersionAdded ? ` data-ake-change="added" data-ake-change-label="${escapeHtml(addedLabel)}"` : ''}>
+                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-density="regular"${changeType ? ` data-ake-change="${changeType}" data-ake-change-label="${escapeHtml(label)}"` : ''}>
                     <div class="ake-ui-card__content">
                         <header class="ake-ui-card__header">
                             <div class="ake-ui-card__media"><img src="${iconSrc}" alt=""></div>
@@ -511,7 +519,7 @@ export default function initialize() {
                         </header>
                         <div class="ake-ui-card__badges">
                             <span class="ake-ui-badge">${partName}</span>
-                            <span class="ake-ui-badge">${t('levelAbbreviation', { level: minWearLv })}</span>
+                            <span class="ake-ui-badge">${fieldHtml(old?.minWearLv, minWearLv, level => t('levelAbbreviation', { level }))}</span>
                             ${domainName ? window.AKEUI.entryLinkHtml({ plugin: 'region', id: domainId, label: domainName, className: 'ake-ui-badge', title: showHidden ? domainId : '' , contentHtml: escapeHtml(domainName) }) : ''}
                         </div>
                         <div class="v2eq-mainstat">
@@ -540,20 +548,18 @@ export default function initialize() {
                 if (!bundle) continue;
                 const skillName = bundle[0]?.skillName?.text || (showHidden ? skillId : commonT('unknown'));
                 html += `<div class="ake-ui-card__header"><div class="ake-ui-card__title">${escapeHtml(skillName)}</div><div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html([{ plugin: 'v3_skill', id: skillId }])}</div></div>`;
-                bundle.forEach(skill => {
-                    const desc = skill.description?.text || '';
-                    if (!desc) return;
-                    const blackboard = skill.blackboard || [];
-                    const valueMap = {};
-                    blackboard.forEach(b => { valueMap[b.key] = b.value; });
-
-                    let processedDesc = desc;
-                    processedDesc = replacePlaceholders(processedDesc, valueMap);
-                    processedDesc = parseText(processedDesc);
-                    processedDesc = processedDesc.replace(/\n/g, '<br>');
+                const oldBundle = data.__versionDiff?.baseline.skillpatchtable?.[skillId]?.SkillPatchDataBundle;
+                bundle.forEach((skill, index) => {
+                    if (!skill.description?.text) return;
+                    const before = skill.level == null ? oldBundle?.[index] : oldBundle?.find(entry => entry.level === skill.level);
+                    const processedDesc = fieldHtml(before, skill, entry => {
+                        const values = Object.fromEntries((entry.blackboard || []).map(b => [b.key, b.value]));
+                        return parseText(formatPatch(entry.description?.text || '', values, window.renderRawValueTip)).replace(/\n/g, '<br>');
+                    });
 
                     html += `<div class="v2eq-skill-desc">${processedDesc}</div>`;
 
+                    const blackboard = skill.blackboard || [];
                     if (showHidden && blackboard.length > 0) {
                         html += `<div class="v2eq-blackboard-params">`;
                         html += `<span class="v2eq-blackboard-label">${t('parameters')}</span>`;
@@ -572,49 +578,6 @@ export default function initialize() {
             return html;
         }
 
-        function replacePlaceholders(desc, valueMap) {
-            const lowerValueMap = {};
-            for (const [key, val] of Object.entries(valueMap)) {
-                lowerValueMap[key.toLowerCase()] = val;
-            }
-            return desc.replace(/\{([^}]+)\}/g, (match, p1) => {
-                const parts = p1.split(':');
-                const expr = parts[0].replace(/\s+/g, '');
-                const format = parts[1] ? parts[1].trim() : '';
-                const varNames = expr.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
-                const missingVar = varNames.find(name => !(name.toLowerCase() in lowerValueMap));
-                if (missingVar) return match;
-                let evalExpr = expr;
-                for (const name of varNames) {
-                    const value = lowerValueMap[name.toLowerCase()];
-                    const regex = new RegExp(`\\b${name}\\b`, 'g');
-                    evalExpr = evalExpr.replace(regex, `(${value})`);
-                }
-                let result;
-                try {
-                    result = new Function('return ' + evalExpr)();
-                } catch (e) {
-                    return match;
-                }
-                let formatted;
-                if (format.includes('%')) formatted = (result * 100).toFixed(1) + '%';
-                else if (format.includes('.')) {
-                    const precision = format.split('.')[1]?.length || 1;
-                    formatted = result.toFixed(precision);
-                }
-                else if (format.includes('0')) formatted = Math.round(result).toString();
-                else formatted = result.toString();
-                const bindings = Object.fromEntries(varNames.map(name => [name, lowerValueMap[name.toLowerCase()]]));
-                const changed = !(varNames.length === 1 && expr.toLowerCase() === varNames[0].toLowerCase());
-                const rawValue = varNames.length === 1 ? bindings[varNames[0]] : Object.entries(bindings).map(([key, value]) => `${key}=${value}`).join(', ');
-                return window.renderRawValueTip ? window.renderRawValueTip(formatted, {
-                    rawValue, value: result, changed, expression: expr,
-                    formula: changed ? `${evalExpr} = ${result}` : undefined,
-                    bindings
-                }) : formatted;
-            });
-        }
-
         function renderItemsSection(data) {
             const equipTable = data.equiptable;
             const itemTable = data.itemtable || {};
@@ -624,15 +587,15 @@ export default function initialize() {
             const guaranteeRules = data.equipenhanceguaranteetimesruletable || {};
             const enhanceConst = data.equipconst || null;
             const acquisitionTable = data.equipacquisitiontable || {};
-            const addedEquipIds = new Set(data.__versionAddedEquipIds || []);
+            const changeFor = entityChanges(data.__versionAddedEquipIds, data.__versionModifiedEntityIds);
             const recommendationPool = allEquipmentIndex();
 
             if (!equipTable) return '';
 
             const partOrder = { 0: 0, 1: 1, 2: 2 };
             const sortedItems = Object.entries(equipTable).sort((a, b) => {
-                const addedOrder = Number(addedEquipIds.has(b[0])) - Number(addedEquipIds.has(a[0]));
-                if (addedOrder) return addedOrder;
+                const order = compareChanges(changeFor(a[0]), changeFor(b[0]));
+                if (order) return order;
                 const ra = itemTable[a[0]]?.rarity ?? 0;
                 const rb = itemTable[b[0]]?.rarity ?? 0;
                 if (ra !== rb) return rb - ra;
@@ -648,7 +611,7 @@ export default function initialize() {
                 const formulaId = reverseFormulaTable[itemId] || '';
                 const fData = formulaId ? formulaTable[formulaId] : null;
                 const formulaBtnHtml = renderFormulaBtn(formulaId, fData, formulaChainTable, itemTable);
-                cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], addedEquipIds.has(itemId), recommendationPool);
+                cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], changeFor(itemId)?.changeType, recommendationPool, data.__versionDiff?.baseline);
             });
 
             return `
@@ -724,7 +687,7 @@ export default function initialize() {
                 const data = await window.AKEV3.detail('equip', suit.suitID);
                 if (generation !== detailRequestGeneration || activeSuitId !== suit.suitID) return;
                 container.innerHTML = renderDetail(data, suit);
-                window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, suit) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, data);
                 window.AKEUI.updateDetailChapters(container);
             } catch (err) {
                 if (generation !== detailRequestGeneration || activeSuitId !== suit.suitID) return;
@@ -739,7 +702,7 @@ export default function initialize() {
             const detailHeader = window.AKEUI.detailHeader({
                 className: 'equipment-detail-hero',
                 icon: { src: suit.icon || '' },
-                title: suitName,
+                title: changedTitle(data.__versionDiff?.previous?.name, suitName),
                 badges: equipmentCount ? [t('overview.equipmentCount', { count: equipmentCount })] : []
             });
 

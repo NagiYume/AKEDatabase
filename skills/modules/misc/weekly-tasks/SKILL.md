@@ -33,4 +33,6 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 
 `ActivityTable.timeId` 关联国服活动时段，`weekRange` 从活动开始逐周计算所选任务周的起止时间。有活动结束时间时，以该时间为最后边界。当前周状态每分钟重新计算。
 
+[版本比较](../../version-changes/SKILL.md)　play-views.js 以 weekN 和 taskId 匹配每周任务，weeklyTarget 复用展示倍率。里程碑及活动时段单独比较，在每周页共用。动态倒计时和当前周不参与比较。周选择器与任务按改动排序，切周和默认选择仍用实际周数。
+
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

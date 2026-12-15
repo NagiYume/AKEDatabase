@@ -1,3 +1,4 @@
+import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
@@ -140,6 +141,7 @@ export default function initialize() {
             return tile;
         };
         // Optional presentation adapter; loading, details, links and diagnostics stay shared.
+        let changes = new Map();
         const view = spec.createView?.({ root, select, reload: load });
         function renderDetail() {
             disposeDetail?.();
@@ -154,7 +156,7 @@ export default function initialize() {
             const headerOptions = spec.detailHeaderOptions?.(row, ctx) || {};
             const groupBadge = !view && filter && row.group && !Object.hasOwn(headerOptions, 'subtitle')
                 ? window.AKEUI.filterBadge(filter.id, row.group, { label: row.group }) : null;
-            const header = window.AKEUI.detailHeader({ title: row.name, subtitle: groupBadge ? undefined : row.group,
+            const header = window.AKEUI.detailHeader({ title: row.diff?.fields.has('name') ? window.AKEUI.fragment(paint(row.diff, 'name', gameTextHtml(row.name))) : row.name, subtitle: groupBadge ? undefined : row.group,
                 badges: groupBadge ? [groupBadge] : undefined, icon: entryIcon(row), id: hidden() ? row.id : undefined,
                 ...headerOptions,
                 attributes: {
@@ -164,6 +166,7 @@ export default function initialize() {
                 } });
             detail.innerHTML = `<article class="ake-ui-detail">${header.outerHTML}${spec.render(row, ctx)}${spec.showRaw === false ? '' : raw(row.raw)}</article>`;
             disposeDetail = spec.mountDetail?.(row, ctx, detail) || null;
+            if (spec.snapshot) showChanges(detail, row.diff);
         }
         function select(id, update = true) {
             const overview = id === null && (view || spec.renderOverview);
@@ -191,6 +194,10 @@ export default function initialize() {
         }
         function rebuild(preferred) {
             rows = spec.build(ctx);
+            if (spec.snapshot) for (const row of rows) {
+                row.diff = changes.get(row.id);
+                row.changeAttributes = changeAttributes(row.diff);
+            }
             const ids = new Set();
             rows = rows.filter(row => {
                 if (ids.has(row.id)) { ctx.issue('duplicate-entry', spec.id, row.id); return false; }
@@ -207,6 +214,7 @@ export default function initialize() {
                 filter.value = [...filter.options].some(option => option.value === selectedGroup) ? selectedGroup : '';
                 window.AKEUI.refreshSelect?.(filter);
             }
+            if (changes.size) rows.sort(compareRowChanges);
             for (const source of spec.primary || []) {
                 const included = new Set(rows.flatMap(row => (row.sources || []).filter(ref => ref.table === source).map(ref => String(ref.key))));
                 const expected = Object.keys(ctx.tables[source] || {});
@@ -238,6 +246,11 @@ export default function initialize() {
                 if (destroyed || token !== generation) return;
                 const tables = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
                 diagnostics.sources = Object.fromEntries(names.map(name => [name, Object.keys(tables[name]).length]));
+                if (spec.snapshot) {
+                    const next = await pageChanges(spec.id, tables);
+                    if (destroyed || token !== generation) return;
+                    changes = next;
+                }
                 ctx = context(tables, diagnostics, spec);
                 diagnostics.state = 'ready';
                 rebuild(activeId || deepId);
@@ -321,5 +334,5 @@ export default function initialize() {
         window.__akeRouter?.registerEntrySelector(spec.id, select, controller.ready);
         return controller;
     }
-    window.AKECatalog = { mount, iconTile, getDiagnostics: id => id ? controllers.get(id)?.diagnostics() : Object.fromEntries([...controllers].map(([id, controller]) => [id, controller.diagnostics()])) };
+    window.AKECatalog = { mount, context, iconTile, getDiagnostics: id => id ? controllers.get(id)?.diagnostics() : Object.fromEntries([...controllers].map(([id, controller]) => [id, controller.diagnostics()])) };
 }

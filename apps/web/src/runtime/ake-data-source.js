@@ -3,6 +3,7 @@ export default function initialize() {
 
     const BASE_URL_KEY = 'akedata-data-base-url';
     const VERSION_KEY = 'akedata-data-version';
+    const BASELINE_KEY = 'akedata-comparison-baseline';
     const NEW_TAG_SCOPE_KEY = 'akedata-newTagScope';
     const MANIFEST_CACHE_PREFIX = 'akedata-data-manifest:';
     const MANIFEST_MAX_AGE = 60000;
@@ -133,6 +134,29 @@ export default function initialize() {
     function getNewTagScope() {
         const value = storage.get(NEW_TAG_SCOPE_KEY, 'major');
         return ['major', 'hotfix', 'none'].includes(value) ? value : 'major';
+    }
+
+    function comparisonOptions(selection, preferred = storage.get(BASELINE_KEY), manifest = state.manifest) {
+        const current = manifest.versions.find(item => item.id === (selection === 'latest' ? manifest.latest : selection));
+        if (!current || current.gameVersion === 'local') return { versions: [], baseline: null };
+        const versions = manifest.versions.filter(item => compareVersions(item, current) < 0)
+            .sort((a, b) => compareVersions(b, a));
+        const baseline = versions.find(item => item.id === preferred) || versions[0] || null;
+        return { versions, baseline };
+    }
+
+    function comparisonTargets() {
+        const versions = [...state.manifest.versions].sort((a, b) => compareVersions(b, a));
+        const oldest = versions.at(-1);
+        return versions.filter(item => compareVersions(item, oldest) > 0);
+    }
+
+    function resolveComparison(manifest, selection, current) {
+        if (storage.get('akedata-showVersionChanges') !== 'true') {
+            return selection === 'latest' ? findLatestComparison(manifest) : null;
+        }
+        const { baseline } = comparisonOptions(selection, undefined, manifest);
+        return baseline ? Object.freeze({ current, baseline, showAdded: true }) : null;
     }
 
     function findLatestComparison(manifest) {
@@ -435,8 +459,8 @@ export default function initialize() {
             manifestSource: loaded.source,
             selection,
             selected,
-            comparison: !debugLocalMode && selection === 'latest'
-                ? findLatestComparison(loaded.manifest)
+            comparison: !debugLocalMode
+                ? resolveComparison(loaded.manifest, selection, selected)
                 : null,
             debugMode: debugLocalMode,
             debugLocal
@@ -467,6 +491,12 @@ export default function initialize() {
         },
         getState: () => state,
         getNewTagScope,
+        comparisonOptions,
+        comparisonTargets,
+        saveBaseline(id) {
+            if (id) storage.set(BASELINE_KEY, id);
+            else storage.remove(BASELINE_KEY);
+        },
         compareMajorVersions,
         async configure({ baseUrl, selection }) {
             if (debugLocalMode) return false;
@@ -478,6 +508,7 @@ export default function initialize() {
             return nextSelection !== state?.selection || normalizedBase !== state?.baseUrl;
         },
         reset() {
+            storage.remove(BASELINE_KEY);
             storage.remove(BASE_URL_KEY);
             storage.set(VERSION_KEY, 'latest');
         }

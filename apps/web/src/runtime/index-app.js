@@ -13,6 +13,8 @@ import initModuleSearch from './ake-module-search.js'
 import Home from '../Home.vue'
 import NotFound from '../NotFound.vue'
 import PageStatus from '../PageStatus.vue'
+import bilingualLight from '../../brand/B-Vector/Light/bilingual.svg'
+import bilingualDark from '../../brand/B-Vector/Dark/bilingual.svg'
 
 export default function initialize() {
     const storage = window.akeStorage || {
@@ -89,6 +91,31 @@ export default function initialize() {
         }
         return html2canvasPromise;
     };
+
+    function drawExportWatermark(canvas, image, scale) {
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width / scale;
+        const height = canvas.height / scale;
+        const stepX = width / Math.max(1, Math.round(width / 800));
+        const stepY = height / Math.max(1, Math.round(height / 600));
+        const logoWidth = Math.min(280, stepX * 0.8, stepY);
+        const logoHeight = logoWidth * image.naturalHeight / image.naturalWidth;
+
+        ctx.save();
+        // 清除截图时的页面偏移，按页面尺寸在每格中心绘制。
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.globalAlpha = 0.1;
+        for (let y = stepY / 2; y < height; y += stepY) {
+            for (let x = stepX / 2; x < width; x += stepX) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(-0.5);
+                ctx.drawImage(image, -logoWidth / 2, -logoHeight / 2, logoWidth, logoHeight);
+                ctx.restore();
+            }
+        }
+        ctx.restore();
+    }
 
     const EXPORT_COLOR_FUNCTION_PATTERN = /\bcolor\([^()]*\)/gi;
 
@@ -234,6 +261,7 @@ export default function initialize() {
         theme: 'light',
         showHidden: false,
         showExportButton: true,
+        showConfigurationChanges: storage.get('akedata-showConfigurationChanges', 'false') === 'true',
         showVersionChanges: storage.get('akedata-showVersionChanges', 'false') === 'true',
         newTagScope: window.akeDataSource?.getNewTagScope?.() || 'major',
         openEntriesInNewTab: storage.get('akedata-openEntriesInNewTab', 'true') === 'true',
@@ -263,7 +291,10 @@ export default function initialize() {
     const modalThemeSelect = document.getElementById('modalThemeSelect');
     const modalLanguageSelect = document.getElementById('modalLanguageSelect');
     const modalShowHiddenCheck = document.getElementById('modalShowHiddenCheck');
+    const modalShowConfigurationChanges = document.getElementById('modalShowConfigurationChanges');
+    const configurationChangesField = document.getElementById('configurationChangesField');
     const modalShowVersionChanges = document.getElementById('modalShowVersionChanges');
+    const modalComparisonBaseline = document.getElementById('modalComparisonBaseline');
     const modalNewTagScope = document.getElementById('modalNewTagScope');
     const modalOpenEntriesInNewTab = document.getElementById('modalOpenEntriesInNewTab');
     const modalDataVersionSelect = document.getElementById('modalDataVersionSelect');
@@ -420,6 +451,23 @@ export default function initialize() {
         window.AKEUI?.refreshSelect(select);
     }
 
+    function updateComparisonFields(preferred) {
+        configurationChangesField.hidden = !modalShowHiddenCheck.checked;
+        const enabled = modalShowVersionChanges.checked;
+        document.getElementById('newTagScopeField').hidden = enabled;
+        document.getElementById('comparisonBaselineField').hidden = !enabled;
+        if (!window.akeDataSource?.getState()) return;
+        const { versions, baseline } = window.akeDataSource.comparisonOptions(modalDataVersionSelect.value, preferred);
+        modalComparisonBaseline.replaceChildren(...versions.map(item => new Option(item.id, item.id)));
+        if (!baseline) modalComparisonBaseline.add(new Option(tr('versionDiff.noEarlier'), ''));
+        modalComparisonBaseline.disabled = !baseline;
+        modalComparisonBaseline.value = baseline?.id || '';
+        window.AKEUI?.refreshSelect(modalComparisonBaseline);
+        window.AKEUI?.refreshSelect(modalNewTagScope);
+    }
+    modalShowVersionChanges.addEventListener('change', () => updateComparisonFields(modalComparisonBaseline.value));
+    modalDataVersionSelect.addEventListener('change', () => updateComparisonFields(modalComparisonBaseline.value));
+
     function renderDataSourceSettings() {
         const dataState = window.akeDataSource?.getState?.();
         if (!modalDataVersionSelect || !modalDataBaseUrl) return;
@@ -448,6 +496,7 @@ export default function initialize() {
         modalDataVersionSelect.appendChild(group);
         modalDataVersionSelect.value = dataState.selection;
         window.AKEUI?.refreshSelect(modalDataVersionSelect);
+        updateComparisonFields();
         if (dataSourceStatus) {
             const sourceText = dataState.debugLocal
                 ? tr('settings.dataSource.debugLocal', null, '调试模式已启用，强制使用当前本地服务器数据')
@@ -1166,7 +1215,9 @@ export default function initialize() {
         modalShowHiddenCheck.checked = config.showHidden;
         const modalShowExportCheck = document.getElementById('modalShowExportCheck');
         if (modalShowExportCheck) modalShowExportCheck.checked = config.showExportButton;
+        modalShowConfigurationChanges.checked = config.showConfigurationChanges;
         if (modalShowVersionChanges) modalShowVersionChanges.checked = config.showVersionChanges;
+        updateComparisonFields();
         if (modalNewTagScope) {
             modalNewTagScope.value = config.newTagScope;
             window.AKEUI?.refreshSelect(modalNewTagScope);
@@ -1265,10 +1316,22 @@ export default function initialize() {
             storage.set('akedata-newTagScope', nextScope);
         }
         if (modalShowVersionChanges) {
+            const nextConfiguration = modalShowConfigurationChanges.checked;
+            requiresReload ||= config.showVersionChanges && config.showConfigurationChanges !== nextConfiguration;
+            config.showConfigurationChanges = nextConfiguration;
+            storage.set('akedata-showConfigurationChanges', nextConfiguration);
             const wasShowingVersionChanges = config.showVersionChanges;
             config.showVersionChanges = modalShowVersionChanges.checked;
             storage.set('akedata-showVersionChanges', config.showVersionChanges);
             requiresReload = requiresReload || wasShowingVersionChanges !== config.showVersionChanges;
+            if (config.showVersionChanges && modalComparisonBaseline.value) {
+                const baseline = modalComparisonBaseline.value;
+                requiresReload ||= baseline !== window.akeDataSource.getState()?.comparison?.baseline.id;
+                window.akeDataSource.saveBaseline(baseline);
+            }
+            if (settingsSnapshot && config.showVersionChanges && JSON.parse(settingsSnapshot).showHidden !== modalShowHiddenCheck.checked) {
+                requiresReload = true;
+            }
         }
 
         if (modalOpenEntriesInNewTab) {
@@ -2250,6 +2313,7 @@ export default function initialize() {
                 document.getElementById('modalThemeSelect').value = 'light';
                 document.getElementById('modalShowHiddenCheck').checked = false;
                 document.getElementById('modalShowExportCheck').checked = true;
+                modalShowConfigurationChanges.checked = false;
                 document.getElementById('modalShowVersionChanges').checked = false;
                 document.getElementById('modalNewTagScope').value = 'major';
                 document.getElementById('modalOpenEntriesInNewTab').checked = true;
@@ -2257,6 +2321,8 @@ export default function initialize() {
                 const currentDataSource = window.akeDataSource?.getState?.();
                 if (modalDataBaseUrl && currentDataSource) modalDataBaseUrl.value = currentDataSource.defaultBaseUrl;
                 if (modalDataVersionSelect) modalDataVersionSelect.value = 'latest';
+                window.akeDataSource.saveBaseline('');
+                updateComparisonFields();
                 const resetTokenInput = document.getElementById('modalTokenInput');
                 if (resetTokenInput) resetTokenInput.value = '';
                 config.unlockedTokens = [];
@@ -2284,6 +2350,7 @@ export default function initialize() {
                 if (modalDataVersionSelect) {
                     modalDataVersionSelect.value = 'latest';
                     window.AKEUI?.refreshSelect(modalDataVersionSelect);
+                    updateComparisonFields(modalComparisonBaseline.value);
                 }
             });
         }
@@ -2347,6 +2414,7 @@ export default function initialize() {
         });
         modalShowHiddenCheck.addEventListener('change', (e) => {
             config.showHidden = e.target.checked;
+            configurationChangesField.hidden = !config.showHidden;
             document.documentElement.classList.toggle('ake-show-hidden', config.showHidden);
             applyFilterAndRender();
             storage.set('akedata-showHidden', config.showHidden);
@@ -2381,10 +2449,13 @@ export default function initialize() {
             exportControl.dataset.exportFilename = title + '.png';
 
             try {
-                const html2canvas = await window.akeLoadHtml2Canvas();
+                const watermark = new Image();
+                watermark.src = config.theme === 'dark' ? bilingualDark : bilingualLight;
+                const [html2canvas] = await Promise.all([window.akeLoadHtml2Canvas(), watermark.decode()]);
                 const exportArea = Math.max(contentArea.scrollWidth, contentArea.clientWidth) * Math.max(contentArea.scrollHeight, contentArea.clientHeight);
+                const scale = exportArea > 8_000_000 ? 1 : 2;
                 const canvas = await html2canvas(contentArea, {
-                    scale: exportArea > 8_000_000 ? 1 : 2,
+                    scale,
                     useCORS: true,
                     logging: false,
                     allowTaint: false,
@@ -2441,26 +2512,7 @@ export default function initialize() {
                     }
                 });
             
-                // ========== 添加覆盖水印（30% 透明度） ==========
-                const ctx = canvas.getContext('2d');
-                ctx.font = 'bold 40px "Microsoft YaHei", sans-serif';
-                ctx.fillStyle = 'rgba(150, 150, 150, 0.1)'; // 30% 不透明度
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-            
-                const stepX = 800;  // 水平间距
-                const stepY = 600;  // 垂直间距
-                const angle = -0.5; // 旋转角度（弧度）
-            
-                for (let y = 50; y < canvas.height; y += stepY) {
-                    for (let x = 50; x < canvas.width; x += stepX) {
-                        ctx.save();
-                        ctx.translate(x, y);
-                        ctx.rotate(angle);
-                        ctx.fillText('AKEData.wiki', 0, 0);
-                        ctx.restore();
-                    }
-                }
+                drawExportWatermark(canvas, watermark, scale);
             
                 const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
                 if (!blob) throw new Error('无法生成 PNG 文件');
@@ -2515,13 +2567,25 @@ export default function initialize() {
         setLanguage: language => window.akeI18n?.setLanguage(language) || false,
         t: (key, params, fallback) => window.akeI18n?.t(key, params, fallback) ?? fallback ?? key,
         translateDOM: root => window.akeI18n?.translateDOM(root),
+        async changeComparison(selection, preferred) {
+            const source = window.akeDataSource;
+            const current = source.getState();
+            const { baseline } = source.comparisonOptions(selection, preferred);
+            if (!baseline || current.debugMode) return;
+            await source.configure({ baseUrl: current.baseUrl, selection });
+            source.saveBaseline(baseline.id);
+            storage.set('akedata-showVersionChanges', true);
+            location.reload();
+        },
         toggleShowHidden: (val) => {
             config.showHidden = val;
             document.documentElement.classList.toggle('ake-show-hidden', val);
             applyFilterAndRender();
             storage.set('akedata-showHidden', val);
             if (modalShowHiddenCheck) modalShowHiddenCheck.checked = val;
+            configurationChangesField.hidden = !val;
             window.dispatchEvent(new CustomEvent('globalConfigChanged', { detail: { showHidden: val } }));
+            if (config.showVersionChanges) location.reload();
         },
         getConfig: () => ({ ...config }),
         getModules: () => allModules.map(module => ({ ...module })),

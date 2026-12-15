@@ -40,4 +40,6 @@ SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gam
 
 专项依据见[轮换时间契约](../../akedatabase-development/references/data-contracts.md)。
 
+[版本比较](../version-changes/SKILL.md)　play-views.js 按赛季、周、关卡组、星级对照表内时段、称号、目标、参数替换后的特性及奖励。season-tower.js 遇到改动将合并特性展开到对应难度。新周和新关卡整块标记。当前周状态、共享场景与脚本 Buff 不参与比较。赛季、周和关卡组按变化优先级展示，原周次编号、开放区间和默认赛季保持不变。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

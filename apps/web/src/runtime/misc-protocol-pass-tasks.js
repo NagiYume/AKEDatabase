@@ -1,3 +1,6 @@
+import { changeTypes } from './version-changes.js';
+import { blockAttribute, compareRowChanges, pageChanges, paint, selectLabel, showChanges, taskBadge, taskRank } from './section-changes.js';
+import { passLevels, passName, passRewards } from './play-views.js';
 import { cnRange, cnTimestamp } from './game-time.js';
 import { taskDateRange } from './misc-task-periods.js';
 
@@ -7,11 +10,7 @@ export default function createController(context) {
     const LABEL_TIME_IDS = Object.freeze({
         bp_task_label_return_01: 'time_bp_return_1'
     });
-    const TRACK_REWARD_FIELDS = Object.freeze({
-        0: 'freeRewardId',
-        1: 'originiumRewardId',
-        2: 'payRewardId'
-    });
+    const TRACK_REWARD_FIELDS = passRewards;
     const TRACK_FALLBACK_NAMES = Object.freeze({
         0: '基础配给',
         1: '源石配给',
@@ -37,6 +36,9 @@ export default function createController(context) {
         const levelContent = levelDetails.querySelector('#miscPassLevelContent');
         levelDetails.querySelector('summary').append(ui.icon('disclosure'));
         if (window.matchMedia('(max-width: 560px)').matches) levelDetails.open = false;
+        const page = seasonSelect.closest('[data-ake-module="protocol_pass_tasks"]');
+        let changes = new Map();
+        let diff;
         let tables;
         let selectedSeason = '';
         let selectedCategory = '';
@@ -154,9 +156,7 @@ export default function createController(context) {
         }
 
         function formattedTaskName(task) {
-            const targets = (task.conditionIds || []).map(id => Number(tables.conditions?.[id]?.progressToCompare || 0).toLocaleString());
-            let index = 0;
-            return text(task.name, showHidden() ? task.taskId : t('unnamedTask', null, '任务描述不可用')).replace(/%[-+0-9.]*[dfs]/g, () => targets[index++] || targets[0] || '?');
+            return passName(task, tables.conditions, showHidden() ? task.taskId : t('unnamedTask', null, '任务描述不可用'));
         }
 
         function renderStatus() {
@@ -164,12 +164,19 @@ export default function createController(context) {
             const range = rangeFor(`time_${selectedSeason}`);
             const state = stateFor(range);
             const period = ui.element('span', 'misc-task-status__time');
-            period.append(taskDateRange(range.open, range.close) || t('unknownTime', null, '时间未知'), ' · ', window.akeI18n.t('gameTime.zone'));
+            const dates = taskDateRange(range.open, range.close);
+            period.append(diff?.fields.has('period') ? ui.fragment(paint(diff, 'period', escape(dates?.textContent || ''), escape))
+                : dates || t('unknownTime', null, '时间未知'), ' · ', window.akeI18n.t('gameTime.zone'));
             statusRoot.replaceChildren(
                 ui.badge(statusBadge(state)),
                 period,
-                ui.badge(t('maxLevel', { level: season.maxLevel || 0 }, `最高 ${season.maxLevel || 0} 级`))
+                ui.badge({ label: ui.fragment(paint(diff, 'max', escape(t('maxLevel', { level: season.maxLevel || 0 })), level => escape(t('maxLevel', { level })))) })
             );
+        }
+
+        function categoryChanges(category) {
+            const types = tasksForCategory(selectedSeason, category.id).map(task => diff?.tasks.get(String(task.taskId)));
+            return { changeTypes: changeTypes(types.includes('added'), types.includes('modified')) };
         }
 
         function renderTabs(categories) {
@@ -180,7 +187,8 @@ export default function createController(context) {
                 variant: 'underline',
                 label: t('taskCategory', null, '任务类别'),
                 items: categories.map(category => ({
-                    label: text(category.label.name, t('taskCategory', null, '任务类别')),
+                    label: selectLabel(category.diff,
+                        text(category.label.name, t('taskCategory', null, '任务类别'))),
                     active: category.id === selectedCategory,
                     attributes: { 'data-category-id': category.id }
                 }))
@@ -232,7 +240,7 @@ export default function createController(context) {
             const rows = tasksForCategory(selectedSeason, selectedCategory)
                 .filter(task => !selectedWeek || tables.groups?.[task.groupId]?.labelId === selectedWeek)
                 .filter(task => !lowerQuery || window.AKEModuleSearch.matches(`${formattedTaskName(task)}${showHidden() ? ` ${task.taskId}` : ''}`, lowerQuery))
-                .sort((a, b) => Number(a.sortId || 0) - Number(b.sortId || 0));
+                .sort((a, b) => taskRank(diff, a) - taskRank(diff, b) || Number(a.sortId || 0) - Number(b.sortId || 0));
             countRoot.textContent = t('taskCount', { count: rows.length }, `${rows.length} 项`);
             if (!rows.length) {
                 ui.setState(tasksRoot, { density: 'compact', message: t('noTasks', null, '没有匹配的任务') });
@@ -241,24 +249,28 @@ export default function createController(context) {
             tasksRoot.innerHTML = rows.map(task => {
                 const group = tables.groups?.[task.groupId] || {};
                 const label = tables.labels?.[group.labelId] || {};
+                const key = 'task/' + task.taskId + '/';
+                const mark = (name, html, format) => paint(diff, key + name, html, format);
+                const exp = value => '+' + Number(value).toLocaleString() + ' EXP';
                 const release = labelTime(label.labelId || group.labelId, seasonRange);
                 const releaseState = stateFor(release);
                 const conditions = (task.conditionIds || []).map(id => ({ id, target: tables.conditions?.[id]?.progressToCompare }));
-                return `<article class="ake-ui-card" data-ake-component="card" data-density="regular"${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
+                return `<article class="ake-ui-card" data-ake-component="card" data-density="regular"${blockAttribute(diff, key)}${showHidden() ? ` data-task-id="${escape(task.taskId)}"` : ''}>
                   <div class="ake-ui-card__content">
                     <div class="ake-ui-card__badges">
+                        ${taskBadge(diff, task)}
                         ${ui.badge(statusBadge(releaseState)).outerHTML}
-                        ${ui.badge(`+${Number(task.addexp || 0).toLocaleString()} EXP`).outerHTML}
+                        ${ui.badge({ label: ui.fragment(mark('exp', exp(task.addexp || 0), exp)) }).outerHTML}
                     </div>
-                    <h4 class="ake-ui-card__title">${context.parseText(formattedTaskName(task))}</h4>
+                    <h4 class="ake-ui-card__title">${mark('name', context.parseText(formattedTaskName(task)), value => context.parseText(value))}</h4>
                     ${showHidden() && conditions.length ? `<div class="ake-ui-card__badges">${conditions.map(condition => {
                         const value = Number(condition.target || 0).toLocaleString();
                         return ui.badge({ label: t('conditionTarget', { value }, `目标 ${value}`), title: condition.id }).outerHTML;
                     }).join('')}</div>` : ''}
                     <footer class="ake-ui-card__footer">
-                        ${ui.filterBadge('miscPassTimeline', group.labelId, { label: text(label.name, t('taskCategory', null, '任务类别')) }).outerHTML}
-                        <span>${escape(t('operationType', { type: task.opType }, `组合类型 ${task.opType}`))}</span>
-                        ${task.defaultEnable ? '' : `<span>${escape(t('conditionGated', null, '条件启用'))}</span>`}
+                        ${ui.filterBadge('miscPassTimeline', group.labelId, { label: ui.fragment(mark('label', escape(text(label.name, t('taskCategory', null, '任务类别'))), escape)) }).outerHTML}
+                        <span>${mark('op', escape(t('operationType', { type: task.opType })), escape)}</span>
+                        <span>${mark('gate', task.defaultEnable ? '' : escape(t('conditionGated')), escape)}</span>
                     </footer>
                   </div>
                 </article>`;
@@ -267,13 +279,7 @@ export default function createController(context) {
 
         function renderLevels() {
             const season = tables.seasons?.[selectedSeason] || {};
-            const levelGroup = tables.levels?.[season.levelGroupId] || {};
-            const overrideGroup = tables.overrideLevels?.[season.ovrLvRewardGroupId] || {};
-            const overrides = overrideGroup.levelInfos || {};
-            const levels = Object.entries(levelGroup.levelInfos || {})
-                .map(([levelKey, level]) => ({ ...level, ...(overrides[levelKey] || {}) }))
-                .filter(level => Number(level.level || 0) <= Number(season.maxLevel || 0) || level.isRecurring)
-                .sort((a, b) => Number(a.level || 0) - Number(b.level || 0));
+            const levels = passLevels(season, tables.levels, tables.overrideLevels);
             const tracks = rewardTracks();
             if (!levels.length) {
                 levelContent.replaceChildren(ui.stateView({ density: 'compact', message: t('noLevels', null, '没有等级配置') }));
@@ -288,12 +294,16 @@ export default function createController(context) {
                 content: columns
             });
             const rows = levels.map(level => {
+                const key = 'level/' + level.level + '/';
+                const exp = value => Number(value).toLocaleString() + ' EXP';
                 const label = level.isRecurring
                     ? t('recurringLevel', { level: level.level }, `${level.level}+ 循环`)
                     : t('level', { level: level.level }, `等级 ${level.level}`);
                 const stage = document.createDocumentFragment();
-                stage.append(ui.element('b', null, label), ui.element('small', null, `${Number(level.levelExp || 0).toLocaleString()} EXP`));
-                if (level.isMilestone) stage.append(ui.badge({ label: t('milestone', null, '里程碑'), tone: 'accent' }));
+                stage.append(ui.element('b', null, label), ui.element('small', null, ui.fragment(paint(diff, key + 'exp', exp(level.levelExp || 0), exp))));
+                if (level.isMilestone || diff?.fields.has(key + 'milestone')) stage.append(ui.badge({
+                    label: ui.fragment(paint(diff, key + 'milestone', level.isMilestone ? escape(t('milestone')) : '', escape)), tone: 'accent'
+                }));
                 const content = ui.element('div', 'misc-pass-reward-tracks');
                 for (const track of tracks) {
                     const cell = ui.element('div', 'misc-pass-reward-track');
@@ -301,7 +311,9 @@ export default function createController(context) {
                     cell.setAttribute('aria-label', track.name);
                     const name = ui.element('strong', 'misc-pass-reward-track__name', track.name);
                     name.setAttribute('aria-hidden', 'true');
-                    cell.append(name, renderRewardId(level[track.rewardField]));
+                    const reward = renderRewardId(level[track.rewardField]);
+                    cell.append(name, diff?.fields.has(key + track.rewardField)
+                        ? ui.fragment(paint(diff, key + track.rewardField, reward.outerHTML)) : reward);
                     content.append(cell);
                 }
                 return { element: 'article', stage, content };
@@ -310,7 +322,12 @@ export default function createController(context) {
         }
 
         function renderSeason() {
+            diff = changes.get(selectedSeason);
             const categories = categoriesFor(selectedSeason);
+            if (diff?.tasks.size) {
+                for (const category of categories) category.diff = categoryChanges(category);
+                categories.sort(compareRowChanges);
+            }
             selectedCategory = categories.some(category => category.id === selectedCategory) ? selectedCategory : categories[0]?.id || '';
             renderStatus();
             renderTabs(categories);
@@ -321,10 +338,13 @@ export default function createController(context) {
                 renderedRewardSeason = undefined;
             }
             renderLevelsWhenOpen();
+            tasksRoot.toggleAttribute('data-version-block', diff?.wholeAdded);
+            levelDetails.toggleAttribute('data-version-block', diff?.wholeAdded);
+            showChanges(page, diff);
         }
 
         function renderLevelsWhenOpen() {
-            if (!levelDetails.open || renderedRewardSeason === selectedSeason) return;
+            if ((!levelDetails.open && !diff?.fields.size) || renderedRewardSeason === selectedSeason) return;
             renderLevels();
             renderedRewardSeason = selectedSeason;
         }
@@ -334,6 +354,8 @@ export default function createController(context) {
             const values = await Promise.all(names.map(name => context.table(name)));
             if (context.signal.aborted) return;
             tables = Object.fromEntries(names.map((name, index) => [name, values[index] || {}]));
+            changes = await pageChanges('protocol_pass_tasks', tables);
+            if (context.signal.aborted) return;
             tables = {
                 seasons: tables.BattlePassSeasonTable, labels: tables.BattlePassTaskLabelTable,
                 subLabelMap: tables.BattlePassTaskSubLabelMapTable,
@@ -347,7 +369,9 @@ export default function createController(context) {
             const active = seasons.find(season => stateFor(rangeFor(`time_${season.id}`)) === 'active');
             const deepLinkSeason = seasons.find(season => season.id === context.routeId);
             selectedSeason = (deepLinkSeason || active || seasons[seasons.length - 1]).id;
-            seasonSelect.innerHTML = seasons.map((season, index) => `<option value="${index}">${escape(text(season.name, showHidden() ? season.id : t('seasonNumber', { number: index + 1 }, `赛季 ${index + 1}`)))}</option>`).join('');
+            seasonSelect.innerHTML = seasons.map((season, index) => ({ season, index, diff: changes.get(season.id) }))
+                .sort(compareRowChanges)
+                .map(({ season, index, diff }) => `<option value="${index}">${escape(selectLabel(diff, text(season.name, showHidden() ? season.id : t('seasonNumber', { number: index + 1 }))))}</option>`).join('');
             seasonSelect.value = String(Math.max(0, seasons.findIndex(season => season.id === selectedSeason)));
             seasonSelect.disabled = false;
             ui.refreshSelect(seasonSelect);
@@ -371,6 +395,7 @@ export default function createController(context) {
                 }
                 renderTimeline();
                 renderTasks();
+                showChanges(page, diff);
             });
             context.on(timelineRoot, 'click', event => {
                 const button = event.target.closest('button[data-week-label]');
@@ -380,10 +405,12 @@ export default function createController(context) {
                     ui.setFilterButtonPressed(option, option.dataset.weekLabel === selectedWeek);
                 }
                 renderTasks();
+                showChanges(page, diff);
             });
             context.on(searchInput, 'input', () => {
                 query = searchInput.value;
                 renderTasks();
+                showChanges(page, diff);
             });
         } catch (error) {
             if (!context.signal.aborted) {

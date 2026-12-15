@@ -693,7 +693,8 @@ export default function initialize() {
         const context = { table, visible, signal, once };
         const byTable = new Map();
         for (const [module, definition] of entries(window.AKESearchIndex)) {
-            if (!visible.has(module)) continue;
+            // A version report has no entity routes of its own.
+            if (!visible.has(module) || module === 'version_changes') continue;
             for (const name of new Set(definition.tables)) append(byTable, name, module);
         }
         let cashTables;

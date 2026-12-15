@@ -8,6 +8,16 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.4.8
+
+- Version comparison has been redesigned. Go to Global settings → Game data and turn on “Show changes between data versions”. Choose Latest or a specific data version, then select an earlier hotfix as the baseline.
+- See changes directly in each entry. Old values appear in red with a strikethrough, and new values are highlighted in green. If only a few characters changed, only those characters are marked. The Data changes bar stays in view as you scroll. Select “Next change” to jump to the next edit, or switch either version in the bar to update your global settings.
+- Open Resources & Tools → Version changes and select “Compare” to review changes across 19 modules, including Operators, Weapons, Items, Industrial Facilities, Weekly Tasks, and Protocol Pass Tasks. Search by name, filter by module or change type, and open any entry still available in the selected version. Loading both versions for the first comparison may use significant bandwidth.
+- Entries with additions appear first, followed by entries with edits only. For example, a medal category gets both badges if it gains a new medal and an existing medal’s requirements change. New enemy variants are highlighted as entire cards.
+- By default, comparisons cover content shown on the page. To inspect the underlying configuration, turn on “Show hidden modules” and then “Show configuration file changes”. Configuration changes appear at the bottom of the entry.
+- Fixed incorrect discounted prices and aligned price calculations across the Shop, Contingency Contract shop, and Yuanyuan Villa. Fixed overlapping facility descriptions and level rewards in Regional Development and a missing label in Protocol Pass Tasks.
+- Updated the watermarks on pages and exported images to suit each theme.
+
 ### v1.4.7
 
 - Favorites now appears at the top of the sidebar and the mobile module menu. It starts with Operators, Weapons, Equipment, Items, Enemies, and Events. Browse the remaining modules in six collapsible categories. Opening a module expands its category automatically. Added icons for 19 modules.

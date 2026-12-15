@@ -59,7 +59,9 @@ function select(event,item) {
             <p v-if="options.showSummary && item.summary" class="ake-ui-card__summary" v-html="gameTextHtml(item.summary)"></p>
             <div v-if="!options.showSummary || item.isForesight || item.changeType || item.tags?.some(Boolean) || item.period?.length" class="ake-ui-card__badges">
               <span v-if="item.isForesight" class="ake-ui-badge ake-ui-badge--change ake-ui-badge--foresight">{{ item.cornerTag || '前瞻' }}</span>
-              <span v-else-if="item.changeType" class="ake-ui-badge ake-ui-badge--change" :data-tone="item.changeType">{{ t(item.changeType === 'added' ? 'versionDiff.added' : 'versionDiff.modified') }}</span>
+              <template v-else>
+                <span v-for="type in item.changeTypes" :key="type" class="ake-ui-badge ake-ui-badge--change" :data-tone="type">{{ t('versionDiff.' + type) }}</span>
+              </template>
               <span v-for="(tag,i) in (item.tags || []).filter(Boolean)" :key="i" class="ake-ui-badge" :style="tag.attributes?.style" v-html="gameTextHtml(tagLabel(tag))"></span>
               <span v-if="item.period?.length" class="ake-ui-badge ake-ui-card__period">
                 <span v-for="(part,i) in item.period" :key="i" v-html="gameTextHtml(part)"></span>

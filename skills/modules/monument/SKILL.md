@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的影拓丰碑模块（monument）。monumentPe
 
 # 影拓丰碑
 
+[版本变更](../version-changes/SKILL.md)　在关联系列之上比较首领名、时段和任务数量。
+
 monumentPeriodData 从高难活动、阶段、完成条件、HighDifficultyGameIdToSeriesIdTable 和 TimeRangeTable 找期次及系列。monumentManifest 构造专项目录，详情复用 dungeonDetail。
 
 ## 从哪里开始

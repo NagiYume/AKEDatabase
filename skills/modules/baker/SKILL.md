@@ -28,4 +28,6 @@ SNSChatTable、SNSDialogTopicTable、SNSDialogTable 与 SNSDialogOptionTable 共
 
 表情按资源名与现有分包约定直接请求。文件缺失时显示文字并保留诊断。
 
+[版本比较](../version-changes/SKILL.md)　play-views.js 以对话 ID 或空联系人 ID 对应目录项，按可到达的消息与选项比对文本。baker.js 渲染当前分支并在分支切换后更新定位目标。图片和表情文件不做历史比较。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

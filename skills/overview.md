@@ -10,6 +10,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 
 | 要回答的问题 | 从哪里读 | 需要追踪的关系 |
 | --- | --- | --- |
+| 哪些内容会触发版本改动提示？ | [版本变更](modules/version-changes/SKILL.md)、[展示数据](../apps/web/src/runtime/version-views.js) | 目录与汇总共用原位标记范围。新增九个入口由 [section-changes.js](../apps/web/src/runtime/section-changes.js) 复用目录和玩法数据，合计 19 个汇总模块。吸顶栏与全局设置共用数据版本和更早的基准热更新。条目按含新增、仅修改、普通排序，混合条目显示双标签。查看底部配置改动需同时开启隐藏模块和默认关闭的「显示配置文件改动」。 |
 | 页面怎样启动，某个模块为何可见？ | [首页](../apps/web/index.html)、[应用控制器](../apps/web/src/runtime/index-app.js)、[模块清单](../apps/web/public/plugin/manifest.json) | apps/web/src/main.js 初始化版本与数据服务，App.vue 挂载网站外壳。模块清单记录入口、顺序和可见性，路由按模块 ID 加载 page 字段指定的 Vue 组件或跳转到 `externalUrl`。首次实际进入首页启动[新手教程](../apps/web/src/runtime/onboarding.js)。桌面侧栏与移动抽屉共用常用区、折叠分类和模块快速匹配，配置和更新提醒见[导航维护](modules/misc/SKILL.md)。 |
 | 一个条目由谁取数、谁渲染？ | [v3 数据适配器](../apps/web/src/runtime/table-data.js)、清单指定的 Vue 组件及其导入的控制器 | 角色、敌人等 v3 入口复用既有控制器。商店、档案等有独立控制器。应由实际 Vue 组件的 import 追踪依赖，同名或同前缀不足以判断归属。 |
 | 游戏表、补充配置、素材各在哪里？ | [数据源](../apps/web/src/runtime/ake-data-source.js)、[公共加载器](../apps/web/src/runtime/ake-data-loader.js)、[资产索引](../apps/web/src/runtime/ake-asset-index.js)、[数据调用指南](../DATA_API.md) | 数据域根清单选出游戏版本及 Hotfix 的 TableCfg 目录；共享资产索引记录这些版本的逐表文件，也索引 Json 与图片。表外数据如危机合约指标需核对专用文件与索引。 |
@@ -22,6 +23,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 范围 | 工作入口 |
 | --- | --- |
 | 角色、武器、装备、物品、商店、养成 | 从模块清单进入详情，追踪主表、材料、获取途径与关联对象。涉及收录、配方或枚举例外时查[数据契约](akedatabase-development/references/data-contracts.md)。 |
+| 商店、危机合约和缘缘庄的商品售价 | [shopGoodsPrice](../apps/web/src/runtime/shop-price.js) 统一计算 ShopGoodsTable 商品的原价、折后价和折扣标签，规则见[商店](modules/shop/SKILL.md)。 |
 | 敌人、副本、危机合约、战争回响、影拓丰碑 | 先区分玩法提供的场景、变种和 Buff，再看[公共属性计算](../apps/web/src/runtime/ake-stats.js)与[怪物渲染器](../apps/web/src/runtime/ake-enemy-renderer.js)。技能与 Buff 逻辑图由[动作图](../apps/web/src/runtime/ake-action-graph.js)组织。 |
 | 活动、任务、档案、Baker、地区建设 | 从实体记录追踪文本、选项、附件及地区。档案会跨表和关卡索引，证据与差分边界见[文本关联案例](tablecfg-analysis/references/narrative-analysis.md)。 |
 | 帝江号、缘缘庄、工业科技树、杂项 | 后勤筛选有[类型化参数案例](tablecfg-analysis/references/spaceship-skills.md)。查生产上下游、替代配方、画布导出时读[配方流程](akedatabase-development/references/recipe-flow.md)。 |

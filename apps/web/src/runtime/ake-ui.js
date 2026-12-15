@@ -1,3 +1,4 @@
+import { renderSecondaryChange } from './version-changes.js';
 import { gameTextContent, gamePlainText } from './game-text.js';
 import { itemRarityColor } from './item-rarity.js';
 import { iconPath } from './ake-icon-paths.js';
@@ -875,6 +876,7 @@ export default function initialize() {
         if (node.tagName === 'BUTTON') node.type = 'button';
         applyCommonState(node, options);
         applyAttributes(node, options.attributes);
+        if (node.dataset.akeChangeSecondary) renderSecondaryChange(node);
         if (options.shortcutId != null) node.dataset.akeShortcutId = options.shortcutId;
         if (options.active) {
             node.classList.add('is-active');

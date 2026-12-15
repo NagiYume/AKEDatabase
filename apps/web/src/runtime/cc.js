@@ -1,5 +1,7 @@
+import { fieldHtml } from './version-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { ccSpawnerConditions } from './cc-spawner-conditions.js';
+import { shopGoodsPrice } from './shop-price.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange, formatCnRangeParts, formatCnTime } from './game-time.js';
 
@@ -424,7 +426,7 @@ export default function initialize() {
             ccBuffCache = buffs;
             selectedTagIds.clear();
             container.innerHTML = renderDetail(data, game);
-            window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, game) : '');
+            window.AKEModuleOverview?.renderVersionDiff(container, data);
             bindTagEvents();
             updateSelectedSummary(data.cctagtable || {});
             container.scrollTop = 0;
@@ -762,14 +764,13 @@ export default function initialize() {
                                     const currencyText = getCurrencyName(g.moneyId);
                                     const currencyName = window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: g.moneyId, label: currencyText, contentHtml: escapeHtml(currencyText) });
                                     const limitText = g.limitCount > 0 ? g.limitCount : '∞';
-                                    const hasDiscount = g.cnDiscount > 0 && g.cnDiscount < 1;
-                                    const actualPrice = hasDiscount ? Math.ceil(g.price * g.cnDiscount) : g.price;
+                                    const { current, original, discountPercent } = shopGoodsPrice(g);
 
                                     return `
                                         <tr>
                                             <td class="col-icon">${itemIcon?.outerHTML || ''}</td>
                                             <td class="col-name">${itemName}</td>
-                                            <td class="col-price">${hasDiscount ? `<span class="v2cc-price-original">${g.price}</span> ` : ''}${actualPrice} ${currencyName}${hasDiscount ? ` <span class="v2cc-goods-discount">-${Math.round((1 - g.cnDiscount) * 100)}%</span>` : ''}</td>
+                                            <td class="col-price">${original ? `<span class="v2cc-price-original">${original}</span> ` : ''}${current} ${currencyName}${discountPercent ? ` <span class="v2cc-goods-discount">-${discountPercent}%</span>` : ''}</td>
                                             <td class="col-limit">${limitText}</td>
                                         </tr>
                                     `;
@@ -1485,8 +1486,8 @@ export default function initialize() {
             beforeTitle: game.activityId
                 ? window.AKEUI.entryLink({ plugin: 'v3_activity', id: game.activityId, label: t('detail.activityLink'), content: t('detail.activityLink') })
                 : null,
-            subtitle: renderDateRange(data.schedule?.activityTime.open, data.schedule?.activityTime.close)
-                || renderDateRange(game.openTime, game.closeTime),
+            subtitle: window.AKEUI.fragment(fieldHtml(data.__versionDiff?.baseline.schedule?.activityTime, data.schedule?.activityTime,
+                period => (period ? renderDateRange(period.open, period.close) : renderDateRange(game.openTime, game.closeTime))?.outerHTML || '')),
             content: counts,
             visual: game.image ? { src: game.image, alt: '', frame: true } : null
         });

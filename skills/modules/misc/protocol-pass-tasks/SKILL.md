@@ -39,4 +39,6 @@ description: 维护 AKEDatabase 的协议通行证任务模块（protocol_pass_t
 
 任务卡片的周次标签触发时间轴上的周次筛选按钮。
 
+[版本比较](../../version-changes/SKILL.md)　play-views.js 用赛季与任务 ID 匹配，passName 代入任务条件，passLevels 先合并覆盖等级再取三档奖励。赛季或筛选变化后更新标记。通行证状态随时钟变化，不进入差异。赛季、分类和任务按改动排序，选项保留原赛季索引。页面与比较共用 operationType 和占位符 {type}。
+
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

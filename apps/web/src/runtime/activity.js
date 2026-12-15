@@ -1,3 +1,4 @@
+import { changedTitle, fieldHtml } from './version-changes.js';
 import { gamePlainText, gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
@@ -643,7 +644,7 @@ export default function initialize() {
                 const data = await window.AKEV3.detail('activity', activity.activityId);
                 if (request !== detailRequest || !container.isConnected) return;
                 container.innerHTML = renderDetail(data, activity);
-                window.AKEModuleOverview?.renderVersionDiff(container, data, data.__versionDiff?.baseline ? renderDetail(data.__versionDiff.baseline, activity) : '');
+                window.AKEModuleOverview?.renderVersionDiff(container, data);
                 window.AKEUI.updateDetailChapters(container);
             } catch (err) {
                 if (request !== detailRequest || !container.isConnected) return;
@@ -651,7 +652,7 @@ export default function initialize() {
             }
         }
 
-        function renderRewards(rewardList) {
+        function renderRewards(rewardList, previous) {
             if (!rewardList || rewardList.length === 0) return `<p>${t('rewards.none')}</p>`;
             let html = '<div class="ake-ui-item-list">';
             rewardList.forEach(reward => {
@@ -667,6 +668,9 @@ export default function initialize() {
                     attributes: reward.id ? window.__akeRouter?.entryAttributes?.('v3_item', reward.id, name)
                         || { href: `/?plugin=v3_item&id=${encodeURIComponent(reward.id)}` } : {}
                 });
+                const count = item?.querySelector('.ake-ui-material__item-count');
+                const old = previous?.find(entry => entry.id === reward.id);
+                if (count && old?.count != null) count.innerHTML = fieldHtml(old.count, reward.count, value => '×' + Number(value));
                 if (item) html += item.outerHTML;
             });
             html += '</div>';
@@ -775,12 +779,12 @@ export default function initialize() {
             let instructionHtml = '';
             if (data.instruction?.content) {
                 const instructionTitle = data.instruction.title || t('sections.instructions');
-                instructionHtml = `<section class="ake-ui-section" id="activity-instructions"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${parseText(instructionTitle)}</h3></header><div class="ake-ui-section__body">${parseText(data.instruction.content)}</div></section>`;
+                instructionHtml = `<section class="ake-ui-section" id="activity-instructions"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${parseText(instructionTitle)}</h3></header><div class="ake-ui-section__body">${fieldHtml(data.__versionDiff?.baseline.instruction?.content, data.instruction.content, parseText)}</div></section>`;
             }
 
             let rewardsHtml = '';
             if (data.rewarddetail && data.rewarddetail.length) {
-                rewardsHtml = `<section class="ake-ui-section" id="activity-rewards"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('rewards.activity')}</h3></div>${renderRewards(data.rewarddetail)}</section>`;
+                rewardsHtml = `<section class="ake-ui-section" id="activity-rewards"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('rewards.activity')}</h3></div>${renderRewards(data.rewarddetail, data.__versionDiff?.baseline.rewarddetail)}</section>`;
             }
 
             const stagesHtml = renderStages(data.stageList, period);
@@ -793,7 +797,7 @@ export default function initialize() {
                 ? data.tags.map(tag => window.AKEUI.filterBadge('activityTypeFilter', tag.tagId, activityTagPresentation(tag)).outerHTML).join('')
                 : '';
             const detailHeader = window.AKEUI.detailHeader({
-                title: data.name || activityName(activity),
+                title: changedTitle(data.__versionDiff?.previous?.name, data.name || activityName(activity)),
                 badges: [window.AKEUI.filterBadge('activityStatusFilter', status.class, {
                     label: status.text,
                     attributes: {
@@ -803,11 +807,11 @@ export default function initialize() {
                 })],
                 content: window.AKEUI.fragment(`
                     <div class="ake-ui-detail-meta">
-                        <span>${t('periods.open')} · ${formatCnRange(period.open, period.close) || '—'} · ${window.akeI18n.t('gameTime.zone')}</span>
+                        <span>${t('periods.open')} · ${fieldHtml(data.__versionDiff?.baseline.period, period, entry => formatCnRange(entry.open, entry.close) || '—')} · ${window.akeI18n.t('gameTime.zone')}</span>
                         ${countdownHtml}
                     </div>
                     ${tagsHtml ? `<div class="ake-ui-detail-badges">${tagsHtml}</div>` : ''}
-                    ${data.desc ? `<div class="ake-ui-detail-subtitle">${parseText(data.desc)}</div>` : ''}
+                    ${data.desc ? `<div class="ake-ui-detail-subtitle">${fieldHtml(data.__versionDiff?.baseline.desc, data.desc, parseText)}</div>` : ''}
                 `)
             });
             const chapters = window.AKEUI.detailChapters(t('title'), [
