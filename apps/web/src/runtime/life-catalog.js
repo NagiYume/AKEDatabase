@@ -1,4 +1,5 @@
 import { cnRange } from './game-time.js'
+import { shopGoodsPrice } from './shop-price.js'
 import { taskDateRange } from './misc-task-periods.js'
 
 export default function initialize() {
@@ -213,7 +214,7 @@ export default function initialize() {
             }));
             html += c.section(t('goods'), c.table([t('rewards'), t('cost'), t('weight')], c.values(T.InnGoodsRandomTable).filter(g => r.level >= g.innLevelRange?.[0] && r.level <= g.innLevelRange?.[1]).map(g => {
                 const goods = get(c, 'ShopGoodsTable', g.goodsId);
-                return [goods ? c.reward(goods.rewardId) : c.h(c.t('unavailable')), goods ? c.item(goods.moneyId, goods.price) : '—', c.number(g.weight)];
+                return [goods ? c.reward(goods.rewardId) : c.h(c.t('unavailable')), goods ? c.item(goods.moneyId, shopGoodsPrice(goods).current) : '—', c.number(g.weight)];
             })));
             html += c.state(t('refreshNotice'));
         }

@@ -23,6 +23,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 范围 | 工作入口 |
 | --- | --- |
 | 角色、武器、装备、物品、商店、养成 | 从模块清单进入详情，追踪主表、材料、获取途径与关联对象。涉及收录、配方或枚举例外时查[数据契约](akedatabase-development/references/data-contracts.md)。 |
+| 商店、危机合约和缘缘庄的商品售价 | [shopGoodsPrice](../apps/web/src/runtime/shop-price.js) 统一计算 ShopGoodsTable 商品的原价、折后价和折扣标签，规则见[商店](modules/shop/SKILL.md)。 |
 | 敌人、副本、危机合约、战争回响、影拓丰碑 | 先区分玩法提供的场景、变种和 Buff，再看[公共属性计算](../apps/web/src/runtime/ake-stats.js)与[怪物渲染器](../apps/web/src/runtime/ake-enemy-renderer.js)。技能与 Buff 逻辑图由[动作图](../apps/web/src/runtime/ake-action-graph.js)组织。 |
 | 活动、任务、档案、Baker、地区建设 | 从实体记录追踪文本、选项、附件及地区。档案会跨表和关卡索引，证据与差分边界见[文本关联案例](tablecfg-analysis/references/narrative-analysis.md)。 |
 | 帝江号、缘缘庄、工业科技树、杂项 | 后勤筛选有[类型化参数案例](tablecfg-analysis/references/spaceship-skills.md)。查生产上下游、替代配方、画布导出时读[配方流程](akedatabase-development/references/recipe-flow.md)。 |

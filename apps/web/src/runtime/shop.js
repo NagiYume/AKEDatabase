@@ -3,6 +3,7 @@ import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
+import { shopGoodsPrice } from './shop-price.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
 
 export default function initialize() {
@@ -142,11 +143,11 @@ export default function initialize() {
     function normalGoodsSignature(tables, goodsId) {
         const goods = tables.goods?.[goodsId];
         if (!goods) return '';
-        const { current, original, discount } = discountedPrice(goods);
+        const { current, original, discountPercent } = shopGoodsPrice(goods);
         const pool = tables.weaponPools?.[goods.weaponGachaPoolId];
         const tag = tables.goodsTags?.[goods.goodsTagId] || tables.commonGoodsTags?.[goods.goodsTagId];
         return JSON.stringify([
-            goods.moneyId, formatNumber(current), formatNumber(original), discount < 1 ? Math.round((1 - discount) * 100) : '',
+            goods.moneyId, formatNumber(current), formatNumber(original), discountPercent || '',
             limitLabel({ goods }), visibleConditions(goods), gameText(tag?.tagName), rewardContents(tables, goods.rewardId),
             gameText(pool?.name), pool?.upWeaponIds?.[0], cnRange(tables.times, weeklyShopTimeId(goods)),
             cnRange(tables.times, pool?.clientTopTimeId)
@@ -683,30 +684,17 @@ export default function initialize() {
         return t(`refresh.${known[type] || 'unknown'}`, { type }, fallback);
     }
 
-    function discountedPrice(goods) {
-        const discount = Number(goods.cnDiscount || 1);
-        let current = Number(goods.price || 0);
-        let original = 0;
-        if (Number(goods.randomGoodsStandardPrice || 0) > 0) {
-            original = Number(goods.randomGoodsStandardPrice);
-        } else if (discount > 0 && discount < 1) {
-            original = current;
-            current = Math.ceil(current * discount);
-        }
-        return { current, original, discount };
-    }
-
     function normalPrice(product) {
         const goods = product.goods;
-        const { current, original, discount } = discountedPrice(goods);
+        const { current, original, discountPercent } = shopGoodsPrice(goods);
         const previous = product.previous?.moneyId === goods.moneyId && product.previous
-            ? discountedPrice(product.previous).current : undefined;
+            ? shopGoodsPrice(product.previous).current : undefined;
         const currencyName = gameText(product.currency.name, showIds() ? goods.moneyId : t('unknown'));
         const currencyIcon = window.AKEUI.materialItem({ variant: 'compact', ...materialAppearance(product.currency.iconId, product.currency.rarity) });
         return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: goods.moneyId, label: currencyName, className: 'akeshop-price', contentHtml: `
             ${currencyIcon?.outerHTML || ''}
             ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${fieldHtml(previous, current, formatNumber)}</strong><span>${gameTextHtml(currencyName)}</span>
-            ${discount < 1 ? `<em>-${Math.round((1 - discount) * 100)}%</em>` : ''}
+            ${discountPercent ? `<em>-${discountPercent}%</em>` : ''}
         ` });
     }
 

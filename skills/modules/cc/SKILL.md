@@ -21,6 +21,7 @@ ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等�
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 分期数据 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `ccDetail` |
+| 合约商店 | [cc.js](../../../apps/web/src/runtime/cc.js) 将 `shopgoodstable` 商品传给 [shopGoodsPrice](../../../apps/web/src/runtime/shop-price.js)，与商店共用折后价和折扣标签 |
 | 指标数值 | [cc.js](../../../apps/web/src/runtime/cc.js) · `buildAllTagValueMaps` |
 | 副本绑定 | [table-data.js](../../../apps/web/src/runtime/table-data.js) · `dungeonDetail`、`loadDungeonCombat` |
 | 词条与刷怪器 | [cc-spawner-conditions.js](../../../apps/web/src/runtime/cc-spawner-conditions.js) · `ccSpawnerConditions`， [cc.js](../../../apps/web/src/runtime/cc.js) · `refreshSpawnerConditions` |
