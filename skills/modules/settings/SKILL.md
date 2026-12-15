@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 # 全局设置
 
+「显示版本间数据改动」关闭时保留新增标签范围，开启时改为「用于比较的基准版本」。App.vue 的两个字段由 index-app.js 的 updateComparisonFields 切换。基准上方的「显示配置文件改动」仅在开启隐藏功能时可见，存储键为 `akedata-showConfigurationChanges`，默认及重置后关闭。隐藏功能关闭时保留偏好但停用比较配置。ake-data-source.js 按游戏版本和热更新号取严格更早的候选，失效选择回退至最近的早期版本，无候选时不比较。详情和汇总页用 changeComparison 写入同一数据版本与 `akedata-comparison-baseline`，重载使各模块一致。见[版本变更](../version-changes/SKILL.md)。
+
 侧栏和移动底栏的设置入口由 index-app.js 打开。App.vue 的全局设置和网站公告共用 MobileDrawer，窄屏贴底滑入，宽屏居中。设置关闭前沿用 index-app.js 的校验和保存流程。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒由 module-menu-preferences.js 持久化。
 
 ## 从哪里开始

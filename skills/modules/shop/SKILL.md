@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 
 # 商店
 
-[版本变更](../version-changes/SKILL.md)　独立比较展示价格、限购、商品内容和时段，不纳入跨模块汇总。
+[版本变更](../version-changes/SKILL.md)　独立比较展示价格、限购、商品内容和时段，不纳入跨模块汇总。分组按商品身份区分新增与既有商品调整，目录和分店允许双标签。轮换优先级仅在同类变化内生效。
 
 按商店组打开详情，组内可切换分店；商品经商店配置、ShopGoodsTable、RewardTable 与 ItemTable 展开。现金商店及调度渠道有自己的关联。
 

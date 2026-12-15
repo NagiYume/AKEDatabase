@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的敌人模块（v3_enemy）。目录以 EnemyT
 
 # 敌人
 
-[版本变更](../version-changes/SKILL.md)　对照模板描述、技能与变体等级属性，详情按变体和等级匹配。
+[版本变更](../version-changes/SKILL.md)　enemyView 以 EnemyTable 的记录 ID 对齐有有效等级的变种，等级按等级值匹配。新增变种只计一次，renderVariants 用 data-version-block 标记整张卡片供吸顶栏定位。已有变种仍对照属性单元格及修正说明。变种按新增、修改、普通展示，保留原编号和基础变种的数值参照。
 
 目录以 EnemyTemplateDisplayInfoTable 的模板为单位。EnemyTable.templateId 将多个变种挂到模板，变种的 attrTemplateId 再连属性模板。
 

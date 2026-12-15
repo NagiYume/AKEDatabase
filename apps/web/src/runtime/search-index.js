@@ -35,6 +35,7 @@ window.AKESearchIndex = {
     "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
   },
   "tech_tree": {
+    "baselineTables": true,
     "tables": [
       "DomainDataTable",
       "DungeonTable",
@@ -61,6 +62,7 @@ window.AKESearchIndex = {
     ]
   },
   "factory": {
+    "baselineTables": true,
     "tables": [
       "DomainDataTable",
       "FacSTTBuildingDomainLimitTechTable",
@@ -108,6 +110,7 @@ window.AKESearchIndex = {
     ]
   },
   "spaceship": {
+    "baselineTables": true,
     "coverage": "Room details: room:0, room:1, room:2, room:5 and credit. Logistics filter includes all character skill slots and levels, unknown rooms and unassigned skills; raw configuration is excluded.",
     "tables": [
       "CharacterTable",
@@ -286,11 +289,13 @@ window.AKESearchIndex = {
     "versionComparison": {"entryId": "update_copy", "coverage": "Names are generated from two user-selected snapshots; current-version text hits cannot prove an added entry or an exact jump.", "tables": ["CharacterTable", "WeaponBasicTable", "EnemyTemplateDisplayInfoTable", "EquipTable", "ActivityTable", "ShopGroupTable", "ShopTable", "CashShopGroupTable", "CashShopTable", "ShopGoodsTable", "CashShopGoodsTable", "RewardTable", "ItemTable", "GachaWeaponPoolTable", "GiftpackCashShopGoodsDataTable", "CashShopHideInGameTable", "AchievementTable", "AchievementTypeTable", "DungeonSeriesTable", "SeasonTowerTable", "ActivityContingencyContractTable", "PrtsAllItem", "PrtsReading", "RichContentTable", "RadioTable", "ReadingPopUpTable", "DialogTextTable", "SNSChatTable", "SNSDialogTable", "SNSDialogTopicTable"]}
   },
   "weekly_tasks": {
+    "baselineTables": true,
     "tables": ["ActivityWeeklyTaskTable", "ActivityWeeklyTaskMileStoneTable", "ActivityTable", "TimeRangeTable", "RewardTable", "ItemTable"],
     "sources": ["apps/web/src/pages/WeeklyTasksPage.vue", "apps/web/src/runtime/misc-weekly-tasks.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "protocol_pass_tasks": {
+    "baselineTables": true,
     "tables": ["BattlePassSeasonTable", "BattlePassTaskLabelTable", "BattlePassTaskSubLabelMapTable", "BattlePassTaskGroupTable", "BattlePassTaskTable", "BattlePassConditionTable", "BattlePassLevelTable", "BattlePassOverrideLevelTable", "BattlePassTrackTable", "TimeRangeTable", "RewardTable", "ItemTable"],
     "sources": ["apps/web/src/pages/ProtocolPassTasksPage.vue", "apps/web/src/runtime/misc-protocol-pass-tasks.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
@@ -341,6 +346,7 @@ window.AKESearchIndex = {
     "coverage": "No primary TableCfg text entries."
   },
   "baker": {
+    "baselineTables": true,
     "tables": [
       "ItemTable",
       "SNSChatTable",
@@ -421,6 +427,7 @@ window.AKESearchIndex = {
     ]
   },
   "season_tower": {
+    "baselineTables": ["SeasonTowerTable","TimeRangeTable","GameMechanicGroupTable","SeasonTowerGameGroupTable","DungeonTable","SeasonTowerDungeonTable","GameMechanicTable","RewardTable","ItemTable","SeasonTowerRankTable","SeasonTowerConst"],
     "tables": [
       "ActivityTable",
       "DungeonSeriesTable",
@@ -541,6 +548,7 @@ window.AKESearchIndex = {
     ]
   },
   "energy_point": {
+    "baselineTables": ["WorldEnergyPointGroupTable","WorldEnergyPointTable","GemTable","LevelDescTable","GameMechanicTable","ItemTable","RewardTable","RewardDropTable"],
     "tables": [
       "WorldEnergyPointGroupTable", "WorldEnergyPointTable", "GemTable", "LevelDescTable",
       "GameMechanicTable", "RewardTable", "RewardDropTable", "ItemTable",
@@ -653,6 +661,7 @@ window.AKESearchIndex = {
     ]
   },
   "region": {
+    "baselineTables": ["DomainDataTable","SettlementBasicDataTable","DomainDepotTable","DomainDepotLevelTable","KiteStationLevelTable","RecycleBinTable","ShopChannelDevelopmentTable","RewardTable","ItemTable","TimeRangeTable","LevelDescTable","SettlementTagTable","ShopGoodsTable","FactorySewageTreatPlantStoreTable","SimulationTrainingLevelTable","TyphoeaArcheryConst","TyphoeaArcheryLevelTable"],
     "tables": [
       "DomainDataTable",
       "DomainDepotLevelTable",

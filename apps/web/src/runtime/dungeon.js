@@ -1,4 +1,4 @@
-import { fieldHtml } from './version-changes.js';
+import { compareChanges, fieldHtml } from './version-changes.js';
 import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody } from './dungeon-stage.js'
 import { cnTimestamp, formatCnRangeParts, formatCnTime } from './game-time.js'
 
@@ -501,6 +501,8 @@ export default function initialize(moduleRoot, closeDirectory) {
             rawAllSeries = series;
             const statusOrder = { closed: 0, active: 1, upcoming: 2, unknown: 3 };
             allSeries = series.filter(row => showHidden || !row.hidden).sort((a, b) => {
+                const changeOrder = compareChanges(a, b);
+                if (changeOrder) return changeOrder;
                 if (isMonument) {
                     const statusDifference = statusOrder[getMonumentStatus(a).key] - statusOrder[getMonumentStatus(b).key];
                     if (statusDifference) return statusDifference;

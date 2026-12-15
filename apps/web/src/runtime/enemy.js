@@ -1,4 +1,5 @@
-import { changedTitle, fieldHtml } from './version-changes.js';
+import { legacyResistances } from './version-views.js';
+import { changedTitle, fieldHtml, changeLabel, compareChanges } from './version-changes.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderDropEntry } from './enemy-drop-data.js';
 
@@ -24,7 +25,6 @@ export default function initialize() {
         const buffCache = {};
 
         const IMAGE_BASE_PATH = '/public/images/';
-        const LEGACY_ELEMENT_RESISTANCE_ATTR_TYPES = Object.freeze([80, 81, 82, 83, 84, 85]);
         const ELEMENT_RESISTANCE_ATTR_TYPES = Object.freeze({
             physicalResistance: 94,
             naturalResistance: 95,
@@ -70,7 +70,7 @@ export default function initialize() {
         function formatAttrModifiers(modifiers) {
             if (!Array.isArray(modifiers) || modifiers.length === 0) return '';
             const showHidden = getCurrentShowHidden();
-            return modifiers.filter(m => !LEGACY_ELEMENT_RESISTANCE_ATTR_TYPES.includes(m.attrType)).map(m => {
+            return modifiers.filter(m => !legacyResistances.includes(m.attrType)).map(m => {
                 const name = getAttrName(m.attrType);
                 const val = m.attrValue;
                 const isMult = (m.modifierType === 1 || m.modifierType === 4 ||
@@ -418,12 +418,13 @@ export default function initialize() {
             }).filter(Boolean).join('');
         }
 
-        function renderSkillDesc(arr) {
-            if (!Array.isArray(arr) || arr.length === 0) return '';
-            return `<div class="v2e-trait-list">${arr.map((text, index) => `
+        function renderSkillDesc(arr, previous) {
+            const count = Math.max(arr.length, previous?.length || 0);
+            if (!count) return '';
+            return `<div class="v2e-trait-list">${Array.from({ length: count }, (_, index) => `
                 <div class="v2e-trait-item">
                     <span class="v2e-trait-index">${String(index + 1).padStart(2, '0')}</span>
-                    <div class="v2e-trait-copy">${parseText(text)}</div>
+                    <div class="v2e-trait-copy">${fieldHtml(previous ? previous[index] || '' : undefined, arr[index] || '', parseText)}</div>
                 </div>
             `).join('')}</div>`;
         }
@@ -621,7 +622,17 @@ export default function initialize() {
                     ? normalizeV2ToLegacy(rawData.__versionDiff.previous || enemy, rawData.__versionDiff.baseline)
                     : null;
                 data.previous = baselineData;
-                for (const variant of data.variants) variant.previous = baselineData?.variants.find(old => old.enemyId === variant.enemyId);
+                if (baselineData) {
+                    const before = new Map(baselineData.variants.filter(v => v.levels.length).map(v => [v.enemyId, v]));
+                    const modifiedIds = new Set(rawData.__versionDiff.changes.map(change => change.entityId).filter(Boolean));
+                    for (const variant of data.variants) {
+                        if (!variant.levels.length) continue;
+                        variant.previous = before.get(variant.enemyId);
+                        variant.changeType = !variant.previous ? 'added' : modifiedIds.has(variant.enemyId) ? 'modified' : '';
+                        before.delete(variant.enemyId);
+                    }
+                    data.removedVariants = [...before.values()];
+                }
                 container.innerHTML = renderDetail(data);
                 window.AKEModuleOverview?.renderVersionDiff(container, rawData);
 
@@ -657,7 +668,8 @@ export default function initialize() {
                 });
                 const lvHtml = window.renderRawValueTip ? window.renderRawValueTip(variant.levels[i], variant.levels[i]) : variant.levels[i];
                 const hpHtml = cell('hp'), atkHtml = cell('atk'), defHtml = cell('def');
-                const extra = preferredLevels.has(Number(variant.levels[i])) ? '' : ' data-enemy-extra-level';
+                const extra = oldIndex === -1 ? ' data-version-block="added"'
+                    : preferredLevels.has(Number(variant.levels[i])) ? '' : ' data-enemy-extra-level';
                 allRows += `<tr${extra}><th scope="row">${lvHtml}</th><td>${hpHtml}</td><td>${atkHtml}</td><td>${defHtml}</td></tr>`;
             }
             return allRows;
@@ -665,12 +677,13 @@ export default function initialize() {
 
         function renderVariants(variants, baseSnapshot) {
             if (!variants.length) return `<p>${t('noVariants')}</p>`;
-            return variants.map((variant, idx) => {
+            return variants.map((variant, idx) => ({ variant, idx }))
+                .sort((a, b) => compareChanges(a.variant, b.variant)).map(({ variant, idx }) => {
                 if (!variant.levels.length) return '';
 
                 const showHidden = getCurrentShowHidden();
                 const titleExtra = !variant.isBase ? renderVariantTooltip(variant, showHidden) : '';
-                const modifierHtml = renderModifierSummary(variant.attrModifiersStr);
+                const modifierHtml = renderModifierSummary(fieldHtml(variant.previous?.attrModifiersStr, variant.attrModifiersStr, html => html));
                 const buffHtml = showHidden
                     ? (variant.bornBuffs.length > 0 ? `<div class="v2e-buffs">${variant.bornBuffs.map(b => window.AKEUI.entryLinkHtml({ plugin: 'v3_buff', id: b, label: b, className: 'ake-ui-badge ake-ui-badge--technical' })).join('')}</div>` : '')
                     : renderModifierSummary(variant.buffModifiersStr, t('modifierLabels.buffBonus', null, 'Buff Bonus'));
@@ -701,10 +714,10 @@ export default function initialize() {
                 const toggleButton = toggle?.outerHTML || '';
 
                 return `
-                    <div class="ake-ui-card" data-card-kind="enemy-variant" data-density="regular"
+                    <div class="ake-ui-card" data-card-kind="enemy-variant" data-density="regular"${variant.changeType === 'added' ? ' data-version-block="added"' : ''}
                         data-enemy-level-mode="${configured ? 'configured' : 'mobile'}" data-enemy-level-expanded="false">
                         <div class="ake-ui-card__header v2e-variant-header">
-                            <div class="ake-ui-card__title" id="enemy-variant-${idx}">${variantId}${titleExtra}</div>
+                            <div class="ake-ui-card__title" id="enemy-variant-${idx}">${variantId}${titleExtra}${variant.changeType ? ` <span class="ake-ui-badge" data-tone="${variant.changeType}">${changeLabel(variant.changeType === 'added' ? 'variantAdded' : 'modified')}</span>` : ''}</div>
                             <div class="ake-ui-card__header-actions">${window.AKEAdvancedLinks.html(variant.bornBuffs.map(id => ({ plugin: 'v3_buff', id })))}${toggleButton}</div>
                         </div>
                         <div class="ake-ui-card__body">${modifierHtml}${buffHtml}${flagsHtml}${diffHtml}<div class="ake-ui-table-shell" role="region" tabindex="0" aria-labelledby="enemy-variant-${idx}">
@@ -720,7 +733,7 @@ export default function initialize() {
 
         function renderDetail(data) {
             const ui = window.AKEUI;
-            const skillDescriptionsHtml = renderSkillDesc(data.skillDescriptions);
+            const skillDescriptionsHtml = renderSkillDesc(data.skillDescriptions, data.previous?.skillDescriptions);
             const distribution = renderDistributionTags(data);
             const headerContent = ui.fragment(`
                 ${data.enemyTag || data.factions.length || distribution ? `
@@ -729,7 +742,7 @@ export default function initialize() {
                     ${data.factions.map(({ id, name }) => ui.filterBadge('v2enemyFactionFilter', id, { label: name || commonT('unknown') }).outerHTML).join('')}
                     ${distribution}
                 </div>` : ''}
-                ${data.description ? `<div class="ake-ui-detail-summary"><div>${fieldHtml(data.previous?.description, data.description, parseText)}</div></div>` : ''}
+                ${data.description || data.previous?.description ? `<div class="ake-ui-detail-summary"><div>${fieldHtml(data.previous?.description, data.description, parseText)}</div></div>` : ''}
             `);
             const detailHeader = ui.detailHeader({
                 layout: 'showcase',
@@ -762,7 +775,11 @@ export default function initialize() {
                 </section>
             ` : '');
 
-            const variantsHtml = renderVariants(data.variants, data.baseSnapshot);
+            const variantsHtml = renderVariants(data.variants, data.baseSnapshot) +
+                (data.removedVariants || []).map(variant => {
+                    const number = data.previous.variants.indexOf(variant) + 1;
+                    return `<div class="ake-ui-card" data-version-block="removed"><del>${t('variantFallback', { number })}</del> · ${changeLabel('variantRemoved')}</div>`;
+                }).join('');
             const dropsHtml = data.dropIds.length ? `<section class="ake-ui-section enemy-drops" id="enemy-drops">
                 <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${t('sections.drops')}</h3></div>
                 <div class="ake-ui-material__items">${data.dropIds.map(id =>

@@ -1,3 +1,5 @@
+import { levelEffects } from './play-views.js';
+import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
@@ -140,20 +142,12 @@ export default function initialize() {
 
     function describeDomainLevel(domain, row, previous, levelNames) {
         const general = [];
-        const facilities = [];
+        const facilities = levelEffects(row, previous, formatNumber).map(entry => ({
+            ...entry, name: levelNames[entry.levelId] || (showTechnicalIds() ? entry.levelId : t('unknownFacility', null, '未命名设施'))
+        }));
         if (!previous || Number(row.moneyLimit) !== Number(previous.moneyLimit)) {
             general.push(t('effects.moneyLimit', { value: formatNumber(row.moneyLimit) }, `调度券持有上限：${formatNumber(row.moneyLimit)}`));
         }
-        Object.entries(row.domainDevelopmentLevelEffect || {}).forEach(([levelId, effect]) => {
-            const before = previous?.domainDevelopmentLevelEffect?.[levelId] || {};
-            const name = levelNames[levelId] || (showTechnicalIds() ? levelId : t('unknownFacility', null, '未命名设施'));
-            const changes = [];
-            if (effect.isMineOutputUp) changes.push(t('effects.mineOutput', null, '矿物产量与纯度提升'));
-            if (!previous || Number(effect.bandwidth) !== Number(before.bandwidth)) changes.push(t('effects.bandwidth', { value: formatNumber(effect.bandwidth) }));
-            if (!previous || Number(effect.battleBuildingLimit) !== Number(before.battleBuildingLimit)) changes.push(t('effects.battleBuilding', { value: formatNumber(effect.battleBuildingLimit) }));
-            if (!previous || Number(effect.travelPoleLimit) !== Number(before.travelPoleLimit)) changes.push(t('effects.travelPole', { value: formatNumber(effect.travelPoleLimit) }));
-            if (changes.length) facilities.push({ name, changes });
-        });
         return { general, facilities };
     }
 
@@ -170,7 +164,7 @@ export default function initialize() {
                 levelId,
                 levelName: tables.levelDescTable?.[levelId]?.showName?.text || (showTechnicalIds() ? levelId : t('unknownRegion', null, '未命名地区')),
                 sourcePath: entry.path || '',
-                isNew: Boolean(comparison?.baseline && newTagScope !== 'none' && rawMine.addedVersion &&
+                isNew: Boolean(!window.akeData.getConfig().showVersionChanges && comparison?.baseline && newTagScope !== 'none' && rawMine.addedVersion &&
                     (newTagScope === 'major'
                         ? window.akeDataSource.compareMajorVersions(rawMine.addedVersion, currentVersion) === 0
                         : rawMine.addedVersion === currentVersion))
@@ -203,7 +197,7 @@ export default function initialize() {
             layout: 'entity', title: domain.name, id: showTechnicalIds() ? domain.domainId : undefined,
             shortcutId: domain.domainId,
             icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png', alt: '' },
-            active, attributes: { 'data-region-id': domain.domainId }, onSelect: () => selectDomain(domain.domainId, { updateUrl: true })
+            active, attributes: { 'data-region-id': domain.domainId, ...changeAttributes(domain.diff) }, onSelect: () => selectDomain(domain.domainId, { updateUrl: true })
         });
     }
 
@@ -407,14 +401,18 @@ export default function initialize() {
 
     function renderLevelOutput(domain) {
         const rows = domain.levels.map(level => {
+            const key = 'Lv.' + level.level + '/';
+            const mark = (field, html, format) => paint(domain.diff, key + field, html, format);
             const production = level.outputs.length ? `<div class="region-cell-list">${level.outputs.map(item => `<div>${renderItemLink(item.id, domain.itemTable, { className: 'ake-ui-badge', output: item.output })}</div>`).join('')}</div>` : '-';
-            const general = level.effects.general.map(description => `<div class="region-level-effects__key">${gameTextHtml(description)}</div>`).join('');
+            const general = level.effects.general.map(description => `<div class="region-level-effects__key">${mark('money', gameTextHtml(description), value => gameTextHtml(t('effects.moneyLimit', { value: formatNumber(value) })))}</div>`).join('');
             const facilities = level.effects.facilities;
-            const facilityDetails = facilities.length ? `<details class="region-level-effects"><summary>${escapeHtml(t('facilityChanges', { count: facilities.length }))}${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="region-level-effects__list">${facilities.map(facility => `<div class="region-level-effects__facility"><strong>${gameTextHtml(facility.name)}</strong><ul>${facility.changes.map(change => `<li>${gameTextHtml(change)}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
+            const facilityDetails = facilities.length ? `<details class="region-level-effects"><summary>${escapeHtml(t('facilityChanges', { count: facilities.length }))}${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="region-level-effects__list">${facilities.map(facility => `<div class="region-level-effects__facility"><strong>${gameTextHtml(facility.name)}</strong><ul>${facility.changes.map(([field, change]) => `<li>${mark('area/' + facility.levelId + '/' + field, gameTextHtml(change))}</li>`).join('')}</ul></div>`).join('')}</div></details>` : '';
             const descriptions = general || facilityDetails ? `${general}${facilityDetails}` : '-';
             const rewards = renderItemLines(level.rewards, domain.itemTable);
             const growth = Number(level.growth) < 0 ? t('maxLevel', null, '满级') : formatNumber(level.growth);
-            return [`Lv.${level.level}${levelTime(domain.tables, level.row.timeId)}`, growth, production, descriptions, rewards];
+            return [`Lv.${level.level}${mark('time', levelTime(domain.tables, level.row.timeId))}`,
+                mark('growth', growth, value => value === t('maxLevel') ? escapeHtml(value) : formatNumber(value)),
+                production, descriptions, mark('reward', rewards)];
         });
         const title = t('levelOutput');
         const headers = [commonT('level'), t('growth'), t('output'), t('levelDescription'), t('levelRewards')];
@@ -459,22 +457,26 @@ export default function initialize() {
         if (!settlements.length) return '';
         const showIds = showTechnicalIds();
         const cards = settlements.map(settlement => {
+            const prefix = 'settlement/' + settlement.settlementId + '/';
             const traits = (settlement.wantTagIdGroup || []).map(id => domain.tables.settlementTagTable?.[id]).filter(Boolean)
                 .map(tag => `<span class="ake-ui-badge">${gameTextHtml(tag.settlementTagName?.text || (showIds ? tag.settlementTagId : t('unknownTag', null, '未命名标签')))}${tag.desc?.text ? `：${gameTextHtml(tag.desc.text)}` : ''}</span>`).join(' ');
             const title = settlement.settlementName?.text || (showIds ? settlement.settlementId : t('unknownSettlement', null, '未命名据点'));
             const levels = Object.entries(settlement.settlementLevelMap || {}).sort(([a], [b]) => Number(a) - Number(b)).map(([levelKey, level]) => {
+                const mark = (key, html, format) => paint(domain.diff, prefix + levelKey + '/' + key, html, format);
                 const trades = Object.values(level.settlementTradeItemMap || {});
                 const tradeLines = trades.length ? `<div class="region-cell-list">${trades.map(item => {
                     const tradeTime = item.timeId !== level.timeId ? levelTime(domain.tables, item.timeId) : '';
                     const suffix = ` → ${formatNumber(item.rewardMoneyCount)} ${t('dispatchCoupon', null, '调度券')} / ${formatNumber(item.stmExp)} ${t('developmentValue', null, '发展值')}`;
-                    return `<div>${renderItemLink(item.itemId, domain.itemTable, { className: 'ake-ui-badge', suffix })}${tradeTime}</div>`;
+                    return `<div>${mark('trade/' + item.itemId, renderItemLink(item.itemId, domain.itemTable, { className: 'ake-ui-badge', suffix }))}${tradeTime}</div>`;
                 }).join('')}</div>` : '-';
                 const capacity = Number.isFinite(level.bandwidth) ? formatNumber(level.bandwidth) : '–';
                 const growth = level.isFinalMaxLevel || Number(level.levelUpExp) <= 0 ? t('maxLevel') : formatNumber(level.levelUpExp);
-                return [`Lv.${escapeHtml(levelKey)}${levelTime(domain.tables, level.timeId)}`, growth, capacity, tradeLines, gameTextHtml(level.desc?.text || '-')];
+                return [`Lv.${escapeHtml(levelKey)}${mark('time', levelTime(domain.tables, level.timeId))}`,
+                    mark('exp', growth, value => value === t('maxLevel') ? escapeHtml(value) : formatNumber(value)),
+                    mark('capacity', capacity, formatNumber), tradeLines, mark('desc', gameTextHtml(level.desc?.text || '-'))];
             });
             const headers = [commonT('level'), t('requiredDevelopment'), factoryT('settlementBandwidth'), t('materialExchange'), t('traitDescription')];
-            return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h4 class="ake-ui-card__title">${escapeHtml(title)}</h4><div class="ake-ui-card__badges">${traits}</div></div></header>${regionTable('settlement', title, headers, levels)}</div></article>`;
+            return `<article class="ake-ui-card" data-ake-component="card"><div class="ake-ui-card__content"><header class="ake-ui-card__header"><div class="ake-ui-card__heading"><h4 class="ake-ui-card__title">${paint(domain.diff, prefix + 'name', escapeHtml(title), escapeHtml)}</h4><div class="ake-ui-card__badges">${paint(domain.diff, prefix + 'traits', traits)}</div></div></header>${regionTable('settlement', title, headers, levels)}</div></article>`;
         }).join('');
         return renderCollapsibleSection('regionSettlements', t('settlements'), `<div class="ake-ui-card-grid" data-size="wide">${cards}</div>`);
     }
@@ -493,42 +495,48 @@ export default function initialize() {
     function renderFacilitySection(domain) {
         const tables = domain.tables;
         const cards = [];
-        Object.values(tables.shopChannelTable || {}).filter(row => row.shopGroupId === domain.domainShopGroupId).forEach(channel => {
+        Object.entries(tables.shopChannelTable || {}).filter(([, row]) => row.shopGroupId === domain.domainShopGroupId).forEach(([id, channel]) => {
             const rows = Object.entries(channel.channelLevelMap || {}).sort(([a], [b]) => Number(a) - Number(b)).map(([level, data]) => {
+                const mark = (field, html) => paint(domain.diff, 'shop/' + id + '/' + level + '/' + field, html);
                 const costs = (data.costItemIdList || []).map((id, index) => ({ id, count: data.costItemNumList?.[index] || 0 }));
                 const goods = (data.newGoodsList || []).flatMap(shopGoodsId => shopGoodsItems(shopGoodsId, tables));
                 const description = gameTextHtml(data.channelDesc?.text || data.upgradeDesc?.text || '');
-                return [`Lv.${escapeHtml(level)}${levelTime(tables, data.timeId)}`, renderItems(costs, domain.itemTable),
-                    description + (goods.length ? renderItemLines(goods, domain.itemTable) : '')];
+                return [`Lv.${escapeHtml(level)}${mark('time', levelTime(tables, data.timeId))}`, mark('cost', renderItems(costs, domain.itemTable)),
+                    mark('desc', description) + mark('goods', goods.length ? renderItemLines(goods, domain.itemTable) : '')];
             });
             cards.push(facilityCard(channel.channelName?.text || (showTechnicalIds() ? channel.levelId || channel.shopGroupId : t('unknownFacility', null, '未命名设施')), t('facilityTypes.shop', null, '物资调度'), rows, null, { plugin: 'v3_shop', id: channel.shopGroupId }));
         });
-        Object.values(tables.domainDepotTable || {}).filter(row => row.domainId === domain.domainId).forEach(depot => {
+        Object.entries(tables.domainDepotTable || {}).filter(([, row]) => row.domainId === domain.domainId).forEach(([id, depot]) => {
+            const mark = (data, key, html) => paint(domain.diff, 'DomainDepotTable/' + id + '/' + data.level + '/' + key, html);
             const levels = tables.domainDepotLevelTable?.[depot.domainDepotId]?.levelList || {};
             const rows = Object.values(levels).sort((a, b) => Number(a.level) - Number(b.level)).map(data =>
-                [`Lv.${data.level}`, data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney), gameTextHtml(data.levelDesc?.text || '-')]);
+                [`Lv.${data.level}`, mark(data, 'cost', data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney)), mark(data, 'desc', gameTextHtml(data.levelDesc?.text || '-'))]);
             cards.push(facilityCard(depot.depotName?.text || (showTechnicalIds() ? depot.domainDepotId : t('unknownFacility', null, '未命名设施')), t('facilityTypes.depot', null, '仓储节点'), rows));
         });
-        Object.values(tables.kiteStationTable || {}).filter(row => row.domainId === domain.domainId).forEach(station => {
+        Object.entries(tables.kiteStationTable || {}).filter(([, row]) => row.domainId === domain.domainId).forEach(([id, station]) => {
+            const mark = (data, key, html) => paint(domain.diff, 'KiteStationLevelTable/' + id + '/' + data.level + '/' + key, html);
             const rows = Object.values(station.list || {}).sort((a, b) => Number(a.level) - Number(b.level)).map(data =>
-                [`Lv.${data.level}`, data.isFinalMaxLevel ? t('maxLevel') : formatNumber(data.costItemCount?.[0] || 0), gameTextHtml(data.levelDesc?.text || '-')]);
+                [`Lv.${data.level}`, mark(data, 'cost', data.isFinalMaxLevel ? t('maxLevel') : formatNumber(data.costItemCount?.[0] || 0)), mark(data, 'desc', gameTextHtml(data.levelDesc?.text || '-'))]);
             cards.push(facilityCard(station.name?.text || (showTechnicalIds() ? station.kiteStation : t('unknownFacility', null, '未命名设施')), t('facilityTypes.kite', null, '环境监测'), rows));
         });
-        Object.values(tables.recycleBinTable || {}).filter(row => row.domainId === domain.domainId).forEach(bin => {
+        Object.entries(tables.recycleBinTable || {}).filter(([, row]) => row.domainId === domain.domainId).forEach(([id, bin]) => {
+            const mark = (data, key, html) => paint(domain.diff, 'RecycleBinTable/' + id + '/' + data.lv + '/' + key, html);
             const rows = Object.values(bin.levelData || {}).sort((a, b) => Number(a.lv) - Number(b.lv)).map(data => {
                 const reward = data.rewardId ? `<div>${renderItems(rewardItems(data.rewardId, tables), domain.itemTable)}</div>` : '';
-                return [`Lv.${data.lv}`, Number(data.lvUpCost) < 0 ? t('maxLevel') : formatNumber(data.lvUpCost), gameTextHtml(data.desc?.text || '') + reward];
+                return [`Lv.${data.lv}`, mark(data, 'cost', Number(data.lvUpCost) < 0 ? t('maxLevel') : formatNumber(data.lvUpCost)), mark(data, 'desc', gameTextHtml(data.desc?.text || '')) + mark(data, 'reward', reward)];
             });
             cards.push(facilityCard(`${t('facilityTypes.recycle', null, '资源回收站')}${showTechnicalIds() ? ` #${bin.serialId}` : ''}`, showTechnicalIds() ? bin.levelId : '', rows));
         });
-        Object.values(tables.sewageTable || {}).filter(row => row.domainId === domain.domainId).forEach(plant => {
-            const rows = (plant.levelList || []).map(data => [`Lv.${data.level}`, Number(data.cost) <= 0 ? '-' : formatNumber(data.cost),
-                gameTextHtml(data.levelTitle?.text || '') + (data.levelDesc?.text ? `<br>${gameTextHtml(data.levelDesc.text)}` : '')]);
+        Object.entries(tables.sewageTable || {}).filter(([, row]) => row.domainId === domain.domainId).forEach(([id, plant]) => {
+            const mark = (data, key, html) => paint(domain.diff, 'water/' + id + '/' + data.level + '/' + key, html);
+            const rows = (plant.levelList || []).map(data => [`Lv.${data.level}`, mark(data, 'cost', Number(data.cost) <= 0 ? '-' : formatNumber(data.cost)),
+                mark(data, 'title', gameTextHtml(data.levelTitle?.text || '')) + (data.levelDesc?.text ? `<br>${mark(data, 'desc', gameTextHtml(data.levelDesc.text))}` : '')]);
             cards.push(facilityCard(plant.name?.text || (showTechnicalIds() ? plant.id : t('unknownFacility', null, '未命名设施')), t('facilityTypes.sewage', null, '净水节点'), rows));
         });
         if ((domain.domainPoiTypeGroup || []).includes(130)) {
+            const mark = (data, key, html) => paint(domain.diff, 'training/' + data.gamblingBattleLevel + '/' + key, html);
             const rows = Object.values(tables.simulationTable || {}).sort((a, b) => Number(a.gamblingBattleLevel) - Number(b.gamblingBattleLevel)).map(data =>
-                [`Lv.${data.gamblingBattleLevel}`, data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney), gameTextHtml(data.desc?.text || '-')]);
+                [`Lv.${data.gamblingBattleLevel}`, mark(data, 'cost', data.isFinalMaxLevel ? t('maxLevel') : renderDomainMoney(domain, data.costDomainMoney)), mark(data, 'desc', gameTextHtml(data.desc?.text || '-'))]);
             if (rows.length) cards.push(facilityCard(t('facilityTypes.simulation', null, '选剑演武'), t('facilityTypes.simulationTraining', null, '演武平台'), rows));
         }
         if (domain.archery) {
@@ -538,7 +546,8 @@ export default function initialize() {
                 const cost = Number(row.costItemCount) > 0 && archery.costItemId
                     ? renderItems([{ id: archery.costItemId, count: row.costItemCount }], domain.itemTable)
                     : '-';
-                return [`Lv.${formatNumber(row.level)}`, cost, renderItems(rewardItems(rewardId, tables), domain.itemTable)];
+                return [`Lv.${formatNumber(row.level)}`, paint(domain.diff, 'archery/' + row.level + '/cost', cost),
+                    paint(domain.diff, 'archery/' + row.level + '/reward', renderItems(rewardItems(rewardId, tables), domain.itemTable))];
             });
             const limited = tables.activityTable?.[tables.typhoeaConst?.shootingRangeLimitedActivityId];
             const period = availability(tables, limited?.timeId);
@@ -553,7 +562,7 @@ export default function initialize() {
         const detail = document.getElementById('regionDetail');
         if (!detail) return;
         const ui = window.AKEUI;
-        const header = ui.detailHeader({ className: 'region-detail-hero', icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png' }, title: domain.name, badges: [t('mineCount', { count: formatNumber(domain.mines.length) })] });
+        const header = ui.detailHeader({ className: 'region-detail-hero', icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png' }, title: domain.diff ? ui.fragment(paint(domain.diff, 'name', gameTextHtml(domain.name))) : domain.name, badges: [t('mineCount', { count: formatNumber(domain.mines.length) })] });
         const sections = [
             [renderCollapsibleSection('regionFactoryAreas', factoryT('title'), ''), 'regionFactoryAreas', factoryT('title')],
             [renderLevelOutput(domain), 'regionLevelOutput', t('levelOutput')],
@@ -564,6 +573,7 @@ export default function initialize() {
         const chapters = ui.detailChapters(domain.name, sections);
         detail.scrollTop = 0;
         detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="region">${header?.outerHTML || ''}${chapters?.outerHTML || ''}${sections.map(([content]) => content).join('')}</article>`;
+        showChanges(detail, domain.diff);
         bindFactorySection(detail.querySelector('#regionFactoryAreas'), domain);
         ui.updateDetailChapters(detail);
     }
@@ -598,6 +608,7 @@ export default function initialize() {
         const values = await Promise.all(Object.entries(tableNames).map(([key, name]) =>
             window.AKEV3.table(name, undefined, { optional: key.startsWith('typhoea') || key === 'activityTable' || key === 'timeRanges' })));
         const tables = Object.fromEntries(Object.keys(tableNames).map((key, index) => [key, values[index]]));
+        const changes = await pageChanges('region', Object.fromEntries(Object.values(tableNames).map((name, i) => [name, values[i]])));
         const currentVersion = window.akeDataSource?.getState?.()?.selected?.id || '';
         const entries = [];
         for (const domain of Object.values(tables.domainTable || {})) {
@@ -608,10 +619,10 @@ export default function initialize() {
                 files.filter(file => Array.isArray(file.meta?.factoryMines)).forEach(file => levelEntries.push(file));
                 factoryFiles.push(...files.filter(file => /_lv_data(?:_sub_(?:factory[^/]*|fac))?\.json$/i.test(file.path)));
             }
-            entries.push({ ...buildDomain(domain, levelEntries, currentVersion, tables), tables, factoryFiles });
+            entries.push({ ...buildDomain(domain, levelEntries, currentVersion, tables), tables, factoryFiles, diff: changes.get(String(domain.domainId)) });
         }
         if (!detail?.isConnected) return;
-        domains = entries.sort((a, b) => (a.sortId || 0) - (b.sortId || 0));
+        domains = entries.sort((a, b) => compareRowChanges(a, b) || (a.sortId || 0) - (b.sortId || 0));
         const deepId = pendingRouteId;
         pendingRouteId = null;
         const deepDomain = deepId ? domains.find(domain => domain.domainId === deepId) : null;

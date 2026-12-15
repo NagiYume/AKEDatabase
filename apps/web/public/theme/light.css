@@ -11112,7 +11112,7 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
 .ake-ui-table [data-align="left"] { text-align: left; }
 .ake-ui-table [data-align="center"] { text-align: center; }
 .ake-ui-table [data-align="right"] { text-align: right; }
-.pre-release-watermark { position: fixed; inset: 0; z-index: 2147483646; background-repeat: repeat; background-position: center; background-size: 340px 180px; pointer-events: none; user-select: none; }
+.pre-release-watermark { position: fixed; inset: 0; z-index: 2147483646; background-image: var(--ake-watermark-image, var(--ake-watermark-light)); background-repeat: repeat; background-position: center; background-size: 340px 180px; pointer-events: none; user-select: none; }
 :root:not(.ake-show-hidden) [class$="-id"], :root:not(.ake-show-hidden) [class*="-id "], :root:not(.ake-show-hidden) [class$="__id"], :root:not(.ake-show-hidden) [class*="__id "] { display: none !important; }
 [data-ake-module="recipe_flow_viewer"]:where(.recipe-flow-panel) .recipe-flow-canvas {
     min-width: 0;
@@ -11908,14 +11908,21 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
 [data-detail-kind="region"] [data-region-layout="level"] td:last-child .region-cell-list > div { max-width: 100%; }
 [data-detail-kind="region"] .region-level-effects__key {
     font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 [data-detail-kind="region"] .region-level-effects {
+    min-width: 0;
     max-width: 100%;
     margin-top: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 [data-detail-kind="region"] .region-level-effects:first-child { margin-top: 0; }
 [data-detail-kind="region"] .region-level-effects > summary {
     display: inline-flex;
+    max-width: 100%;
+    box-sizing: border-box;
     align-items: center;
     gap: 8px;
     padding: 4px 8px;
@@ -11937,18 +11944,34 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
 [data-detail-kind="region"] .region-level-effects > summary > .ake-ui-icon { flex: 0 0 14px; }
 [data-detail-kind="region"] .region-level-effects__list {
     display: grid;
+    container-type: inline-size;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    text-align: start;
     gap: 8px;
     margin-top: 8px;
 }
 [data-detail-kind="region"] .region-level-effects__facility {
     display: grid;
-    grid-template-columns: minmax(100px, 30%) minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
     padding: 7px 9px;
     border: var(--ake-ui-border);
     border-radius: var(--ake-ui-radius-sm);
     background: var(--ake-ui-surface-muted);
     font-size: .75rem;
+}
+@container (min-width: 320px) {
+    [data-detail-kind="region"] .region-level-effects__facility {
+        grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+        gap: 10px;
+    }
+}
+[data-detail-kind="region"] .region-level-effects__facility :is(strong, ul, li) {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 [data-detail-kind="region"] .region-level-effects__facility ul {
     margin: 0;
@@ -13259,7 +13282,62 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
 }
 .ake-version-value > del + ins { margin-inline-start: .35em; }
 .ake-version-value :is(del, ins) * { color: inherit !important; }
+/* Match the item detail's outer gutter, including pages whose hero uses the full width. */
+.ake-ui-directory__content {
+    --version-gutter: 20px;
+    --version-top: 20px;
+}
+@media (max-width: 999px) {
+    .ake-ui-directory__content { --version-gutter: 10px; --version-top: 14px; }
+}
+.ake-ui-directory__content:has(> [data-detail-kind="character"], > [data-detail-kind="equipment"], > .baker-chat-header) > section.ake-version-diff {
+    margin-inline: var(--version-gutter);
+    margin-block-start: var(--version-top);
+}
+.ake-ui-directory__content:has(> [data-detail-kind="cc"]) > section.ake-version-diff { margin-block-start: var(--version-top); }
+@media (max-width: 800px) {
+    #v2itemDetail > [data-ake-overview-host],
+    .ake-ui-directory__content:has(> [data-detail-kind="enemy"], > [data-detail-kind="weapon"]),
+    .ake-ui-directory:is([data-ake-module="factory"], [data-ake-module="energy_point"]) > .ake-ui-directory__content {
+        > section.ake-version-diff { margin-inline: var(--version-gutter); margin-block-start: var(--version-top); }
+    }
+}
+.ake-version-diff ~ .baker-chat-header { top: var(--version-bar-height); }
+.ake-version-remainder { display: grid; gap: 8px; padding: 12px; overflow-wrap: anywhere; }
+.ake-ui-directory__item[data-ake-change] { position: relative; }
+.ake-ui-directory__item[data-ake-change]::after { content: attr(data-ake-change-label); pointer-events: none; }
+.ake-ui-card[data-card-kind="overview"] .ake-ui-badge--change[data-tone="added"] + .ake-ui-badge--change[data-tone="modified"] {
+    translate: 0 100%;
+}
+.ake-ui-directory__item[data-ake-change-secondary] > .ake-secondary-change {
+    position: absolute;
+    z-index: 2;
+    top: 18px;
+    right: 0;
+    padding: 3px 6px 3px 14px;
+    font-size: 9px;
+    line-height: 1.25;
+    font-weight: 750;
+    color: #fff;
+    background: linear-gradient(90deg, transparent, var(--ake-change-modified) 68%);
+    pointer-events: none;
+}
+.ake-ui-directory__item[data-layout="entity"][data-ake-change-secondary] .ake-ui-directory__item-copy {
+    padding-inline-end: 52px;
+}
+.ake-ui-directory__item[data-layout="entity"][data-ake-change-secondary] .ake-ui-directory__item-heading {
+    padding-inline-end: 0;
+}
+[data-tech-entry][data-tech-change] > rect:first-of-type { stroke: var(--ake-change-modified); stroke-width: 3px; }
+[data-tech-entry][data-tech-change="added"] > rect:first-of-type { stroke: var(--ake-change-added); }
+#tech_treeDetail > section.ake-version-diff { gap: 6px; padding: 8px; }
+#tech_treeDetail .ake-version-pair { flex-basis: 100%; min-width: 0; }
+#tech_treeDetail .ake-version-select { min-width: 0; }
 section.ake-version-diff {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 15;
+    box-shadow: 0 3px 10px rgb(0 0 0 / .09);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -13272,8 +13350,60 @@ section.ake-version-diff {
     font-size: .875rem;
     overflow-wrap: anywhere;
 }
-.ake-version-diff > span, .ake-version-diff > small { color: var(--desc-color); }
-.ake-version-diff > button { margin-inline-start: auto; }
+.ake-version-diff > span:not(.ake-version-pair) { color: var(--desc-color); }
+.ake-version-diff > button:first-of-type { margin-inline-start: auto; }
+.ake-version-pair {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4em;
+    max-width: 100%;
+    font-weight: 600;
+}
+.ake-version-select {
+    width: calc(var(--version-width) + 2.8em);
+    max-width: 100%;
+    min-height: 30px;
+    padding: 3px 5px;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-color);
+    background: var(--ake-ui-surface-muted);
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius-sm);
+    cursor: pointer;
+}
+.ake-version-select:hover { border-color: var(--accent-color); }
+.ake-ui-directory__content:has(> .ake-version-diff) { scroll-padding-block-start: var(--version-bar-height); }
+.ake-version-diff ~ .ake-ui-detail :is(.character-detail-nav, .ake-ui-detail-chapters[data-variant="mobile"]) {
+    top: var(--version-bar-height);
+}
+.ake-ui-tech-tree__drawer > main:has(> .ake-version-diff) { scroll-padding-block-start: var(--version-bar-height); }
+.ake-ui-page:has(> .ake-version-diff) [data-version-block] { scroll-margin-block-start: var(--version-bar-height); }
+[data-version-block] {
+    --block-color: var(--ake-version-new);
+    outline: 2px solid var(--block-color);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--block-color) 9%, var(--ake-ui-surface)) !important;
+    scroll-margin-block-start: 3rem;
+}
+[data-version-block="removed"] { --block-color: var(--ake-version-old); }
+[data-version-block="added"] .ake-ui-badge[data-tone="added"] { color: var(--ake-version-new); }
+.ake-version-configuration { margin-block-start: 1rem; scroll-margin-block-start: 3rem; }
+.ake-version-configuration > summary { cursor: pointer; font-weight: 700; padding: .8rem; }
+.ake-version-configuration > div { border-top: var(--ake-ui-border); padding: .65rem .8rem; overflow-wrap: anywhere; }
+.ake-version-configuration code { display: block; color: var(--desc-color); margin-block-end: .3rem; }
+.ake-version-configuration del { color: var(--ake-version-old); margin-inline-end: .6em; }
+.ake-version-configuration ins { color: var(--ake-version-new); text-decoration: none; }
+html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-link),
+#configurationChangesField[hidden], #comparisonBaselineField[hidden], #newTagScopeField[hidden] { display: none !important; }
+@media (max-width: 800px) {
+    section.ake-version-diff { gap: 5px 8px; padding: 7px 9px; font-size: .8rem; }
+    .ake-version-diff > strong { display: none; }
+    .ake-version-diff .ake-version-pair { flex: 1 0 100%; flex-wrap: nowrap; }
+    .ake-version-diff .ake-version-select { min-width: 0; flex-shrink: 1; }
+    .ake-version-diff > button { padding: 4px 7px; min-height: 30px; font-size: inherit; }
+}
 .version-controls { display: flex; flex-wrap: wrap; gap: 10px; }
 .version-controls > * { flex: 1 1 140px; min-width: 0; }
 .version-controls > input { flex-grow: 2; }

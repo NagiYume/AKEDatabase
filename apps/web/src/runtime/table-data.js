@@ -1,5 +1,5 @@
 import { activityView, bundles, characterView, enemyView, equipStats, itemView, patchView, period, stageView, tagsFor, weaponView } from './version-views.js';
-import { recordChanges } from './version-changes.js';
+import { changeTypes, compareChanges, configurationEnabled, configurationChanges, recordChanges, sectionModules } from './version-changes.js';
 import initAkeDataLoader from './ake-data-loader.js';
 import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
@@ -312,13 +312,14 @@ export default function initialize() {
     }
 
     function publicManifestRow(row) {
-        const { __snapshot, __group, __entities, ...publicRow } = row;
+        const { __snapshot, __group, __entities, __config, ...publicRow } = row;
         return publicRow;
     }
 
     async function compareManifest(module, { report = false } = {}) {
         const build = adapters[module][0];
         const comparison = window.akeDataSource?.getState?.()?.comparison;
+        const technical = configurationEnabled();
         const modified = report || showModifiedVersionChanges();
         const added = report || comparison?.showAdded !== false;
         const enabled = comparison?.baseline && (modified || added);
@@ -351,28 +352,43 @@ export default function initialize() {
                 byId.delete(id);
                 const published = old?.isForesight && !row.isForesight;
                 const newIds = grouped && added ? Object.keys(row.__entities).filter(key => !existing.has(key)) : [];
-                const isNew = added && (grouped ? newIds.length > 0 : !old || published);
+                const isNew = added && (!old || published || newIds.length > 0);
                 let changes = [];
+                let configuration;
+                let hasConfiguration = false;
                 if (modified && old && !published) {
                     if (grouped) {
                         // New children get their own badge. Changes to siblings must still reach the detail.
                         const comparable = Object.fromEntries(Object.entries(row.__entities).filter(([key]) => existing.has(key)));
-                        changes = recordChanges({ group: old.__group, entries: old.__entities }, { group: row.__group, entries: comparable });
-                    } else changes = recordChanges(old.__snapshot, row.__snapshot);
+                        changes = recordChanges({ group: old.__group, entries: old.__entities }, { group: row.__group, entries: comparable }, module);
+                    } else if (!row.isForesight) {
+                        changes = recordChanges(old.__snapshot, row.__snapshot, module);
+                    }
+                    if (technical && old.__config && row.__config) {
+                        const before = old.__config();
+                        const after = row.__config();
+                        if (configurationChanges(before, after, true).length) {
+                            hasConfiguration = true;
+                            if (!changes.length && !isNew) changes.push({ kind: 'configuration' });
+                            if (!report) configuration = { before, after };
+                        }
+                    }
                 }
                 const result = publicManifestRow(row);
                 if (!isNew && !changes.length) return result;
                 if (newIds.length) result[module === 'equip' ? 'addedEquipIds' : 'addedAchievementIds'] = newIds;
-                result.changeType = changes.length ? 'modified' : 'added';
+                result.changeTypes = changeTypes(isNew || changes.some(change => change.kind === 'variantAdded'),
+                    changes.some(change => change.kind !== 'variantAdded'));
+                result.changeType = result.changeTypes[0];
+                if (grouped) result.modifiedEntityIds = [...new Set(changes.map(change => change.entityId).filter(Boolean))];
                 result.changeBaseVersion = comparison.baseline.id;
-                result.changeKinds = [...new Set([...(isNew ? ['added'] : []), ...changes.map(change => change.kind)])];
-                if (report) reportRows.push({ id, name: row.name, hidden: row.hidden, kinds: result.changeKinds, count: changes.length });
-                else entries.set(id, { ...result, changes, previous: old && publicManifestRow(old) });
+                result.changeKinds = [...new Set([...result.changeTypes, ...changes.map(change => change.kind), ...(hasConfiguration ? ['configuration'] : [])])];
+                if (report) reportRows.push({ id, name: row.name, hidden: row.hidden, kinds: result.changeKinds, changeTypes: result.changeTypes, count: changes.length });
+                else entries.set(id, { ...result, changes, configuration, previous: old && publicManifestRow(old) });
                 return result;
             });
             if (report) byId.forEach((row, id) => reportRows.push({ id, name: row.name, hidden: row.hidden, kinds: ['removed'], count: 0 }));
-            const rank = row => row.changeKinds?.includes('added') ? 0 : row.changeType === 'modified' ? 1 : 2;
-            rows.sort((a, b) => rank(a) - rank(b) || (a.priority || 999) - (b.priority || 999));
+            rows.sort(compareChanges);
             return { rows: assignPriority(rows), entries, reportRows };
         } catch (error) {
             if (report) throw error;
@@ -397,6 +413,7 @@ export default function initialize() {
         if (!versionDiffEntries.has(module)) await manifestWithVersionDiff(module);
         const entry = versionDiffEntries.get(module)?.get(String(id));
         const attachAddedEntityIds = current => {
+            if (entry?.modifiedEntityIds?.length) current.__versionModifiedEntityIds = entry.modifiedEntityIds;
             if (module === 'equip' && entry?.addedEquipIds?.length) {
                 current.__versionAddedEquipIds = [...entry.addedEquipIds];
             }
@@ -405,13 +422,15 @@ export default function initialize() {
             }
             return current;
         };
-        if (!showModifiedVersionChanges() || entry?.changeType !== 'modified') {
+        if (!showModifiedVersionChanges() || (!entry?.changes.length && !entry?.configuration)) {
             return attachAddedEntityIds(await buildDetail(id));
         }
         try {
             const [current, baseline] = await Promise.all([buildDetail(id), buildDetail(id, comparison.baseline)]);
             if (window.akeMissingData?.hasMissing()) return current;
-            current.__versionDiff = { baseVersion: comparison.baseline.id, baseline, changes: entry.changes, previous: entry.previous };
+            const configuration = configurationEnabled() && entry.configuration;
+            current.__versionDiff = { baseVersion: comparison.baseline.id, baseline, changes: entry.changes.length ? entry.changes : [{ kind: 'configuration' }], previous: entry.previous,
+                configuration: configuration ? configurationChanges(configuration.before, configuration.after) : [] };
             return attachAddedEntityIds(current);
         } catch (error) {
             console.warn(`无法计算 ${module}/${id} 的字段差异`, error);
@@ -484,6 +503,17 @@ export default function initialize() {
                 charBattleTag: grow.charBattleTag || [], logisticsSkills,
                 icon: icon('character', charId),
                 sourceOrder: index, hidden: false,
+                __config: () => ({
+                    CharacterTable: row, CharGrowthTable: grow, CharacterPotentialTable: potential, ItemTable: items?.[charId],
+                    CharProfessionTable: professions?.[row.profession], CharWpnRecommendTable: weaponRecommendations[charId],
+                    SpaceshipCharSkillTable: shipChars[charId], RewardTable: pick(rewards, characterGiftRewardIds(charId)),
+                    SkillPatchTable: pick(patches, Object.values(grow.skillGroupMap || {}).flatMap(group =>
+                        [group.skillGroupId, ...(group.skillIdList || [])])),
+                    PotentialTalentEffectTable: pick(effects, [
+                        ...Object.values(grow.talentNodeMap || {}).map(node => node.passiveSkillNodeInfo?.talentEffectId),
+                        ...(potential?.potentialUnlockBundle || []).map(node => node.potentialEffectId)
+                    ])
+                }),
                 __snapshot: extended && {
                     ...characterView(row, grow, patches, potential, effects, schedules.get(charId), items?.[charId]?.desc,
                         professions?.[row.profession]?.desc, logisticsSkills, maps),
@@ -507,6 +537,7 @@ export default function initialize() {
                 charBattleTag: row.charBattleTag || [], logisticsSkills: [],
                 icon: icon('character', charId),
                 sourceOrder: rows.length + index, hidden: false, isForesight: true,
+                __config: () => ({ ForesightCharGrowthTable: row, ForesightCharWpnRecommendTable: foresightRecommendations[charId] }),
                 __snapshot: extended && { name: text(row.name), rarity: row.rarity, type: row.charTypeId, profession: row.profession,
                     weapon: row.weaponType, main: row.mainAttrType, sub: row.subAttrType, tags: row.charBattleTag || [],
                     recommendations: recommendation, materials: previewMaterials(row) }
@@ -684,6 +715,8 @@ export default function initialize() {
             return { weaponId, name: text(item.name, weaponId), rarity: row.rarity, weaponType: row.weaponType,
                 weaponTags, weaponTagMeta,
                 icon: icon('weapon', weaponId, item.iconId), sourceOrder: index, hidden: false,
+                __config: () => ({ WeaponBasicTable: row, ItemTable: item, SkillPatchTable: pick(patches, row.weaponSkillList),
+                    WeaponBreakThroughTemplateTable: breaks?.[row.breakthroughTemplateId], WeaponUpgradeTemplateTable: upgrades?.[row.levelTemplateId] }),
                 __snapshot: extended && weaponView(row, item, tagsFor(weaponTags, weaponTagMeta), patches,
                     breaks[row.breakthroughTemplateId], upgrades[row.levelTemplateId]) };
         });
@@ -697,6 +730,7 @@ export default function initialize() {
                 weaponTags, weaponTagMeta,
                 icon: icon('weapon', weaponId, item.iconId || row.iconId), sourceOrder: rows.length + index,
                 hidden: false, isForesight: true,
+                __config: () => ({ ForesightWeaponTable: row, ForesightWeaponGemwishlistTable: wishlist, ItemTable: item }),
                 __snapshot: extended && { name: text(item.name, text(row.name)), rarity: row.rarity, type: row.wpnType,
                     icon: item.iconId || row.iconId, tags: tagsFor(weaponTags, weaponTagMeta),
                     skills: (row.skNames || wishlist.skNames || wishlist.skillNames || []).map(name => text(name)),
@@ -794,6 +828,9 @@ export default function initialize() {
             rarity: ENEMY_RARITY_BY_DISPLAY_TYPE[row.displayType] || 1, icon: icon('enemy', templateId),
             displayType: row.displayType, displayTypeName: text(types[row.displayType]?.name), variantCount: Object.keys(variants.get(templateId) || {}).length, sourceOrder: index, hidden: false,
             factions: factionIndex ? factionIndex.byTemplate.get(templateId) || [] : null,
+            __config: () => ({ EnemyTemplateDisplayInfoTable: row, EnemyTable: variants.get(templateId),
+                EnemyAttributeTemplateTable: pick(attrs, [templateId, ...Object.values(variants.get(templateId) || {}).map(entry => entry.attrTemplateId)]),
+                EnemyAbilityDescTable: pick(abilities, row.abilityDescIds), DisplayEnemyTypeTable: types[row.displayType] }),
             __snapshot: extended && enemyView(row, types[row.displayType], variants.get(templateId), attrs, abilities, templateId) }));
         return assignPriority(rows.sort(byRarityThenId));
     }
@@ -861,6 +898,8 @@ export default function initialize() {
                 icon: icon('equip', highestId, highest.iconId), equipCount: (row.equipList || []).length, isIndependentGroup: suitID === 'suit_none',
                 equipmentIndex: equipIds.map(itemId => { const equip = equips[itemId] || {}; const item = items[itemId] || {}; return { itemId, name: text(item.name, itemId), rarity: item.rarity || 0, icon: icon('equip', itemId, item.iconId), partType: equip.partType,
                     minWearLv: equip.minWearLv, domainId: equip.domainId || '', displayBaseAttrModifier: equip.displayBaseAttrModifier || {}, displayAttrModifiers: equip.displayAttrModifiers || [], attributeNames }; }), sourceOrder: index, hidden: false,
+                __config: () => ({ EquipSuitTable: row, EquipTable: pick(equips, equipIds), ItemTable: pick(items, equipIds),
+                    SkillPatchTable: pick(patches, (row.list || []).map(entry => entry.skillID)) }),
                 __group: extended && { name: text(row.list?.[0]?.suitName),
                     skills: patchView(patches, (row.list || []).map(entry => entry.skillID)) },
                 __entities: Object.fromEntries(equipIds.map(itemId => {
@@ -869,7 +908,7 @@ export default function initialize() {
                     return [itemId, extended && {
                         name: text(item.name), rarity: item.rarity, icon: item.iconId, decoDesc: text(item.decoDesc),
                         part: equip.partType, level: equip.minWearLv, main: equipStats(equip.displayBaseAttrModifier),
-                        stats: (equip.displayAttrModifiers || []).map(equipStats)
+                        stats: (equip.displayAttrModifiers || []).filter(entry => entry.attrIndex > 0).map(equipStats)
                     }];
                 })) };
         });
@@ -983,6 +1022,9 @@ export default function initialize() {
             return { itemId, name: text(row.name, itemId), rarity: row.rarity, type, categoryId: `type:${type}`,
                 categoryName: text(itemType?.name, itemT('typeFallback', { type })), categoryOrder: Number(type),
                 icon: icon('item', itemId, row.iconId), sourceOrder: index, hidden: false,
+                __config: () => ({ ItemTable: row, ItemTypeTable: itemType, ItemShowingTypeTable: showingTypes[row.showingType],
+                    GiftItemTable: gifts[itemId], UseItemTable: use?.[itemId], EquipItemTable: equip?.[itemId],
+                    TimeRangeTable: pick(times, [row.notObtainShowTimeId, gifts[itemId]?.finishPopularTimeId]) }),
                 __snapshot: extended && itemView(row, itemType, showingTypes[row.showingType],
                     itemPeriods(row, gifts[itemId], times), use[itemId], equip[itemId]) };
         });
@@ -1108,6 +1150,7 @@ export default function initialize() {
             gameCategory: row.gameCategory, gameCategoryName: dungeonT(`categories.${categoryNames[row.gameCategory] || 'other'}`),
             categoryOrder: dungeonRarity(row) * -1, dungeonCount: (row.includeDungeonIds || []).length,
             image: row.dungeonPicPath ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/dungeon/${row.dungeonPicPath}_bg.png` : '', sourceOrder: index, hidden: false,
+            __config: () => ({ DungeonSeriesTable: row, DungeonTable: pick(dungeons, row.includeDungeonIds) }),
             __snapshot: stageView(row, dungeons, schedules, periods?.seriesTimes.get(templateId))
         }));
         return assignPriority(rows.sort(byRarityThenId));
@@ -1211,6 +1254,8 @@ export default function initialize() {
                 dungeonCount: new Set(seriesIds.flatMap(id => series[id].includeDungeonIds || [])).size,
                 image: poster ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${poster}.png` : row.image,
                 openTime: start?.openTime || '', closeTime: end?.closeTime || '',
+                __config: () => ({ series: Object.fromEntries(seriesIds.map(id => [id, byId.get(id).__config()])),
+                    HighDifficultySeriesTable: pick(highDifficulty, seriesIds), HighDifficultyBossGroupTable: valuesBy(bosses, 'hdId', hdId) }),
                 __snapshot: { entries: Object.fromEntries(seriesIds.map(id => [id, byId.get(id).__snapshot])), poster,
                     bossGroups: bossGroups.map(boss => [boss.name, period(boss), boss.taskCount]),
                     rewardPhases: rewardPhases.map(batch => [batch.taskCount, formatCnTime(batch.open)]) } };
@@ -1335,6 +1380,7 @@ export default function initialize() {
             return { categoryId, name: text(row.categoryName, categoryId), achievementCount: entries.length,
                 groupCount: groupIds.size, platedCount: entries.filter(([, achievement]) => achievement.canBePlated).length,
                 icon: first && firstLevel ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/medaliconbig/${first[0]}_lv${String(firstLevel.achieveLevel).padStart(2, '0')}.png` : '', categoryPriority: row.categoryPriority, hidden: false,
+                __config: () => ({ AchievementTypeTable: row, AchievementTable: Object.fromEntries(entries) }),
                 __group: {
                     categoryName: text(row.categoryName),
                     hidden: row.noObtainCanView === false
@@ -1420,6 +1466,9 @@ export default function initialize() {
                 openTime: range.open, closeTime: range.close,
                 tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : '',
                 statusOrder, sourceOrder: row.sortId ?? index, hidden: false,
+                __config: () => ({ ActivityTable: row, ActivityTagTable: pick(tags, row.tagIds),
+                    TimeRangeTable: pick(times, [row.timeId, row.recommendTime]), InstructionBook: instructions?.[row.instructionId],
+                    RewardTable: rewards?.[row.rewardId] }),
                 __snapshot: extended && activityView(row, activityTags(row.tagIds, tags), range, cnRange(times, row.recommendTime),
                     instructions[row.instructionId], rewards[row.rewardId]) };
         });
@@ -1628,6 +1677,10 @@ export default function initialize() {
                 dungeonName: text(dungeon.dungeonName), contractGroupCount: groups.length, contractCount,
                 dungeonSeriesId: dungeon.dungeonSeriesId || '',
                 sourceOrder: index, hidden: false,
+                __config: () => ({ ActivityContingencyContractTable: row, ActivityTable: activity, DungeonTable: dungeon,
+                    ContingencyContractTable: contracts[row.gameId], ActivityConditionalMultiStageTable: stages[row.activityId],
+                    ActivityConditionalMultiStageTaskConfigTable: tasks[row.activityId], TimeRangeTable: times[activity.timeId],
+                    CcTagTable: pick(tags, groups.flatMap(group => Object.values(group.contractMap || {}).map(tag => tag.tagId))) }),
                 __snapshot: extended && {
                     name: text(activity.name), image: activity.tabImg, dungeonName: text(dungeon.dungeonName),
                     time: period(range), endTime: formatCnTime(schedule.challengeEnd),
@@ -1770,6 +1823,10 @@ export default function initialize() {
 
     window.AKEV3 = {
         async changes(module) {
+            if (sectionModules.includes(module)) {
+                const { sectionReport } = await import('./section-changes.js');
+                return sectionReport(module);
+            }
             return (await compareManifest(module, { report: true })).reportRows;
         },
         async manifest(module) {

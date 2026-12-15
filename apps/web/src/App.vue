@@ -146,17 +146,25 @@ const contentDropHint = computed(() => {
                         <label class="app-field-label" for="modalDataVersionSelect" data-i18n="settings.dataSource.version">Data version:</label>
                         <select class="ake-ui-control ake-ui-control--select" id="modalDataVersionSelect"></select>
                     </div>
-                    <div class="app-field">
+                    <div class="app-field app-field--toggle">
+                        <label class="app-field-label" for="modalShowVersionChanges" data-i18n="settings.showVersionChanges">settings.showVersionChanges</label>
+                        <input class="ake-ui-switch" type="checkbox" id="modalShowVersionChanges">
+                    </div>
+                    <div class="app-field app-field--toggle" id="configurationChangesField" hidden>
+                        <label class="app-field-label" for="modalShowConfigurationChanges" data-i18n="settings.showConfigurationChanges">显示配置文件改动</label>
+                        <input class="ake-ui-switch" type="checkbox" id="modalShowConfigurationChanges">
+                    </div>
+                    <div class="app-field" id="comparisonBaselineField" hidden>
+                        <label class="app-field-label" for="modalComparisonBaseline" data-i18n="settings.comparisonBaseline">用于比较的基准版本</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalComparisonBaseline"></select>
+                    </div>
+                    <div class="app-field" id="newTagScopeField">
                         <label class="app-field-label" for="modalNewTagScope" data-i18n="settings.newTagScope.title">新增标签数据范围</label>
                         <select class="ake-ui-control ake-ui-control--select" id="modalNewTagScope">
                             <option value="major" data-i18n="settings.newTagScope.major">基于大版本号</option>
                             <option value="hotfix" data-i18n="settings.newTagScope.hotfix">基于热更新版本号</option>
                             <option value="none" data-i18n="settings.newTagScope.none">不显示新增标签</option>
                         </select>
-                    </div>
-                    <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalShowVersionChanges" data-i18n="settings.showVersionChanges">settings.showVersionChanges</label>
-                        <input class="ake-ui-switch" type="checkbox" id="modalShowVersionChanges">
                     </div>
                     <div class="app-field">
                         <label class="app-field-label" for="modalDataBaseUrl" data-i18n="settings.dataSource.baseUrl">Request origin:</label>

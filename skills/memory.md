@@ -1,8 +1,12 @@
 # 正式站与测试站
 
+- **AKEData 1.4.8 发版准备（2026-12-15，`beta` 未提交）**　以 1.4.7 为起点核对版本变更、折后价、地区建设、通行证任务和品牌水印。更新根 version.json、README 摘要和 apps/web/public/public 下 CH、EN 的 tip.md，保留两份特别说明及旧版日志。14 个 i18n.json 的 showVersionChanges 去掉测试标记，开关行为不变。已核对源码、语言项和 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。发版时需包含新增的 runtime/play-views.js 和 runtime/section-changes.js。
+
+- **品牌水印（1.4.7-pre4，2026-12-15，`beta` 工作区未提交）**　`apps/web/src/main.js` 将 [B-Vector](../apps/web/brand/B-Vector) 的 mark.svg 与当前域名一起居中，第二行保留测试提示。`public/theme/light.css` 和 `dark.css` 控制站标切换。`src/runtime/index-app.js` 的长图导出改用 bilingual.svg，按截图比例居中平铺，浅色和护眼共用 Light，深色用 Dark。仅核对品牌素材、源码和 Git 差异，未运行构建、测试或浏览器，实际水印效果待实测。
+
 - **商店折后价（1.4.7-pre2，2026-12-15，`beta` 本地提交）**　`runtime/shop-price.js` 统一供 `shop.js` 的展示与版本比较、`cc.js` 合约商店和 `life-catalog.js` 缘缘庄刷新商品使用。原实现向上取整，缘缘庄直接显示原价。本地 ShopGoodsTable 中四折略高于 0.4、七折略低于 0.7，按[商店规则](modules/shop/SKILL.md)恢复整数百分比后向下取整。175 四折为 70，合约 15、20 七折分别为 10、14。仅核对本地表、源码与差异，未运行测试或页面。
 
-- **版本变更（1.4.7-pre1，2026-12-14，`beta` 未提交）**　沿用全局设置，按版本加载文本，在数据层比较页面展示内容。排除 isStoryWeapon、sortId2 等后台配置。支持详情原位红绿标记与[十个模块的手动汇总](modules/version-changes/SKILL.md)。部分展示项尚无原位标记。仅静态审阅，未运行构建、测试或浏览器。
+- **版本变更（1.4.7-pre1 至 pre6，2026-12-15，`beta` 本轮未提交）**　[十九个模块的比较](modules/version-changes/SKILL.md)按可定位内容分类，详情用字素对照与吸顶栏。pre6 将 isStoryWeapon、sortId2 等配置差异限定在隐藏功能和默认关闭的「显示配置文件改动」同时开启时，设置入口在基准版本上方。敌人新增变种按 ID 整卡标记。App.vue、index-app.js 和 ake-data-source.js 共用基准选择，固定版本与 Latest 都只能向更早的热更新比较。pre5 在 apps/web/src/runtime 的 section-changes.js、play-views.js、ake-catalog.js 和九个页面适配器接入工业设施、科技树、淤积点、战争回响、Baker、帝江号、地区建设及每周和通行证任务，补齐 search-index.js 及预载边界。公共主题按物品页给全宽详情补足版本栏留白，干员导航避让吸顶栏。pre6 修复工业设施目录沿用旧排序、奖章分类单标签覆盖和多栏错序。version-changes.js、table-data.js 与 section-changes.js 分开记录新增和修改，目录与汇总按新增优先排序，混合条目显示双标签。商店、档案及资产目录沿用各自数据源。light.css 按说明列宽度排布地区设施更新，CH/EN 补通行证 operationType。共享场景与脚本尚无历史数据。仅核对本地表样本、用户截图、源码和 Git 差异，未运行构建、测试或浏览器，真实热更新配对、双标签和窄列布局待实测。
 
 - **AKEData 1.4.7（2026-12-14，`beta` 本地提交）**　汇总资产高级搜索、批量下载、常用与分类导航、模块图标和预加载改动。同步 README 版本摘要及中英文更新日志，按用户要求完整保留两种语言的特别说明。仅静态审阅，合并、推送和部署由用户处理。
 

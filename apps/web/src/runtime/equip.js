@@ -1,5 +1,5 @@
 import { formatPatch } from './display-effects.js';
-import { changedTitle, fieldHtml } from './version-changes.js';
+import { changeLabel, compareChanges, entityChanges, changedTitle, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { renderRecipeRow } from './recipe-row.js';
@@ -289,8 +289,10 @@ export default function initialize() {
                 item.itemId, { name: { text: item.name }, rarity: item.rarity }
             ]));
             const groups = suits.map(suit => {
-                const previews = (suit.equipmentIndex || []).filter(equipmentMatchesTerms).map(item =>
-                    renderEquipCard(item.itemId, item, itemTable[item.itemId], '', {}, null, itemTable, null, false, itemRows)
+                const changeFor = entityChanges(suit.addedEquipIds, suit.modifiedEntityIds);
+                const previews = (suit.equipmentIndex || []).filter(equipmentMatchesTerms)
+                    .sort((a, b) => compareChanges(changeFor(a.itemId), changeFor(b.itemId))).map(item =>
+                    renderEquipCard(item.itemId, item, itemTable[item.itemId], '', {}, null, itemTable, null, changeFor(item.itemId)?.changeType, itemRows)
                 ).join('');
                 if (!previews) return '';
                 const group = ui.section({
@@ -458,7 +460,7 @@ export default function initialize() {
             return `<div class="v2eq-deco-desc"><b>${escapeHtml(t('acquisition.title', null, 'Acquisition and Unlock'))}</b><div>${gameTextHtml(templateText)}${sourceIdHtml}</div>${mapPointsHtml}${direct}</div>`;
         }
 
-        function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, isVersionAdded, recommendationPool, previous) {
+        function renderEquipCard(itemId, equipData, itemData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisition, changeType, recommendationPool, previous) {
             const name = itemData?.name?.text || itemId;
             const iconId = itemData?.iconId || '';
             const iconSrc = equipData.icon || getEquipIconSrc(itemId, iconId);
@@ -502,10 +504,10 @@ export default function initialize() {
             }).join('');
             const recommendationBtn = recommendationRows ? window.AKEUI.popover({ label: t('refiningRecommendation'), placement: 'bottom', className: 'v2eq-recommend-popover', panelElement: 'div', content: window.AKEUI.fragment(recommendationRows) })?.outerHTML || '' : '';
             const hasActions = formulaBtnHtml || guaranteeBtnHtml || recommendationBtn;
-            const addedLabel = window.akeData?.t('versionDiff.added', null, '新增') || '新增';
+            const label = changeType && changeLabel(changeType);
 
             return `
-                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-density="regular"${isVersionAdded ? ` data-ake-change="added" data-ake-change-label="${escapeHtml(addedLabel)}"` : ''}>
+                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-density="regular"${changeType ? ` data-ake-change="${changeType}" data-ake-change-label="${escapeHtml(label)}"` : ''}>
                     <div class="ake-ui-card__content">
                         <header class="ake-ui-card__header">
                             <div class="ake-ui-card__media"><img src="${iconSrc}" alt=""></div>
@@ -585,15 +587,15 @@ export default function initialize() {
             const guaranteeRules = data.equipenhanceguaranteetimesruletable || {};
             const enhanceConst = data.equipconst || null;
             const acquisitionTable = data.equipacquisitiontable || {};
-            const addedEquipIds = new Set(data.__versionAddedEquipIds || []);
+            const changeFor = entityChanges(data.__versionAddedEquipIds, data.__versionModifiedEntityIds);
             const recommendationPool = allEquipmentIndex();
 
             if (!equipTable) return '';
 
             const partOrder = { 0: 0, 1: 1, 2: 2 };
             const sortedItems = Object.entries(equipTable).sort((a, b) => {
-                const addedOrder = Number(addedEquipIds.has(b[0])) - Number(addedEquipIds.has(a[0]));
-                if (addedOrder) return addedOrder;
+                const order = compareChanges(changeFor(a[0]), changeFor(b[0]));
+                if (order) return order;
                 const ra = itemTable[a[0]]?.rarity ?? 0;
                 const rb = itemTable[b[0]]?.rarity ?? 0;
                 if (ra !== rb) return rb - ra;
@@ -609,7 +611,7 @@ export default function initialize() {
                 const formulaId = reverseFormulaTable[itemId] || '';
                 const fData = formulaId ? formulaTable[formulaId] : null;
                 const formulaBtnHtml = renderFormulaBtn(formulaId, fData, formulaChainTable, itemTable);
-                cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], addedEquipIds.has(itemId), recommendationPool, data.__versionDiff?.baseline);
+                cardsHtml += renderEquipCard(itemId, equipData, iData, formulaBtnHtml, guaranteeRules, enhanceConst, itemTable, acquisitionTable[itemId], changeFor(itemId)?.changeType, recommendationPool, data.__versionDiff?.baseline);
             });
 
             return `

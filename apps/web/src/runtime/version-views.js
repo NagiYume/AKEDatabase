@@ -30,7 +30,7 @@ export function itemView(row, type, showing, periods, use, equip) {
 export function patchView(patches, ids) {
     return (ids || []).map(id => {
         const rows = patches?.[id]?.SkillPatchDataBundle || []
-        return { name: text(rows[0]?.skillName), ranks: rows.map(row => ({
+        return { key: id, name: text(rows[0]?.skillName), ranks: rows.map(row => ({
             level: row.level, effect: formatPatch(text(row.description), Object.fromEntries(
                 (row.blackboard || []).map(entry => [entry.key, entry.value])))
         })) }
@@ -53,7 +53,8 @@ export function weaponView(row, item, tags, patches, breaks, upgrades) {
 
 export function equipStats(mod) {
     if (!mod) return
-    return { type: mod.attrType, value: mod.attrValue, composite: mod.compositeAttr, enhanced: mod.enhancedAttrValues }
+    return { key: [mod.modifierType, mod.attrType, mod.compositeAttr || ''].join(':'),
+        value: mod.attrValue, enhanced: mod.attrIndex > 0 ? mod.enhancedAttrValues?.slice(0, 3) : undefined }
 }
 
 const growthKeys = new Set([2, 3, 39, 40, 41, 42, 49, 25])
@@ -99,7 +100,7 @@ export function characterView(row, grow, patches, potential, effects, schedule, 
         const render = ref => formatCharacter(text(ref), values)
         const sub = lists.some(list => list.some(row => row.subDescDataList?.some(entry => text(entry.name))))
         const number = value => typeof value === 'number' ? value.toFixed(2) : value
-        return { name: text(group.name), desc: render(group.desc), icon: group.icon,
+        return { key: group.skillGroupId || group.skillIdList?.[0], name: text(group.name), desc: render(group.desc), icon: group.icon,
             conditions: conditions.map(i => [text(group['conditionName' + i]), render(group['conditionDesc' + i]), render(group['conditionPostDesc' + i])]),
             levels: lists.map((list, index) => list.map(patch => ({
                 cooldown: index === 0 ? number(patch.coolDown ?? 0) : undefined, cost: index === 0 ? number(patch.costValue ?? 0) : undefined,
@@ -112,7 +113,7 @@ export function characterView(row, grow, patches, potential, effects, schedule, 
         .map(node => {
             const info = node.passiveSkillNodeInfo
             const effect = effects?.[info.talentEffectId]
-            return { name: text(info.name) || text(effect?.name), level: info.level, effect: skillEffect(effect, maps), materials: bundles(node.requiredItem) }
+            return { key: [info.index, info.level].join('/'), name: text(info.name) || text(effect?.name), level: info.level, effect: skillEffect(effect, maps), materials: bundles(node.requiredItem) }
         })
     return { name: text(row.name), rarity: row.rarity, profile: text(profile), profession: text(profession),
         type: grow.charTypeId, role: grow.profession, weapon: grow.weaponType, tags: grow.charBattleTag,
@@ -125,19 +126,29 @@ export function characterView(row, grow, patches, potential, effects, schedule, 
         })),
         castNames: ['ChiCVName', 'JapCVName', 'EngCVName', 'KorCVName'].map(key => text(row.cvName?.[key])).filter(Boolean),
         records: (row.profileRecord || []).map(entry => [text(entry.recordTitle), text(entry.recordDesc)]),
-        voice: (row.profileVoice || []).map(entry => [text(entry.voiceTitle), text(entry.voiceDesc)]),
+        voice: (row.profileVoice || []).map(entry => ({ key: entry.voId, title: text(entry.voiceTitle), desc: text(entry.voiceDesc) })),
         schedule: { trials: schedule?.trials.map(period), pools: schedule?.pools.map(pool => pool.name),
             gifts: schedule?.gifts.map(gift => [gift.name, period(gift)]) } }
 }
+
+export const legacyResistances = Object.freeze([80, 81, 82, 83, 84, 85])
 
 export function enemyView(row, type, variants, attrs, abilities, id) {
     return {
         name: text(row.name), desc: text(row.description), typeName: text(type?.name),
         skills: (row.abilityDescIds || []).map(key => text(abilities?.[key]?.description)).filter(Boolean),
-        variants: Object.values(variants || {}).map(entry => ({
-            stats: (attrs?.[entry.attrTemplateId || id]?.levelDependentAttributes || []).map(level =>
-                Object.fromEntries((level.attrs || []).filter(a => [0,1,2,3].includes(a.attrType)).map(a => [a.attrType, a.attrValue]))),
-            modifiers: (entry.attrModifiers || []).map(mod => [mod.attrType, mod.attrValue, mod.modifierType])
+        variants: Object.fromEntries(Object.entries(variants || {}).flatMap(([enemyId, entry]) => {
+            const levels = attrs?.[entry.attrTemplateId || id]?.levelDependentAttributes || []
+            const stats = {}
+            for (const level of levels) {
+                const values = Object.fromEntries((level.attrs || []).map(a => [a.attrType, a.attrValue]))
+                if (!(values[0] > 0)) continue
+                stats[values[0]] = [1, 2, 3].map(type => values[type] || 0)
+            }
+            if (!Object.keys(stats).length) return []
+            const modifiers = (entry.attrModifiers || []).filter(mod => !legacyResistances.includes(mod.attrType))
+                .map(mod => [mod.attrType, mod.attrValue, mod.modifierType])
+            return [[enemyId, { stats, modifiers }]]
         }))
     }
 }
@@ -146,7 +157,7 @@ export function stageView(row, dungeons, schedules, range) {
     return { name: text(row.name), desc: text(row.desc), category: row.gameCategory, image: row.dungeonPicPath,
         periods: period(range), stages: (row.includeDungeonIds || []).map(id => {
             const stage = dungeons[id] || {}
-            return { name: text(stage.dungeonName), desc: text(stage.dungeonDesc), featureDesc: text(stage.featureDesc),
+            return { key: id, name: text(stage.dungeonName), desc: text(stage.dungeonDesc), featureDesc: text(stage.featureDesc),
                 level: text(stage.dungeonLevelDesc) === text(stage.dungeonName) ? '' : text(stage.dungeonLevelDesc), main: text(stage.mainGoalDesc), extra: text(stage.extraGoalDesc),
                 stamina: positive(stage.costStamina), recommended: stage.recommendLv || '?', image: stage.dungeonPicPath, icon: stage.dungeonImg,
                 schedule: (schedules[id] || []).map(slot => [period(slot), slot.hours, slot.name]) }

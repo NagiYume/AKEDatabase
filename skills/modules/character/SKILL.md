@@ -43,4 +43,6 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 详情属性、职业、武器、稀有度和后勤舱室复用同组目录筛选按钮。战斗标签仍展示游戏文本。
 
+[版本比较](../version-changes/SKILL.md)　干员详情的版本栏沿用物品页的顶部和水平留白。角色章节导航吸顶位置和 character.js 的当前章节判定需包含版本栏实际高度。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

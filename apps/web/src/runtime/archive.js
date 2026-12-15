@@ -1,3 +1,4 @@
+import { changeAttributes, changeTypes } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
@@ -566,13 +567,14 @@ export default function initialize() {
 
     function groupChangeTag(info, compact) {
         if (!info?.hasChange) return '';
+        const modified = info.hasModification ? addedTag(t('changes.modified', null, '修改'), compact, 'modified') : '';
         if (info.hasAddition) {
             const label = compact || info.isNewGroup
                 ? t('changes.added', null, '新增')
                 : tr('changes.addedEntries', { count: info.addedItemCount }, `新增 ${info.addedItemCount} 条记录`);
-            return addedTag(label, compact);
+            return addedTag(label, compact) + modified;
         }
-        return addedTag(t('changes.modified', null, '修改'), compact, 'modified');
+        return modified;
     }
 
     function itemChangeTag(item) {
@@ -585,13 +587,12 @@ export default function initialize() {
     function detailChangeTag(group, item) {
         const groupId = String(group?.firstLvId || '');
         const itemId = String(item?.id || '');
-        if (state.addedGroupIds.has(groupId) || state.addedItemIds.has(itemId)) {
-            return addedTag(t('changes.added', null, '新增'));
-        }
-        if (state.modifiedGroupIds.has(groupId) || state.modifiedItemIds.has(itemId)) {
-            return addedTag(t('changes.modified', null, '修改'), false, 'modified');
-        }
-        return '';
+        if (!item) return groupChangeTag(groupVersionInfo(groupId), true);
+        return groupChangeTag({
+            hasChange: true,
+            hasAddition: state.addedGroupIds.has(groupId) || state.addedItemIds.has(itemId),
+            hasModification: state.modifiedGroupIds.has(groupId) || state.modifiedItemIds.has(itemId)
+        }, true);
     }
 
     function comparisonLabel(value = state.comparisonVersion) {
@@ -1137,16 +1138,9 @@ export default function initialize() {
             subtitle: directoryRichText(gameHtml(secondary)),
             icon: { src: groupIcon(group), alt: '' },
             count: record.items.length,
-            change: changeInfo.hasChange
-                ? {
-                    type: changeInfo.hasAddition ? 'added' : 'modified',
-                    label: changeInfo.hasAddition
-                        ? t('changes.added', null, '新增')
-                        : t('changes.modified', null, '修改')
-                }
-                : null,
             active: group.firstLvId === state.activeGroupId,
             attributes: {
+                ...changeAttributes({ changeTypes: changeTypes(changeInfo.hasAddition, changeInfo.hasModification) }),
                 'data-akearchive-action': 'open-group',
                 'data-group-id': group.firstLvId
             }

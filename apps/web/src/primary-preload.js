@@ -1,3 +1,4 @@
+import { sectionModules } from './runtime/version-changes.js'
 import { computed, reactive, watch } from 'vue'
 import { navigation } from './navigation.js'
 import { importPageModule } from './pages.js'
@@ -54,7 +55,7 @@ export async function preloadPrimary() {
         continue
       }
       for (const name of names) tables.add(name)
-      if (baseline) {
+      if (baseline && (!sectionModules.includes(module.id) || window.akeData.getConfig().showVersionChanges)) {
         const previous = definition.baselineTables === true ? names : definition.baselineTables || []
         for (const name of previous) comparisonTables.add(name)
       }

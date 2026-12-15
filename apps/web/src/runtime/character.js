@@ -620,6 +620,7 @@ export default function initialize() {
             const nav = detail?.querySelector(':scope > .character-detail-nav');
             if (!detail || !nav) return;
 
+            const versionBar = container.querySelector(':scope > .ake-version-diff');
             const entries = Array.from(nav.querySelectorAll('a[href^="#"]'))
                 .map(link => ({ link, target: detail.querySelector(link.getAttribute('href')) }))
                 .filter(entry => entry.target);
@@ -636,7 +637,7 @@ export default function initialize() {
             };
             const updateActive = () => {
                 animationFrame = 0;
-                const activationLine = container.getBoundingClientRect().top + nav.offsetHeight + 16;
+                const activationLine = container.getBoundingClientRect().top + (versionBar?.offsetHeight || 0) + nav.offsetHeight + 16;
                 let activeEntry = entries[0];
 
                 entries.forEach(entry => {

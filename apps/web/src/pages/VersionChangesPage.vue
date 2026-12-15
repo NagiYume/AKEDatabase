@@ -1,15 +1,17 @@
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, onMounted, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
 import { gamePlainText } from '../runtime/game-text.js'
-import { changeModules, changeRoute, changeLabel as t } from '../runtime/version-changes.js'
+import { compareChanges, configurationEnabled, comparisonControls, changeModules, changeRoute, changeLabel as t } from '../runtime/version-changes.js'
 
 const comparison = window.akeDataSource.getState()?.comparison
-const config = window.akeData.getConfig()
+const config = reactive(window.akeData.getConfig())
+const pair = ref(null)
+onMounted(() => { if (pair.value) pair.value.append(comparisonControls()) })
 const catalog = window.akeData.getModules()
-const modules = changeModules.filter(key => {
+const modules = computed(() => changeModules.filter(key => {
   const item = catalog.find(m => m.id === changeRoute(key))
   return item && !item.disabled && (!item.hidden || config.showHidden) && window.akeData.isTokenUnlocked(item.token)
-})
+}))
 const title = key => {
   const name = catalog.find(item => item.id === changeRoute(key))?.title
   return window.akeI18n.t(name, null, name)
@@ -22,46 +24,69 @@ const loading = ref('')
 const failed = ref([])
 const started = ref(false)
 const limit = ref(80)
-const kinds = ['added','modified','removed','number','effect','text','time','reward','relation','other']
+const kinds = computed(() => ['added','modified','removed','number','effect','text','time','reward','relation','variantAdded','variantRemoved','other', ...(configurationEnabled(config) ? ['configuration'] : [])])
+let generation = 0
 let disposed = false
 let inactive = false
 let resume
-onActivated(() => { inactive = false; resume?.() })
-onDeactivated(() => { inactive = true })
+function updateVisibility() {
+  const { showHidden: hidden, showConfigurationChanges } = window.akeData.getConfig()
+  if (config.showHidden === hidden && config.showConfigurationChanges === showConfigurationChanges) return
+  config.showConfigurationChanges = showConfigurationChanges
+  generation++
+  config.showHidden = hidden
+  loading.value = selected.value = kind.value = ''
+  results.value = []
+  failed.value = []
+  started.value = false
+}
+onActivated(() => {
+  inactive = false
+  updateVisibility()
+  resume?.()
+  window.addEventListener('globalConfigChanged', updateVisibility)
+})
+onDeactivated(() => {
+  inactive = true
+  window.removeEventListener('globalConfigChanged', updateVisibility)
+})
 onBeforeUnmount(() => { disposed = true; resume?.() })
 watch([query, selected, kind], () => { limit.value = 80 })
 
 async function compare() {
   if (loading.value || !comparison) return
-  const pending = started.value ? failed.value : modules
+  const run = ++generation
+  const pending = started.value ? failed.value : modules.value
   started.value = true
   failed.value = []
   for (const key of pending) {
     if (inactive) await new Promise(resolve => { resume = resolve })
     resume = undefined
-    if (disposed) return
+    if (disposed || run !== generation) return
     loading.value = key
     try {
       const entries = await window.AKEV3.changes(key)
-      if (disposed) return
+      if (disposed || run !== generation) return
       const rows = entries.filter(row => !row.hidden || config.showHidden).map(row => {
         const name = row.name && (config.showHidden || row.name !== row.id) ? gamePlainText(row.name) : t('unnamed')
         return { ...row, key, name, link: row.kinds.includes('removed') ? null : window.__akeRouter.entryAttributes(changeRoute(key), row.id, name) }
       })
       results.value = results.value.concat(rows)
     } catch (error) {
+      if (disposed || run !== generation) return
       console.warn('Comparison unavailable', key, error)
       failed.value.push(key)
     }
     await new Promise(resolve => setTimeout(resolve, 0))
+    if (disposed || run !== generation) return
   }
   loading.value = ''
 }
 const matches = computed(() => {
   const q = query.value.trim().toLowerCase()
   return results.value.filter(row => (!selected.value || row.key === selected.value)
-    && (!kind.value || (kind.value === 'modified' ? row.count > 0 : row.kinds.includes(kind.value)))
-    && (!q || row.name.toLowerCase().includes(q)))
+    && (!kind.value || row.kinds.includes(kind.value))
+    && (!q || row.name.toLowerCase().includes(q))).sort(compareChanges)
 })
 const count = n => window.akeI18n.t('versionDiff.entries', { count: n })
 </script>
@@ -71,7 +96,7 @@ const count = n => window.akeI18n.t('versionDiff.entries', { count: n })
     <header class="ake-ui-page__header">
       <div>
         <h2 id="versionChangesTitle">{{ t('title') }}</h2>
-        <p class="ake-ui-page__summary" v-if="comparison">{{ comparison.baseline.id }} → {{ comparison.current.id }}</p>
+        <div class="ake-ui-page__summary" v-if="comparison" ref="pair"></div>
       </div>
     </header>
     <p v-if="!comparison" class="ake-ui-state">{{ t('unavailable') }}</p>

@@ -1,4 +1,4 @@
-import { fieldHtml } from './version-changes.js';
+import { changedTitle, changeLabel, changeRank, compareChanges, entityChanges, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRangeParts } from './game-time.js';
@@ -115,11 +115,10 @@ export default function initialize(root) {
             }
         }
 
-        function achievementBadges(achv, isVersionAdded) {
+        function achievementBadges(achv, type) {
             const badges = [];
-            if (isVersionAdded) {
-                const addedLabel = window.akeData?.t('versionDiff.added', null, '新增') || '新增';
-                badges.push({ label: addedLabel, tone: 'added', className: 'ake-ui-badge--change' });
+            if (type) {
+                badges.push({ label: changeLabel(type), tone: type, className: 'ake-ui-badge--change' });
             }
             if (achv.canBeUpgraded) badges.push({ label: t('badges.upgradable'), tone: 'accent' });
             if (achv.canBePlated) badges.push({ label: t('badges.platable'), tone: 'special' });
@@ -188,20 +187,20 @@ export default function initialize(root) {
             return range;
         }
 
-        function renderGroupAchievements(achvMap, addedAchievementIds, previous) {
+        function renderGroupAchievements(achvMap, changeFor, previous) {
             const achvList = Object.entries(achvMap).map(([id, achv]) => ({ id, ...achv }));
             achvList.sort((a, b) => {
-                const addedOrder = Number(addedAchievementIds.has(b.id)) - Number(addedAchievementIds.has(a.id));
-                return addedOrder || (a.order || 999) - (b.order || 999);
+                return compareChanges(changeFor(a.id), changeFor(b.id)) || (a.order || 999) - (b.order || 999);
             });
 
-            let html = '';
+            // Keep lower-priority cards out of the second column of a higher-priority group.
+            const grids = ['', '', ''];
             achvList.forEach(achv => {
                 const card = window.AKEUI.card({
                     density: 'regular',
                     header: {
-                        title: achv.name || t('overview.fallback'),
-                        badges: achievementBadges(achv, addedAchievementIds.has(achv.id))
+                        title: changedTitle(previous[achv.id]?.name, achv.name || t('overview.fallback')),
+                        badges: achievementBadges(achv, changeFor(achv.id)?.changeType)
                     },
                     attributes: { 'data-card-kind': 'achievement' }
                 });
@@ -244,41 +243,39 @@ export default function initialize(root) {
                 }
                 if (periods.childElementCount) body.prepend(periods);
                 card.querySelector('.ake-ui-card__content').appendChild(body);
-                html += card.outerHTML;
+                grids[changeRank(changeFor(achv.id))] += card.outerHTML;
             });
-            return html;
+            return grids.filter(Boolean).map(cards =>
+                `<div class="ake-ui-card-grid" data-size="regular" data-achievement-layout="columns">${cards}</div>`).join('');
         }
 
         function renderDetail(data) {
             const group = data.group || {};
+            const title = t('detail.title', { name: fieldHtml(data.__versionDiff?.baseline.categoryName, data.categoryName || '', gameTextHtml) });
             const previous = Object.assign({}, ...Object.values(data.__versionDiff?.baseline.group || {}));
-            const groupKeys = Object.keys(group);
-            const addedAchievementIds = new Set(data.__versionAddedAchievementIds || []);
+            const changeFor = entityChanges(data.__versionAddedAchievementIds, data.__versionModifiedEntityIds);
+            const groupRank = key => Object.keys(group[key]).reduce((rank, id) => Math.min(rank, changeRank(changeFor(id))), 2);
+            const groupKeys = Object.keys(group).sort((a, b) => groupRank(a) - groupRank(b));
 
             if (groupKeys.length === 1 && groupKeys[0] === 'default') {
                 return `
-                    <div class="ake-ui-detail" data-detail-kind="achievement"><h2 class="ake-ui-detail-title">${t('detail.title', { name: data.categoryName || '' })}</h2>
-                    <div class="ake-ui-card-grid" data-size="regular" data-achievement-layout="columns">
-                        ${renderGroupAchievements(group.default, addedAchievementIds, previous)}
-                    </div></div>
+                    <div class="ake-ui-detail" data-detail-kind="achievement"><h2 class="ake-ui-detail-title">${title}</h2>
+                    ${renderGroupAchievements(group.default, changeFor, previous)}</div>
                 `;
             } else {
                 let groupsHtml = '';
                 groupKeys.forEach(key => {
-                    if (key === 'default') return;
-                    const groupName = key;
+                    const groupName = key === 'default' ? data.categoryName : key;
                     const achvMap = group[key];
                     groupsHtml += `
                         <div class="ake-ui-section">
-                            <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${groupName}</h3></div>
-                            <div class="ake-ui-card-grid" data-size="regular" data-achievement-layout="columns">
-                                ${renderGroupAchievements(achvMap, addedAchievementIds, previous)}
-                            </div>
+                            <div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${gameTextHtml(groupName)}</h3></div>
+                            ${renderGroupAchievements(achvMap, changeFor, previous)}
                         </div>
                     `;
                 });
                 return `
-                    <div class="ake-ui-detail" data-detail-kind="achievement"><h2 class="ake-ui-detail-title">${t('detail.title', { name: data.categoryName || '' })}</h2>${groupsHtml}</div>
+                    <div class="ake-ui-detail" data-detail-kind="achievement"><h2 class="ake-ui-detail-title">${title}</h2>${groupsHtml}</div>
                 `;
             }
         }

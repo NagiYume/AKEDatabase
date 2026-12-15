@@ -1,4 +1,4 @@
-import { fieldHtml } from './version-changes.js';
+import { changeAttributes, changeTypes, compareChanges, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
@@ -195,7 +195,6 @@ export default function initialize() {
                 .map(([level, row]) => [channelId, level, cnRange(tables.times, row.timeId)]))
             .sort(([idA, a], [idB, b]) => idA.localeCompare(idB) || Number(a) - Number(b));
         return JSON.stringify([gameText(group.shopGroupName), group.shopGroupType, visibleConditions(group),
-            rawGroupProducts(group, tables).map(product => product.id).sort(),
             cnRange(tables.times, activity?.timeId), levels]);
     }
 
@@ -219,15 +218,18 @@ export default function initialize() {
         state.groups.forEach(group => {
             const baselineGroup = state.baseline.shopGroups?.[group.shopGroupId];
             const products = rawGroupProducts(group, state.tables);
-            const childChanges = products.map(product => state.changes[product.kind]?.[product.id]).filter(Boolean);
-            const groupChanged = groupSignature(group, state.tables) !== groupSignature(baselineGroup, state.baseline);
-            if ((!baselineGroup || childChanges.includes('added')) && includeAdded) state.changes.groups[group.shopGroupId] = 'added';
-            else if (baselineGroup && includeModified && (groupChanged || childChanges.includes('modified'))) state.changes.groups[group.shopGroupId] = 'modified';
+            const previous = baselineGroup ? rawGroupProducts(baselineGroup, state.baseline) : [];
+            const productKey = product => product.kind + '/' + product.id;
+            const previousIds = new Set(previous.map(productKey));
+            const currentIds = new Set(products.map(productKey));
+            const added = includeAdded && (!baselineGroup || products.some(product => !previousIds.has(productKey(product))));
+            const modified = includeModified && baselineGroup && (
+                groupSignature(group, state.tables) !== groupSignature(baselineGroup, state.baseline) ||
+                previous.some(product => !currentIds.has(productKey(product))) ||
+                products.some(product => previousIds.has(productKey(product)) && state.changes[product.kind]?.[product.id] === 'modified')
+            );
+            state.changes.groups[group.shopGroupId] = { changeTypes: changeTypes(added, modified) };
         });
-    }
-
-    function changeRank(value) {
-        return value === 'added' ? 0 : value === 'modified' ? 1 : 2;
     }
 
     function conditionRows(row) {
@@ -355,7 +357,7 @@ export default function initialize() {
             name: shopDisplayName(shop, 'shopId'),
             raw: shop,
             products: (shop.shopGoodsIds || []).map(id => normalProduct(id)).filter(shouldShowProduct)
-                .sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType))
+                .sort(compareChanges)
         }));
     }
 
@@ -366,7 +368,7 @@ export default function initialize() {
             name: shopDisplayName(shop, 'cashShopId'),
             raw: shop,
             products: (shop.cashGoodsIds || []).map(id => cashProduct(id)).filter(shouldShowProduct)
-                .sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType))
+                .sort(compareChanges)
         }));
     }
 
@@ -383,14 +385,14 @@ export default function initialize() {
                 if (shouldShowProduct(product)) products.push(product);
             });
         });
-        products.sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType));
+        products.sort(compareChanges);
         return [{ id: 'recommendations', name: t('recommendations'), raw: {}, products }];
     }
 
     function rotationProduct(shopId, weaponId) {
         const candidates = (state.tables.shops[shopId]?.shopGoodsIds || []).map(normalProduct).filter(product =>
             product?.rewards?.some(reward => reward.id === weaponId));
-        candidates.sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType));
+        candidates.sort(compareChanges);
         return candidates[0] || null;
     }
 
@@ -450,23 +452,15 @@ export default function initialize() {
         };
     }
 
-    function shopChangeType(shop) {
-        if (shop.products.some(product => product.changeType === 'added')) return 'added';
-        if (shop.products.some(product => product.changeType === 'modified')) return 'modified';
-        return '';
-    }
-
     function shopsForGroup(group) {
-        if (group.shopGroupId === 'shop_pay_recommend') return recommendationShop();
-        if (state.tables.cashGroups[group.shopGroupId]) return cashShops(group);
-        const shops = normalShops(group);
+        const shops = group.shopGroupId === 'shop_pay_recommend' ? recommendationShop()
+            : state.tables.cashGroups[group.shopGroupId] ? cashShops(group) : normalShops(group);
         if (group.shopGroupId === 'shop_pay_weapon') shops.unshift(rotationShop());
-        return shops.map((shop, sourceOrder) => ({ ...shop, sourceOrder, changeType: shopChangeType(shop) }))
-            .sort((a, b) => {
-                if (a.kind === 'rotation') return -1;
-                if (b.kind === 'rotation') return 1;
-                return changeRank(a.changeType) - changeRank(b.changeType) || a.sourceOrder - b.sourceOrder;
-            });
+        return shops.map(shop => ({
+            ...shop,
+            changeTypes: changeTypes(shop.products.some(product => product.changeType === 'added'),
+                shop.products.some(product => product.changeType === 'modified'))
+        })).sort(compareChanges);
     }
 
     function groupType(group) {
@@ -613,28 +607,19 @@ export default function initialize() {
         const bChange = state.changes.groups[b.shopGroupId];
         const aWeapon = a.shopGroupId === 'shop_pay_weapon';
         const bWeapon = b.shopGroupId === 'shop_pay_weapon';
-        const aRank = aWeapon && aChange === 'added' ? 0 : aChange === 'added' ? 1 : aWeapon ? 2 : 3;
-        const bRank = bWeapon && bChange === 'added' ? 0 : bChange === 'added' ? 1 : bWeapon ? 2 : 3;
-        return aRank - bRank || a.sourceOrder - b.sourceOrder;
+        return compareChanges(aChange, bChange) || Number(bWeapon) - Number(aWeapon) || a.sourceOrder - b.sourceOrder;
     }
 
     function groupDirectoryItem(group) {
         const active = group.shopGroupId === state.activeGroupId;
-        const changeType = state.changes.groups[group.shopGroupId];
-        const changeLabel = changeType === 'added'
-            ? (window.akeData?.t('versionDiff.added', null, '新增') || '新增')
-            : changeType === 'modified'
-            ? (window.akeData?.t('versionDiff.modified', null, '修改') || '修改')
-            : '';
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
             shortcutId: group.shopGroupId,
             subtitle: groupType(group),
             count: productCount(group),
-            change: changeType ? { type: changeType, label: changeLabel } : null,
             active,
-            attributes: { 'data-group-id': group.shopGroupId }
+            attributes: { 'data-group-id': group.shopGroupId, ...changeAttributes(state.changes.groups[group.shopGroupId]) }
         });
     }
 
@@ -1014,7 +999,7 @@ export default function initialize() {
         shopTabs?.classList.add('akeshop-shop-tabs');
         shopTabs?.querySelectorAll('[data-shop-id]').forEach(button => {
             const shop = shops.find(row => row.id === button.dataset.shopId);
-            if (shop?.changeType) button.insertAdjacentHTML('beforeend', changeTabBadge(shop.changeType));
+            for (const type of shop?.changeTypes || []) button.insertAdjacentHTML('beforeend', changeTabBadge(type));
         });
         const rotationProductsHtml = activeShop?.kind === 'rotation'
             ? renderRotation(activeShop)

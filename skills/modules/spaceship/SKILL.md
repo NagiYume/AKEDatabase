@@ -44,4 +44,6 @@ description: 维护 AKEDatabase 的帝江号模块（spaceship）。舱室按配
 
 后勤技能表中的舱室及可比较效果徽章复用对应筛选按钮，沿用原有选中态和分组规则。
 
+[版本比较](../version-changes/SKILL.md)　spaceship.js 按舱室等级、配方、后勤技能和信用兑换记录比较。配方复用 spaceshipRecipeItems，后勤页由 spaceship-skills.js 在筛选重绘时重新标记。只比较页面可见的值。技能、等级与配方使用 snapshot.child 登记身份，区分新子项与旧值修改。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

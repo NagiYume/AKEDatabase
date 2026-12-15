@@ -1,3 +1,4 @@
+import { selectLabel } from './section-changes.js';
 import { catalogImagePath } from './ake-catalog.js';
 
 export default function initialize() {
@@ -364,6 +365,11 @@ export default function initialize() {
         function activateBand(element, id) {
             element.setAttribute('role', 'button'); element.setAttribute('tabindex', '0');
             element.dataset.techEntry = id;
+            const diff = rows.find(entry => entry.id === id)?.diff;
+            if (diff) {
+                element.dataset.techChange = diff.changeType;
+                element.setAttribute('aria-description', window.akeI18n.t('versionDiff.' + diff.changeType));
+            }
         }
         function renderGraph() {
             if (!ctx) return;
@@ -585,7 +591,7 @@ export default function initialize() {
                 const selected = rows.find(row => row.id === activeId);
                 let defaultPlan = planId;
                 if (rebuilt) {
-                    const plans = new Map(rows.filter(row => row.kind === 'plan').map(row => [row.key, row.name]));
+                    const plans = new Map(rows.filter(row => row.kind === 'plan').map(row => [row.key, selectLabel(row.diff, row.name)]));
                     for (const row of rows) if (row.kind !== 'plan' && !plans.has(String(row.raw.groupId || ''))) plans.set(String(row.raw.groupId || ''), row.group || t('unassigned'));
                     planSelect.replaceChildren(...[...plans].map(([key, name]) => new Option(name, key)));
                     if (!plans.has(defaultPlan)) defaultPlan = plans.keys().next().value ?? '';

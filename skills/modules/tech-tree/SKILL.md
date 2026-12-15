@@ -38,4 +38,6 @@ FacSTTGroupTable、FacSTTLayerTable、FacSTTNodeTable 提供组、层和节点�
 
 详情与图中节点共享条目身份。新增操作但设施名称缺证据时，保留配置值及诊断。涉及设施卡的修改要对照工业设施入口。
 
+[版本比较](../version-changes/SKILL.md)　tech-tree.js 的 catalogSpec 按计划、层和节点匹配条件、消耗和解锁项。tech-tree-view.js 在图谱标记变动并保留节点跳转，坐标和排序不进入普通差异。新增比较字段也要在抽屉详情标记。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

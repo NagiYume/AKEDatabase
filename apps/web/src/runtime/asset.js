@@ -333,8 +333,8 @@ export default function initialize() {
     }
 
     function assetItemPriority(item) {
-        if (item.type === 'directory') return item.totalNewFiles > 0 ? 0 : 1;
-        return item.isNew ? 2 : 3;
+        if (item.type === 'directory') return item.totalNewFiles > 0 ? 0 : 2;
+        return item.isNew ? 1 : 3;
     }
 
     function compareAssetItems(left, right) {
@@ -1202,7 +1202,8 @@ export default function initialize() {
         state.searchTimer = 0;
         const generation = ++state.searchGeneration;
         const { tokens, names, path, extension, advanced } = state.query;
-        const items = [];
+        const added = [];
+        const regular = [];
         let count = 0;
         let bytes = 0;
         let processed = 0;
@@ -1216,13 +1217,13 @@ export default function initialize() {
             if (advanced && (!isFile || (extension !== '*' && entry.extension !== extension) ||
                 !entry.searchKey.includes(path) || !names.every(name => entry.searchName.includes(name)))) continue;
             if (!tokens.every(token => window.AKEModuleSearch.matches(entry.searchKey, token))) continue;
-            items.push(entry);
+            (assetItemPriority(entry) < 2 ? added : regular).push(entry);
             if (isFile) {
                 count++;
                 bytes += entry.record.size;
             }
         }
-        state.searchResults = { items, count, bytes };
+        state.searchResults = { items: added.concat(regular), count, bytes };
         renderContent();
     }
 
