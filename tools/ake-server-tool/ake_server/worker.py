@@ -5,6 +5,7 @@ import os
 import sys
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -13,8 +14,10 @@ from .common import atomic_json, identity, now, read_json, version
 from .storage import Storage
 from .tablecfg_extract import parser_digest
 from .vendor.downloader import DownloadManager, entries_for_blocks
+from .vendor.errors import CancelledError
 from .vendor.hotfix_api import HotfixClient
 from .vendor.models import CancellationToken
+from .vendor.tablecfg_parser import TABLE_BLOCK
 from .vendor.vfs_update import VfsUpdater
 from .vendor.file_copy import copy_file_contents
 
@@ -42,6 +45,7 @@ class Worker:
             self.config[name] = concurrency
         self.active = False
         self.force_reconcile = True
+        self.backup_retry_at = 0.0
         self.progress_file = Path(config["progress_file"]) if config.get("progress_file") else None
         self.progress_written = 0.0
         self.status = {"started_at": now(), "stage": "starting", "interval_seconds": config["interval"],
@@ -51,6 +55,7 @@ class Worker:
         self.client = HotfixClient(timeout=config["request_timeout"])
         self.storage = Storage(config, self.emit)
         self.parser_digest = parser_digest()
+        self.stream_enabled = config.get("stream_download_enabled") is True
 
     def emit(self, stage, message, **extra):
         with self.mutex:
@@ -184,7 +189,7 @@ class Worker:
     def progress(self, event):
         self.emit(event.stage, event.message, current=event.current, total=event.total)
 
-    def prepare(self, latest):
+    def prepare(self, latest, *, prefer_stream=False):
         self.token.raise_if_cancelled()
         job = self.root / "jobs" / identity(latest)
         job.mkdir(parents=True, exist_ok=True)
@@ -201,17 +206,39 @@ class Worker:
             table = job / "output" / "data" / "TableCfg"
             if table.is_dir() and not table.is_symlink() and existing.get("files"):
                 self.emit("unpack", "Reusing saved TableCfg publication plan",
+                          download_mode=existing.get("download_mode", "vfs"),
                           table_count=len(existing["files"]), table_cache_hits=None,
                           parser_seconds=0, extraction_seconds=0)
                 return job, table, existing
         if shutil.disk_usage(self.root).free < self.config["minimum_free_bytes"]:
             raise ValueError("Insufficient disk reserve; retaining unfinished jobs")
+        self.emit("download", "Preparing TableCfg", download_mode="stream" if prefer_stream else "vfs",
+                  range_requests=0, range_bytes=0, download_bytes=0, download_seconds=0,
+                  vfs_backup=None, vfs_backup_bytes=None)
+        by_name = None
+        if prefer_stream:
+            try:
+                by_name = self._indexes(latest, job)
+                return self._stream(latest, job, by_name)
+            except CancelledError:
+                raise
+            except Exception as exc:
+                self.token.raise_if_cancelled()
+                self.emit("download", f"流式更新失败（{type(exc).__name__}），回退完整 VFS 流程",
+                          download_mode="fallback")
+        if by_name is None:
+            by_name = self._indexes(latest, job)
+        self._prepare_vfs(latest, by_name, source)
+        return self._extract(latest, job, source, "fallback" if prefer_stream else "vfs")
+
+    def _indexes(self, latest, job):
         self.emit("download", "Downloading main/initial indexes (TableCfg only)")
         by_name = {}
         for part_name in ("main", "initial"):
+            self.token.raise_if_cancelled()
             part = latest.hotfix.parts[part_name]
             _, index = self.client.download_index(part, job / "indexes")
-            atomic_json(source / f"index_{part_name}.json",
+            atomic_json(job / "source" / f"index_{part_name}.json",
                         {**index, "version": part.version, "isInitial": part_name == "initial"})
             for entry in entries_for_blocks(index, ["TableCfg"]):
                 if not entry.md5 or entry.size <= 0:
@@ -219,13 +246,38 @@ class Worker:
                 by_name[entry.name] = (part, entry)
         if not by_name:
             raise ValueError("No TableCfg blocks in official indexes")
+        return by_name
+
+    def _manager(self):
+        return DownloadManager(timeout=self.config["request_timeout"], retries=3,
+                               verify_md5=True, session=self.client.session,
+                               concurrency=self.config["download_concurrency"])
+
+    def _stream(self, latest, job, by_name):
+        source = job / "stream"
+        directory = f"VFS/{TABLE_BLOCK}/"
+        part, block = by_name[directory + TABLE_BLOCK + ".blc"]
+        manager = self._manager()
+        self.emit("download", "正在下载流式 TableCfg 索引")
+        started = time.monotonic()
+        manager.download_entries(part.path, [block], source, self.token)
+        self.emit("download", "TableCfg BLC 已校验", download_bytes=block.size,
+                  download_seconds=round(time.monotonic() - started, 3))
+        chunks = {}
+        for name, (part, entry) in by_name.items():
+            if name.startswith(directory) and name.endswith(".chk"):
+                remote = (entry.url_path or name).lstrip("/")
+                chunks[name.removeprefix(directory)] = {"size": entry.size, "url": f"{part.path}/{remote}"}
+        return self._extract(latest, job, source, "stream", {
+            "chunks": chunks, "timeout": manager.timeout, "concurrency": manager.concurrency})
+
+    def _prepare_vfs(self, latest, by_name, source=None):
+        backup = source is None
         size = sum(entry.size for _, entry in by_name.values())
         if shutil.disk_usage(self.root).free < size * 6 + self.config["minimum_free_bytes"]:
             raise ValueError("Insufficient space for TableCfg staging")
         started = time.monotonic()
-        manager = DownloadManager(timeout=self.config["request_timeout"], retries=3,
-                                  verify_md5=True, session=self.client.session,
-                                  concurrency=self.config["download_concurrency"])
+        manager = self._manager()
         def download_progress(event):
             detail = event.details
             if not detail:
@@ -240,12 +292,19 @@ class Worker:
         updater = VfsUpdater(self.root, self.client, manager, self.token, download_progress)
         entries = [entry for _, entry in by_name.values()]
         entry_parts = {name: part for name, (part, _) in by_name.items()}
-        counts = updater.prepare(latest, entries, entry_parts, ("TableCfg",))
-        for entry in entries:
-            copy_file_contents(self.root / entry.name, source / entry.name, self.token)
+        stream_root = self.root / "jobs" / identity(latest) / "stream"
+        counts = updater.prepare(latest, entries, entry_parts, ("TableCfg",),
+                                 stream_root=stream_root if stream_root.is_dir() else None)
+        if not backup:
+            for entry in entries:
+                copy_file_contents(self.root / entry.name, source / entry.name, self.token)
         self.emit("download", "Persistent VFS prepared", vfs_update_counts=counts)
+        if backup:
+            return counts
         self.emit("download", "TableCfg download verified", download_bytes=counts["full_bytes"] + counts["patch_bytes"],
                   download_seconds=round(time.monotonic() - started, 3))
+
+    def _extract(self, latest, job, source, mode, stream_config=None):
         output = job / "output"
         if output.exists():
             if output.is_symlink() or job.resolve() not in output.resolve().parents:
@@ -254,6 +313,8 @@ class Worker:
         output.mkdir()
         command = [sys.executable, "-u", "-m", "ake_server.tablecfg_extract", str(source), str(output),
                    "--cache-root", str(self.root)]
+        if stream_config is not None:
+            command.append("--stream")
         self.emit("unpack", "Running Python TableCfg parser under service memory limit",
                   table_cache_hits=None, parser_seconds=None, extraction_seconds=None)
         started = time.monotonic()
@@ -262,8 +323,13 @@ class Worker:
         exported_total = None
         files = []
         idle_timeout = self.config.get("extraction_idle_timeout", 180)
-        with (job / "parser.log").open("w", encoding="utf-8") as log, (job / "parser.log").open(encoding="utf-8", errors="replace") as tail:
-            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        log_path = job / ("stream.log" if stream_config is not None else "parser.log")
+        with log_path.open("w", encoding="utf-8") as log, log_path.open(encoding="utf-8", errors="replace") as tail:
+            with tempfile.TemporaryFile(dir=job) as config:
+                if stream_config is not None:
+                    config.write(json.dumps(stream_config).encode())
+                    config.seek(0)
+                process = subprocess.Popen(command, stdin=config, stdout=log, stderr=log)
             def consume_parser_output():
                 nonlocal last_progress, completed_tables, exported_total
                 while True:
@@ -280,9 +346,19 @@ class Worker:
                     try:
                         event = json.loads(clean)
                     except ValueError:
-                        self.emit("unpack", clean[:500])
+                        if stream_config is None:
+                            self.emit("unpack", clean[:500])
                         continue
                     current, total = event.get("current", 0), event.get("total", 0)
+                    if "range_requests" in event:
+                        last_progress = time.monotonic()
+                        stats = {"range_requests": event["range_requests"], "range_bytes": event["range_bytes"]}
+                        if "range_seconds" in event:
+                            stats.update(download_bytes=self.status["download_bytes"] + event["range_bytes"],
+                                         download_seconds=round(self.status["download_seconds"] + event["range_seconds"], 3))
+                        self.emit("download", event["message"], **stats)
+                        if "cache_hits" not in event:
+                            continue
                     if "cache_hits" in event:
                         exported_total = total
                     if event.get("file_name"):
@@ -306,7 +382,7 @@ class Worker:
                 consume_parser_output()
                 self.token.raise_if_cancelled()
                 if process.returncode:
-                    raise RuntimeError(f"Python TableCfg parser exited {process.returncode}; see job parser.log")
+                    raise RuntimeError(f"Python TableCfg parser exited {process.returncode}; see job {log_path.name}")
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -318,14 +394,14 @@ class Worker:
         parser_seconds = round(time.monotonic() - started, 3)
         # A truncated progress stream must never become a partial publication plan.
         if not files or len(files) != exported_total:
-            raise RuntimeError("Incomplete TableCfg export metadata; see job parser.log")
+            raise RuntimeError(f"Incomplete TableCfg export metadata; see job {log_path.name}")
         files.sort(key=lambda item: item["name"])
         table = output / "data" / "TableCfg"
         version_id, prefix = version(latest)
         plan = {"schema_version": 2, "identity": identity(latest), "version": version_id,
                 "prefix": prefix, "bucket": self.config["bucket"], "parser_sha256": self.parser_digest,
-                "files": files, "delete_paths": [], "created_at": now()}
-        atomic_json(plan_file, plan)
+                "files": files, "delete_paths": [], "created_at": now(), "download_mode": mode}
+        atomic_json(job / "plan.json", plan)
         self.emit("unpack", "TableCfg export complete; publication plan saved",
                   parser_seconds=parser_seconds,
                   table_count=len(files), table_bytes=sum(v["size"] for v in files),
@@ -358,7 +434,7 @@ class Worker:
                             and isinstance(completed.get("sdk_sha256"), str)
                             and len(completed["sdk_sha256"]) == 64
                             and all(c in "0123456789abcdefABCDEF" for c in completed["sdk_sha256"]))
-        if (automatic and completed.get("identity") == identity(latest)
+        if ((automatic or (publish and completed.get("vfs_pending"))) and completed.get("identity") == identity(latest)
                 and completed.get("version") == version_id
                 and (completed.get("parser_sha256") == self.parser_digest or legacy_completed)
                 and not (job / "pending.json").exists()):
@@ -378,9 +454,14 @@ class Worker:
                     if isinstance(saved_plan, dict) and saved_plan.get("identity") == identity(latest):
                         table_count = len(saved_plan.get("files", []))
                 self.emit("check", "Version unchanged; reusing completed TableCfg publication",
+                          download_mode=completed.get("download_mode", "vfs"),
+                          vfs_backup=("pending" if completed.get("vfs_pending") else
+                                      "ready" if completed.get("download_mode") == "stream" else None),
                           remote_latest=manifest.get("latest"),
                           last_success_at=completed.get("completed_at"),
                           table_count=table_count, remote_missing_files=0)
+            if publish and completed.get("vfs_pending") and time.monotonic() >= self.backup_retry_at:
+                self._backup_vfs(latest, job, completed)
             return
         # A successfully reconciled identity no longer expires on a timer.
         cached = getattr(self, "remote_checked", None)
@@ -391,7 +472,8 @@ class Worker:
         entry = next((v for v in manifest["versions"] if v.get("id") == version_id), None)
         if entry and entry.get("tableCfgPath") != prefix.rstrip("/"):
             raise ValueError("Remote manifest TableCfg path mismatch")
-        job, table, plan = self.prepare(latest)
+        changed = completed.get("identity") != identity(latest)
+        job, table, plan = self.prepare(latest, prefer_stream=self.stream_enabled and changed and (automatic or publish))
         missing = self.storage.compare(plan)
         self.token.raise_if_cancelled()
         self.emit("reconcile", "Remote TableCfg reconciled", remote_latest=manifest.get("latest"),
@@ -417,13 +499,37 @@ class Worker:
             self.emit("published", "TableCfg published and manifest verified",
                       remote_latest=manifest.get("latest"), remote_missing_files=0, **metrics)
         self.token.raise_if_cancelled()
-        atomic_json(state_file, {"identity": identity(latest), "version": version_id,
+        completed = {"identity": identity(latest), "version": version_id,
             "parser_sha256": self.parser_digest, "completed_at": now(), "plan": str(job / "plan.json"),
-            "table_count": len(plan["files"])})
+            "table_count": len(plan["files"]), "download_mode": plan.get("download_mode", "vfs"),
+            "vfs_pending": plan.get("download_mode") == "stream"}
+        atomic_json(state_file, completed)
         (job / "pending.json").unlink(missing_ok=True)
         self.remote_checked = identity(latest)
         self.emit("idle", "TableCfg is current", last_success_at=now(), healthy=True, error=None)
+        if completed["vfs_pending"]:
+            self._backup_vfs(latest, job, completed)
         self.cleanup(job)
+
+    def _backup_vfs(self, latest, job, completed):
+        # Publication is durable. A retry must never re-enter upload or commit.
+        self.token.raise_if_cancelled()
+        self.emit("download", "TableCfg 已发布，正在更新备用 VFS", vfs_backup="running",
+                  download_mode="stream")
+        try:
+            counts = self._prepare_vfs(latest, self._indexes(latest, job))
+            atomic_json(self.root / "completed.json", {**completed, "vfs_pending": False})
+        except CancelledError:
+            raise
+        except Exception as exc:
+            self.token.raise_if_cancelled()
+            self.backup_retry_at = time.monotonic() + 60
+            self.emit("backup", f"TableCfg 已发布，备用 VFS 更新失败（{type(exc).__name__}），稍后重试",
+                      vfs_backup="pending")
+            return
+        self.backup_retry_at = 0.0
+        self.emit("backup", "备用 VFS 已更新", vfs_backup="ready",
+                  vfs_backup_bytes=counts["full_bytes"] + counts["patch_bytes"])
 
     def cleanup(self, current):
         jobs = sorted((self.root / "jobs").iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -434,6 +540,7 @@ class Worker:
                 shutil.rmtree(old)
 
     def run(self):
+        self.emit("starting", "TableCfg 热更新下载方式：" + ("流式优先" if self.stream_enabled else "VFS"))
         failures = 0
         while not self.stop.is_set():
             with self.control:

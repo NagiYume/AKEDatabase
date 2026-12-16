@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **游戏图片文件名小写重试（临时修复，1.4.8-1，2026-12-16，`beta` 未提交）**　`ActivityTable.tabImg` 给的是 `activity_tab_bg_cardGame_1`，原地址返回 404，R2 实际文件 `activity_tab_bg_cardgame_1.png` 返回 200，MD5 与本地一致。`apps/web/src/runtime/ake-image-fallback.js` 对本站和当前数据源的 `/public/images/` 图片先按原名加载，失败后仅将文件名中的 ASCII 大写字母转小写重试一次，再失败用原占位图。不加载资产索引，保留目录大小写、查询参数和模块的兜底豁免。**不能反推真实的混合大小写文件名**，例如 `cardgame` → `cardGame` 或 `CardGame` → `cardGame`。再遇这类缺图先核对 R2 实际对象名，考虑用资产索引或发布时生成的映射按原名优先、忽略大小写后唯一匹配的方式替换临时逻辑。已核对线上原图与小写图、源码和 Git 差异，未运行测试、构建或浏览器。版本记录在根 `version.json`。
+
 - **AKEData 1.4.8 发版准备（2026-12-15，`beta` 未提交）**　以 1.4.7 为起点核对版本变更、折后价、地区建设、通行证任务和品牌水印。更新根 version.json、README 摘要和 apps/web/public/public 下 CH、EN 的 tip.md，保留两份特别说明及旧版日志。14 个 i18n.json 的 showVersionChanges 去掉测试标记，开关行为不变。已核对源码、语言项和 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。发版时需包含新增的 runtime/play-views.js 和 runtime/section-changes.js。
 
 - **品牌水印（1.4.7-pre4，2026-12-15，`beta` 工作区未提交）**　`apps/web/src/main.js` 将 [B-Vector](../apps/web/brand/B-Vector) 的 mark.svg 与当前域名一起居中，第二行保留测试提示。`public/theme/light.css` 和 `dark.css` 控制站标切换。`src/runtime/index-app.js` 的长图导出改用 bilingual.svg，按截图比例居中平铺，浅色和护眼共用 Light，深色用 Dark。仅核对品牌素材、源码和 Git 差异，未运行构建、测试或浏览器，实际水印效果待实测。
@@ -322,6 +324,8 @@ main 工作区（未提交），1.3.8-1-pre2。AKEGF 公开模块沿用研究模
 - **1.3.8 本会话交付范围**　本会话在当时 `main` 本地改动 `v2-cc.js`、`ake-stats.js`、`ake-enemy-renderer.js`、`v2-dungeon.js`、`v2-enemy.js`、`season-tower.js` 与 `version.json`，并按用户发版请求整理 README 和中英文公告；当时未由本会话提交或部署。之后当前 `beta` 可见提交 `fb22b1e0` 已包含这些网站代码及文档，提交来自后续状态证据，不代表本会话执行了提交；本次未核验部署。用户后来要求补全 1.3.7 至 1.3.8 的非工具更新公告，但本会话在盘点差异后被中断，未完成该项。按用户本次要求不续做；后续若仍需补全，先核对现有公告和 `8bd7ff00..fb22b1e0` 的相关提交。
 
 ### 工具链与增量处理
+
+- **Linux TableCfg 默认 VFS，保留流式更新（2026-12-16，main 未提交）**　`tools/ake-server-tool` 的 worker、解析子进程、stream、vendor 解包与 VFS 更新、状态页已部署。按用户要求切回原版 VFS 下载，自动监听及 once 默认本地复用、同大版本补丁、缺失文件完整下载后解包。仅显式设置 `stream_download_enabled: true` 后启用流式优先。新增配置示例及默认策略测试，服务器隔离共七项通过。生产仅替换 worker.py，重启确认 VFS 策略、10 秒轮询正常，监听设置、完成记录和 VFS 版本文件未变。切换前备份在 `/opt/ake-tablecfg/backups/vfs-default-20261216-L2sAjd`。维护规则见[服务端增量解包](akedatabase-development/references/vfs-hotfix-updates.md#linux-服务端增量解包)和[运维说明](../tools/ake-server-tool/OPERATIONS.md#热更新与备用-vfs)。此前流式验证中，官方 CDN 4096 字节抽查一致。以 12190603-5 到 12286495-6 的历史快照回放，流式与模拟忽略 Range 后的回退均与原计划 799 张表逐项相符。复用 784 张，15 个区间合计 203835372 字节。模拟提交成功后补齐中断，重启只重试 VFS，复用本地 53 个、流式 15 个，另取 2634408 字节，69 个文件摘要一致。测试未写 R2。生产同版重建缓存和计划后 799 项一致，远端缺失 0，保留 10 秒监听。尚未遇到生产新版本。备份与回放记录在 `/opt/ake-tablecfg/backups/stream-20261216-kBNA5Z`。仅更新根版本时间。
 
 - **工具资产索引读取（2026-12-13，beta 未提交）**　`ake_tool/image_config_cloud.py` 和 `release.py` 已移除资产索引 URL 的时间戳，流式工具共用这两个入口。桌面 `asset_index.py` 和独立服务端 `storage.py` 各自统一 R2 对象键。生产仅更新 `storage.py`，备份在 `/opt/ake-tablecfg/backups/asset-index-20261213-3Ux1JV`。部署文件 SHA-256 与本地一致，重启后多轮检查健康，保留 10 秒监听，状态显示 799 张表、缺失 0。未运行桌面测试或触发数据发布。见[读取约定](akedatabase-development/references/data-contracts.md#桌面增量发布与历史保留)。
 

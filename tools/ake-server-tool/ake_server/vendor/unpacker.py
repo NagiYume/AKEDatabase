@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import hashlib
 import json
 import shutil
@@ -57,6 +57,7 @@ class PythonTableUnpacker:
         progress: ProgressCallback = null_progress,
         *,
         cache_root: Path | None = None,
+        remote=None,
     ) -> Path:
         token.raise_if_cancelled()
         require_crypto()
@@ -94,7 +95,9 @@ class PythonTableUnpacker:
             if key in targets:
                 raise ValidationError(f"重复 TableCfg 输出路径：{entry.name}")
             targets.add(key)
-            if not entry.chunk.is_file() or entry.offset + entry.length > entry.chunk.stat().st_size:
+            if remote is not None:
+                remote.validate(entry)
+            elif not entry.chunk.is_file() or entry.offset + entry.length > entry.chunk.stat().st_size:
                 raise ValidationError(f"TableCfg chunk 缺失或截断：{entry.chunk} ({entry.name})")
             selected.append((entry, relative))
         if not selected:
@@ -113,7 +116,7 @@ class PythonTableUnpacker:
         # Promote only a complete export, never partially parsed tables.
         with ExtractCache(cache_root, "tables", log) as cache:
             try:
-                self._export(selected, pending, version, token, progress, scope, cache)
+                self._export(selected, pending, version, token, progress, scope, cache, remote)
                 token.raise_if_cancelled()
                 data_root = output_root / "data"
                 data_root.mkdir()
@@ -127,22 +130,35 @@ class PythonTableUnpacker:
                     _remove_directory(pending, output_root)
 
     @staticmethod
-    def _export(selected, pending, version, token, progress, scope, cache):
+    def _inputs(selected, pending, token, progress, scope, cache, remote):
+        missing = []
         with ExitStack() as stack:
             streams = {}
-            for index, (entry, relative) in enumerate(selected, 1):
+            for entry, relative in selected:
+                token.raise_if_cancelled()
+                identity = None
+                if len(entry.content_md5) == 16 and any(entry.content_md5):
+                    identity = scope + struct.pack("<Q", entry.length) + entry.content_md5
+                data = cache.get(relative.as_posix(), identity) if identity else None
+                if data is not None:
+                    yield entry, relative, identity, data, None
+                elif remote is not None:
+                    missing.append((entry, relative, identity))
+                else:
+                    if entry.chunk not in streams:
+                        streams[entry.chunk] = stack.enter_context(entry.chunk.open("rb"))
+                    yield entry, relative, identity, None, streams[entry.chunk]
+        if missing:
+            yield from remote.read_missing(missing, pending, token, progress)
+
+    @classmethod
+    def _export(cls, selected, pending, version, token, progress, scope, cache, remote):
+        with closing(cls._inputs(selected, pending, token, progress, scope, cache, remote)) as inputs:
+            for index, (entry, relative, identity, data, stream) in enumerate(inputs, 1):
                 token.raise_if_cancelled()
                 try:
                     name = relative.as_posix()
-                    # An index key can only be populated from a matching plaintext on a miss.
-                    identity = None
-                    if len(entry.content_md5) == 16 and any(entry.content_md5):
-                        identity = scope + struct.pack("<Q", entry.length) + entry.content_md5
-                    data = cache.get(name, identity) if identity else None
                     if data is None:
-                        if entry.chunk not in streams:
-                            streams[entry.chunk] = stack.enter_context(entry.chunk.open("rb"))
-                        stream = streams[entry.chunk]
                         stream.seek(entry.offset)
                         payload = stream.read(entry.length)
                         if len(payload) != entry.length:
@@ -150,6 +166,8 @@ class PythonTableUnpacker:
                         if entry.encrypted:
                             payload = decrypt(payload, struct.pack("<IQ", version, entry.seed), token)
                         if not identity or hashlib.md5(payload).digest() != entry.content_md5:
+                            if remote is not None:
+                                raise ValidationError("TableCfg 流式正文 MD5 不匹配")
                             identity = scope + hashlib.sha256(payload).digest()
                             data = cache.get(name, identity)
                         if data is None:
