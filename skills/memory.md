@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **游戏图片文件名小写重试（临时修复，1.4.8-1，2026-12-16，`beta` 未提交）**　`ActivityTable.tabImg` 给的是 `activity_tab_bg_cardGame_1`，原地址返回 404，R2 实际文件 `activity_tab_bg_cardgame_1.png` 返回 200，MD5 与本地一致。`apps/web/src/runtime/ake-image-fallback.js` 对本站和当前数据源的 `/public/images/` 图片先按原名加载，失败后仅将文件名中的 ASCII 大写字母转小写重试一次，再失败用原占位图。不加载资产索引，保留目录大小写、查询参数和模块的兜底豁免。**不能反推真实的混合大小写文件名**，例如 `cardgame` → `cardGame` 或 `CardGame` → `cardGame`。再遇这类缺图先核对 R2 实际对象名，考虑用资产索引或发布时生成的映射按原名优先、忽略大小写后唯一匹配的方式替换临时逻辑。已核对线上原图与小写图、源码和 Git 差异，未运行测试、构建或浏览器。版本记录在根 `version.json`。
+
 - **AKEData 1.4.8 发版准备（2026-12-15，`beta` 未提交）**　以 1.4.7 为起点核对版本变更、折后价、地区建设、通行证任务和品牌水印。更新根 version.json、README 摘要和 apps/web/public/public 下 CH、EN 的 tip.md，保留两份特别说明及旧版日志。14 个 i18n.json 的 showVersionChanges 去掉测试标记，开关行为不变。已核对源码、语言项和 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。发版时需包含新增的 runtime/play-views.js 和 runtime/section-changes.js。
 
 - **品牌水印（1.4.7-pre4，2026-12-15，`beta` 工作区未提交）**　`apps/web/src/main.js` 将 [B-Vector](../apps/web/brand/B-Vector) 的 mark.svg 与当前域名一起居中，第二行保留测试提示。`public/theme/light.css` 和 `dark.css` 控制站标切换。`src/runtime/index-app.js` 的长图导出改用 bilingual.svg，按截图比例居中平铺，浅色和护眼共用 Light，深色用 Dark。仅核对品牌素材、源码和 Git 差异，未运行构建、测试或浏览器，实际水印效果待实测。
