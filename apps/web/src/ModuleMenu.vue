@@ -10,6 +10,12 @@ const tr = key => window.akeI18n?.t(key) ?? key
 const panelId = id => (props.mobile ? 'mobile-category-' : 'sidebar-category-') + id
 const activeGroup = group => group.modules.some(item => item.id === navigation.active)
 
+async function editFavorites() {
+  navigation.openSettings?.()
+  await nextTick()
+  document.querySelector('#settingsModal .app-module-menu input')?.focus()
+}
+
 async function toggle(group, event) {
   const button = event.currentTarget
   const opening = navigation.expandedCategory !== group.id
@@ -35,12 +41,17 @@ watch(() => [navigation.active, props.mobile && navigation.mobileMenuOpen], asyn
     <div v-else-if="!navigation.ready" class="ake-ui-state" data-state="loading" data-density="compact" data-indicator="none" data-visibility="assistive">{{ tr('nav.loadingModules') }}</div>
     <template v-else>
       <section class="module-favorites" :data-module-menu-list="mobile ? undefined : 'primary'">
-        <h2 class="module-favorites-title">{{ tr('nav.favorites') }}</h2>
+        <h2 class="module-favorites-title">
+          {{ tr('nav.favorites') }}
+          <button v-if="!mobile" type="button" :aria-label="tr('settings.moduleMenu.pin')"
+            :title="tr('settings.moduleMenu.pin')" @click="editFavorites">+</button>
+        </h2>
         <div v-if="navigation.primary.length" class="module-favorites-items">
           <ModuleRow v-for="item in navigation.primary" :key="item.id" :item="item" :mobile="mobile" />
         </div>
         <p v-else class="module-empty">{{ tr(mobile ? 'nav.emptyMobile' : 'nav.emptyFavorites') }}</p>
       </section>
+      <h2 v-if="!mobile" class="module-favorites-title">{{ tr('dashboard.library') }}</h2>
       <section v-for="group in navigation.categories" :key="group.id" class="module-group">
         <button type="button" class="module-category" :class="{ 'is-current': activeGroup(group) }"
           :aria-label="group.unread ? group.label + ' · ' + tr('nav.moduleUpdated') + ' ' + group.unread : group.label"

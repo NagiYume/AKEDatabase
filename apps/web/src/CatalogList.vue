@@ -1,11 +1,12 @@
 <script setup>
 import { gameTextHtml } from './runtime/game-text.js'
-defineProps({rows: Array, activeId: String, showIds: Boolean, emptyMessage: String})
+const props = defineProps({plugin: String, rows: Array, activeId: String, showIds: Boolean, emptyMessage: String})
+const link = row => ({ ...row.changeAttributes, ...window.__akeRouter.selectionAttributes(props.plugin, row.id) })
 </script>
 
 <template>
   <div v-if="!rows.length" class="ake-ui-state" data-state="empty" data-density="compact">{{ emptyMessage }}</div>
-  <button v-for="row in rows" v-bind="row.changeAttributes" :key="row.id" type="button" class="ake-ui-directory__item" data-layout="entity" data-density="regular"
+  <a v-for="row in rows" v-bind="link(row)" :key="row.id" class="ake-ui-directory__item" data-layout="entity" data-density="regular"
     :class="{'is-active': row.id === activeId}" :aria-current="row.id === activeId ? 'true' : undefined" :data-catalog-id="row.id" :data-ake-shortcut-id="row.id"
     :data-accent="row.directoryAccent?.type" :data-accent-value="row.directoryAccent?.value"
     :style="row.iconBackground ? {'--ake-ui-nav-accent': row.iconBackground} : undefined">
@@ -23,5 +24,5 @@ defineProps({rows: Array, activeId: String, showIds: Boolean, emptyMessage: Stri
         <small v-else class="ake-ui-directory__item-subtitle" v-html="gameTextHtml([row.group, row.subtitle].filter(Boolean).join(' · '))"></small>
       </span>
     </span>
-  </button>
+  </a>
 </template>

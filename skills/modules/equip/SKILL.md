@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的装备模块（v3_equip）。equipManifest / 
 
 # 装备
 
+首页用 EquipTable 的单件键判断新增，当前 EquipSuitTable.equipList 映射至套装，独立装备进入 suit_none。equip.js 的 data-equip-detail-id 和 data-equip-piece 用于首页进入套装后定位单件。
+
 [版本变更](../version-changes/SKILL.md)　分开匹配套装和装备子项，属性强化值与套装技能在详情原位标记。套装同时包含新旧改动时显示双标签。单件卡片与筛选结果用 entityChanges 按装备 ID 匹配两个集合。
 
 equipManifest / equipDetail 联结 EquipSuitTable、EquipTable 和 ItemTable。目录按套组组织，收录和版本新增判断仍需落实到单件装备，包含未归组装备。

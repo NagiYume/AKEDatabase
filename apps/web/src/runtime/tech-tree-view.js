@@ -363,6 +363,8 @@ export default function initialize() {
             parent.append(element);
         }
         function activateBand(element, id) {
+            element.setAttribute('href', window.__akeRouter.entryUrl('tech_tree', id));
+            element.dataset.akeLocalSelect = 'true';
             element.setAttribute('role', 'button'); element.setAttribute('tabindex', '0');
             element.dataset.techEntry = id;
             const diff = rows.find(entry => entry.id === id)?.diff;
@@ -382,10 +384,12 @@ export default function initialize() {
             svg.append(svgElement('rect', { width: graph.width, height: TOP, class: 'ake-ui-tech-tree__band-header' }));
             for (const [index, layer] of graph.layers.entries()) {
                 svg.append(svgElement('rect', { x: 0, y: layer.y, width: graph.width, height: layer.height, class: `ake-ui-tech-tree__band${index % 2 ? ' is-alternate' : ''}` }));
-                const heading = svgElement('g', { class: 'ake-ui-tech-tree__heading' });
+                const layerId = `layer:${layer.key}`;
+                const linked = rows.some(row => row.id === layerId);
+                const heading = svgElement(linked ? 'a' : 'g', { class: 'ake-ui-tech-tree__heading' });
                 heading.append(svgElement('title', {}, layer.name), svgElement('rect', { x: 12, y: layer.y + 28, width: LEFT - 24, height: 52, rx: 5 }));
                 label(heading, labelLines(layer.name, 10), LEFT / 2, layer.y + 54, 'ake-ui-tech-tree__label');
-                if (rows.some(row => row.id === `layer:${layer.key}`)) activateBand(heading, `layer:${layer.key}`);
+                if (linked) activateBand(heading, layerId);
                 svg.append(heading);
             }
             for (const category of graph.categories) {
@@ -412,7 +416,7 @@ export default function initialize() {
                 element.append(svgElement('title', {}, `${a.name} → ${b.name}`)); svg.append(element); edgeElements.push({ edge, element });
             }
             for (const node of graph.nodes.values()) {
-                const element = svgElement('g', { transform: `translate(${node.x} ${node.y})`, class: `ake-ui-tech-tree__node${node.external ? ' is-external' : ''}`, 'aria-label': node.name });
+                const element = svgElement(node.id ? 'a' : 'g', { transform: `translate(${node.x} ${node.y})`, class: `ake-ui-tech-tree__node${node.external ? ' is-external' : ''}`, 'aria-label': node.name });
                 const lines = labelLines(node.name, 8);
                 const contentHeight = NODE_ICON_SIZE + NODE_LABEL_GAP + lines.length * LABEL_LINE_HEIGHT;
                 const iconTop = (H - contentHeight) / 2;
@@ -488,7 +492,10 @@ export default function initialize() {
         function switchPlan(id) {
             pendingNode = null; pendingLayer = null;
             planId = id; planSelect.value = id; window.AKEUI.refreshSelect?.(planSelect);
-            planButton.disabled = !rows.some(row => row.id === `plan:${id}`);
+            const hasPlan = rows.some(row => row.id === `plan:${id}`);
+            planButton.setAttribute('aria-disabled', String(!hasPlan));
+            if (hasPlan) planButton.href = window.__akeRouter.entryUrl('tech_tree', `plan:${id}`);
+            else planButton.removeAttribute('href');
             camera = { ...(cameras.get(id) || { x: 0, y: 0, zoom: 1 }) };
             pendingCamera = cameras.has(id) ? null : 'start';
             renderGraph();
@@ -522,7 +529,7 @@ export default function initialize() {
             if (action === 'in') zoom(1.25);
             if (action === 'out') zoom(.8);
             if (action === 'icons') void loadIcons();
-            if (action === 'plan') { lastFocus = planButton; select(`plan:${planId}`); }
+            if (action === 'plan' && planButton.hasAttribute('href')) { lastFocus = planButton; select(`plan:${planId}`); }
             const target = event.target.closest('[data-tech-entry]');
             if (target && performance.now() > suppressClickUntil) { lastFocus = target; select(target.dataset.techEntry); }
         });
@@ -551,6 +558,7 @@ export default function initialize() {
             const a = points[0], b = points[1] || a;
             return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
         }
+        on(svg, 'dragstart', event => event.preventDefault());
         on(viewport, 'pointerdown', event => {
             if (event.button !== 0 || state !== 'ready') return;
             pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -617,7 +625,9 @@ export default function initialize() {
             status(value) {
                 state = value; drawer.hidden = true; root.classList.remove('has-detail');
                 planButton.setAttribute('aria-expanded', 'false');
-                planSelect.disabled = planButton.disabled = search.disabled = locateButton.disabled = true;
+                planButton.removeAttribute('href');
+                planButton.setAttribute('aria-disabled', 'true');
+                planSelect.disabled = search.disabled = locateButton.disabled = true;
                 window.AKEUI.refreshSelect?.(planSelect);
                 for (const button of viewButtons) button.disabled = true;
                 zoomOutput.textContent = '–';

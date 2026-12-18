@@ -43,6 +43,8 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 
 活动商店的开放时间取关联活动；调度等级和该等级的新增商品取渠道等级 timeId。武库商品的 `weaponGachaPoolId → clientTopTimeId` 为置顶推荐期。时间使用共享国服工具并展示至分钟。
 
+武库商品与[寻访](../gacha/SKILL.md)共用 [gacha-periods.js](../../../apps/web/src/runtime/gacha-periods.js) 的 `arsenalShopIndex`。商店组入口仍使用组键。武库商品入口 `goods:<商品键>` 由 `selectEntry` 清空筛选、打开所属分店、定位并高亮商品卡。切换分店或搜索时清掉商品定位。商品卡的「查看寻访」使用 `weapon:<武库池键>`，标题仍链接武器详情。
+
 专项依据见[排期例外](../../akedatabase-development/references/data-contracts.md)。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

@@ -1,4 +1,5 @@
 /* Dark theme tokens. Structural and component rules live in light.css. */
+.gc { --gc-up: #26688c; --gc-off: #80d9c4; --gc-weapon: #c4a6ef; --gc-extra: #efc27f; --gc-mark: #ac531f; }
 .ake-about { --ake-about-hero: #233246; }
 .pre-release-watermark { --ake-watermark-image: var(--ake-watermark-dark); }
 .ake-ui-directory[data-ake-module="businesscard"] { --businesscard-preview-border: #404044; }
@@ -156,4 +157,10 @@
 
 .ake-ui-directory[data-ake-module="inn"] {
     --inn-category-icon-bg: #151a23;
+}
+
+.app.is-home {
+    --home-accent: #ff987d;
+    --home-selected: #462c27;
+    --home-border: #6d4439;
 }

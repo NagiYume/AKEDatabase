@@ -266,6 +266,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: character.name,
+                plugin: 'v3_character',
                 shortcutId: character.charId,
                 id: character.charId,
                 icon: { src: character.icon || '', alt: '' },
@@ -1432,7 +1433,7 @@ export default function initialize() {
                 }).join('');
                 return `<section class="ake-ui-section"><div class="ake-ui-section__header ake-ui-section__header--nested"><h4 class="ake-ui-section__title">${escape(stage.name || t('foresight.stage', { stage: stage.stageId }))}</h4></div>${items ? `<div class="ake-ui-material__items">${items}</div>` : `<p>${t('none')}</p>`}</section>`;
             }).join('');
-            return `<section class="ake-ui-section"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escape(sectionTitle)}</h3></div>${stageHtml}</section>`;
+            return `<section class="ake-ui-section" id="character-training"><div class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escape(sectionTitle)}</h3></div>${stageHtml}</section>`;
         }
 
         function materialPopover(options, itemInfoMap) {
@@ -1972,8 +1973,7 @@ export default function initialize() {
         async function initModule() {
             if (isInitialized) return;
             isInitialized = true;
-            if (window.configLoaded) await window.configLoaded;
-            await loadMaps();
+            await Promise.all([window.configLoaded, loadMaps()]);
 
             const settings = window.akeData?.getLevelSettings?.() || {};
             if (settings.enabled) {

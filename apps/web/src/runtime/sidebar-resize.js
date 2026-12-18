@@ -657,7 +657,7 @@ export default function initialize() {
                 '.module-item',
                 '.module-nav-icon',
                 '.module-name',
-                '.module-list',
+                '.sidebar-navigation',
                 '.brand-copy, .sidebar-tool-label',
                 { minWidth: 72, compactThreshold: 160 }
             ),

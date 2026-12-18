@@ -616,6 +616,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            plugin: 'v3_mission',
             shortcutId: row.id,
             id: row.id,
             meta: [

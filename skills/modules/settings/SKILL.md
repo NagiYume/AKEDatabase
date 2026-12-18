@@ -5,7 +5,13 @@ description: 维护 AKEDatabase 的全局设置模块（settings）。侧栏底�
 
 # 全局设置
 
-「显示版本间数据改动」关闭时保留新增标签范围，开启时改为「用于比较的基准版本」。App.vue 的两个字段由 index-app.js 的 updateComparisonFields 切换。基准上方的「显示配置文件改动」仅在开启隐藏功能时可见，存储键为 `akedata-showConfigurationChanges`，默认及重置后关闭。隐藏功能关闭时保留偏好但停用比较配置。ake-data-source.js 按游戏版本和热更新号取严格更早的候选，失效选择回退至最近的早期版本，无候选时不比较。详情和汇总页用 changeComparison 写入同一数据版本与 `akedata-comparison-baseline`，重载使各模块一致。见[版本变更](../version-changes/SKILL.md)。
+首次加载主题由 apps/web/index.html 同步读取 akedata-theme，按 vite.config.js 注入的 appversion 和 debugmode 请求基础与所选主题样式，强制刷新沿用同一时间戳。main.js 等两份样式就绪、失败或超时后放行。index-app.js 的 setTheme 同步设置控件并负责后续切换。修改主题底色时同步核对首页启动背景与三份 CSS 的 --ake-shell-content。
+
+「显示版本间数据改动」关闭时保留新增标签范围，开启时改为「用于比较的基准版本」。App.vue 的两个字段由 index-app.js 的 updateComparisonFields 切换。基准上方的「显示配置文件改动」仅在开启隐藏功能时可见，存储键为 `akedata-showConfigurationChanges`，默认及重置后关闭。隐藏功能关闭时保留偏好但停用比较配置。ake-data-source.js 按游戏版本和热更新号取严格更早的候选，失效选择回退至最近的早期版本，无候选时不比较。详情吸顶栏用 changeComparison 写入同一数据版本与 `akedata-comparison-baseline`，重载使各模块一致。见[版本变更](../version-changes/SKILL.md)。
+
+「在新标签页打开条目」沿用 MobileDrawer 的 1000 px 分界。桌面端使用 `akedata-openEntriesInNewTab`，移动端独立使用 `akedata-openEntriesInNewTab-mobile`。新用户和当前布局重置后都默认关闭。index-app.js 在 initTheme 写入主题前检查桌面键，已有值原样保留。缺键且已有 `akedata-theme` 表示旧版访问过但未保存开关，补写原桌面默认值 true。首次访问即使在窄屏也写入桌面键 false，避免下次误判。跨分界时切换当前偏好和控件，弹窗内未保存的修改按布局分别保留。
+
+开关只影响 entryRouteFromTarget 识别的站内条目的普通左键。目录左键保持页内选择。右键菜单、中键和组合键使用[原生条目链接](../misc/SKILL.md)，不受开关影响。
 
 侧栏和移动底栏的设置入口由 index-app.js 打开。App.vue 的全局设置和网站公告共用 MobileDrawer，窄屏贴底滑入，宽屏居中。设置关闭前沿用 index-app.js 的校验和保存流程。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒由 module-menu-preferences.js 持久化。
 

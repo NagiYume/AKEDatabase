@@ -10,7 +10,9 @@ export function renderCharacterOptions({ list, count, characters, query, selecte
         window.AKEUI.setState(list, { message: emptyMessage, density: 'compact' });
         return;
     }
+    const plugin = list.closest('[data-ake-module]').dataset.akeModule;
     list.replaceChildren(...visible.map(character => window.AKEUI.card({
+        element: 'a',
         interactive: true,
         density: 'compact',
         media: { src: avatarPath(character.id) },
@@ -19,6 +21,7 @@ export function renderCharacterOptions({ list, count, characters, query, selecte
             role: 'option',
             'aria-selected': String(character.id === selectedId),
             'data-character-id': character.id,
+            ...window.__akeRouter.selectionAttributes(plugin, character.id),
             'data-ake-shortcut-id': character.id,
             'data-ake-shortcut-label': character.name,
             title: character.name

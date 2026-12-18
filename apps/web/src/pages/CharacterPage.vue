@@ -3,7 +3,6 @@ import DirectoryDrawer from '../DirectoryDrawer.vue'
 import { onMounted } from 'vue'
 import initModuleOverview from '../runtime/module-overview.js'
 import initAkeVoicePlayer from '../runtime/ake-voice-player.js'
-import initAkeModelViewer from '../runtime/ake-model-viewer.js'
 import initAkeCharacterModelViewer from '../runtime/ake-character-model-viewer.js'
 import initAkeAdvancedLinks from '../runtime/ake-advanced-links.js'
 import initV2Character from '../runtime/character.js'
@@ -11,7 +10,6 @@ import initV2Character from '../runtime/character.js'
 onMounted(() => {
   initModuleOverview()
   initAkeVoicePlayer()
-  initAkeModelViewer()
   initAkeCharacterModelViewer()
   initAkeAdvancedLinks()
   initV2Character()

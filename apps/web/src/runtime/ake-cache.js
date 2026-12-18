@@ -36,6 +36,8 @@ export default function initialize() {
     const INLINE_PROGRESS_SELECTOR = '[data-ake-cache-progress]';
 
     function getForegroundLoadingState() {
+        const startup = document.getElementById('startupStatus');
+        if (startup) return startup;
         const states = Array.from(document.querySelectorAll(
             '#contentArea .ake-ui-state[data-state="loading"]:not([data-visibility="assistive"])'
         )).filter(state => state.getClientRects().length > 0);

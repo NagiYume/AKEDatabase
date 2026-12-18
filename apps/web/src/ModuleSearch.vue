@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AkeIcon from './AkeIcon.vue'
 import { navigation } from './navigation.js'
 
-const props = defineProps({ mobile: Boolean })
+const props = defineProps({ mobile: Boolean, dashboard: Boolean })
 const field = ref(null)
 const draft = ref('')
 const focused = ref(false)
@@ -56,18 +56,14 @@ function handleKeys(event) {
   options[(options.indexOf(event.target) + offset + options.length) % options.length].focus()
 }
 
-function shortcut(event) {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
-      !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
-  if (!field.value?.getClientRects().length || field.value.closest('[inert]') || document.querySelector('.ake-tutorial')) return
-  event.preventDefault()
+function focus() {
+  if (!field.value || field.value.closest('[inert]')) return
   field.value.focus()
   field.value.select()
   focused.value = true
 }
+defineExpose({ focus })
 
-onMounted(() => window.addEventListener('keydown', shortcut))
-onUnmounted(() => window.removeEventListener('keydown', shortcut))
 watch(() => navigation.mobileMenuOpen, open => {
   if (props.mobile && !open) focused.value = false
 })
@@ -78,12 +74,12 @@ watch(() => navigation.mobileMenuOpen, open => {
     <div class="ake-ui-directory__search ake-module-search-row">
       <button type="submit" class="ake-ui-icon-button" :aria-label="tr('modules.search.submit')"
         :title="mobile ? tr('modules.search.submit') : tr('modules.search.submit') + ' (Ctrl + K)'">
-        <AkeIcon v-if="mobile || !search.navIcon" name="search" />
-        <img v-else class="sidebar-tool-icon" :src="search.navIcon" alt="" aria-hidden="true" data-no-image-fallback>
+        <AkeIcon name="search" />
       </button>
-      <input :id="!mobile ? 'sidebarSearchInput' : undefined" ref="field" v-model="draft" type="search" autocomplete="off"
-        class="ake-ui-input" :placeholder="tr('modules.search.placeholder')" :aria-label="tr('modules.search.title')"
+      <input :id="dashboard ? 'homeSearchInput' : undefined" ref="field" v-model="draft" type="search" autocomplete="off"
+        class="ake-ui-input" :placeholder="tr(dashboard ? 'dashboard.search' : 'modules.search.placeholder')" :aria-label="tr('modules.search.title')"
         aria-keyshortcuts="Control+k Meta+k" @focus="focused = true" @input="focused = true" @click="focused = true">
+      <kbd v-if="dashboard">Ctrl K</kbd>
     </div>
     <div v-if="suggestions.length" class="module-matches" @mousedown.prevent>
       <a v-for="item in suggestions" :key="item.id" :href="item.externalUrl || '?plugin=' + encodeURIComponent(item.id)"

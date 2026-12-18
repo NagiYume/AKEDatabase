@@ -57,15 +57,15 @@ async function readTables(module, version) {
     return Object.fromEntries(pairs)
 }
 
-async function compare(module, tables, report) {
+async function compare(module, tables) {
     const comparison = window.akeDataSource.getState()?.comparison
     const config = window.akeData.getConfig()
     const results = new Map()
-    if (!comparison?.baseline || (!report && !config.showVersionChanges)) return results
+    if (!comparison?.baseline || !config.showVersionChanges) return results
     const [build, current, baseline] = await Promise.all([
         projector(module), tables || readTables(module, comparison.current), readTables(module, comparison.baseline)
     ])
-    if (!report && (window.akeMissingData?.hasMissing() || Object.values(current).some(table => table?.__akeIncompleteText))) {
+    if (window.akeMissingData?.hasMissing() || Object.values(current).some(table => table?.__akeIncompleteText)) {
         throw new Error('Incomplete current snapshot')
     }
     const older = new Map(build(baseline).map(row => [row.id, row]))
@@ -110,19 +110,14 @@ async function compare(module, tables, report) {
             id: row.id, name: row.name, changeType: types[0], changeTypes: types, wholeAdded: !old, fields, changes, tasks,
             get configuration() {
                 return technical && configurationEnabled() ? configurationChanges(technical.before, technical.after) : []
-            },
-            kinds: [...new Set([...types, ...changes.map(x => x.kind), ...(technical ? ['configuration'] : [])])], count: old ? changes.length : 0
+            }
         })
     }
-    if (report) for (const { id, name } of older.values()) results.set(id, { id, name, kinds: ['removed'], count: 0 })
     return results
 }
 
-export async function sectionReport(module) {
-    return [...(await compare(module, null, true)).values()].map(({ id, name, kinds, count, changeTypes }) => ({ id, name, kinds, count, changeTypes }))
-}
 export async function pageChanges(module, tables) {
-    try { return await compare(module, tables, false) }
+    try { return await compare(module, tables) }
     catch (error) {
         console.warn('Version comparison unavailable', module, error)
         window.showToast?.(changeLabel('failed'), 'warning')

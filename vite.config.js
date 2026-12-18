@@ -28,6 +28,10 @@ export default defineConfig({
     vue({template: {transformAssetUrls: false, compilerOptions: {isCustomElement: tag => tag === 'endfield-viewer'}}}),
     {
       name: 'ake-version',
+      transformIndexHtml(html) {
+        return html.replace('__AKE_THEME_VERSION__', siteVersion.appversion)
+          .replace('__AKE_THEME_DEBUG__', String(siteVersion.debugmode === true))
+      },
       configureServer(server) {
         // Serve the local data snapshot in development without copying it into dist.
         for (const directory of ['TableCfg', 'Json', 'images', 'cc_data', 'Prefab']) {

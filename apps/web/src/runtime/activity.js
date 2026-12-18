@@ -1,7 +1,8 @@
 import { changedTitle, fieldHtml } from './version-changes.js';
-import { gamePlainText, gameTextHtml } from './game-text.js';
+import { activityName, getActivityStatus, getCountdownText } from './activity-schedule.js';
+import { hideTimelineTooltip, renderActivityTimeline } from './activity-timeline.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { cnRange, cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
+import { cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
 
 export default function initialize() {
         let pendingRouteId = window.__deepLinkId;
@@ -12,14 +13,11 @@ export default function initialize() {
         let rawAllActivities = [];
         let activeActivityId = null;
         const listeners = new AbortController();
-        const narrowLayout = window.matchMedia('(max-width: 800px)');
         let manifestRequest = 0;
         let detailRequest = 0;
         let searchTerm = '';
         let selectedTagIds = new Set();
         let selectedStatus = null;
-        let gachaMode = false;
-        let gachaButton;
 
         const IMAGE_BASE_PATH = '/public/images/';
 
@@ -27,127 +25,13 @@ export default function initialize() {
             return window.akeData?.getConfig().showHidden ?? false;
         }
 
-        function activityName(activity) {
-            return activity?.name || (getCurrentShowHidden() ? activity?.activityId || '' : t('unnamedActivity'));
-        }
-
         function parseText(text) {
             return window.parseText(text, IMAGE_BASE_PATH);
-        }
-
-        function setGachaMode(active) {
-            gachaMode = active;
-            gachaButton?.setAttribute('aria-pressed', String(active));
-        }
-
-        async function renderGachaRecords() {
-            const detail = document.getElementById('activityDetail');
-            const list = document.getElementById('activityList');
-            if (!detail || !window.AKEV3?.table) return;
-            const request = ++detailRequest;
-            setGachaMode(true);
-            closeDirectoryDrawer(list);
-            hideTimelineTooltip();
-            detail.scrollTop = 0;
-            detail.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
-            try {
-                const [chars, weapons, times, jumps, activities] = await Promise.all([
-                    window.AKEV3.table('GachaCharPoolTable'), window.AKEV3.table('GachaWeaponPoolTable'), window.AKEV3.table('TimeRangeTable'),
-                    window.AKEV3.table('SystemJumpTable', undefined, { optional: true }), window.AKEV3.table('ActivityTable')
-                ]);
-                if (request !== detailRequest || !detail.isConnected) return;
-                const records = [];
-                const add = (type, poolId, row, kind, timeId) => {
-                    records.push({ type, poolId, kind, name: row.name?.text || (getCurrentShowHidden() ? poolId : t('unnamedPool')), ...cnRange(times, timeId) });
-                };
-                Object.entries(chars || {}).forEach(([id, row]) => {
-                    const jump = jumps[row.trialActivityJumpId];
-                    let trialId;
-                    if (jump?.phaseId === 'ActivityCenter' && jump.phaseArgs) {
-                        try { trialId = JSON.parse(jump.phaseArgs).activityId; } catch { /* No usable activity link. */ }
-                    }
-                    add(t('gacha.character'), id, row, t('periods.trial'), activities[trialId]?.timeId);
-                });
-                Object.entries(weapons || {}).forEach(([id, row]) => add(t('gacha.weapon'), id, row, t('periods.featured'), row.clientTopTimeId));
-                records.sort((a, b) => (cnTimestamp(a.open) || Infinity) - (cnTimestamp(b.open) || Infinity) || a.poolId.localeCompare(b.poolId));
-                detail.innerHTML = `
-                    <article class="ake-ui-detail" data-detail-kind="gacha">
-                        <section class="ake-ui-section">
-                            <div class="ake-ui-section__header"><h2 class="ake-ui-section__title" id="activity-gacha-heading">${t('gachaRecords')}</h2></div>
-                            <div class="ake-ui-table-shell" role="region" aria-labelledby="activity-gacha-heading" tabindex="0">
-                                <table class="ake-ui-table">
-                                    <thead><tr><th>${t('gacha.type')}</th><th>${t('gacha.pool')}</th><th>${t('periods.schedule')}</th></tr></thead>
-                                    <tbody>${records.map(renderGachaRecord).join('')}</tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </article>`;
-                const heading = detail.querySelector('.ake-ui-section__header');
-                heading.appendChild(gachaBackButton());
-                const timeline = renderGachaTimeline(records);
-                if (timeline) heading.after(timeline);
-            } catch (error) {
-                if (request !== detailRequest || !detail.isConnected) return;
-                window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }), action: gachaBackButton() });
-            }
-        }
-
-        function renderGachaRecord(row) {
-            const period = formatCnRangeParts(row.open, row.close);
-            const schedule = period.length
-                ? `<span class="activity-gacha-period-kind">${row.kind}</span><span class="activity-gacha-period">${period.map(value => `<span>${value}</span>`).join(' ')}</span>`
-                : '—';
-            return `<tr>
-                <td>${row.type}</td>
-                <td>${parseText(row.name)}<span class="activity-gacha-type">${row.type}</span></td>
-                <td>${schedule}</td>
-            </tr>`;
-        }
-
-        function gachaBackButton() {
-            const back = window.AKEUI.element('button', 'ake-ui-button ake-ui-button--secondary activity-gacha-control', t('overview.title'));
-            back.type = 'button';
-            back.addEventListener('click', showActivityOverview);
-            return back;
-        }
-
-        function showActivityOverview() {
-            clearActivitySelection();
-            renderActivityList();
         }
 
         function clearActivitySelection() {
             activeActivityId = null;
             window.__akeRouter?.updateUrl('v3_activity');
-        }
-
-        function getActivityStatus(openTime, closeTime) {
-            const now = Date.now();
-            const open = cnTimestamp(openTime);
-            const close = cnTimestamp(closeTime);
-            if (now < open) return { text: t('statuses.upcoming'), class: 'status-upcoming' };
-            if (now >= close) return { text: t('statuses.closed'), class: 'status-closed' };
-            if (!Number.isFinite(close) && Number.isFinite(open)) return { text: t('statuses.permanent'), class: 'status-permanent' };
-            if (!Number.isFinite(open) && !Number.isFinite(close)) return { text: '—', class: 'status-unknown' };
-            return { text: t('statuses.active'), class: 'status-active' };
-        }
-
-        function getCountdownText(targetTimeStr, isEnd = false) {
-            if (!targetTimeStr) return '';
-            const target = cnTimestamp(targetTimeStr);
-            const now = Date.now();
-            if (isNaN(target)) return '';
-            const diff = target - now;
-            if (diff <= 0) return isEnd ? t('countdown.ended') : t('countdown.started');
-            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((diff % (86400000)) / (1000 * 60 * 60));
-            const minutes = Math.floor((diff % (3600000)) / (1000 * 60));
-            const parts = [];
-            if (days > 0) parts.push(commonT('time.days', { count: days }));
-            if (hours > 0 || days > 0) parts.push(commonT('time.hours', { count: hours }));
-            parts.push(commonT('time.minutes', { count: minutes }));
-            const duration = parts.join(t('countdown.unitSeparator'));
-            return isEnd ? t('countdown.untilEnd', { duration }) : t('countdown.untilStart', { duration });
         }
 
         function filterActivities(activities) {
@@ -245,286 +129,20 @@ export default function initialize() {
             updateFilterSummary();
         }
 
-        const TIMELINE_DAY_MS = 24 * 60 * 60 * 1000;
-        const TIMELINE_DAY_WIDTH = 28;
-        const TIMELINE_WEEK_MS = 7 * TIMELINE_DAY_MS;
-        const GACHA_TIMELINE_WEEK_WIDTH = 20;
-        const TIMELINE_PAST_DAYS = 14;
-        const TIMELINE_FUTURE_DAYS = 90;
-
-        function getTimelineTooltip() {
-            let tooltip = document.getElementById('activityTimelineTooltip');
-            if (tooltip) return tooltip;
-            tooltip = document.createElement('div');
-            tooltip.id = 'activityTimelineTooltip';
-            tooltip.className = 'activity-timeline-tooltip';
-            tooltip.hidden = true;
-            document.body.appendChild(tooltip);
-            return tooltip;
-        }
-
-        function positionTimelineTooltip(tooltip, x, y) {
-            const gap = 12;
-            const maxLeft = window.innerWidth - tooltip.offsetWidth - 8;
-            const maxTop = window.innerHeight - tooltip.offsetHeight - 8;
-            tooltip.style.left = `${Math.max(8, Math.min(x + gap, maxLeft))}px`;
-            tooltip.style.top = `${Math.max(8, Math.min(y + gap, maxTop))}px`;
-        }
-
-        function showTimelineTooltip(item, x, y) {
-            const tooltip = getTimelineTooltip();
-            tooltip.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${activityName(item)}\n${item.periodLabel || t('periods.open')} · ${formatCnRange(item.openTime, item.closeTime)}`)));
-            tooltip.hidden = false;
-            positionTimelineTooltip(tooltip, x, y);
-        }
-
-        function hideTimelineTooltip() {
-            const tooltip = document.getElementById('activityTimelineTooltip');
-            if (tooltip) tooltip.hidden = true;
-        }
-
-        function parseActivityTime(value) {
-            if (!value) return null;
-            const date = new Date(cnTimestamp(value));
-            return Number.isNaN(date.getTime()) ? null : date;
-        }
-
-        function startOfDay(value) {
-            const offset = 8 * 60 * 60 * 1000;
-            return new Date(Math.floor((Number(value) + offset) / TIMELINE_DAY_MS) * TIMELINE_DAY_MS - offset);
-        }
-
-        function startOfWeek(value) {
-            const date = startOfDay(value);
-            const weekday = new Date(date.getTime() + 8 * 60 * 60 * 1000).getUTCDay();
-            return new Date(date.getTime() - (weekday + 6) % 7 * TIMELINE_DAY_MS);
-        }
-
-        function timelineLocale() {
-            const language = window.akeData?.getLanguage?.() || 'CH';
-            return { CH: 'zh-CN', TC: 'zh-TW', JP: 'ja-JP', KR: 'ko-KR', EN: 'en-US' }[language] || 'en-US';
-        }
-
-        function wrapTimeline(viewport, label, alignViewport) {
-            const ui = window.AKEUI;
-            const section = ui.element('details', 'ake-ui-details activity-timeline');
-            section.open = !narrowLayout.matches;
-            const summary = ui.element('summary', null, ui.element('span', null, label));
-            summary.appendChild(ui.icon('disclosure'));
-            viewport.tabIndex = 0;
-            viewport.setAttribute('role', 'region');
-            viewport.setAttribute('aria-label', label);
-            viewport.addEventListener('scroll', hideTimelineTooltip, { passive: true });
-            section.append(summary, viewport);
-            if (alignViewport) {
-                if (section.open) requestAnimationFrame(alignViewport);
-                else section.addEventListener('toggle', () => {
-                    if (section.open) alignViewport();
-                }, { once: true });
-            }
-            return section;
-        }
-
-        function attachTimelineTooltip(bar, item) {
-            bar.addEventListener('pointerenter', event => {
-                if (event.pointerType !== 'touch') showTimelineTooltip(item, event.clientX, event.clientY);
-            });
-            bar.addEventListener('pointermove', event => {
-                if (event.pointerType !== 'touch') positionTimelineTooltip(getTimelineTooltip(), event.clientX, event.clientY);
-            });
-            bar.addEventListener('pointerleave', hideTimelineTooltip);
-        }
-
-        function renderGachaTimeline(records) {
-            const timed = records.map(record => ({
-                record,
-                open: parseActivityTime(record.open),
-                close: parseActivityTime(record.close)
-            })).filter(entry => entry.open && entry.close && entry.close > entry.open);
-            if (!timed.length) return null;
-            const rangeStart = startOfWeek(Math.min(...timed.map(entry => entry.open.getTime())));
-            const rangeEnd = new Date(startOfWeek(Math.max(...timed.map(entry => entry.close.getTime()))).getTime() + TIMELINE_WEEK_MS);
-            const weekCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_WEEK_MS));
-            const viewport = document.createElement('div');
-            viewport.className = 'activity-timeline__viewport';
-            viewport.style.setProperty('--timeline-days', weekCount);
-            viewport.style.setProperty('--timeline-day-width', `${GACHA_TIMELINE_WEEK_WIDTH}px`);
-            const canvas = document.createElement('div');
-            canvas.className = 'activity-timeline__canvas';
-            const axis = document.createElement('div');
-            axis.className = 'activity-timeline__axis';
-            const locale = timelineLocale();
-            let previousMonth = -1;
-            let previousYear = -1;
-            for (let index = 0; index < weekCount; index += 1) {
-                const date = new Date(rangeStart.getTime() + index * TIMELINE_WEEK_MS + 8 * 60 * 60 * 1000);
-                const tick = document.createElement('div');
-                tick.className = 'activity-timeline__tick';
-                const isNewMonth = index === 0 || date.getUTCMonth() !== previousMonth;
-                const isNewYear = index === 0 || date.getUTCFullYear() !== previousYear;
-                if (isNewMonth) tick.classList.add('is-month-start');
-                tick.textContent = new Intl.DateTimeFormat(locale, {
-                    timeZone: 'UTC', year: isNewYear ? '2-digit' : undefined,
-                    month: isNewMonth ? 'numeric' : undefined,
-                    day: '2-digit'
-                }).format(date);
-                previousMonth = date.getUTCMonth();
-                previousYear = date.getUTCFullYear();
-                axis.appendChild(tick);
-            }
-            canvas.appendChild(axis);
-            timed.sort((a, b) => a.open - b.open || a.close - b.close).forEach(({ record, open, close }) => {
-                const row = document.createElement('div');
-                row.className = 'activity-timeline__row';
-                const bar = document.createElement('div');
-                const offsetWeeks = (open - rangeStart) / TIMELINE_WEEK_MS;
-                const durationWeeks = Math.max(1 / 7, (close - open) / TIMELINE_WEEK_MS);
-                const typeIndex = record.type === t('gacha.weapon', null, '武库寻访') ? 1 : 0;
-                bar.className = `activity-timeline__bar activity-timeline__bar--type-${typeIndex}`;
-                bar.style.left = `${offsetWeeks * GACHA_TIMELINE_WEEK_WIDTH}px`;
-                bar.style.width = `${durationWeeks * GACHA_TIMELINE_WEEK_WIDTH}px`;
-                const title = document.createElement('span');
-                title.className = 'activity-timeline__bar-title';
-                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(`${record.name} · ${record.kind}`)));
-                bar.appendChild(title);
-                const tooltipItem = { name: record.name, activityId: record.poolId, openTime: record.open, closeTime: record.close, periodLabel: record.kind };
-                attachTimelineTooltip(bar, tooltipItem);
-                row.appendChild(bar);
-                canvas.appendChild(row);
-            });
-            viewport.appendChild(canvas);
-            return wrapTimeline(viewport, t('gacha.timeline', null, '寻访时间轴'));
-        }
-
-        function renderActivityTimeline(items, container) {
-            const now = new Date();
-            const windowStart = startOfDay(now.getTime() - TIMELINE_PAST_DAYS * TIMELINE_DAY_MS);
-            const windowEnd = startOfDay(now.getTime() + (TIMELINE_FUTURE_DAYS + 1) * TIMELINE_DAY_MS);
-
-            const scheduledItems = items.map(item => {
-                const start = parseActivityTime(item.openTime);
-                const end = parseActivityTime(item.closeTime);
-                const open = start || (end && end > windowStart ? windowStart : null);
-                return { item, open, close: end };
-            });
-            const limitedItems = scheduledItems.filter(entry => entry.open && entry.close && entry.close > entry.open);
-            const permanentItems = scheduledItems.filter(entry => entry.open && !entry.close);
-            let visibleItems = limitedItems.filter(entry => entry.close > windowStart && entry.open < windowEnd);
-            const recentPermanentItems = permanentItems.filter(entry => entry.open >= windowStart && entry.open < windowEnd);
-            if (!visibleItems.length && !recentPermanentItems.length) {
-                visibleItems = limitedItems.sort((a, b) => b.close - a.close).slice(0, 12);
-            }
-            if (!visibleItems.length && !recentPermanentItems.length) return;
-
-            let rangeStart = windowStart;
-            let rangeEnd = windowEnd;
-            if (visibleItems.length) {
-                const earliestOpen = Math.min(...visibleItems.map(entry => entry.open.getTime()));
-                const latestClose = Math.max(...visibleItems.map(entry => entry.close.getTime()));
-                const intersects = earliestOpen < windowEnd && latestClose > windowStart;
-                rangeStart = startOfDay(intersects ? Math.max(earliestOpen, windowStart.getTime()) : earliestOpen);
-                rangeEnd = startOfDay((intersects ? Math.min(latestClose, windowEnd.getTime()) : latestClose) + TIMELINE_DAY_MS);
-            }
-            visibleItems.push(...permanentItems
-                .filter(entry => entry.open >= rangeStart && entry.open < rangeEnd)
-                .map(entry => ({ ...entry, close: rangeEnd })));
-
-            visibleItems.sort((a, b) => a.open - b.open || a.close - b.close || String(a.item.name).localeCompare(String(b.item.name), timelineLocale()));
-            const dayCount = Math.max(1, Math.ceil((rangeEnd - rangeStart) / TIMELINE_DAY_MS));
-            const todayOffset = (now - rangeStart) / TIMELINE_DAY_MS;
-
-            const viewport = document.createElement('div');
-            viewport.className = 'activity-timeline__viewport';
-            viewport.style.setProperty('--timeline-days', dayCount);
-            viewport.style.setProperty('--timeline-day-width', `${TIMELINE_DAY_WIDTH}px`);
-            const canvas = document.createElement('div');
-            canvas.className = 'activity-timeline__canvas';
-
-            const axis = document.createElement('div');
-            axis.className = 'activity-timeline__axis';
-            const locale = timelineLocale();
-            for (let index = 0; index < dayCount; index += 1) {
-                const date = new Date(rangeStart.getTime() + index * TIMELINE_DAY_MS + 8 * 60 * 60 * 1000);
-                const tick = document.createElement('div');
-                tick.className = 'activity-timeline__tick';
-                if (date.getUTCDate() === 1 || index === 0) tick.classList.add('is-month-start');
-                if (index === Math.floor(todayOffset)) tick.setAttribute('aria-current', 'date');
-                tick.textContent = new Intl.DateTimeFormat(locale, {
-                    timeZone: 'UTC', month: date.getUTCDate() === 1 || index === 0 ? 'numeric' : undefined,
-                    day: '2-digit'
-                }).format(date);
-                axis.appendChild(tick);
-            }
-            canvas.appendChild(axis);
-
-            visibleItems.forEach(({ item, open, close }) => {
-                const row = document.createElement('div');
-                row.className = 'activity-timeline__row';
-                const clippedOpen = Math.max(open.getTime(), rangeStart.getTime());
-                const clippedClose = Math.min(close.getTime(), rangeEnd.getTime());
-                const offsetDays = Math.max(0, (clippedOpen - rangeStart) / TIMELINE_DAY_MS);
-                const durationDays = Math.max(0, (clippedClose - clippedOpen) / TIMELINE_DAY_MS);
-                const visibleDurationDays = Math.min(durationDays, dayCount - offsetDays);
-                const bar = document.createElement('button');
-                bar.type = 'button';
-                const typeIndex = Math.abs(Number(item.rawType) || 0) % 5;
-                const status = getActivityStatus(item.openTime, item.closeTime);
-                bar.className = `activity-timeline__bar activity-timeline__bar--type-${typeIndex} ${status.class}`;
-                bar.style.left = `${offsetDays * TIMELINE_DAY_WIDTH}px`;
-                bar.style.width = `${visibleDurationDays * TIMELINE_DAY_WIDTH}px`;
-                const title = document.createElement('span');
-                title.className = 'activity-timeline__bar-title';
-                title.replaceChildren(window.AKEUI.fragment(gameTextHtml(activityName(item))));
-                bar.appendChild(title);
-                if (item.tabImg) {
-                    const image = document.createElement('img');
-                    image.className = 'activity-timeline__bar-icon';
-                    image.src = item.tabImg;
-                    image.alt = '';
-                    image.loading = 'lazy';
-                    bar.appendChild(image);
-                }
-                bar.setAttribute('aria-label', `${gamePlainText(activityName(item))} · ${formatCnRange(item.openTime, item.closeTime)}`);
-                attachTimelineTooltip(bar, item);
-                bar.addEventListener('focus', () => {
-                    if (!bar.matches(':focus-visible')) return;
-                    const rect = bar.getBoundingClientRect();
-                    showTimelineTooltip(item, rect.left + Math.min(rect.width, 160), rect.bottom);
-                });
-                bar.addEventListener('blur', hideTimelineTooltip);
-                bar.addEventListener('click', () => {
-                    hideTimelineTooltip();
-                    activeActivityId = item.activityId;
-                    renderActivityList();
-                });
-                row.appendChild(bar);
-                canvas.appendChild(row);
-            });
-
-            if (todayOffset >= 0 && todayOffset < dayCount) {
-                const marker = document.createElement('div');
-                marker.className = 'activity-timeline__today';
-                marker.style.setProperty('--today-offset', todayOffset);
-                canvas.appendChild(marker);
-            }
-
-            viewport.appendChild(canvas);
-            const section = wrapTimeline(viewport, t('overview.timeline'), () => {
-                if (todayOffset >= 0 && todayOffset < dayCount) {
-                    viewport.scrollLeft = Math.max(0, todayOffset * TIMELINE_DAY_WIDTH - viewport.clientWidth * 0.3);
-                }
-            });
-            container.querySelector('.ake-overview-heading[data-level="page"]')?.after(section);
-        }
-
         function renderActivityOverview(items, container) {
             const statusOrder = { 'status-active': 0, 'status-upcoming': 1, 'status-closed': 2, 'status-permanent': 3, 'status-unknown': 4 };
             window.AKEModuleOverview.render(container, {
                 title: t('overview.title'), description: `${t('overview.description')} · ${window.akeI18n.t('gameTime.zone')}`,
                 variant: 'landscape',
                 group: item => { const status = getActivityStatus(item.openTime, item.closeTime); return { id: status.class, name: status.text, order: statusOrder[status.class] }; },
-                onReset: () => { activeActivityId = null; },
-                afterRender: () => renderActivityTimeline(items, container),
+                onReset: () => { detailRequest++; activeActivityId = null; },
+                afterRender: () => {
+                    const timeline = renderActivityTimeline(items, item => {
+                        activeActivityId = item.activityId;
+                        renderActivityList();
+                    });
+                    if (timeline) container.querySelector('.ake-overview-heading[data-level="page"]')?.after(timeline);
+                },
                 onSelect: item => { activeActivityId = item.activityId; renderActivityList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-activity-id="${CSS.escape(item.activityId)}"]`,
                 items: items.map(item => {
@@ -543,6 +161,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: activityName(activity),
+                plugin: 'v3_activity',
                 shortcutId: activity.activityId,
                 id: getCurrentShowHidden() ? activity.activityId : '',
                 background: activity.tabImg ? {
@@ -566,7 +185,6 @@ export default function initialize() {
             const container = document.getElementById('activityList');
             const detailContainer = document.getElementById('activityDetail');
             if (!container || !detailContainer) return;
-            setGachaMode(false);
             hideTimelineTooltip();
 
             const filtered = filterActivities(allActivities);
@@ -585,7 +203,6 @@ export default function initialize() {
                     active: act.activityId === activeActivityId
                         || (index === 0 && !activeActivityId && !window.AKEModuleOverview?.isActive('activity')),
                     onSelect: () => {
-                        setGachaMode(false);
                         closeDirectoryDrawer(container);
                         window.AKEUI.setDirectoryItemActive(container, item);
                         activeActivityId = act.activityId;
@@ -849,34 +466,22 @@ export default function initialize() {
                 allActivities = (getCurrentShowHidden() ? activities.slice() : activities.filter(activity => !activity.hidden))
                     .sort((a, b) => (a.priority || 999) - (b.priority || 999));
             } catch (error) {
-                if (request !== manifestRequest || !list.isConnected || gachaMode) return;
+                if (request !== manifestRequest || !list.isConnected) return;
                 detailRequest++;
                 window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }) });
                 return;
             }
             generateTypeButtons();
             generateStatusButtons();
-            if (!gachaMode) renderActivityList();
+            renderActivityList();
         }
 
         async function initModule() {
             if (window.configLoaded) await window.configLoaded;
             if (listeners.signal.aborted) return;
             const listenerOptions = { signal: listeners.signal };
-            gachaButton = window.AKEUI.element('button', 'ake-ui-button ake-ui-button--secondary activity-gacha-control', t('gachaRecords'));
-            gachaButton.type = 'button';
-            gachaButton.setAttribute('aria-pressed', 'false');
-            gachaButton.addEventListener('click', () => {
-                if (gachaMode) {
-                    closeDirectoryDrawer(gachaButton);
-                    showActivityOverview();
-                } else renderGachaRecords();
-            }, listenerOptions);
-            document.querySelector('#activitySearchInput')?.parentElement?.insertAdjacentElement('afterend', gachaButton);
-
             window.addEventListener('globalConfigChanged', () => {
                 detailRequest++;
-                setGachaMode(false);
                 resetFilters();
                 refreshModule();
             }, listenerOptions);
@@ -907,6 +512,7 @@ export default function initialize() {
             renderActivityList();
         }, initModule());
         return () => {
+            detailRequest++;
             listeners.abort();
             document.getElementById('activityTimelineTooltip')?.remove();
         };

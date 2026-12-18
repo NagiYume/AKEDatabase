@@ -24,6 +24,8 @@ FacSTTGroupTable、FacSTTLayerTable、FacSTTNodeTable 提供组、层和节点�
 
 ## 修改与排查
 
+tech-tree-view.js 为可定位的层级和节点生成带 href 的 SVG a 元素，缺记录的占位保留 g。方案详情随 switchPlan 设置或移除直链。三类入口都保留原页内选择，图内禁用原生拖动以保留平移。
+
 节点或设施归属异常时先检查 groupId、preNode、preLayer 与科技到机器的映射；节点存在但连线遮挡或位置异常才查 tech-tree-view.js。
 
 首次浏览一个计划时，如果全图适配低于 90%，默认以 90% 显示首批节点。适应画布与 Home 键查看全图，计划内部保留各自的浏览位置。搜索定位保留输入焦点，Enter 连续切换匹配项，选中节点后强调其相邻连线。

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import AkeIcon from './AkeIcon.vue'
 import BrandArtwork from './BrandArtwork.vue'
 import MobileDrawer from './MobileDrawer.vue'
@@ -10,6 +10,74 @@ import { createModuleMenuDrag } from "./module-menu-drag.js"
 import { navigation } from "./navigation.js"
 
 const tr = key => window.akeI18n?.t(key) ?? key
+const searchModule = computed(() => navigation.top.find(item => item.id === 'search'))
+const searchButton = ref(null)
+const mobileSearch = ref(null)
+const shellPending = computed(() => !navigation.ready && !navigation.error)
+const starting = ref(true)
+const content = ref(null)
+let startupObserver
+let startupTimer
+
+function finishStartup() {
+    startupObserver?.disconnect()
+    clearTimeout(startupTimer)
+    starting.value = false
+}
+
+// Keep a single progress host while the route replaces its initial placeholders.
+onMounted(() => {
+    const host = content.value
+    startupObserver = new MutationObserver(() => {
+        if (!host.firstElementChild) return
+        // A slow module can take over with its own progress and retry controls.
+        const directory = host.querySelector(':scope > .ake-ui-directory > .ake-ui-directory__content')
+        const panel = directory?.querySelector(':scope > [data-ake-overview-host]') || directory || host
+        if (panel.firstElementChild?.matches('.ake-ui-state[data-state="loading"]:only-child:not([hidden])')) {
+            if (!startupTimer) startupTimer = setTimeout(finishStartup, 8000)
+            return
+        }
+        finishStartup()
+    })
+    startupObserver.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state', 'hidden'] })
+})
+onUnmounted(finishStartup)
+
+async function openSearch() {
+    if (navigation.homeActions) return navigation.homeActions.search()
+    if (!searchModule.value) return
+    if (navigation.active !== 'search') {
+        const opened = await navigation.open(searchModule.value)
+        if (!opened) return
+    }
+    const input = document.getElementById('globalSearchQuery')
+    input?.focus()
+    input?.select()
+}
+
+function searchShortcut(event) {
+    if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+    if (!searchModule.value || navigation.settingsOpen || navigation.announcementOpen ||
+        document.querySelector('.ake-tutorial')) return
+    if (navigation.mobileMenuOpen) {
+        event.preventDefault()
+        mobileSearch.value?.focus()
+    } else if (navigation.homeActions || searchButton.value?.getClientRects().length) {
+        event.preventDefault()
+        if (!event.repeat) openSearch()
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', searchShortcut))
+onUnmounted(() => window.removeEventListener('keydown', searchShortcut))
+
+async function visitHome(section) {
+    if (!navigation.homeActions) await navigation.home?.()
+    await nextTick()
+    navigation.homeActions?.[section]()
+}
+
 const moduleDrag = createModuleMenuDrag({
     moveModule: (...args) => navigation.moveModule(...args),
     getEntry: element => navigation.getEntryShortcutSource?.(element),
@@ -29,39 +97,57 @@ const contentDropHint = computed(() => {
 </script>
 
 <template>
-<div class="app" :inert="navigation.settingsOpen || navigation.announcementOpen || undefined"
+<div class="app" :class="{ 'is-home': navigation.homeActions }" :inert="navigation.settingsOpen || navigation.announcementOpen || undefined"
     @pointerdown="moduleDrag.start" @pointermove="moduleDrag.move"
     @pointerup="moduleDrag.finish" @pointercancel="moduleDrag.cancel"
     @lostpointercapture="moduleDrag.cancel" @dragstart="moduleDrag.preventNativeDrag" @click.capture="moduleDrag.click">
         <div class="sidebar">
-            <div class="brand" id="brandHome" title="返回起始页" data-i18n-title="nav.home" data-ake-shell-part hidden>
+            <div class="brand" id="brandHome" :class="{ 'ake-shell-pending': shellPending }"
+                title="返回起始页" data-i18n-title="nav.home">
                 <BrandArtwork class="brand-mark" variant="mark" />
                 <span class="brand-copy">
                     <BrandArtwork class="brand-name" variant="wordmark" />
                     <span class="brand-badge">Wiki</span>
                 </span>
             </div>
-            <nav id="specialModulesTop" aria-label="搜索" data-i18n-aria-label="modules.search.title" data-ake-shell-part hidden>
-                <ModuleSearch />
-            </nav>
-            <nav class="module-menu-viewport" id="moduleListContainer" data-ake-shell-part hidden
-                aria-label="模块列表" data-i18n-aria-label="nav.moduleList">
-                <div class="module-list"><ModuleMenu /></div>
-            </nav>
-            <div class="sidebar-footer" data-ake-shell-part hidden>
-                <button class="settings-button" id="settingsButton" type="button" title="全局设置" data-i18n-title="settings.title"
-                    aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen">
-                    <img class="sidebar-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
-                    <span class="sidebar-tool-label" data-i18n="settings.title">全局设置</span>
-                </button>
-                <div class="export-button" id="exportButton" title="导出长图" data-i18n-title="nav.export">
-                    <img class="sidebar-tool-icon" data-optical-scale="large" data-database-src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_snapshot_icon.png" alt="" aria-hidden="true" data-no-image-fallback>
-                    <span class="sidebar-tool-label" data-i18n="nav.export">导出长图</span>
+            <div class="module-menu-viewport" id="moduleListContainer" :class="{ 'ake-shell-pending': shellPending }">
+                <div class="module-list">
+                    <nav class="sidebar-navigation" aria-label="模块列表" data-i18n-aria-label="nav.moduleList">
+                        <div class="home-nav">
+                            <button type="button" :aria-current="navigation.homeActions ? 'page' : undefined" @click="visitHome('top')">
+                                <AkeIcon name="home" />{{ tr('dashboard.home') }}
+                            </button>
+                            <button v-if="searchModule" ref="searchButton" type="button" aria-keyshortcuts="Control+k Meta+k"
+                                :aria-current="navigation.active === 'search' ? 'page' : undefined" @click="openSearch">
+                                <AkeIcon name="search" />{{ tr('dashboard.globalSearch') }}<kbd>Ctrl K</kbd>
+                            </button>
+                            <button type="button" @click="visitHome('history')"><AkeIcon name="history" />{{ tr('dashboard.recent') }}</button>
+                        </div>
+                        <ModuleMenu />
+                    </nav>
                 </div>
+            </div>
+            <div class="sidebar-footer" :class="{ 'ake-shell-pending': shellPending }">
+                <button id="homeTipButton" class="settings-button" type="button" aria-haspopup="dialog" aria-controls="tipModal"
+                    :aria-expanded="navigation.announcementOpen" title="网站公告" data-i18n-title="home.announcement"
+                    aria-label="网站公告" data-i18n-aria-label="home.announcement"
+                    @click="navigation.openAnnouncement?.()">
+                    <AkeIcon name="list" /><span class="sidebar-tool-label" data-i18n="dashboard.notice">公告</span>
+                </button>
+                <button class="settings-button" id="settingsButton" type="button" title="全局设置" data-i18n-title="settings.title"
+                    aria-haspopup="dialog" aria-controls="settingsModal" :aria-expanded="navigation.settingsOpen" aria-label="全局设置" data-i18n-aria-label="settings.title">
+                    <img class="sidebar-tool-icon" data-database-src="/public/images/assets/beyond/arts/ui/sprites/watch/watchnew/ui_main_menu_option_btn.png" alt="" aria-hidden="true" data-no-image-fallback>
+                    <span class="sidebar-tool-label" data-i18n="dashboard.settings">设置</span>
+                </button>
+                <button type="button" class="export-button" id="exportButton" title="导出长图" data-i18n-title="nav.export"
+                    aria-label="导出长图" data-i18n-aria-label="nav.export">
+                    <img class="sidebar-tool-icon" data-optical-scale="large" data-database-src="/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_snapshot_icon.png" alt="" aria-hidden="true" data-no-image-fallback>
+                    <span class="sidebar-tool-label" data-i18n="dashboard.export">导出</span>
+                </button>
             </div>
         </div>
 
-        <div class="mobile-bottom-bar" data-ake-shell-part hidden>
+        <div class="mobile-bottom-bar" :class="{ 'ake-shell-pending': shellPending }">
             <button type="button" class="ake-ui-button mobile-bottom-bar__action" id="mobileMenuBtn"
                 aria-controls="mobileModuleDialog" :aria-expanded="navigation.mobileMenuOpen" aria-haspopup="dialog"
                 @click="navigation.mobileMenuOpen = true">
@@ -82,11 +168,12 @@ const contentDropHint = computed(() => {
 
         <div class="main-content" data-menu-content-drop
             :data-menu-drop-active="dragPreview?.overContent ? dragPreview.kind : undefined">
-            <div class="content-area" id="contentArea">
-                <div class="ake-ui-state" data-state="loading" data-layout="page">
-                    <strong class="ake-ui-state__title" data-i18n="common.loadingData">正在加载数据...</strong>
-                </div>
+            <div v-if="starting" id="startupStatus" class="ake-ui-state" role="status"
+                data-state="loading" data-layout="page" data-indicator="none">
+                <div class="startup-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+                <strong class="ake-ui-state__title" data-i18n="common.loadingData">正在加载数据...</strong>
             </div>
+            <div ref="content" class="content-area" id="contentArea"></div>
         </div>
         <div v-if="contentDropHint" class="menu-content-drop-hint" :data-drag-kind="dragPreview.kind"
             :class="{ 'is-target': dragPreview.overContent }" role="status">
@@ -266,7 +353,7 @@ const contentDropHint = computed(() => {
             </div>
     </MobileDrawer>
 
-    <MobileDrawer id="tipModal" desktop-modal title-key="home.announcement" trigger-id="homeTipButton"
+    <MobileDrawer id="tipModal" desktop-modal title-key="home.announcement" trigger-id="homeMobileTipButton" desktop-trigger-id="homeTipButton"
         :model-value="navigation.announcementOpen" @update:model-value="navigation.closeAnnouncement?.()">
         <div class="app-dialog-body tip-modal-body" id="tipModalBody"></div>
     </MobileDrawer>
@@ -276,7 +363,7 @@ const contentDropHint = computed(() => {
 
     <MobileDrawer v-model="navigation.mobileMenuOpen" id="mobileModuleDialog" class="mobile-module-drawer"
         title-key="nav.selectModule" trigger-id="mobileMenuBtn">
-        <ModuleSearch mobile />
+        <ModuleSearch ref="mobileSearch" mobile />
         <div class="ake-ui-directory__list mobile-module-list" id="mobileMenuList">
             <ModuleMenu mobile />
         </div>

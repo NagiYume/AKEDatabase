@@ -141,7 +141,9 @@ export default function initialize() {
         if (!current || current.gameVersion === 'local') return { versions: [], baseline: null };
         const versions = manifest.versions.filter(item => compareVersions(item, current) < 0)
             .sort((a, b) => compareVersions(b, a));
-        const baseline = versions.find(item => item.id === preferred) || versions[0] || null;
+        const baseline = versions.find(item => item.id === preferred)
+            || versions.find(item => compareMajorVersions(item.gameVersion, current.gameVersion) < 0)
+            || versions[0] || null;
         return { versions, baseline };
     }
 
@@ -151,29 +153,23 @@ export default function initialize() {
         return versions.filter(item => compareVersions(item, oldest) > 0);
     }
 
-    function resolveComparison(manifest, selection, current) {
-        if (storage.get('akedata-showVersionChanges') !== 'true') {
-            return selection === 'latest' ? findLatestComparison(manifest) : null;
-        }
-        const { baseline } = comparisonOptions(selection, undefined, manifest);
-        return baseline ? Object.freeze({ current, baseline, showAdded: true }) : null;
-    }
-
-    function findLatestComparison(manifest) {
-        const current = manifest.versions.find(item => item.id === manifest.latest);
-        if (!current || current.gameVersion === 'local') return null;
+    function resolveComparisons(manifest, selection, current) {
+        const enabled = storage.get('akedata-showVersionChanges') === 'true';
+        const { versions, baseline } = comparisonOptions(selection, enabled ? undefined : '', manifest);
+        const reportComparison = baseline ? Object.freeze({ current, baseline }) : null;
+        // Module badges can follow the last hotfix without changing the home comparison.
         const scope = getNewTagScope();
-        const previous = manifest.versions.filter(item => scope === 'hotfix'
-            ? compareVersions(item, current) < 0
-            : compareMajorVersions(item.gameVersion, current.gameVersion) < 0);
-        const baseline = previous.sort((a, b) => compareVersions(b, a))[0];
-        return baseline ? Object.freeze({ current, baseline, showAdded: scope !== 'none' }) : null;
+        const tagBaseline = !enabled && scope === 'hotfix' ? versions[0] : baseline;
+        const comparison = tagBaseline && (enabled || selection === 'latest')
+            ? Object.freeze({ current, baseline: tagBaseline, showAdded: enabled || scope !== 'none' })
+            : null;
+        return { comparison, reportComparison };
     }
 
-    async function loadManifest(baseUrl, localFallbackBaseUrl = null) {
+    async function loadManifest(baseUrl, localFallbackBaseUrl = null, refreshSignal = null) {
         const url = new URL(manifestPath, `${baseUrl}/`);
         const cacheKey = `${MANIFEST_CACHE_PREFIX}v2:${url.href}`;
-        const forceRefresh = window.__akeForceRefreshTimestamp;
+        const forceRefresh = refreshSignal ? Date.now() : window.__akeForceRefreshTimestamp;
         let cached = null;
         let fetchedAt = 0;
         try {
@@ -190,11 +186,13 @@ export default function initialize() {
         }
         const age = Date.now() - fetchedAt;
         if (!forceRefresh && cached && fetchedAt > 0 && age >= 0 && age < MANIFEST_MAX_AGE) {
-            return { manifest: cached, source: 'recent-cache' };
+            return { manifest: cached, source: 'recent-cache', fetchedAt };
         }
         if (forceRefresh) url.searchParams.set('t', forceRefresh);
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
+        const abort = () => controller.abort();
+        refreshSignal?.addEventListener('abort', abort, { once: true });
+        const timeout = setTimeout(abort, 8000);
         try {
             const response = await fetch(url.href, {
                 cache: forceRefresh ? 'no-store' : 'no-cache',
@@ -202,10 +200,13 @@ export default function initialize() {
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const manifest = validateManifest(await response.json());
-            storage.set(cacheKey, JSON.stringify({ manifest, fetchedAt: Date.now() }));
-            return { manifest, source: 'network' };
+            refreshSignal?.throwIfAborted();
+            fetchedAt = Date.now();
+            storage.set(cacheKey, JSON.stringify({ manifest, fetchedAt }));
+            return { manifest, source: 'network', fetchedAt };
         } catch (error) {
-            if (cached) return { manifest: cached, source: 'cache', error };
+            if (refreshSignal) throw error;
+            if (cached) return { manifest: cached, source: 'cache', error, fetchedAt };
             if (localFallbackBaseUrl && isLocalDataSource(localFallbackBaseUrl)) {
                 console.warn(`无法读取 ${url.origin} 的版本清单，使用本地未版本化数据。`, error);
                 return { manifest: fallbackManifest(localFallbackBaseUrl), source: 'fallback', error };
@@ -213,7 +214,31 @@ export default function initialize() {
             throw new Error(`无法读取 ${url.origin} 的版本清单，且没有可用的缓存清单`);
         } finally {
             clearTimeout(timeout);
+            refreshSignal?.removeEventListener('abort', abort);
         }
+    }
+
+    // Current tables and cached module views share a fixed version for the document lifetime.
+    // A different snapshot must be activated together on reload, never table by table.
+    async function refreshLatest(signal) {
+        if (debugLocalMode || (state?.selection ?? storage.get(VERSION_KEY, 'latest')) !== 'latest') return false;
+        signal.throwIfAborted();
+        // A failed bootstrap has no active snapshot. Recover by reloading once the manifest is reachable.
+        if (!state) {
+            await loadManifest(normalizeBaseUrl(storage.get(BASE_URL_KEY, defaultBaseUrl)), null, signal);
+            return true;
+        }
+        const loaded = await loadManifest(state.baseUrl, null, signal);
+        signal.throwIfAborted();
+        const { manifest } = loaded;
+        const selected = manifest.versions.find(item => item.id === manifest.latest);
+        const pairs = resolveComparisons(manifest, state.selection, selected);
+        const differs = (a, b) => a?.id !== b?.id || a?.tableCfgPath !== b?.tableCfgPath || a?.publishedAt !== b?.publishedAt;
+        if (differs(selected, state.selected) || differs(pairs.reportComparison?.baseline, state.reportComparison?.baseline)
+            || differs(pairs.comparison?.baseline, state.comparison?.baseline)
+            || manifest.sharedRevision !== state.manifest.sharedRevision) return true;
+        state = Object.freeze({ ...state, manifest, selected, ...pairs, manifestSource: loaded.source, syncedAt: loaded.fetchedAt });
+        return false;
     }
 
     function classify(resource) {
@@ -451,17 +476,20 @@ export default function initialize() {
             storage.set(VERSION_KEY, selection);
         }
         const debugLocal = debugLocalMode;
+        const { comparison, reportComparison } = debugLocal
+            ? { comparison: null, reportComparison: null }
+            : resolveComparisons(loaded.manifest, selection, selected);
         state = Object.freeze({
             baseUrl,
             defaultBaseUrl,
             localBaseUrl,
             manifest: loaded.manifest,
             manifestSource: loaded.source,
+            syncedAt: loaded.fetchedAt || 0,
             selection,
             selected,
-            comparison: !debugLocalMode
-                ? resolveComparison(loaded.manifest, selection, selected)
-                : null,
+            comparison,
+            reportComparison,
             debugMode: debugLocalMode,
             debugLocal
         });
@@ -490,11 +518,13 @@ export default function initialize() {
             if (value) assetRevision = value;
         },
         getState: () => state,
+        refreshLatest,
         getNewTagScope,
         comparisonOptions,
         comparisonTargets,
-        saveBaseline(id) {
-            if (id) storage.set(BASELINE_KEY, id);
+        saveBaseline(id, selection = state.selection) {
+            // Persist explicit overrides only so automatic selection follows new releases.
+            if (id && id !== comparisonOptions(selection, '').baseline?.id) storage.set(BASELINE_KEY, id);
             else storage.remove(BASELINE_KEY);
         },
         compareMajorVersions,

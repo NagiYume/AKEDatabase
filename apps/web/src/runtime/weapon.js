@@ -150,6 +150,7 @@ export default function initialize() {
         const item = window.AKEUI.directoryItem({
             layout: 'entity',
             title: weapon.name,
+            plugin: 'v3_weapon',
             shortcutId: weapon.weaponId,
             id: weapon.weaponId,
             icon: { src: weapon.icon || '', alt: '' },
@@ -686,6 +687,7 @@ export default function initialize() {
             const data = await window.AKEV3.detail('weapon', weapon.weaponId);
             if (request !== detailRequest || !container.isConnected) return;
             container.innerHTML = renderDetail(data, weapon);
+            container.firstElementChild.dataset.weaponDetailId = weapon.weaponId;
             window.AKEModuleOverview?.renderVersionDiff(container, data);
             bindWeaponLevelToggle(container);
             window.AKEUI.updateDetailChapters(container);

@@ -589,8 +589,8 @@ export default function initialize() {
         if (options.label) group.setAttribute('aria-label', String(options.label));
         applyAttributes(group, options.attributes);
         (options.items || []).forEach(item => {
-            const button = element('button', `ake-ui-tabs__button${item.active ? ' is-active' : ''}`);
-            button.type = 'button';
+            const button = element(item.attributes?.href ? 'a' : 'button', `ake-ui-tabs__button${item.active ? ' is-active' : ''}`);
+            if (button.tagName === 'BUTTON') button.type = 'button';
             if (item.id) button.id = item.id;
             if (group.getAttribute('role') === 'tablist') {
                 button.setAttribute('role', 'tab');
@@ -872,9 +872,12 @@ export default function initialize() {
     function directoryItem(options = {}) {
         const classes = ['ake-ui-directory__item'];
         if (options.className) classes.push(options.className);
-        const node = element(options.element || 'button', classes.join(' '));
+        const link = !options.disabled && options.plugin && options.shortcutId != null
+            ? window.__akeRouter.selectionAttributes(options.plugin, options.shortcutId) : null;
+        const node = element(link ? 'a' : (options.element || 'button'), classes.join(' '));
         if (node.tagName === 'BUTTON') node.type = 'button';
         applyCommonState(node, options);
+        if (link) applyAttributes(node, link);
         applyAttributes(node, options.attributes);
         if (node.dataset.akeChangeSecondary) renderSecondaryChange(node);
         if (options.shortcutId != null) node.dataset.akeShortcutId = options.shortcutId;

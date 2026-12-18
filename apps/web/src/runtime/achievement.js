@@ -25,6 +25,7 @@ export default function initialize(root) {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: category.name,
+                plugin: 'v3_achievement',
                 shortcutId: category.categoryId,
                 id: getCurrentShowHidden() ? category.categoryId : '',
                 icon: { src: category.icon || '', alt: '' },

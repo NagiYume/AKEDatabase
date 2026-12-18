@@ -249,6 +249,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            plugin: 'baker',
             shortcutId: row.id,
             subtitle: row.preview,
             icon,

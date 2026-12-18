@@ -994,14 +994,15 @@ export default function initialize() {
             const characterOpen = Boolean(state.query) || state.expandedCharacters.has(character.id);
             const total = character.groups.reduce((sum, group) => sum + group.skills.length, 0);
             const renderSkillItems = group => group.skills.map(item => `
-                <button type="button" class="ake-ui-tree__item${item.id === state.activeSkillId ? ' is-active' : ''}"
+                <a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, item.id))}" data-ake-local-select
+                    class="ake-ui-tree__item${item.id === state.activeSkillId ? ' is-active' : ''}"
                     data-combatv3-action="select-skill" data-skill-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
                     data-character-id="${escapeHtml(character.id)}" data-group-id="${escapeHtml(group.id)}"
                     aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
                     <span class="ake-ui-tree__item-subtitle">SkillData</span>
-                </button>`).join('');
+                </a>`).join('');
             const groups = characterOpen ? (character.entityKind === 'enemy'
                 ? character.groups.map(renderSkillItems).join('')
                 : character.groups.map(group => {

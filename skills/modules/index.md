@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 多个共用数据适配器的页面能进目录，但详情数据异常 | 从页面控制器的 AKEV3.manifest / AKEV3.detail 参数，追到 [table-data.js](../../apps/web/src/runtime/table-data.js) 的 `adapters`、`manifestWithVersionDiff` | 适配器分别生成目录和详情，控制器直接消费数据对象。先区分主表遗漏、关联缺失、展示过滤。独立控制器如商店和档案则从自身取数入口排查。 |
 | 搜索有命中但进错模块或条目 | [搜索](search/SKILL.md)的 `targetsFor` 与业务模块的条目身份 | 单有表名只能定位候选。取得源键与外键后，再检查模块 ID 和条目 ID。 |
-| 开启「新增」后全部消失或整批误标 | [ake-data-source.js](../../apps/web/src/runtime/ake-data-source.js) 选中的版本、调试模式、比较范围与可用基线 | 比较游戏大版本时按前两段分组；Hotfix 范围另选基线。进入业务适配器核对实际比较的条目身份，档案和资产各有自己的比较逻辑。 |
+| [版本变更](version-changes/SKILL.md)的新增标签全部消失或整批误标 | [ake-data-source.js](../../apps/web/src/runtime/ake-data-source.js) 选中的版本、调试模式、比较范围与可用基线 | 比较游戏大版本时按前两段分组；Hotfix 范围另选基线。进入业务适配器核对实际比较的条目身份，档案和资产各有自己的比较逻辑。 |
 | 相同怪物在不同玩法显示的结果不一致 | [敌人](enemy/SKILL.md)的模板、变种和等级；关卡的场景与出生 Buff | 查 [ake-stats.js](../../apps/web/src/runtime/ake-stats.js) 的两个计算阶段，再跟随具体玩法注入的条件与黑板。[项目记忆](../memory.md)记录了可重复核对的算例。 |
 | 通过页面能读到表，却找不到某个补充 Json 或图片 | 先区分表关系与[资产索引](../../apps/web/src/runtime/ake-asset-index.js)列出的路径及其大小写 | 核对数据域的导出、发布和索引计划；仅凭工作目录已有文件不足以确认网站已经收录。 |
 
@@ -44,6 +44,7 @@
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
 | [活动](activity/SKILL.md) | `v3_activity` | 常用 |
+| [寻访](gacha/SKILL.md) | `v3_gacha` | 玩法与任务 |
 | [档案库](archive/SKILL.md) | `v3_archive` | 档案与世界观 |
 | [任务](mission/SKILL.md) | `v3_mission` | 隐藏 |
 | [Baker 通讯](baker/SKILL.md) | `baker` | 档案与世界观 |
@@ -69,7 +70,6 @@
 | [全站搜索](search/SKILL.md) | `search` | 置顶搜索 |
 | [全局设置](settings/SKILL.md) | `settings` | 底部设置 |
 | [资产](asset/SKILL.md) | `asset` | 资源与工具 |
-| [版本变更](version-changes/SKILL.md) | `version_changes` | 资源与工具 |
 | [研究](research/SKILL.md) | `research` | 档案与世界观 |
 | [关于](about/SKILL.md) | `about` | 更多 |
 | [隐藏模块示例](hidden-example/SKILL.md) | `hidden-example` | 隐藏 |
