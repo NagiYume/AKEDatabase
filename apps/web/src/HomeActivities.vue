@@ -91,14 +91,37 @@ const groups = computed(() => {
     return result
 })
 
-// Keep the complete groups for counts and timers, even when an unlisted event ends first.
-function previewRows({ key, rows }) {
-    if (key === 'gacha' || rows.length <= 3) return rows
-    let limit = 3
-    if (key === 'upcoming') {
-        while (limit < rows.length && rows[limit].start === rows[2].start) limit++
+const visibleRows = 3
+
+function scrollAttributes(group) {
+    if (group.rows.length <= visibleRows) return {}
+    return { class: 'scrollable', tabindex: 0, role: 'region', 'aria-label': t(group.title) }
+}
+
+// Measure the full grid, so constraining its parent never changes the measured row heights.
+function fitSchedule(list) {
+    const viewport = list.parentElement
+    if (list.childElementCount <= visibleRows) {
+        viewport.style.removeProperty('--schedule-height')
+        return
     }
-    return rows.slice(0, limit)
+    const first = list.firstElementChild.getBoundingClientRect()
+    const last = list.children[visibleRows - 1].getBoundingClientRect()
+    viewport.style.setProperty('--schedule-height', (last.bottom - first.top) + 'px')
+}
+
+const listObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) fitSchedule(target)
+})
+const vScheduleList = {
+    mounted(list) {
+        fitSchedule(list)
+        listObserver.observe(list)
+    },
+    updated(list, { value, oldValue }) {
+        if (value !== oldValue) fitSchedule(list)
+    },
+    beforeUnmount(list) { listObserver.unobserve(list) }
 }
 
 function refresh() {
@@ -142,22 +165,24 @@ onBeforeUnmount(() => {
                 <button v-if="group.source.status.endsWith('Failed')" type="button" @click="group.source.retry">{{ t('retry') }}</button>
             </p>
             <p v-else-if="!group.rows.length" class="home-empty">{{ t(group.empty) }}</p>
-            <ul v-else>
-                <li v-for="row in previewRows(group)" :key="row.entryId">
-                    <a v-bind="row.link" @click="emit('open', $event, row)">
-                        <img v-if="row.icon" :src="row.icon" alt="" loading="lazy" />
-                        <strong>{{ row.name }}</strong>
-                        <span v-if="row.targets" class="home-up">UP · {{ row.targets }}</span>
-                        <span class="home-activity-time">
-                            <span v-if="group.key === 'upcoming'">{{ getCountdownText(row.start, false, now) }}</span>
-                            <span v-else-if="Number.isFinite(row.end)">{{ getCountdownText(row.end, true, now) }}</span>
-                            <span class="home-activity-range">
-                                <span v-for="part in formatCnRangeParts(row.start, row.end)" :key="part">{{ part }}</span>
+            <div v-else class="home-activity-window" v-bind="scrollAttributes(group)">
+                <ul v-schedule-list="group.rows.length">
+                    <li v-for="row in group.rows" :key="row.entryId">
+                        <a v-bind="row.link" @click="emit('open', $event, row)">
+                            <img v-if="row.icon" :src="row.icon" alt="" loading="lazy" />
+                            <strong>{{ row.name }}</strong>
+                            <span v-if="row.targets" class="home-up">UP · {{ row.targets }}</span>
+                            <span class="home-activity-time">
+                                <span v-if="group.key === 'upcoming'">{{ getCountdownText(row.start, false, now) }}</span>
+                                <span v-else-if="Number.isFinite(row.end)">{{ getCountdownText(row.end, true, now) }}</span>
+                                <span class="home-activity-range">
+                                    <span v-for="part in formatCnRangeParts(row.start, row.end)" :key="part">{{ part }}</span>
+                                </span>
                             </span>
-                        </span>
-                    </a>
-                </li>
-            </ul>
+                        </a>
+                    </li>
+                </ul>
+            </div>
         </section>
     </div>
 </template>

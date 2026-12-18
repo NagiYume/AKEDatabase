@@ -13,6 +13,8 @@ AKEUI.directoryItem 同时传 plugin 和 shortcutId，副本与影拓丰碑按�
 
 ## 启动与页面导航
 
+桌面主菜单和各模块目录共用 [sidebar-resize.js](../../../apps/web/src/runtime/sidebar-resize.js) 的右侧分隔线。单击或聚焦后按 Enter、空格，在最小宽度与收起前宽度间切换。单击等待 250 ms 以保留双击重置，指针移动达到 4 px 按拖动处理。判断收起状态用 minWidth，compactThreshold 仅控制紧凑样式。`akedata-sidebar-widths` 按 `main` 和 `module:<模块 ID>` 分开保存宽度，收起时同名键加 `:restore` 记录恢复值。切换模块保留这两个值，重置时一起清除。移动抽屉隐藏分隔线。
+
 首屏侧栏和移动底栏由 App.vue 根据 navigation.ready 或 navigation.error 显示，预留布局，图标独立加载。首个页面的空容器与目录详情的单一加载状态复用 startupStatus 和 ake-cache.js 的进度条。内容、空态或错误出现后立即交给模块，模块占位超过 8 秒也交回自身进度。站内切换保留 PageStatus。
 
 index-app.js 并行请求模块清单和语言包。直链按清单、权限和隐藏设置提前导入页面代码，prepare 和挂载由 openModule 管理。首页独立导入，异步回调检查导航代次。首页渲染不等网站版本元数据，教程和自动公告等待版本确认。模块内文字匹配同步初始化，拼音词库后台加载，由 ake-module-search.js 在就绪时更新 Vue 筛选及仍有效的目录输入。

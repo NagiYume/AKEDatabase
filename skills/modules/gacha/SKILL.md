@@ -15,7 +15,7 @@ description: 维护独立寻访模块（v3_gacha）的卡池时段、武库配�
 
 ## 寻访时段与武库配对
 
-[首页](../../../apps/web/src/HomeActivities.vue) 的「当前开启的寻访」调用 loadGachaRecords 的 bannersOnly 分支，仅取 GachaCharPoolTable、CharacterTable、TimeRangeTable、ActivityTable、SystemJumpTable 和 ActivityBannerTable。与日历共用 sortedPeriods、contains 和干员池时段推定逻辑，列出全部在开干员池及 UP 干员。卡片默认显示结束倒计时，悬停或键盘聚焦时原位切换为卡池起止日期和时间（北京时间）。缺少结束时间时省略倒计时。首页省略推定说明，点击按 character:<角色池键> 定位。开关时间到达和页面恢复可见时重新判断。
+[首页](../../../apps/web/src/HomeActivities.vue) 的「当前开启的寻访」调用 loadGachaRecords 的 bannersOnly 分支，仅取 GachaCharPoolTable、CharacterTable、TimeRangeTable、ActivityTable、SystemJumpTable 和 ActivityBannerTable。与日历共用 sortedPeriods、contains 和干员池时段推定逻辑，列出全部在开干员池及 UP 干员。与[首页活动](../activity/SKILL.md)共用三项可视区域，超过 3 项时可独立滚动，隐藏原生滚动条。卡片默认显示结束倒计时，悬停或键盘聚焦时原位切换为卡池起止日期和时间（北京时间）。缺少结束时间时省略倒计时。首页省略推定说明，点击按 character:<角色池键> 定位。开关时间到达和页面恢复可见时重新判断。
 
 完整记录在打开寻访模块或手动检查收录时加载。客户端实际开放时间来自玩家卡池信息，静态推定均需标明。按两个卡池表的记录键完整枚举，保留缺时段及未配对记录。
 

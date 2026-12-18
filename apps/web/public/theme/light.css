@@ -13589,6 +13589,19 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 .home-activities :is(.home-activities__gacha, .home-activities__active) h2 span { background: var(--home-selected); color: var(--home-accent); }
 .home-activities ul { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
 .home-activities li { min-width: 0; }
+.home-activity-window:not(.scrollable) { display: contents; }
+.home-activity-window.scrollable {
+    box-sizing: content-box;
+    max-height: var(--schedule-height);
+    overflow: hidden auto;
+    scrollbar-width: none;
+    scroll-snap-type: y mandatory;
+}
+.home-activity-window::-webkit-scrollbar { display: none; }
+.home-activity-window:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 2px; }
+.home-activity-window.scrollable ul { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+.home-activity-window.scrollable li { scroll-snap-align: start; }
+.home-activity-window.scrollable a:focus-visible { outline-offset: -2px; }
 .home-activities a {
     position: relative;
     isolation: isolate;
@@ -13798,8 +13811,8 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     .home-title h1 { flex-basis: 100%; }
     .home-heading kbd { display: none; }
     .home-activities ul { grid-template-columns: minmax(0, 1fr); }
-    .home-activities section:not(.home-activities__gacha) ul {
-        gap: 0;
+    .home-activities section:not(.home-activities__gacha) ul { gap: 0; }
+    .home-activities section:not(.home-activities__gacha) :is(.home-activity-window.scrollable, .home-activity-window:not(.scrollable) ul) {
         border: var(--ake-ui-border);
         border-radius: var(--ake-ui-radius);
         background: var(--home-surface);

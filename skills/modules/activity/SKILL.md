@@ -5,7 +5,7 @@ description: 维护 AKEDatabase 的活动模块（v3_activity）。activityManif
 
 # 活动
 
-首页按 ActivityTable 的活动键识别新增，使用当前版本的名称和 tabImg 直达活动详情。[首页活动](../../../apps/web/src/HomeActivities.vue) 通过 table-data.js 的 activitySchedule 只读取当前版 ActivityTable 和 TimeRangeTable，与活动模块共用 [activity-schedule.js](../../../apps/web/src/runtime/activity-schedule.js) 的状态和倒计时。两组标题的数字取完整分组数量，点击标题或数字由 Home.vue 调用 navigation.open 进入活动模块。仅在 previewRows 截取首页卡片，按开启时间升序只显示最早的 3 项进行中活动，同刻按表顺序截取，未知起点排在已知起点之后。已开放的永久活动单独归类，不计入限时倒计时。按开放时间展示最近 3 项预告，包含与第 3 项同时开放的所有活动。尚未开放的永久活动也参与排序。页面可见时按完整分组的起止点重新计算数量和列表，恢复可见时立即同步。预告显示距开始的时长，进行中活动显示距结束的时长。卡片默认显示倒计时，鼠标悬停或键盘聚焦时在同一位置切换为 formatCnRangeParts 提供的起止日期和时间（北京时间），移开后恢复倒计时。点击卡片通过 v3_activity 打开详情。左侧[当前寻访](../gacha/SKILL.md)独立加载和重试。
+首页按 ActivityTable 的活动键识别新增，使用当前版本的名称和 tabImg 直达活动详情。[首页活动](../../../apps/web/src/HomeActivities.vue) 通过 table-data.js 的 activitySchedule 只读取当前版 ActivityTable 和 TimeRangeTable，与活动模块共用 [activity-schedule.js](../../../apps/web/src/runtime/activity-schedule.js) 的状态和倒计时。两组标题的数字取完整分组数量，点击标题或数字由 Home.vue 调用 navigation.open 进入活动模块。进行中和预告均按开启时间升序展示全部条目，同刻保留表顺序，未知起点排在已知起点之后。两组活动与寻访各自最多露出 3 项，超出后通过滚轮、触屏或键盘独立滚动。HomeActivities.vue 的 vScheduleList 按等高网格前三项的实际高度限制外层视口，ResizeObserver 随卡片换行和宽度变化更新，light.css 隐藏原生滚动条。已开放的永久活动单独归类，不计入限时倒计时。尚未开放的永久活动也参与预告排序。页面可见时按完整分组的起止点重新计算数量和列表，恢复可见时立即同步。预告显示距开始的时长，进行中活动显示距结束的时长。卡片默认显示倒计时，鼠标悬停或键盘聚焦时在同一位置切换为 formatCnRangeParts 提供的起止日期和时间（北京时间），移开后恢复倒计时。点击卡片通过 v3_activity 打开详情。左侧[当前寻访](../gacha/SKILL.md)独立加载和重试。
 
 [版本变更](../version-changes/SKILL.md)　取活动文案、开放时段、标签、说明与奖励，排除内部排序。
 
