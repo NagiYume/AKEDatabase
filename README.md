@@ -32,6 +32,7 @@ pnpm dev
 AKEData 同时为以下工具和网站提供数据支持：
 
 - [Perlica Bot](https://bot.perlica.tech/)：QQ 机器人与《终末地》游戏助手
+- [Priestess QQbot（普瑞赛斯机器人）](https://github.com/Billtranscend/Priestess-QQbot)：面向《明日方舟：终末地》玩家群的开源 QQ 官方机器人。
 - [终末地地图集](https://opendfieldmap.cn/)：地图工具
 - [CEP 终末地基质规划器](https://end.canmoe.com/)：基质、精锻和养成规划工具
 - [排轴终端 - Endaxis](https://www.end-axis.com/)：排轴模拟器
