@@ -21,65 +21,18 @@ createApp(App).mount(document.body)
 bootstrap()
 
 function bootstrap() {
-    let styleGateTimer = null;
     const releaseStyleGate = () => {
+        clearTimeout(styleGateTimer);
+        document.documentElement.style.removeProperty('background-color');
         document.documentElement.classList.remove('ake-styles-pending');
-        if (styleGateTimer) {
-            clearTimeout(styleGateTimer);
-            styleGateTimer = null;
-        }
     };
-    styleGateTimer = setTimeout(releaseStyleGate, 3000);
+    const styleGateTimer = setTimeout(releaseStyleGate, 3000);
+    window.__akeStylesReady.then(releaseStyleGate);
 
-    let shellRevealPromise = null;
-    let shellRevealTimer = null;
-    let shellObserver = null;
-    const revealNavigationShell = (options = {}) => {
-        if (shellRevealPromise) return shellRevealPromise;
-        if (shellRevealTimer) {
-            clearTimeout(shellRevealTimer);
-            shellRevealTimer = null;
-        }
-        shellObserver?.disconnect();
-        const parts = Array.from(document.querySelectorAll('[data-ake-shell-part]'));
-        shellRevealPromise = (async () => {
-            if (options.waitForImages !== false) {
-                const images = parts.flatMap(part => Array.from(part.querySelectorAll('img')));
-                const pendingImages = images.filter(image => !image.complete).map(image => new Promise(resolve => {
-                    image.addEventListener('load', resolve, { once: true });
-                    image.addEventListener('error', resolve, { once: true });
-                }));
-                if (pendingImages.length) {
-                    await Promise.race([
-                        Promise.all(pendingImages),
-                        new Promise(resolve => setTimeout(resolve, 450))
-                    ]);
-                }
-            }
-            parts.forEach(part => {
-                part.hidden = false;
-                part.classList.add('ake-shell-enter');
-                const finishEntry = () => part.classList.remove('ake-shell-enter');
-                part.addEventListener('animationend', finishEntry, { once: true });
-                setTimeout(finishEntry, 240);
-            });
-        })();
-        return shellRevealPromise;
-    };
-    window.__akeRevealNavigationShell = revealNavigationShell;
-
-    const moduleList = document.getElementById('moduleListContainer');
-    const navigationIsReady = () => Boolean(moduleList?.querySelector(
-        '.module-favorites, .ake-ui-state[data-state="error"]'
-    ));
-    shellObserver = new MutationObserver(() => {
-        if (navigationIsReady()) void revealNavigationShell();
-    });
-    if (moduleList) shellObserver.observe(moduleList, { childList: true, subtree: true });
-    if (navigationIsReady()) void revealNavigationShell();
-    shellRevealTimer = setTimeout(() => void revealNavigationShell({ waitForImages: false }), 5000);
-
-    const requestedRefresh = new URLSearchParams(location.search).get('t');
+    // Consume the settings action once. Older clients may still arrive with ?t=.
+    const { akeRefreshMetadata, ...routeState } = history.state || {};
+    if (akeRefreshMetadata) history.replaceState(routeState, '');
+    const metadataTimestamp = akeRefreshMetadata ? String(Date.now()) : new URLSearchParams(location.search).get('t');
     const version = Object.freeze(__AKE_SITE_VERSION__);
     window.__akeBootstrapVersion = version;
     window.akeVersion = version;
@@ -88,9 +41,9 @@ function bootstrap() {
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
             const url = new URL('/version.json', location.href);
-            if (requestedRefresh) url.searchParams.set('t', requestedRefresh);
+            if (metadataTimestamp) url.searchParams.set('t', metadataTimestamp);
             const response = await fetch(url.href, {
-                cache: requestedRefresh ? 'no-store' : 'default',
+                cache: metadataTimestamp ? 'no-store' : 'default',
                 signal: controller.signal
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -172,31 +125,18 @@ function bootstrap() {
         watermark.style.setProperty('--ake-watermark-dark', background(markDark));
         document.body.appendChild(watermark);
     }
-    const refreshTimestamp = version.debugmode === true ? String(Date.now()) : requestedRefresh;
-    window.__akeForceRefreshTimestamp = refreshTimestamp || '';
     const resourceUrl = src => {
         const url = new URL(src, location.href);
         url.searchParams.set('v', version.appversion);
-        if (refreshTimestamp) url.searchParams.set('t', refreshTimestamp);
         return url.href;
     };
-    const baseLink = document.getElementById('base-style');
-    if (baseLink) {
-        baseLink.addEventListener('load', releaseStyleGate, { once: true });
-        baseLink.addEventListener('error', releaseStyleGate, { once: true });
-        baseLink.href = resourceUrl('/theme/light.css');
-    } else {
-        releaseStyleGate();
-    }
-    const themeLink = document.getElementById('theme-style');
-    if (themeLink) themeLink.removeAttribute('href');
     const assetLink = document.getElementById('asset-style');
     if (assetLink) assetLink.href = resourceUrl('/theme/asset.css');
     const modelViewerStyleLink = document.getElementById('model-viewer-style');
     if (modelViewerStyleLink) modelViewerStyleLink.href = resourceUrl('/theme/model-viewer.css');
     try {
         initAkeImageFallback();
-        initAkeDataSource();
+        initAkeDataSource(metadataTimestamp);
         initIndexParseFallback();
         initI18n();
         initAkeUi();
@@ -204,7 +144,7 @@ function bootstrap() {
         initAkeCache();
         initAkeDataWorker();
         initAkeDataLoader();
-        initAkeAssetIndex();
+        initAkeAssetIndex(metadataTimestamp);
         initSidebarResize();
         initModuleViewState();
         initV3TableData();
@@ -212,7 +152,6 @@ function bootstrap() {
 
     } catch (error) {
         releaseStyleGate();
-        void revealNavigationShell({ waitForImages: false });
         const content = document.getElementById('contentArea');
         if (content) {
             const state = document.createElement('div');

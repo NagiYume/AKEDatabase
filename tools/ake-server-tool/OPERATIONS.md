@@ -84,6 +84,7 @@ systemctl start ake-tablecfg.service
 
 - `GET /`：公开状态页面，未登录也展示进度、健康状态、官方/远端版本、检查/完成时间、间隔、自动发布配置、表数量、远端缺失数和错误。
 - `POST /api/login`：JSON `{ "token": "<status access token>" }`；成功设置 Secure、HttpOnly、SameSite=Strict 会话 Cookie。
+- `GET /api/summary` 供首页无凭据跨域读取，仅返回自动任务的 `status`、已发布的 `version` 和 `published_at`。版本与发布时间取自最近一次核对的远端清单，尚未取得时为 null。按顺序判断监听或自动发布关闭（stopped）、服务异常（error）、新数据下载至发布提交（updating），其余为 healthy。模拟任务及发布后的备用 VFS 更新不触发 updating。读取仅访问内存，响应禁止缓存，不随登录状态扩展字段。
 - `GET /api/status`：未登录只返回上述公开字段及监听状态；登录后附加阶段、资源用量和近期事件。返回 authenticated 标识，公开 API 不包含日志或完整配置。
 - `POST /api/watch`：仅登录后允许，以 JSON 提交 `{"action":"start"}`、`{"action":"stop"}` 或 `{"action":"interval","interval":5}`。要求 `X-AKE-Control: 1` 请求头和同源 Origin（如提供），不允许 CORS 跨域控制。非法整数、布尔值或超出 1–86400 范围的间隔会被拒绝。
 - `GET /healthz`：最小存活/错误状态，不公开日志或配置。
@@ -116,7 +117,7 @@ python -m ake_server.replay execute --config /etc/ake-tablecfg/config.json --ver
 
 用户为本次模拟指定了“下载、解析、校验之前再次确认”的人工确认点：等待确认期间只展示 waiting_confirmation，不启动 plan 或 execute。2026-10-08 第一轮按用户新要求暂停于 93/724 个文件，尚未提交 manifest；记录保留在 `replays/20261008-1.5.3-10506507-7`。接入实时进度后，下一轮使用新的独立 run-id，回到上述确认点。
 
-API 无 CORS 放行；登录有限流、请求大小/超时限制、连接线程数量上限。浏览器只以 textContent 显示状态，访问口令不放 URL 或 localStorage。更换 status-token 文件并重启本服务可撤销现有会话。
+仅公开只读的 `GET /api/summary` 返回 `Access-Control-Allow-Origin: *`。登录有限流、请求大小/超时限制、连接线程数量上限。浏览器只以 textContent 显示状态，访问口令不放 URL 或 localStorage。更换 status-token 文件并重启本服务可撤销现有会话。
 
 TLS 使用 Let's Encrypt ECC 证书，当前证书到期时间为 2027-01-05。acme.sh 3.1.6 使用独立 TLS-ALPN-01 签发，未使用或重载 nginx。
 

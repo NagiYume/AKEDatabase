@@ -22,6 +22,11 @@ from .vendor.vfs_update import VfsUpdater
 from .vendor.file_copy import copy_file_contents
 
 
+def latest_publication_time(manifest):
+    return next((entry.get("publishedAt") for entry in manifest["versions"]
+                 if entry.get("id") == manifest.get("latest")), None)
+
+
 class Worker:
     def __init__(self, config):
         self.config = config
@@ -95,6 +100,24 @@ class Worker:
             if not alive:
                 value.update(task_status="interrupted", stage="interrupted", message="模拟进程已结束，未报告完成 / Replay interrupted")
         return value
+
+    def home_status(self):
+        # Only the automatic worker is relevant here. Do not read replay or host metrics.
+        with self.control:
+            enabled = self.enabled and self.config["upload_enabled"]
+        with self.mutex:
+            state = self.status
+            if not enabled:
+                status = "stopped"
+            elif not state["healthy"]:
+                status = "error"
+            elif (state["stage"] in {"download", "unpack", "reconcile", "upload", "verify_upload", "commit"}
+                  and state.get("vfs_backup") != "running"):
+                status = "updating"
+            else:
+                status = "healthy"
+            return {"status": status, "version": state["remote_latest"],
+                    "published_at": state.get("remote_published_at")}
 
     def snapshot(self):
         with self.mutex:
@@ -458,6 +481,7 @@ class Worker:
                           vfs_backup=("pending" if completed.get("vfs_pending") else
                                       "ready" if completed.get("download_mode") == "stream" else None),
                           remote_latest=manifest.get("latest"),
+                          remote_published_at=latest_publication_time(manifest),
                           last_success_at=completed.get("completed_at"),
                           table_count=table_count, remote_missing_files=0)
             if publish and completed.get("vfs_pending") and time.monotonic() >= self.backup_retry_at:
@@ -477,6 +501,7 @@ class Worker:
         missing = self.storage.compare(plan)
         self.token.raise_if_cancelled()
         self.emit("reconcile", "Remote TableCfg reconciled", remote_latest=manifest.get("latest"),
+                  remote_published_at=latest_publication_time(manifest),
                   remote_missing_files=len(missing), table_count=len(plan["files"]))
         if not publish:
             atomic_json(self.root / "validation-report.json", {"at": now(), "version": version_id,
@@ -497,7 +522,8 @@ class Worker:
         manifest = self.storage.commit(plan, self.token)
         if missing or not entry:
             self.emit("published", "TableCfg published and manifest verified",
-                      remote_latest=manifest.get("latest"), remote_missing_files=0, **metrics)
+                      remote_latest=manifest.get("latest"), remote_published_at=latest_publication_time(manifest),
+                      remote_missing_files=0, **metrics)
         self.token.raise_if_cancelled()
         completed = {"identity": identity(latest), "version": version_id,
             "parser_sha256": self.parser_digest, "completed_at": now(), "plan": str(job / "plan.json"),

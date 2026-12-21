@@ -9,7 +9,7 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=search`，置顶搜索。页面在[SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue)。
+- 注册入口 `/?plugin=search`。桌面侧栏全站搜索与 Ctrl / Cmd + K 由 App.vue 分派，首页聚焦正文搜索框，其他页面打开搜索模块并聚焦 globalSearchQuery。页面在[SearchPage.vue](../../../apps/web/src/pages/SearchPage.vue)。
 - 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[life-catalog.js](../../../apps/web/src/runtime/life-catalog.js)、[search-index.js](../../../apps/web/src/runtime/search-index.js)、[search-data.js](../../../apps/web/src/runtime/search-data.js)、[search.js](../../../apps/web/src/runtime/search.js)。
 
 ## 源码定位
@@ -28,6 +28,8 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 任务模块可见时，`MissionExtraInfoTable.extraInfoDesc` 按任务 ID、SNS 内容按 `relatedMissionId` 和 `dialogContentData[].linkMissionId` 关联任务。只为当前 `MissionRuntimeAsset` 清单中存在且可读取标题的条目提供跳转。
 
 现金商品名称和提示文本共用商店的渠道可见性，并且只按商品在所选版本 TimeRangeTable 中的国服截止时间判断下架。普通模式在截止时自动更新已打开的搜索结果，开启「显示隐藏内容」可查历史商品。
+
+`GachaWeaponPoolTable.name` 命中按武库池键进入[寻访](../gacha/SKILL.md)，并通过每次查询共用的 `arsenalShopIndex` 关联[商店](../shop/SKILL.md)实际收录的各个 `goods:<商品键>`。商品与池的对应关系使用 `ShopGoodsTable.weaponGachaPoolId`。
 
 查不到先区分远端接口无命中、版本不符、候选模块不可见、命中未归属四种情况。精确跳转应同时满足文本 ID、源记录路径和业务外键。
 

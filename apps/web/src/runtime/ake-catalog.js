@@ -186,6 +186,7 @@ export default function initialize() {
             const filtered = rows.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
             if (count) count.textContent = t('count', { count: filtered.length, total: rows.length });
             if (directory) render(vnode(CatalogList, {
+                plugin: spec.id,
                 rows: filtered,
                 activeId,
                 showIds: hidden(),
@@ -271,7 +272,7 @@ export default function initialize() {
         listen(detail, 'click', event => {
             if (event.target.closest('[data-catalog-retry]')) { load(); return; }
             const anchor = event.target.closest('[data-ake-entry-plugin][data-ake-entry-id]');
-            if (anchor?.dataset.akeEntryPlugin === spec.id && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
+            if (anchor?.dataset.akeEntryPlugin === spec.id && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
                 event.preventDefault(); select(anchor.dataset.akeEntryId);
             }
             const media = event.target.closest('[data-catalog-media]');

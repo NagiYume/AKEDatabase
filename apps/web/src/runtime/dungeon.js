@@ -141,6 +141,7 @@ export default function initialize(moduleRoot, closeDirectory) {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: displaySeriesName(series),
+                plugin: routeModuleId,
                 shortcutId: series.templateId,
                 subtitle,
                 id: getCurrentShowHidden() ? series.templateId : '',
@@ -513,8 +514,7 @@ export default function initialize(moduleRoot, closeDirectory) {
         }
 
         async function initModule() {
-            if (window.configLoaded) await window.configLoaded;
-            await loadMaps();
+            await Promise.all([window.configLoaded, loadMaps()]);
             if (signal.aborted) return;
 
             window.addEventListener('globalConfigChanged', () => {

@@ -506,6 +506,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: enemy.name,
+                plugin: 'v3_enemy',
                 shortcutId: enemy.templateId,
                 id: enemy.templateId,
                 icon: { src: enemy.icon || '', alt: '' },
@@ -840,8 +841,7 @@ export default function initialize() {
         }
 
         async function initModule() {
-            if (window.configLoaded) await window.configLoaded;
-            await loadMaps();
+            await Promise.all([window.configLoaded, loadMaps()]);
             if (listeners.signal.aborted) return;
             const listenerOptions = { signal: listeners.signal };
 

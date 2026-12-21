@@ -7,6 +7,7 @@ const variant = props.options.variant || 'icon'
 const t = (...args) => window.akeData.t(...args)
 const rarity = item => Number(item.rarity) >= 1 && Number(item.rarity) <= 6
 const tagLabel = tag => typeof tag === 'string' ? tag : tag.label
+const entry = item => window.__akeRouter.entryAttributes(props.route, item.id, gamePlainText(item.name))
 function select(event,item) {
   if (event.target.closest('.tag-hyperlink')) return
   props.options.onSelect(item)
@@ -32,13 +33,12 @@ function select(event,item) {
         </div>
       </header>
       <div class="ake-ui-card-grid" :data-overview-variant="variant">
-        <button v-for="item in group.items" :key="item.id" type="button" class="ake-ui-card is-interactive" :class="{'has-media':variant !== 'text'}"
+        <a v-for="item in group.items" :key="item.id" class="ake-ui-card is-interactive" :class="{'has-media':variant !== 'text'}"
           data-ake-component="card" data-card-kind="overview" data-variant="entity" data-density="compact" data-layout="aligned"
           :data-accent="rarity(item) ? 'rarity' : item.outline ? 'status' : undefined"
           :data-accent-value="rarity(item) ? item.rarity : item.outline?.replace(/^status-/, '')"
           :data-overview-variant="variant" :data-tags-layout="options.tagsLayout || undefined"
-          :data-ake-entry-plugin="item.id && route || undefined" :data-ake-entry-id="route && item.id || undefined"
-          :data-ake-entry-label="route && item.id ? gamePlainText(item.name) : undefined"
+          v-bind="entry(item)" data-ake-local-select
           :aria-label="options.showSummary ? undefined : item.id ? gamePlainText(item.name) + ' · ' + item.id : gamePlainText(item.name)"
           @click="select($event,item)">
           <div class="ake-ui-card__content">
@@ -68,7 +68,7 @@ function select(event,item) {
               </span>
             </div>
           </div>
-        </button>
+        </a>
       </div>
     </section>
   </div>

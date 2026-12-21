@@ -414,13 +414,14 @@ export default function initialize() {
             previousSection = owner.sectionId;
             const ownerOpen = Boolean(state.query) || state.expandedOwners.has(owner.id);
             const items = ownerOpen ? owner.items.map(item => `
-                <button type="button" class="ake-ui-tree__item${item.id === state.activeBuffId ? ' is-active' : ''}"
+                <a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, item.id))}" data-ake-local-select
+                    class="ake-ui-tree__item${item.id === state.activeBuffId ? ' is-active' : ''}"
                     data-buffv3-action="select-buff" data-buff-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
                     aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
                     <span class="ake-ui-tree__item-subtitle">BuffData</span>
-                </button>`).join('') : '';
+                </a>`).join('') : '';
             const icon = owner.icon
                 ? `<img class="ake-ui-tree__group-icon" src="${escapeHtml(owner.icon)}" alt="">`
                 : `<span class="ake-ui-tree__group-marker" aria-hidden="true"></span>`;

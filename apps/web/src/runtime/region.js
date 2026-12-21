@@ -195,6 +195,7 @@ export default function initialize() {
     function domainListItem(domain, active) {
         return window.AKEUI.directoryItem({
             layout: 'entity', title: domain.name, id: showTechnicalIds() ? domain.domainId : undefined,
+            plugin: 'region',
             shortcutId: domain.domainId,
             icon: { src: '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_Domain.png', alt: '' },
             active, attributes: { 'data-region-id': domain.domainId, ...changeAttributes(domain.diff) }, onSelect: () => selectDomain(domain.domainId, { updateUrl: true })

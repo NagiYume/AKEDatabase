@@ -1,5 +1,6 @@
 import { waitForShared as wait } from './shared-request.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
+import { arsenalShopIndex, gachaEntryId } from './gacha-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
@@ -19,7 +20,7 @@ export default function initialize() {
     function contextKey() {
         const state = window.akeDataSource?.getState?.();
         return JSON.stringify([endpoint, state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
-            state?.manifest?.sharedRevision, window.__akeForceRefreshTimestamp, window.akeI18n.getLanguageInfo().table]);
+            state?.manifest?.sharedRevision, window.akeI18n.getLanguageInfo().table]);
     }
 
     function parseResponse(raw) {
@@ -225,6 +226,33 @@ export default function initialize() {
         }
         if (has('v3_character') && source === 'GachaCharPoolTable' && field === 'name') {
             for (const id of row.upCharIds || []) await from('CharacterTable', id, 'v3_character');
+        }
+        if (has('v3_shop') && source === 'GachaWeaponPoolTable' && field === 'name') {
+            const { byPool } = await once('shop:arsenal', async () => {
+                const [groups, shops, goods] = await Promise.all([table('ShopGroupTable'), table('ShopTable'), table('ShopGoodsTable')]);
+                return arsenalShopIndex(groups, shops, goods);
+            });
+            for (const entryId of byPool.get(key) || []) add('v3_shop', entryId, title(row));
+        }
+        if (has('v3_gacha') && field === 'name') {
+            if (source === 'GachaCharPoolTable' || source === 'GachaWeaponPoolTable') {
+                const type = source === 'GachaCharPoolTable' ? 'character' : 'weapon';
+                add('v3_gacha', gachaEntryId(type, key), title(row));
+            }
+            if (source === 'CharacterTable' || source === 'ItemTable') {
+                const character = source === 'CharacterTable';
+                const pools = await once('gacha:' + source, async () => {
+                    const index = new Map();
+                    const data = await table(character ? 'GachaCharPoolTable' : 'GachaWeaponPoolTable');
+                    for (const [id, pool] of entries(data)) {
+                        const entry = { id: gachaEntryId(character ? 'character' : 'weapon', id), title: title(pool) };
+                        const targets = character ? pool.upCharIds : pool.upWeaponIds;
+                        for (const target of targets || []) append(index, target, entry);
+                    }
+                    return index;
+                });
+                for (const pool of pools.get(key) || []) add('v3_gacha', pool.id, pool.title);
+            }
         }
 
         // The catalogue owns stable routes and explicitly displayed text fields.
@@ -693,8 +721,7 @@ export default function initialize() {
         const context = { table, visible, signal, once };
         const byTable = new Map();
         for (const [module, definition] of entries(window.AKESearchIndex)) {
-            // A version report has no entity routes of its own.
-            if (!visible.has(module) || module === 'version_changes') continue;
+            if (!visible.has(module)) continue;
             for (const name of new Set(definition.tables)) append(byTable, name, module);
         }
         let cashTables;

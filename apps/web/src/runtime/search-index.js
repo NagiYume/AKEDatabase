@@ -22,11 +22,6 @@ window.AKESearchIndex = {
     "sources": ["apps/web/src/pages/InnPage.vue", "apps/web/src/runtime/inn.js", "apps/web/src/runtime/life-catalog.js", "apps/web/src/runtime/ake-catalog.js"],
     "coverage": "Grouped inn and farming categories with recipe cards, topic summaries and combined operator bonus rules. Chef routes remain compatible but individual character bonuses are not displayed or indexed."
   },
-  "version_changes": {
-    "tables": [],
-    "sources": ["apps/web/src/pages/VersionChangesPage.vue", "apps/web/src/runtime/version-changes.js", "apps/web/src/runtime/table-data.js"],
-    "coverage": "Manual comparison only. Dependencies come from the source modules at run time. Links belong to their original modules."
-  },
   "search": {
     "tables": [],
     "sources": [
@@ -655,6 +650,7 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/shop.js",
+      "apps/web/src/runtime/gacha-periods.js",
       "apps/web/src/runtime/shop-rotation.js",
       "apps/web/src/runtime/shop-sale-periods.js",
       "apps/web/src/pages/ShopPage.vue"
@@ -746,22 +742,46 @@ window.AKESearchIndex = {
       "ActivityWeeklyTaskMileStoneTable",
       "CheckInRewardTable",
       "DungeonTable",
-      "GachaCharPoolTable",
-      "GachaWeaponPoolTable",
       "InstructionBook",
       "ItemTable",
       "RewardTable",
       "TimeRangeTable",
       "ActivityConditionalMultiStageMilestoneTable",
       "ActivityPushPopupTable",
-      "SystemJumpTable",
       "WonderBuildConst"
     ],
     "sources": [
       "apps/web/src/runtime/activity.js",
+      "apps/web/src/runtime/activity-schedule.js",
+      "apps/web/src/runtime/activity-timeline.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/table-data.js#activity",
       "apps/web/src/pages/ActivityPage.vue"
+    ]
+  },
+  "v3_gacha": {
+    "tables": [
+      "ActivityBannerTable",
+      "ActivityTable",
+      "CharacterPotentialTable",
+      "CharacterTable",
+      "GachaCharPoolContentTable",
+      "GachaCharPoolTable",
+      "GachaPoolCharPresetTable",
+      "GachaWeaponPoolTable",
+      "ItemTable",
+      "ShopGoodsTable",
+      "ShopGroupTable",
+      "ShopTable",
+      "SystemJumpTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/gacha-periods.js",
+      "apps/web/src/runtime/gacha-calendar.js",
+      "apps/web/src/runtime/gacha-scroll.js",
+      "apps/web/src/GachaCalendar.vue",
+      "apps/web/src/pages/GachaPage.vue"
     ]
   },
   "v3_equip": {

@@ -1,167 +1,138 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 
 const wordmark = ref(null)
 const canFling = window.matchMedia(
     '(min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)'
 )
-const maxSpeed = 2200
-const stopSpeed = 12
-const maxSpin = 12
-const stopSpin = .06
-const hoverTime = .13
-const descentTime = .52
+const maxSpeed = 1650
+const maxSpin = 10
+const hoverTime = .12
+const descentTime = .4
 const bodies = []
 let bounds
 let drag = null
 let frame = 0
 let previousTime = 0
-let layoutObserver
+let returnTimer
+let returning = false
+let listeners
+let resizeObserver
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
-const lerp = (start, end, progress) => start + (end - start) * progress
-const smoothStep = progress => progress ** 2 * (3 - 2 * progress)
+const smoothStep = p => p * p * (3 - 2 * p)
 
-function measureLayout() {
-    const home = wordmark.value.closest('.welcome-home')
-    const area = home.getBoundingClientRect()
-    bounds = {
-        left: 0,
-        right: area.width,
-        top: 0,
-        bottom: area.height
+function prepare() {
+    // Static slots stay in the header. Only their non-interactive glyphs travel.
+    const root = wordmark.value
+    const viewport = root.closest('.main-content')
+    const area = viewport.getBoundingClientRect()
+    const { clientWidth, clientHeight } = viewport
+    bounds = { left: area.left, right: area.left + clientWidth, top: area.top, bottom: area.top + clientHeight }
+    const mark = root.getBoundingClientRect()
+    if (mark.top < bounds.top || mark.bottom > bounds.bottom) return false
+
+    for (const slot of root.querySelectorAll('.home-wordmark__slot')) {
+        const rect = slot.getBoundingClientRect()
+        const x = rect.left + rect.width / 2
+        const y = rect.top + rect.height / 2
+        const halfWidth = rect.width / 2
+        const halfHeight = rect.height / 2
+        bodies.push({
+            slot, glyph: slot.firstElementChild, halfWidth, halfHeight,
+            inverseInertia: 3 / (halfWidth ** 2 + halfHeight ** 2),
+            homeX: x, homeY: y, lastX: x, lastY: y, x, y, vx: 0, vy: 0, angle: 0, spin: 0
+        })
     }
 
-    for (const body of bodies) {
-        const rect = body.glyph.getBoundingClientRect()
-        const style = getComputedStyle(body.glyph)
-        body.halfWidth = parseFloat(style.width) / 2
-        body.halfHeight = parseFloat(style.height) / 2
-        body.fontSize = parseFloat(style.fontSize)
-        body.inverseInertia = 3 / (body.halfWidth ** 2 + body.halfHeight ** 2)
-        body.homeX = rect.left - area.left + rect.width / 2 - body.offsetX
-        body.homeY = rect.top - area.top + rect.height / 2 - body.offsetY
-        body.x = body.homeX + body.offsetX
-        body.y = body.homeY + body.offsetY
-    }
+    listeners = new AbortController()
+    const { signal } = listeners
+    viewport.querySelector('#homeSearchInput')?.addEventListener('focus', recall, { signal })
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) recall()
+    }, { signal })
+    // Only scrolling the page changes the letter positions relative to the viewport.
+    viewport.addEventListener('scroll', reset, { signal, passive: true })
+    document.addEventListener('visibilitychange', reset, { signal })
+    window.addEventListener('blur', reset, { signal })
+    canFling.addEventListener('change', reset, { signal })
+    resizeObserver = new ResizeObserver(() => {
+        const rect = root.getBoundingClientRect()
+        if (rect.x !== mark.x || rect.y !== mark.y || rect.width !== mark.width || rect.height !== mark.height ||
+            viewport.clientWidth !== clientWidth || viewport.clientHeight !== clientHeight) reset()
+    })
+    resizeObserver.observe(viewport)
+    resizeObserver.observe(root)
+    return true
 }
 
 function startDrag(event) {
-    if (!canFling.matches || !event.isPrimary || event.pointerType === 'touch' || event.button !== 0 || drag) return
-    const glyph = event.target.closest('.home-wordmark__glyph')
-    if (!glyph) return
+    if (!canFling.matches || event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || drag || returning) return
+    const slot = event.target.closest('.home-wordmark__slot')
+    if (!slot || (!bodies.length && !prepare())) return
+    const body = bodies.find(item => item.slot === slot)
+    if (Math.hypot(body.x - body.homeX, body.y - body.homeY) > 3) return
 
-    if (!bodies.length) {
-        const glyphs = [...wordmark.value.querySelectorAll('.home-wordmark__glyph')]
-        if (glyphs.some(letter => letter.getAnimations().some(animation => animation.playState === 'running'))) return
-        for (const letter of glyphs) {
-            bodies.push({ glyph: letter, offsetX: 0, offsetY: 0, vx: 0, vy: 0, angle: 0, spin: 0, renderedAngle: 0 })
-        }
-        measureLayout()
-    }
-
-    const body = bodies.find(letter => letter.glyph === glyph)
-    if (body.landing) return
-    const rect = glyph.getBoundingClientRect()
-    setVelocity(body, 0, 0)
-    body.spin = 0
+    clearTimeout(returnTimer)
     drag = {
-        body, pointerId: event.pointerId,
-        pointerX: event.clientX, pointerY: event.clientY,
-        gripX: event.clientX - (rect.left + rect.width / 2),
-        gripY: event.clientY - (rect.top + rect.height / 2),
-        targetX: body.x, targetY: body.y,
-        vx: 0, vy: 0, time: event.timeStamp
+        body, pointerId: event.pointerId, gripX: event.clientX - body.x, gripY: event.clientY - body.y,
+        targetX: body.x, targetY: body.y, vx: 0, vy: 0, time: event.timeStamp
     }
-    glyph.classList.add('is-grabbed')
-    glyph.setPointerCapture(event.pointerId)
+    wordmark.value.setPointerCapture(event.pointerId)
     event.preventDefault()
 }
 
 function moveDrag(event) {
     if (drag?.pointerId !== event.pointerId) return
-
-    const dx = event.clientX - drag.pointerX
-    const dy = event.clientY - drag.pointerY
+    const x = event.clientX - drag.gripX
+    const y = event.clientY - drag.gripY
+    const dx = x - drag.targetX
+    const dy = y - drag.targetY
     if (!dx && !dy) return
-
-    const seconds = Math.max(12, event.timeStamp - drag.time) / 1000
-    drag.targetX += dx
-    drag.targetY += dy
-    drag.pointerX = event.clientX
-    drag.pointerY = event.clientY
+    if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 3) return
+        drag.moved = true
+        wordmark.value.classList.add('is-moving', 'is-grabbed')
+        drag.body.glyph.classList.add('is-held')
+    }
+    const seconds = Math.max(8, event.timeStamp - drag.time) / 1000
     drag.vx = dx / seconds
     drag.vy = dy / seconds
+    drag.targetX = x
+    drag.targetY = y
     drag.time = event.timeStamp
-    requestFrame()
-}
-
-function finishDrag(event) {
-    if (drag?.pointerId !== event.pointerId) return
-
-    const { body, vx, vy, time, gripX, gripY } = drag
-    const thrown = event.type === 'pointerup' && event.timeStamp - time < 90
-    setVelocity(body, thrown ? vx : 0, thrown ? vy : 0)
-    if (thrown) {
-        const lever = gripX * body.vy - gripY * body.vx
-        const followThrough = (body.vx - body.vy * .6) / Math.hypot(body.halfWidth, body.halfHeight)
-        addSpin(body, lever * body.inverseInertia * .16 + followThrough * .21)
-    }
-    releaseDrag()
     requestFrame()
 }
 
 function releaseDrag() {
     if (!drag) return
-    const { body: { glyph }, pointerId } = drag
+    const { body, pointerId } = drag
     drag = null
-    glyph.classList.remove('is-grabbed')
-    if (glyph.hasPointerCapture(pointerId)) glyph.releasePointerCapture(pointerId)
+    body.glyph.classList.remove('is-held')
+    wordmark.value.classList.remove('is-grabbed')
+    if (wordmark.value.hasPointerCapture(pointerId)) wordmark.value.releasePointerCapture(pointerId)
 }
 
-function resetLetter(event) {
-    if (!canFling.matches || event.button !== 0) return
-    const glyph = event.target.closest('.home-wordmark__glyph')
-    const body = bodies.find(letter => letter.glyph === glyph)
-    if (!body || body.landing || drag) return
-
-    const distance = Math.hypot(body.homeX - body.x, body.homeY - body.y)
-    body.landing = {
-        x: body.x - body.homeX,
-        y: body.y - body.homeY,
-        angle: Math.atan2(Math.sin(body.angle), Math.cos(body.angle)),
-        tilt: Math.sign(body.homeX - body.x || 1) * .1,
-        approachTime: clamp(.28 + distance / 3600, .32, .56),
-        elapsed: 0
+function finishDrag(event) {
+    if (drag?.pointerId !== event.pointerId) return
+    const { body, vx, vy, time, gripX, gripY, moved } = drag
+    if (moved) {
+        // A quick release can arrive before the next animation frame.
+        simulate(clamp(event.timeStamp - previousTime, 1, 16) / 1000)
+        previousTime = event.timeStamp
+        const thrown = event.timeStamp - time < 90
+        setVelocity(body, thrown ? vx : 0, thrown ? vy : 0)
+        const lever = gripX * body.vy - gripY * body.vx
+        const followThrough = (body.vx - body.vy * .6) / Math.hypot(body.halfWidth, body.halfHeight)
+        body.spin = clamp(lever * body.inverseInertia * .16 + followThrough * .21, -maxSpin, maxSpin)
     }
-    setVelocity(body, 0, 0)
-    body.spin = 0
-    requestFrame()
+    releaseDrag()
+    if (wordmark.value.classList.contains('is-moving')) requestFrame()
+    else reset()
 }
 
-function advanceLanding(body, seconds) {
-    const landing = body.landing
-    const hoverHeight = body.halfHeight * .58
-    landing.elapsed += seconds
-    const descentStart = landing.approachTime + hoverTime
-    if (landing.elapsed < landing.approachTime) {
-        const progress = 1 - (1 - landing.elapsed / landing.approachTime) ** 3
-        body.x = body.homeX + lerp(landing.x, 0, progress)
-        body.y = body.homeY + lerp(landing.y, -hoverHeight, progress)
-        body.angle = lerp(landing.angle, landing.tilt, progress)
-    } else if (landing.elapsed < descentStart) {
-        const progress = smoothStep((landing.elapsed - landing.approachTime) / hoverTime)
-        body.x = body.homeX
-        body.y = body.homeY - lerp(hoverHeight, hoverHeight * .9, progress)
-        body.angle = lerp(landing.tilt, -landing.tilt * .25, progress)
-    } else {
-        const descent = clamp((landing.elapsed - descentStart) / descentTime, 0, 1)
-        const progress = smoothStep(descent)
-        body.x = body.homeX
-        body.y = body.homeY - hoverHeight * .9 * (1 - progress)
-        body.angle = -landing.tilt * .25 * (1 - progress)
-        landing.descent = descent
-    }
+function cancelDrag(event) {
+    if (drag?.pointerId === event.pointerId) reset()
 }
 
 function setVelocity(body, vx, vy) {
@@ -204,18 +175,13 @@ function bounceOffWall(body, nx, ny, radius) {
 function collideWithBounds(body) {
     const x = clamp(body.x, bounds.left + body.extentX, bounds.right - body.extentX)
     const y = clamp(body.y, bounds.top + body.extentY, bounds.bottom - body.extentY)
-    if (!body.landing) {
-        if (body.x !== x) bounceOffWall(body, Math.sign(body.x - x), 0, body.extentX)
-        if (body.y !== y) bounceOffWall(body, 0, Math.sign(body.y - y), body.extentY)
-    }
+    if (body.x !== x) bounceOffWall(body, Math.sign(body.x - x), 0, body.extentX)
+    if (body.y !== y) bounceOffWall(body, 0, Math.sign(body.y - y), body.extentY)
     body.x = x
     body.y = y
 }
 
 function collideLetters(first, second) {
-    if ((first.landing && first.landing.descent === undefined) || (second.landing && second.landing.descent === undefined)
-        || (first.landing && second.landing)) return
-
     const dx = second.x - first.x
     const dy = second.y - first.y
     if (Math.abs(dx) >= first.extentX + second.extentX || Math.abs(dy) >= first.extentY + second.extentY) return
@@ -235,14 +201,14 @@ function collideLetters(first, second) {
         ny = sign * y
     }
 
-    // Clear an occupied landing spot while keeping the returning letter on course.
-    const firstShare = first.landing ? 0 : second.landing ? 1 : .5
-    const secondShare = 1 - firstShare
+    // The held glyph follows the pointer while its neighbors yield to it.
+    const firstFree = drag?.body !== first
+    const secondFree = drag?.body !== second
+    const firstShare = firstFree && secondFree ? .5 : firstFree ? 1 : 0
     first.x -= nx * depth * firstShare
     first.y -= ny * depth * firstShare
-    second.x += nx * depth * secondShare
-    second.y += ny * depth * secondShare
-    if (first.landing || second.landing) return
+    second.x += nx * depth * (1 - firstShare)
+    second.y += ny * depth * (1 - firstShare)
 
     // The center of the overlap along the face gives each letter a different lever arm.
     const tangentDistance = dy * nx - dx * ny
@@ -257,38 +223,52 @@ function collideLetters(first, second) {
     if (approachSpeed <= 0) return
 
     const impulse = approachSpeed * 1.8 / (2 + firstArm ** 2 * first.inverseInertia + secondArm ** 2 * second.inverseInertia)
-    first.vx -= nx * impulse
-    first.vy -= ny * impulse
-    second.vx += nx * impulse
-    second.vy += ny * impulse
-    addSpin(first, -firstArm * impulse * first.inverseInertia)
-    addSpin(second, secondArm * impulse * second.inverseInertia)
+    if (firstFree) {
+        setVelocity(first, first.vx - nx * impulse, first.vy - ny * impulse)
+        addSpin(first, -firstArm * impulse * first.inverseInertia)
+    }
+    if (secondFree) {
+        setVelocity(second, second.vx + nx * impulse, second.vy + ny * impulse)
+        addSpin(second, secondArm * impulse * second.inverseInertia)
+    }
+}
+
+function simulate(seconds) {
+    // Sweep the held letter through the whole pointer path, including narrow Data glyphs.
+    let steps = Math.ceil(seconds / .004)
+    if (drag) {
+        const { body, targetX, targetY } = drag
+        const dx = clamp(targetX, bounds.left + body.halfWidth, bounds.right - body.halfWidth) - body.x
+        const dy = clamp(targetY, bounds.top + body.halfHeight, bounds.bottom - body.halfHeight) - body.y
+        steps = Math.max(steps, Math.ceil(Math.hypot(dx, dy) / 7))
+        drag.stepX = dx / steps
+        drag.stepY = dy / steps
+        setVelocity(body, dx / seconds, dy / seconds)
+    }
+    for (let i = 0; i < steps; i++) advance(seconds / steps)
 }
 
 function advance(seconds) {
-    const damping = Math.exp(-3.2 * seconds)
-    const spinDamping = Math.exp(-3.8 * seconds)
+    const damping = Math.exp(-3.8 * seconds)
+    const spinDamping = Math.exp(-4.6 * seconds)
     for (const body of bodies) {
-        if (body.landing) {
-            advanceLanding(body, seconds)
+        if (drag?.body === body) {
+            body.spin = 0
+            body.angle = 0
+            body.x += drag.stepX
+            body.y += drag.stepY
         } else {
             body.spin *= spinDamping
             body.angle += body.spin * seconds
+            body.vx *= damping
+            body.vy *= damping
+            body.x += body.vx * seconds
+            body.y += body.vy * seconds
         }
         body.cos = Math.cos(body.angle)
         body.sin = Math.sin(body.angle)
         body.extentX = projectedRadius(body, 1, 0)
         body.extentY = projectedRadius(body, 0, 1)
-        if (drag?.body === body) {
-            const targetX = clamp(drag.targetX, bounds.left + body.extentX, bounds.right - body.extentX)
-            const targetY = clamp(drag.targetY, bounds.top + body.extentY, bounds.bottom - body.extentY)
-            setVelocity(body, (targetX - body.x) * 45, (targetY - body.y) * 45)
-        } else {
-            body.vx *= damping
-            body.vy *= damping
-        }
-        body.x += body.vx * seconds
-        body.y += body.vy * seconds
         collideWithBounds(body)
     }
 
@@ -303,63 +283,94 @@ function advance(seconds) {
     }
 }
 
-function updateTrail(body, dx, dy, elapsed) {
-    const descent = body.landing?.descent
-    const speed = descent === undefined ? Math.hypot(dx, dy) / Math.max(elapsed, .008) : 0
-    const opacity = descent === undefined
-        ? clamp((speed - 45) / 540, 0, .95)
-        : Math.min(descent / .18, (1 - descent) / .72, 1)
-    const style = body.glyph.style
-    if (opacity <= 0) {
-        style.removeProperty('--wordmark-trail-opacity')
+function recall() {
+    if (returning || !bodies.length) return
+    releaseDrag()
+    clearTimeout(returnTimer)
+    returning = true
+    for (const body of bodies) {
+        const dx = body.x - body.homeX
+        const dy = body.y - body.homeY
+        const distance = Math.hypot(dx, dy)
+        if (distance < .5 && Math.abs(body.angle) < .01) continue
+        body.landing = {
+            dx, dy, angle: Math.atan2(Math.sin(body.angle), Math.cos(body.angle)),
+            height: Math.min(body.halfHeight * .6, body.homeY - body.halfHeight - bounds.top),
+            tilt: -Math.sign(dx || 1) * .1, approach: .24 + Math.min(distance / 2700, .26), elapsed: 0
+        }
+    }
+    requestFrame()
+}
+
+// Lift to the original column, hover, then settle. Returning letters no longer push their neighbors.
+function land(body, seconds) {
+    const flight = body.landing
+    flight.elapsed += seconds
+    const { elapsed, approach, height, tilt } = flight
+    const remaining = Math.max(0, 1 - elapsed / approach) ** 3
+    const hover = smoothStep(clamp((elapsed - approach) / hoverTime, 0, 1))
+    const descent = clamp((elapsed - approach - hoverTime) / descentTime, 0, 1)
+    const lift = (1 - remaining) * (1 - smoothStep(descent))
+    body.x = body.homeX + flight.dx * remaining
+    body.y = body.homeY + flight.dy * remaining - height * lift
+    body.angle = flight.angle * remaining + tilt * (1 - hover * 1.2) * lift
+    if (descent === 1) body.landing = null
+}
+
+function paint(body, seconds) {
+    const { x, y, angle, glyph, halfWidth, halfHeight } = body
+    const dx = x - body.lastX
+    const dy = y - body.lastY
+    body.lastX = x
+    body.lastY = y
+    const speed = Math.hypot(dx, dy) / Math.max(seconds, .008)
+    const style = glyph.style
+    style.translate = `${x - body.homeX}px ${y - body.homeY}px`
+    style.rotate = `${angle}rad`
+    const landing = body.landing
+    const braking = landing && landing.elapsed >= landing.approach
+    const glow = braking ? clamp((landing.approach + hoverTime + descentTime - landing.elapsed) / descentTime, 0, .85)
+        : clamp((speed - 35) / 550, 0, .95)
+    style.setProperty('--trail-opacity', glow)
+    if (!glow) return
+    if (braking) {
+        style.removeProperty('--jet-offset')
+        style.removeProperty('--trail-angle')
+        style.setProperty('--trail-length', .22 + glow * .6)
         return
     }
-
-    if (descent !== undefined) {
-        style.setProperty('--wordmark-trail-anchor', '.46em')
-        style.setProperty('--wordmark-trail-scale', .18 + opacity * .54)
-        style.setProperty('--wordmark-trail-angle', '-90deg')
-    } else {
-        const length = body.halfWidth * .8 + Math.min(speed * .085, body.halfHeight * 2.8)
-        style.removeProperty('--wordmark-trail-anchor')
-        style.setProperty('--wordmark-trail-scale', length / body.fontSize)
-        style.setProperty('--wordmark-trail-angle', `${Math.atan2(dy, dx) - body.angle}rad`)
-    }
-    style.setProperty('--wordmark-trail-opacity', opacity)
+    // Find the trailing edge along the velocity vector in the glyph's local coordinates.
+    const direction = Math.atan2(dy, dx) - angle
+    const edge = Math.min(halfWidth / Math.abs(Math.cos(direction)), halfHeight / Math.abs(Math.sin(direction)))
+    style.setProperty('--jet-offset', `${edge * .92}px`)
+    style.setProperty('--trail-angle', `${direction}rad`)
+    style.setProperty('--trail-length', .22 + Math.min(speed * .05 / (2 * halfHeight), 2.5))
 }
 
 function tick(time) {
     frame = 0
-    const elapsed = clamp(time - previousTime, 0, 32) / 1000
+    const seconds = clamp(time - previousTime, 1, 32) / 1000
     previousTime = time
-    // Small substeps keep fast letters from skipping through the narrower glyphs.
-    const steps = Math.max(1, Math.ceil(elapsed / .004))
-    for (let step = 0; step < steps; step++) advance(elapsed / steps)
+    if (returning) {
+        for (const body of bodies) if (body.landing) land(body, seconds)
+    } else {
+        simulate(seconds)
+    }
 
     let moving = Boolean(drag)
     for (const body of bodies) {
-        const x = body.x - body.homeX
-        const y = body.y - body.homeY
-        const speed = Math.hypot(body.vx, body.vy)
-        const showTrail = body.landing || speed >= stopSpeed
-        updateTrail(body, showTrail ? x - body.offsetX : 0, showTrail ? y - body.offsetY : 0, elapsed)
-        if (x !== body.offsetX || y !== body.offsetY) {
-            body.glyph.style.translate = `${x}px ${y}px`
-            body.offsetX = x
-            body.offsetY = y
+        paint(body, seconds)
+        if (returning) {
+            if (body.landing) moving = true
+        } else {
+            if (Math.hypot(body.vx, body.vy) < 12) setVelocity(body, 0, 0)
+            if (Math.abs(body.spin) < .06) body.spin = 0
+            if (body.vx || body.vy || body.spin) moving = true
         }
-        if (body.angle !== body.renderedAngle) {
-            body.glyph.style.rotate = `${body.angle}rad`
-            body.renderedAngle = body.angle
-        }
-        if (speed >= stopSpeed) moving = true
-        else setVelocity(body, 0, 0)
-        if (Math.abs(body.spin) >= stopSpin) moving = true
-        else body.spin = 0
-        if (body.landing?.descent === 1) body.landing = null
-        if (body.landing) moving = true
     }
     if (moving) frame = requestAnimationFrame(tick)
+    else if (returning) reset()
+    else returnTimer = setTimeout(recall, 450)
 }
 
 function requestFrame() {
@@ -368,68 +379,35 @@ function requestFrame() {
     frame = requestAnimationFrame(tick)
 }
 
-function updateLayout() {
+function reset() {
     if (!bodies.length) return
     releaseDrag()
-    measureLayout()
-    requestFrame()
-}
-
-function resetMotion() {
-    releaseDrag()
+    listeners.abort()
+    resizeObserver.disconnect()
+    clearTimeout(returnTimer)
     cancelAnimationFrame(frame)
     frame = 0
-    for (const body of bodies) {
-        const style = body.glyph.style
-        style.removeProperty('translate')
-        style.removeProperty('rotate')
-        style.removeProperty('--wordmark-trail-scale')
-        style.removeProperty('--wordmark-trail-angle')
-        style.removeProperty('--wordmark-trail-anchor')
-        style.removeProperty('--wordmark-trail-opacity')
-    }
+    returning = false
+    wordmark.value.classList.remove('is-moving')
+    for (const body of bodies) body.glyph.removeAttribute('style')
     bodies.length = 0
 }
 
-onMounted(() => {
-    layoutObserver = new ResizeObserver(updateLayout)
-    const home = wordmark.value.closest('.welcome-home')
-    layoutObserver.observe(home)
-    layoutObserver.observe(wordmark.value)
-    window.addEventListener('resize', updateLayout)
-    canFling.addEventListener('change', resetMotion)
-})
-
-onBeforeUnmount(() => {
-    layoutObserver.disconnect()
-    window.removeEventListener('resize', updateLayout)
-    canFling.removeEventListener('change', resetMotion)
-    resetMotion()
-})
+onBeforeUnmount(reset)
 </script>
 
 <template>
-    <h1
-        ref="wordmark"
-        class="welcome-home__wordmark"
-        aria-label="AKEData"
-        @pointerdown="startDrag"
-        @pointermove="moveDrag"
-        @pointerup="finishDrag"
-        @pointercancel="finishDrag"
-        @lostpointercapture="finishDrag"
-        @dblclick="resetLetter"
-    >
-        <span class="home-wordmark__letters" aria-hidden="true">
-            <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__glyph home-wordmark__letter" :class="`home-wordmark__letter--${letter}`">
-                <span class="home-wordmark__face"></span>
-                <span class="home-wordmark__grab-area"></span>
-            </span>
+    <div ref="wordmark" class="home-wordmark" aria-hidden="true"
+        @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag"
+        @pointercancel="cancelDrag" @lostpointercapture="cancelDrag" @dblclick="recall">
+        <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__slot"
+            :class="`home-wordmark__${letter}`">
+            <span class="home-wordmark__glyph"><i></i></span>
         </span>
-        <span class="home-wordmark__data" aria-hidden="true">
-            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__glyph">
-                {{ letter }}<span class="home-wordmark__grab-area"></span>
+        <b>
+            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__slot">
+                <span class="home-wordmark__glyph">{{ letter }}</span>
             </span>
-        </span>
-    </h1>
+        </b>
+    </div>
 </template>

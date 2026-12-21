@@ -256,7 +256,8 @@
             }
         },
         "app": {
-            "title": "AKEData · 終末地資料庫"
+            "title": "AKEData · 終末地資料庫",
+            "databaseTitle": "終末地資料庫"
         },
         "voice": {
             "language": "语音语言",
@@ -307,7 +308,6 @@
             "collapseExtraLevels": "收起多餘等級"
         },
         "home": {
-            "heroImageAlt": "起始頁圖片",
             "precisionNote": "遊戲中所有數值通常都不是整數，但遊戲內只顯示整數部分；本資料庫中的所有數據均比遊戲內更精確一位，方便查閱與計算。",
             "disclaimer": "免責聲明：本網站為同好愛好者專案，與鷹角網絡和 Gryphline 官方無關。所有商標權利均歸其各自所有者。",
             "exportFallback": "起始頁",
@@ -318,8 +318,7 @@
             "moduleList": "模組列表",
             "loadingModules": "載入模組清單...",
             "selectModule": "選擇模組",
-            "export": "匯出長圖",
-            "noVisibleModules": "📭 暫無可見模組"
+            "export": "匯出長圖"
         },
         "settings": {
             "title": "全域設定",
@@ -1380,17 +1379,13 @@
                 "title": "檔案庫",
                 "search": {
                     "label": "搜尋檔案",
-                    "placeholder": "輸入檔案名稱、內容或 ID",
-                    "clear": "清除搜尋"
+                    "placeholder": "輸入檔案名稱、內容或 ID"
                 },
                 "loading": {
-                    "archive": "正在讀取檔案庫資料",
-                    "directory": "正在建立檔案目錄",
-                    "content": "正在讀取檔案內容"
+                    "archive": "正在讀取檔案庫資料"
                 },
                 "directory": {
-                    "title": "檔案目錄",
-                    "all": "全部檔案"
+                    "title": "檔案目錄"
                 },
                 "overview": {
                     "title": "檔案一覽",
@@ -1401,7 +1396,6 @@
                     "subtitle": "按调查项目查看关联档案、分析批注与报告",
                     "count": "{count} 项调查",
                     "requiredCount": "关联档案 {count} 条",
-                    "required": "调查档案",
                     "otherEntries": "其他关联档案",
                     "noteCount": "批注 {count} 条",
                     "note": "批注 {number}",
@@ -1423,7 +1417,6 @@
                 },
                 "readingList": {
                     "category": "任务文本",
-                    "groupTitle": "任务文本",
                     "unnamed": "任务文本"
                 },
                 "changes": {
@@ -1434,12 +1427,9 @@
                 },
                 "counts": {
                     "groups": "{count} 組檔案",
-                    "entries": "{count} 筆記錄",
-                    "results": "找到 {count} 項",
-                    "filtered": "顯示 {visible} / {total} 項"
+                    "entries": "{count} 筆記錄"
                 },
                 "details": {
-                    "title": "檔案詳情",
                     "category": "分類",
                     "archiveId": "檔案組 ID",
                     "entryId": "條目 ID",
@@ -1447,8 +1437,6 @@
                     "readingId": "目录项 ID",
                     "levelScriptPath": "关卡脚本",
                     "entry": "條目",
-                    "subtitle": "副標題",
-                    "content": "正文",
                     "oemLink": "在OEM中查看"
                 },
                 "empty": {
@@ -1460,13 +1448,9 @@
                     "untitledEntry": "未命名条目"
                 },
                 "errors": {
-                    "loadFailed": "檔案庫載入失敗：{message}",
-                    "contentFailed": "檔案內容載入失敗：{message}",
-                    "imageFailed": "正文圖片載入失敗"
+                    "loadFailed": "檔案庫載入失敗：{message}"
                 },
                 "buttons": {
-                    "close": "關閉",
-                    "back": "返回一覽",
                     "openDirectory": "開啟目錄"
                 },
                 "audio": {
@@ -1477,10 +1461,6 @@
                 "contentImage": {
                     "alt": "檔案正文圖片",
                     "unavailable": "正文圖片無法使用"
-                },
-                "transcript": {
-                    "title": "字幕",
-                    "label": "文字轉錄"
                 },
                 "protagonistGender": {
                     "label": "主角性別",

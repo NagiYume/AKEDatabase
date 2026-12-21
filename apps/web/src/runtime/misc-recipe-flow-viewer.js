@@ -17,6 +17,8 @@ export default function createController(context) {
     async function mount(context) {
         const root = context.root;
         const ui = window.AKEUI;
+        const itemPlugin = context.onSwitchItem ? 'v3_item' : 'recipe_flow_viewer';
+        const itemLink = id => window.__akeRouter.selectionAttributes(itemPlugin, id);
         const t = (key, params, fallback) => window.akeI18n?.t(
             'modules.misc.recipeFlowViewer.' + key, params, fallback
         ) || fallback || key;
@@ -156,13 +158,13 @@ export default function createController(context) {
             return window.AKEUI.materialItem({
                 variant: 'compact',
                 rarity: itemTable[entry.id]?.rarity,
-                element: 'button',
+                element: 'a',
                 className: 'ake-ui-button ake-ui-button--secondary recipe-flow-material',
                 icon: itemIconSrc(info.iconId),
                 name: info.name,
                 count: formatNumber(entry.count),
                 description: title,
-                attributes: { type: 'button', 'data-recipe-flow-item': entry.id }
+                attributes: { ...itemLink(entry.id), 'data-recipe-flow-item': entry.id }
             })?.outerHTML || '';
         }
 
@@ -211,8 +213,9 @@ export default function createController(context) {
         }
 
         function itemButton(item, index) {
-            const button = ui.element('button', 'ake-ui-tree__item');
-            button.type = 'button';
+            const button = ui.element('a', 'ake-ui-tree__item');
+            button.href = window.__akeRouter.entryUrl(itemPlugin, item.id);
+            button.dataset.akeLocalSelect = 'true';
             button.tabIndex = -1;
             button.id = 'recipeFlowViewerOption' + index;
             button.dataset.recipeFlowItem = item.id;
@@ -412,14 +415,15 @@ export default function createController(context) {
                 ? t('directSource', null, 'Directly obtainable') : '');
             const tile = window.AKEUI.materialItem({
                 variant: 'square',
-                element: 'button',
+                element: 'a',
                 className: 'recipe-flow-node',
                 icon,
                 iconPlaceholder: icon ? null : window.AKEUI.element('span', 'recipe-flow-node__icon-placeholder'),
                 description: [title, subtitle].filter(Boolean).join(' · '),
                 rarity: itemTable[itemId]?.rarity,
                 attributes: {
-                    type: 'button',
+                    ...itemLink(itemId),
+                    draggable: 'false',
                     'aria-pressed': 'false',
                     'aria-label': title,
                     'data-recipe-flow-item': itemId
@@ -864,7 +868,7 @@ export default function createController(context) {
                         return;
                     }
                 }
-                if (event.target.closest('button') && event.pointerType !== 'touch') return;
+                if (event.target.closest('button, a') && event.pointerType !== 'touch') return;
                 drag = {
                     canvas,
                     pointerId: event.pointerId,
@@ -874,7 +878,7 @@ export default function createController(context) {
                     startScrollTop: canvas.scrollTop,
                     moved: false
                 };
-                if (!event.target.closest('button')) canvas.setPointerCapture?.(event.pointerId);
+                if (!event.target.closest('button, a')) canvas.setPointerCapture?.(event.pointerId);
             }, true);
 
             context.on(root, 'pointermove', event => {
@@ -1095,6 +1099,7 @@ export default function createController(context) {
         context.on(root, 'click', event => {
             const switchChain = event.target.closest('[data-flow-switch]');
             const encyclopedia = event.target.closest('.flow-wiki');
+            if (encyclopedia && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
             if (encyclopedia && inspected?.itemId && !context.onSwitchItem) {
                 event.preventDefault();
                 void window.__akeRouter.openItem(inspected.itemId, panel.getBoundingClientRect().top);

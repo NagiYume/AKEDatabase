@@ -1,12 +1,10 @@
 import { activityView, bundles, characterView, enemyView, equipStats, itemView, patchView, period, stageView, tagsFor, weaponView } from './version-views.js';
-import { changeTypes, compareChanges, configurationEnabled, configurationChanges, recordChanges, sectionModules } from './version-changes.js';
+import { changeTypes, compareChanges, configurationEnabled, configurationChanges, recordChanges } from './version-changes.js';
 import initAkeDataLoader from './ake-data-loader.js';
-import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
+import { gachaTrialActivity, loadGachaRecords } from './gacha-periods.js';
 import { cnRange, cnTimestamp, formatCnTime } from './game-time.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
-import { energyPointFromJump, energyPointStages } from './energy-point-data.js';
-import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 
 export default function initialize() {
@@ -316,36 +314,31 @@ export default function initialize() {
         return publicRow;
     }
 
-    async function compareManifest(module, { report = false } = {}) {
+    async function compareManifest(module) {
         const build = adapters[module][0];
         const comparison = window.akeDataSource?.getState?.()?.comparison;
         const technical = configurationEnabled();
-        const modified = report || showModifiedVersionChanges();
-        const added = report || comparison?.showAdded !== false;
+        const modified = showModifiedVersionChanges();
+        const added = comparison?.showAdded !== false;
         const enabled = comparison?.baseline && (modified || added);
         const list = (version, extended) => module === 'dungeon' ? build(version) : build(version, extended);
         let current;
         try {
-            // Explicit snapshots propagate load failures independently of the active page.
-            current = await list(report ? comparison?.current : undefined, enabled && modified);
+            current = await list(undefined, enabled && modified);
         } catch (error) {
-            if (report || !enabled || !modified) throw error;
+            if (!enabled || !modified) throw error;
             console.warn('Extended comparison data unavailable', module, error);
             return { rows: (await list()).map(publicManifestRow), failed: true };
         }
-        const fallback = () => ({ rows: current.map(publicManifestRow), entries: new Map(), reportRows: [] });
-        if (!enabled || (!report && window.akeMissingData?.hasMissing())) {
-            if (report) throw new Error('Comparison unavailable');
-            return fallback();
-        }
+        const fallback = () => ({ rows: current.map(publicManifestRow), entries: new Map() });
+        if (!enabled || window.akeMissingData?.hasMissing()) return fallback();
         try {
             const previous = await list(comparison.baseline, modified);
-            if ((!report && window.akeMissingData?.hasMissing()) || (!previous.length && current.length)) throw new Error('Incomplete comparison');
+            if (window.akeMissingData?.hasMissing() || (!previous.length && current.length)) throw new Error('Incomplete comparison');
             const byId = new Map(previous.map(row => [manifestId(module, row), row]));
             const grouped = module === 'equip' || module === 'achievement';
             const existing = grouped && new Set(previous.flatMap(row => Object.keys(row.__entities)));
             const entries = new Map();
-            const reportRows = [];
             const rows = current.map(row => {
                 const id = manifestId(module, row);
                 const old = byId.get(id);
@@ -355,7 +348,6 @@ export default function initialize() {
                 const isNew = added && (!old || published || newIds.length > 0);
                 let changes = [];
                 let configuration;
-                let hasConfiguration = false;
                 if (modified && old && !published) {
                     if (grouped) {
                         // New children get their own badge. Changes to siblings must still reach the detail.
@@ -368,9 +360,8 @@ export default function initialize() {
                         const before = old.__config();
                         const after = row.__config();
                         if (configurationChanges(before, after, true).length) {
-                            hasConfiguration = true;
                             if (!changes.length && !isNew) changes.push({ kind: 'configuration' });
-                            if (!report) configuration = { before, after };
+                            configuration = { before, after };
                         }
                     }
                 }
@@ -382,16 +373,12 @@ export default function initialize() {
                 result.changeType = result.changeTypes[0];
                 if (grouped) result.modifiedEntityIds = [...new Set(changes.map(change => change.entityId).filter(Boolean))];
                 result.changeBaseVersion = comparison.baseline.id;
-                result.changeKinds = [...new Set([...result.changeTypes, ...changes.map(change => change.kind), ...(hasConfiguration ? ['configuration'] : [])])];
-                if (report) reportRows.push({ id, name: row.name, hidden: row.hidden, kinds: result.changeKinds, changeTypes: result.changeTypes, count: changes.length });
-                else entries.set(id, { ...result, changes, configuration, previous: old && publicManifestRow(old) });
+                entries.set(id, { ...result, changes, configuration, previous: old && publicManifestRow(old) });
                 return result;
             });
-            if (report) byId.forEach((row, id) => reportRows.push({ id, name: row.name, hidden: row.hidden, kinds: ['removed'], count: 0 }));
             rows.sort(compareChanges);
-            return { rows: assignPriority(rows), entries, reportRows };
+            return { rows: assignPriority(rows), entries };
         } catch (error) {
-            if (report) throw error;
             console.warn('Version comparison failed', module, error);
             return { ...fallback(), failed: true };
         }
@@ -462,15 +449,19 @@ export default function initialize() {
         return paths[kind] || '';
     }
 
+    // Queue comparison-only inputs alongside the directory, through the same bounded loader.
+    function comparisonTables(extended, version, names) {
+        return extended ? tables(names.map(name => ({ name, version }))) : [];
+    }
+
     async function characterManifest(version, extended) {
-        const [patches, potentials, effects, items, professions] = extended ? await Promise.all(
-            ['SkillPatchTable', 'CharacterPotentialTable', 'PotentialTalentEffectTable', 'ItemTable', 'CharProfessionTable'].map(name => table(name, version))
-        ) : [];
-        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations, schedules] = await Promise.all([
+        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations, schedules,
+            [patches, potentials, effects, items, professions]] = await Promise.all([
             table('CharacterTable', version), table('CharGrowthTable', version), loadMaps(), table('RewardTable', version),
             table('CharWpnRecommendTable', version), table('SpaceshipCharSkillTable', version), table('SpaceshipSkillTable', version),
             optionalForesightTable('ForesightCharGrowthTable', version), optionalForesightTable('ForesightCharWpnRecommendTable', version),
-            characterSchedules(version)
+            characterSchedules(version),
+            comparisonTables(extended, version, ['SkillPatchTable', 'CharacterPotentialTable', 'PotentialTalentEffectTable', 'ItemTable', 'CharProfessionTable'])
         ]);
         const rows = Object.entries(chars).map(([charId, row], index) => {
             const grow = growth[charId] || {};
@@ -577,14 +568,7 @@ export default function initialize() {
             if (trial.characterId) scheduleFor(trial.characterId).trials.push(trial);
         }
         for (const pool of Object.values(pools)) {
-            const jump = jumps[pool.trialActivityJumpId];
-            let activity;
-            if (jump?.phaseId === 'ActivityCenter' && jump.phaseArgs) {
-                try {
-                    const args = typeof jump.phaseArgs === 'string' ? JSON.parse(jump.phaseArgs) : jump.phaseArgs;
-                    activity = activities[args.activityId];
-                } catch { /* Keep the banner when its trial link cannot be resolved. */ }
-            }
+            const activity = gachaTrialActivity(pool, jumps, activities);
             for (const charId of pool.upCharIds || []) {
                 const schedule = scheduleFor(charId);
                 schedule.pools.push({ id: pool.id, name: text(pool.name) });
@@ -698,12 +682,10 @@ export default function initialize() {
     }
 
     async function weaponManifest(version, extended) {
-        const [patches, breaks, upgrades] = extended ? await Promise.all(
-            ['SkillPatchTable', 'WeaponBreakThroughTemplateTable', 'WeaponUpgradeTemplateTable'].map(name => table(name, version))
-        ) : [];
-        const [weapons, items, tags, gems, foresightWeapons, foresightWishlists] = await Promise.all([
+        const [weapons, items, tags, gems, foresightWeapons, foresightWishlists, [patches, breaks, upgrades]] = await Promise.all([
             table('WeaponBasicTable', version), table('ItemTable', version), table('GemTagKeyToWeaponTable', version), table('GemTable', version),
-            optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version)
+            optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version),
+            comparisonTables(extended, version, ['SkillPatchTable', 'WeaponBreakThroughTemplateTable', 'WeaponUpgradeTemplateTable'])
         ]);
         const weaponTagMeta = Object.values(gems || {}).reduce((map, gem) => {
             if (gem?.tagId) map[gem.tagId] = { label: text(gem.tagName, gem.tagId), dimension: Number(gem.termType), sort: Number(gem.sortOrder || 0) };
@@ -814,10 +796,10 @@ export default function initialize() {
     }
 
     async function enemyManifest(version, extended) {
-        const [attrs, abilities] = extended ? await Promise.all([table('EnemyAttributeTemplateTable', version), table('EnemyAbilityDescTable', version)]) : [];
-        const [display, enemies, types, factionIndex] = await Promise.all([
+        const [display, enemies, types, factionIndex, [attrs, abilities]] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('DisplayEnemyTypeTable', version),
-            enemyFactionIndex(version)
+            enemyFactionIndex(version),
+            comparisonTables(extended, version, ['EnemyAttributeTemplateTable', 'EnemyAbilityDescTable'])
         ]);
         const variants = new Map();
         for (const [id, row] of Object.entries(enemies)) {
@@ -836,12 +818,14 @@ export default function initialize() {
     }
 
     async function enemyDetail(id, version) {
-        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages, factionIndex] = await Promise.all([
+        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages, factionIndex,
+            { energyPointFromJump, energyPointStages }] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('EnemyAttributeTemplateTable', version),
             table('EnemyAbilityDescTable', version), table('DisplayEnemyTypeTable', version), table('DistributionInfoTable', version),
             table('WikiEnemyDropTable', version, { optional: true }), table('ItemTable', version),
             table('SystemJumpTable', version), table('WorldEnergyPointGroupTable', version, { optional: true }),
-            table('WorldEnergyPointTable', version, { optional: true }), enemyFactionIndex(version)
+            table('WorldEnergyPointTable', version, { optional: true }), enemyFactionIndex(version),
+            import('./energy-point-data.js')
         ]);
         const info = display[id] || {};
         const variants = valuesBy(enemies, 'templateId', id);
@@ -869,10 +853,9 @@ export default function initialize() {
     }
 
     async function equipManifest(version, extended) {
-        const patches = extended ? await table('SkillPatchTable', version) : {};
-        const [suits, equips, items, attributeFilters, attributeShows] = await Promise.all([
+        const [suits, equips, items, attributeFilters, attributeShows, patches] = await Promise.all([
             table('EquipSuitTable', version), table('EquipTable', version), table('ItemTable', version), table('AttributeFilterTable', version),
-            table('AttributeShowConfigTable', version)
+            table('AttributeShowConfigTable', version), extended ? table('SkillPatchTable', version) : {}
         ]);
         const attributeNames = {};
         Object.entries(attributeShows || {}).forEach(([attrType, group]) => (group.list || []).forEach(entry => {
@@ -1011,10 +994,10 @@ export default function initialize() {
     }
 
     async function itemManifest(version, extended) {
-        const [use, equip] = extended ? await Promise.all([table('UseItemTable', version), table('EquipItemTable', version)]) : [];
-        const [items, itemTypes, showingTypes, gifts, times] = await Promise.all([
+        const [items, itemTypes, showingTypes, gifts, times, [use, equip]] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('ItemShowingTypeTable', version),
-            table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
+            table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true }),
+            comparisonTables(extended, version, ['UseItemTable', 'EquipItemTable'])
         ]);
         const rows = Object.entries(items).map(([itemId, row], index) => {
             const type = row.type;
@@ -1031,10 +1014,16 @@ export default function initialize() {
         return assignPriority(rows.sort(byRarityThenId));
     }
 
+    async function itemRecipes(version) {
+        const { RECIPE_TABLES, normalizeRecipes } = await import('./recipe-data.js');
+        const recipeTables = await Promise.all(RECIPE_TABLES.map(name => table(name, version)));
+        return { RECIPE_TABLES, normalizeRecipes, recipeTables };
+    }
+
     async function itemDetail(id, version) {
-        const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
+        const [recipes, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
             factoryItems, buildingItems, buildingsByItem, drops, enemies, enemyDisplay, equipment, suits, weapons, batteries] = await Promise.all([
-            Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
+            itemRecipes(version), table('ItemTypeTable', version),
             table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
             table('UseItemTable', version), table('EquipItemTable', version), loadI18n({ version }),
             table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
@@ -1047,6 +1036,7 @@ export default function initialize() {
             table('WeaponBasicTable', version, { optional: true, hydrate: false }),
             table('FactoryBatteryItemTable', version, { optional: true, hydrate: false })
         ]);
+        const { RECIPE_TABLES, normalizeRecipes, recipeTables } = recipes;
         const items = recipeTables[0];
         const item = items[id] || {};
         const recipeRows = normalizeRecipes(recipeTables, i18n).filter(recipe =>
@@ -1269,10 +1259,10 @@ export default function initialize() {
     }
 
     async function dungeonDetail(id, version, { seriesIds = [id], includeSchedules = true, gameId } = {}) {
-        const [series, dungeons, rewards, items, enemies, display, attrs, schedules] = await Promise.all([
+        const [series, dungeons, rewards, items, enemies, display, attrs, schedules, { loadDungeonCombat }] = await Promise.all([
             table('DungeonSeriesTable', version), table('DungeonTable', version), table('RewardTable', version), table('ItemTable', version),
             table('EnemyTable', version), table('EnemyTemplateDisplayInfoTable', version), table('EnemyAttributeTemplateTable', version),
-            includeSchedules ? dungeonSchedules(version) : {}
+            includeSchedules ? dungeonSchedules(version) : {}, import('./dungeon-combat-data.js')
         ]);
         const ids = [...new Set(seriesIds.flatMap(key => series[key]?.includeDungeonIds || []))];
         const includeDungeonIds = gameId == null ? ids : ids.filter(key => key === gameId);
@@ -1449,11 +1439,29 @@ export default function initialize() {
         });
     }
 
+    function activityScheduleRow(activityId, row, range) {
+        return {
+            activityId, name: text(row.name), rawType: row.type,
+            openTime: range.open, closeTime: range.close,
+            tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : ''
+        };
+    }
+
+    // The home page needs only current schedules, independently of change tracking.
+    async function activitySchedule(signal) {
+        const options = { signal, strict: true, reportMissing: false, akeProgress: false };
+        const [activities, times] = await Promise.all([
+            table('ActivityTable', undefined, options),
+            table('TimeRangeTable', undefined, { ...options, hydrate: false })
+        ]);
+        if (activities.__akeIncompleteText) throw new Error('Incomplete activity names');
+        return Object.entries(activities).map(([id, row]) => activityScheduleRow(id, row, cnRange(times, row.timeId)));
+    }
+
     async function activityManifest(version, extended) {
-        const [instructions, rewards] = extended ? await Promise.all([table('InstructionBook', version), table('RewardTable', version)]) : [];
-        const [activities, tags, times] = await Promise.all([
+        const [activities, tags, times, [instructions, rewards]] = await Promise.all([
             table('ActivityTable', version), table('ActivityTagTable', version),
-            table('TimeRangeTable', version)
+            table('TimeRangeTable', version), comparisonTables(extended, version, ['InstructionBook', 'RewardTable'])
         ]);
         const now = Date.now();
         const rows = Object.entries(activities).map(([activityId, row], index) => {
@@ -1461,10 +1469,8 @@ export default function initialize() {
             const open = cnTimestamp(range.open);
             const close = cnTimestamp(range.close);
             const statusOrder = open > now ? 1 : close <= now ? 2 : Number.isFinite(close) ? 0 : 3;
-            return { activityId, name: text(row.name), rawType: row.type,
+            return { ...activityScheduleRow(activityId, row, range),
                 tags: activityTags(row.tagIds, tags),
-                openTime: range.open, closeTime: range.close,
-                tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : '',
                 statusOrder, sourceOrder: row.sortId ?? index, hidden: false,
                 __config: () => ({ ActivityTable: row, ActivityTagTable: pick(tags, row.tagIds),
                     TimeRangeTable: pick(times, [row.timeId, row.recommendTime]), InstructionBook: instructions?.[row.instructionId],
@@ -1654,11 +1660,11 @@ export default function initialize() {
     }
 
     async function ccManifest(version, extended) {
-        const tags = extended ? await table('CcTagTable', version) : {};
-        const [activityCc, activities, dungeons, contracts, times, stages, tasks] = await Promise.all([
+        const [activityCc, activities, dungeons, contracts, times, stages, tasks, tags] = await Promise.all([
             table('ActivityContingencyContractTable', version), table('ActivityTable', version), table('DungeonTable', version),
             table('ContingencyContractTable', version), table('TimeRangeTable', version),
-            table('ActivityConditionalMultiStageTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version)
+            table('ActivityConditionalMultiStageTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version),
+            extended ? table('CcTagTable', version) : {}
         ]);
         const now = Date.now();
         const rows = Object.values(activityCc).map((row, index) => {
@@ -1736,14 +1742,35 @@ export default function initialize() {
     }
 
     // Explicitly invoked by maintainers; never run during normal module loading.
-    async function auditCoverage(modules = Object.keys(adapters)) {
+    async function auditCoverage(modules = [...Object.keys(adapters), 'gacha']) {
         const sources = { character: 'CharacterTable', weapon: 'WeaponBasicTable', enemy: 'EnemyTemplateDisplayInfoTable',
             equip: 'EquipTable', item: 'ItemTable', dungeon: 'DungeonSeriesTable', monument: 'DungeonSeriesTable', achievement: 'AchievementTypeTable',
-            activity: 'ActivityTable', cc: 'ActivityContingencyContractTable' };
+            activity: 'ActivityTable', cc: 'ActivityContingencyContractTable', gacha: ['GachaCharPoolTable', 'GachaWeaponPoolTable'] };
         const report = { generatedAt: new Date().toISOString(), dataSource: window.akeDataSource?.getState?.(), modules: {}, tables: [] };
         for (const module of modules) {
-            if (!adapters[module]) throw new Error(`Unknown module: ${module}`);
+            if (module !== 'gacha' && !adapters[module]) throw new Error(`Unknown module: ${module}`);
             try {
+                if (module === 'gacha') {
+                    const pools = await loadGachaRecords(tables);
+                    report.modules.gacha = {
+                        source: sources.gacha,
+                        includedCount: pools.length,
+                        missingPeriods: pools.filter(pool => !pool.run).map(pool => pool.poolId),
+                        partialPeriods: pools.filter(pool => pool.run && !pool.run.open).map(pool => pool.poolId),
+                        longTerm: pools.filter(pool => pool.run?.longTerm).map(pool => pool.poolId),
+                        missingShopGoods: pools.filter(pool => pool.type === 'weapon' && !pool.shopEntries.length).map(pool => pool.poolId),
+                        missingPoolContents: pools.filter(pool => pool.number && !pool.members?.length).map(pool => pool.poolId),
+                        offRate: pools.flatMap(pool => pool.offRate.map(item => ({
+                            pool: pool.poolId, character: item.character.id, firstUp: item.sourceId, step: item.step
+                        }))),
+                        ambiguous: pools.filter(pool => pool.ambiguous).map(pool => pool.poolId),
+                        links: pools.flatMap(pool => pool.links.map(link => ({
+                            charPool: link.poolId, character: link.character.id, weaponPool: pool.poolId, weapon: link.weapon.id
+                        }))),
+                        unpairedWeapons: pools.filter(pool => pool.type === 'weapon' && !pool.links.length).map(pool => pool.poolId)
+                    };
+                    continue;
+                }
                 const source = await table(sources[module]);
                 const rows = await adapters[module][0]();
                 const included = new Set(module === 'equip'
@@ -1822,13 +1849,6 @@ export default function initialize() {
     window.akeDataLoader.registerI18nLoader(loadTextMaps);
 
     window.AKEV3 = {
-        async changes(module) {
-            if (sectionModules.includes(module)) {
-                const { sectionReport } = await import('./section-changes.js');
-                return sectionReport(module);
-            }
-            return (await compareManifest(module, { report: true })).reportRows;
-        },
         async manifest(module) {
             return structuredClone(await manifestWithVersionDiff(module));
         },
@@ -1842,6 +1862,8 @@ export default function initialize() {
         table,
         tables,
         text,
+        icon,
+        activitySchedule,
         factoryEnvironment,
         equipmentRecipeVariants,
         auditCoverage,

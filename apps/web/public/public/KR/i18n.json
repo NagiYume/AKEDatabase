@@ -256,7 +256,8 @@
             }
         },
         "app": {
-            "title": "AKEData · 엔드필드 데이터베이스"
+            "title": "AKEData · 엔드필드 데이터베이스",
+            "databaseTitle": "엔드필드 데이터베이스"
         },
         "voice": {
             "language": "语音语言",
@@ -307,7 +308,6 @@
             "collapseExtraLevels": "추가 레벨 접기"
         },
         "home": {
-            "heroImageAlt": "홈 이미지",
             "precisionNote": "게임 내 수치는 대부분 정수가 아니지만 게임에서는 정수 부분만 표시됩니다. 이 데이터베이스는 조회와 계산을 쉽게 하기 위해 게임 표시보다 한 자리 더 정확한 수치를 제공합니다.",
             "disclaimer": "면책 고지: 이 사이트는 팬이 제작한 프로젝트이며 Hypergryph 및 Gryphline 공식과 무관합니다. 모든 상표권은 각 권리자에게 귀속됩니다.",
             "exportFallback": "홈",
@@ -318,8 +318,7 @@
             "moduleList": "모듈 목록",
             "loadingModules": "모듈 목록을 불러오는 중...",
             "selectModule": "모듈 선택",
-            "export": "세로 긴 이미지 내보내기",
-            "noVisibleModules": "📭 표시 가능한 모듈이 없습니다"
+            "export": "세로 긴 이미지 내보내기"
         },
         "settings": {
             "title": "전역 설정",
@@ -1380,17 +1379,13 @@
                 "title": "Archives",
                 "search": {
                     "label": "Search archives",
-                    "placeholder": "Search by archive name, content, or ID",
-                    "clear": "Clear search"
+                    "placeholder": "Search by archive name, content, or ID"
                 },
                 "loading": {
-                    "archive": "Loading archive data",
-                    "directory": "Building the archive directory",
-                    "content": "Loading archive content"
+                    "archive": "Loading archive data"
                 },
                 "directory": {
-                    "title": "Archive Directory",
-                    "all": "All Archives"
+                    "title": "Archive Directory"
                 },
                 "overview": {
                     "title": "Archive Overview",
@@ -1401,7 +1396,6 @@
                     "subtitle": "按调查项目查看关联档案、分析批注与报告",
                     "count": "{count} 项调查",
                     "requiredCount": "关联档案 {count} 条",
-                    "required": "调查档案",
                     "otherEntries": "其他关联档案",
                     "noteCount": "批注 {count} 条",
                     "note": "批注 {number}",
@@ -1423,7 +1417,6 @@
                 },
                 "readingList": {
                     "category": "任务文本",
-                    "groupTitle": "任务文本",
                     "unnamed": "任务文本"
                 },
                 "changes": {
@@ -1434,12 +1427,9 @@
                 },
                 "counts": {
                     "groups": "{count} archive groups",
-                    "entries": "{count} entries",
-                    "results": "{count} results",
-                    "filtered": "Showing {visible} of {total}"
+                    "entries": "{count} entries"
                 },
                 "details": {
-                    "title": "Archive Details",
                     "category": "Category",
                     "archiveId": "Archive Group ID",
                     "entryId": "Entry ID",
@@ -1447,8 +1437,6 @@
                     "readingId": "目录项 ID",
                     "levelScriptPath": "关卡脚本",
                     "entry": "Entry",
-                    "subtitle": "Subtitle",
-                    "content": "Content",
                     "oemLink": "在OEM中查看"
                 },
                 "empty": {
@@ -1460,13 +1448,9 @@
                     "untitledEntry": "未命名条目"
                 },
                 "errors": {
-                    "loadFailed": "Failed to load archives: {message}",
-                    "contentFailed": "Failed to load archive content: {message}",
-                    "imageFailed": "Failed to load content image"
+                    "loadFailed": "Failed to load archives: {message}"
                 },
                 "buttons": {
-                    "close": "Close",
-                    "back": "Back to Overview",
                     "openDirectory": "Open Directory"
                 },
                 "audio": {
@@ -1477,10 +1461,6 @@
                 "contentImage": {
                     "alt": "Archive content image",
                     "unavailable": "Content image unavailable"
-                },
-                "transcript": {
-                    "title": "Transcript",
-                    "label": "Text Transcript"
                 },
                 "protagonistGender": {
                     "label": "Protagonist Gender",

@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 # 干员
 
+首页用 CharGrowthTable 的干员键、名称及 ForesightCharGrowthTable 前瞻记录。目录仍按 CharacterTable 枚举。首页从最近更新按干员键直达详情，character.js 保留 data-character-detail-id 与技能、成长、养成的区块锚点。
+
 [版本变更](../version-changes/SKILL.md)　技能描述优先使用展示参数，成长和技能矩阵在折叠时也保留有差异的等级。
 
 目录由 CharacterTable 枚举，按角色键补 CharGrowthTable、武器推荐和后勤数据。详情还包含技能、潜能、培养、赠礼与语音。
@@ -33,7 +35,7 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 新手教程通过 `chr_0013_aglina` 定位洁尔佩塔，通过详情 ID、属性成长行列标记和现有 raw-value-tip 判断加载及数值浮层状态。目录可通过 `ake:reveal-character` 临时收录被筛选排除的教程条目，增长表通过 `ake:set-growth-expanded` 使用现有展开逻辑，结束时恢复临时展示；生命值讲解从当前渲染的原始值和显示值取数。
 
-技能或语音重复时区分角色技能组、后勤 skillIndex 与特殊情境语音。模型按钮使用 ake-character-model-viewer.js 按需加载，修改详情时保留这个加载时机。
+技能或语音重复时区分角色技能组、后勤 skillIndex 与特殊情境语音。CharacterPage.vue 注册模型按钮，点击后由 ake-character-model-viewer.js 并行导入 ake-model-viewer.js 和渲染器，确认详情仍挂载后初始化。独立模型页保留自身入口。
 
 560 px 及以下的详情头在 `light.css` 排列头像、名称、标签和立绘，资料与简介通栏。正式立绘与武器共用 `AKEUI.artworkPreview`，窄屏默认折叠，展开后右下角可全屏。前瞻条目没有立绘时无需占位。天赋、潜能、属性节点和技能通过 `characterCardActions` 复用进阶链接和养成消耗浮层。窄屏在标题或属性右侧使用短标签，保留完整无障碍名称，材料图标和用量在浮层内显示。成长和技能数值表由 `character-matrix-scroll` 承担横向滚动和键盘焦点，窄屏固定首列的长字段可换行，数值相对各等级列居中。修改吸顶章节导航时一并核对目标的滚动间距。
 

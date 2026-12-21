@@ -265,15 +265,13 @@ export function comparisonControls() {
     const targets = window.akeDataSource.comparisonTargets()
     const latest = targets.some(item => item.id === state.manifest.latest) ? [{ id: 'latest', label: 'Latest' }] : []
     const current = select('settings.dataSource.version', [...latest, ...targets], state.selection)
-    const options = window.akeDataSource.comparisonOptions(state.selection, state.comparison.baseline.id)
+    const options = window.akeDataSource.comparisonOptions(state.selection, state.reportComparison.baseline.id)
     const base = select('settings.comparisonBaseline', options.versions, options.baseline.id)
     current.title = state.selected.id
-    current.onchange = () => window.akeData.changeComparison(current.value, base.value)
+    current.onchange = () => window.akeData.changeComparison(current.value, '')
     base.onchange = () => window.akeData.changeComparison(current.value, base.value)
     group.append(current, ' ' + changeLabel('comparedTo') + ' ', base)
     return group
 }
 
 export const sectionModules = ['factory', 'tech_tree', 'energy_point', 'season_tower', 'baker', 'spaceship', 'region', 'weekly_tasks', 'protocol_pass_tasks']
-export const changeModules = ['character', 'weapon', 'enemy', 'equip', 'item', 'dungeon', 'monument', 'achievement', 'activity', 'cc', ...sectionModules]
-export const changeRoute = module => module === 'monument' || sectionModules.includes(module) ? module : 'v3_' + module

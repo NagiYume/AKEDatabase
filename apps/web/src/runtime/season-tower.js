@@ -515,6 +515,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: season.name,
+            plugin: MODULE_ID,
             shortcutId: season.id,
             subtitle: dates.every(Boolean) ? dates.join(' – ') : (formatCnRangeParts(season.openTime, season.closeTime).join(' ') || t('timeMissing')),
             icon: window.AKEUI.element('span', 'ake-ui-directory__item-icon is-symbol', seasonCode),

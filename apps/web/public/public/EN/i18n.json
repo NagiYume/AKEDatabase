@@ -298,7 +298,8 @@
             }
         },
         "app": {
-            "title": "AKEData · Endfield Database"
+            "title": "AKEData · Endfield Database",
+            "databaseTitle": "Endfield Database"
         },
         "voice": {
             "language": "Voice language",
@@ -348,8 +349,77 @@
             "expandAllLevels": "Show all levels",
             "collapseExtraLevels": "Hide extra levels"
         },
+        "dashboard": {
+            "notice": "Notice",
+            "settings": "Settings",
+            "export": "Export",
+            "home": "Home",
+            "latest": "Latest data",
+            "fixed": "Pinned version",
+            "pending": "Update available",
+            "offline": "Sync failed",
+            "dataVersion": "Version",
+            "updatedAt": "Updated",
+            "syncedAt": "Last synced",
+            "checking": "Checking…",
+            "healthy": "Operational",
+            "error": "Service error",
+            "stopped": "Monitoring stopped",
+            "updating": "Processing new data",
+            "serviceStatus": "Data update service",
+            "nextSync": "Next sync",
+            "syncIn": "In {seconds}s",
+            "syncing": "Syncing…",
+            "statusPage": "View service status",
+            "activitiesLoading": "Loading events…",
+            "activitiesFailed": "Could not load events.",
+            "activeEvents": "Ongoing events",
+            "upcomingEvents": "Upcoming events",
+            "noActiveEvents": "No events in progress.",
+            "noUpcomingEvents": "No upcoming events.",
+            "local": "Local data",
+            "globalSearch": "Search",
+            "search": "Search operators, items, facilities…",
+            "recent": "Recently viewed",
+            "library": "Library",
+            "updates": "Recent updates",
+            "all": "All",
+            "character": "Operator",
+            "weapon": "Weapon",
+            "equip": "Equipment",
+            "activity": "Event",
+            "added": "New · {kind}",
+            "released": "Released · {kind}",
+            "unnamed": "Unnamed · {kind}",
+            "zone": "UTC+8",
+            "upcoming": "Preview · {kind}",
+            "activeBanners": "Current banners",
+            "gachaLoading": "Loading banners…",
+            "gachaFailed": "Could not load banners.",
+            "noActiveBanners": "No known banners are open.",
+            "details": "View details",
+            "siteInfo": "Site information",
+            "domains": "Domains",
+            "mainSite": "Main",
+            "betaSite": "Beta",
+            "contact": "Contact us",
+            "qqGroup": "QQ group",
+            "projects": "Related projects",
+            "aboutUs": "About us",
+            "more": "Show more ({count} left)",
+            "now": "Just now",
+            "resume": "Continue browsing",
+            "history": "History",
+            "clear": "Clear history",
+            "less": "Collapse",
+            "noHistory": "Open an entry to pick up where you left off.",
+            "failed": "Could not load data for {kinds}.",
+            "retry": "Retry",
+            "loading": "Loading updates…",
+            "empty": "No additions since the selected version.",
+            "unavailable": "No earlier version is available for comparison."
+        },
         "home": {
-            "heroImageAlt": "Home image",
             "precisionNote": "Most in-game values are not integers, although the game only shows the integer portion. This database keeps one extra decimal place for easier reference and calculation.",
             "disclaimer": "Disclaimer: This fan-made website is not affiliated with Hypergryph or Gryphline. All trademarks belong to their respective owners.",
             "exportFallback": "Home",
@@ -358,6 +428,9 @@
         "nav": {
             "home": "Return home",
             "moduleList": "Modules",
+            "resizeSidebar": "Resize sidebar",
+            "collapseSidebar": "Click to collapse, drag to resize, or double-click to reset to the default width",
+            "restoreSidebar": "Click to restore the previous width, drag to resize, or double-click to reset to the default width",
             "pageDirectory": "Directory",
             "loadingModules": "Loading modules...",
             "selectModule": "Select module",
@@ -382,7 +455,7 @@
             "dropToPrimary": "Drop in the content area to pin this module to Favorites.",
             "dropToSecondary": "Drop in the content area to return this module to its category.",
             "export": "Export long image",
-            "moduleUpdated": "Updated", "noVisibleModules": "📭 No visible modules"
+            "moduleUpdated": "Updated"
         },
         "settings": {
             "moduleMenu": { "title": "Module navigation", "pin": "Pin to Favorites", "reset": "Restore default layout", "updates": "Receive module update notifications" },
@@ -391,7 +464,8 @@
             "language": "Language:",
             "theme": "Theme:",
             "themes": {
-                "light": "Light",
+                "light": "Light (New)",
+                "classic": "Light (Classic)",
                 "yellow": "Warm",
                 "dark": "Dark"
             },
@@ -437,7 +511,7 @@
             },
             "cache": {
                 "forceRefresh": "Force-refresh web cache",
-                "description": "Server data may be delayed. If a page does not show the latest data, use this button to retrieve it.",
+                "description": "Clear this site's cache and reload the current page. Your settings and browsing history are preserved.",
                 "refreshing": "Clearing cached data..."
             },
             "levels": {
@@ -492,7 +566,6 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
-            "title": "Version changes",
             "detailTitle": "Data changes",
             "comparedTo": "vs.",
             "configuration": "Configuration changes",
@@ -510,19 +583,6 @@
             "removed": "Removed",
             "unnamed": "Unnamed",
             "noEarlier": "No earlier hotfix available",
-            "unavailable": "No comparison available. Enable comparisons in settings and select a data version with an earlier hotfix.",
-            "scope": "Compare the listed modules using the current settings. Loading both versions may use significant bandwidth.",
-            "enable": "Enable version changes in Game Data settings for inline comparisons.",
-            "search": "Search entries",
-            "modules": "All modules",
-            "kinds": "All changes",
-            "retry": "Retry failed modules",
-            "run": "Compare",
-            "loading": "Comparing",
-            "noMatch": "No matching entries",
-            "empty": "No changes in this comparison",
-            "entries": "{count} entries",
-            "more": "Show more",
             "group": "Version changes · vs. {version}",
             "foresightGroup": "Preview Version Items",
             "added": "New",
@@ -972,6 +1032,12 @@
                 }
             },
             "cardgame": {
+                "overview": "Card game overview",
+                "shortcuts": "Quick links",
+                "players": "{count} players",
+                "relicGallery": "Relic gallery",
+                "noSlot": "No slot required",
+                "slotCount": "Slots used · {count}",
                 "availability": "Mode availability",
                 "eventTime": "Event period",
                 "stage": "Stage",
@@ -1011,7 +1077,9 @@
                 "description": "Description",
                 "goods": "Goods",
                 "shop": "Shop",
+                "goodsId": "Goods ID",
                 "slotType": "Slot type",
+                "slot": { "4": "Card packs", "5": "Card changes" },
                 "hands": "Hands and examples",
                 "hand": "Hand",
                 "example": "Example",
@@ -1644,17 +1712,13 @@
                 "title": "Archives",
                 "search": {
                     "label": "Search archives",
-                    "placeholder": "Search by archive name, content, or ID",
-                    "clear": "Clear search"
+                    "placeholder": "Search by archive name, content, or ID"
                 },
                 "loading": {
-                    "archive": "Loading archive data",
-                    "directory": "Building the archive directory",
-                    "content": "Loading archive content"
+                    "archive": "Loading archive data"
                 },
                 "directory": {
-                    "title": "Archive Directory",
-                    "all": "All Archives"
+                    "title": "Archive Directory"
                 },
                 "filters": {
                     "region": "Region",
@@ -1671,7 +1735,6 @@
                     "subtitle": "Browse investigations, linked archives, annotations, and reports",
                     "count": "{count} investigations",
                     "requiredCount": "{count} linked archives",
-                    "required": "Investigation Archives",
                     "otherEntries": "Other linked archives",
                     "noteCount": "{count} annotations",
                     "note": "Annotation {number}",
@@ -1693,7 +1756,6 @@
                 },
                 "readingList": {
                     "category": "Task Text",
-                    "groupTitle": "Task Text",
                     "unnamed": "Task Text"
                 },
                 "changes": {
@@ -1704,12 +1766,9 @@
                 },
                 "counts": {
                     "groups": "{count} archive groups",
-                    "entries": "{count} entries",
-                    "results": "{count} results",
-                    "filtered": "Showing {visible} of {total}"
+                    "entries": "{count} entries"
                 },
                 "details": {
-                    "title": "Archive Details",
                     "category": "Category",
                     "archiveId": "Archive Group ID",
                     "entryId": "Entry ID",
@@ -1717,8 +1776,6 @@
                     "readingId": "Reading ID",
                     "levelScriptPath": "Level script",
                     "entry": "Entry",
-                    "subtitle": "Subtitle",
-                    "content": "Content",
                     "oemLink": "View on OEM"
                 },
                 "empty": {
@@ -1730,13 +1787,9 @@
                     "untitledEntry": "Untitled entry"
                 },
                 "errors": {
-                    "loadFailed": "Failed to load archives: {message}",
-                    "contentFailed": "Failed to load archive content: {message}",
-                    "imageFailed": "Failed to load content image"
+                    "loadFailed": "Failed to load archives: {message}"
                 },
                 "buttons": {
-                    "close": "Close",
-                    "back": "Back to Overview",
                     "openDirectory": "Open Directory"
                 },
                 "audio": {
@@ -1747,10 +1800,6 @@
                 "contentImage": {
                     "alt": "Archive content image",
                     "unavailable": "Content image unavailable"
-                },
-                "transcript": {
-                    "title": "Transcript",
-                    "label": "Text Transcript"
                 },
                 "protagonistGender": {
                     "label": "Protagonist Gender",
@@ -3528,6 +3577,7 @@
                 }
             },
             "shop": {
+                "viewGacha": "View banner",
                 "title": "Shop",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
@@ -3735,32 +3785,61 @@
                     "category": "Type"
                 }
             },
-            "activity": {
-                "unnamedActivity": "Unnamed event",
-                "stageNumber": "Stage {index}",
-                "unnamedTag": "Unnamed category",
-                "unnamedItem": "Unnamed item",
-                "unnamedPool": "Unnamed banner",
-                "periods": {
-                    "open": "Availability",
-                    "schedule": "Related periods",
-                    "calendar": "Calendar listing",
-                    "recommended": "Featured event",
-                    "boost": "Construction boost",
-                    "preview": "Event preview",
-                    "notice": "Event notification",
-                    "announced": "Announced content",
-                    "trial": "Operator trial",
-                    "featured": "Featured arsenal"
-                },
-                "title": "Events",
-                "search": "Search events (name/ID)",
-                "loading": "Loading event data...",
-                "select": "Select an event",
-                "noMatches": "No matching events",
+            "gacha": {
+                "title": "Headhunting",
+                "loading": "Loading banners…",
+                "empty": "No banners available.",
+                "retry": "Retry",
                 "loadFailed": "Failed to load: {message}",
-                "gachaRecords": "Recruitment History",
-                "gacha": {
+                "unnamedPool": "Unnamed banner",
+                "unnamedItem": "Unnamed item",
+                "periods": {
+                    "schedule": "Related periods",
+                    "trial": "Operator trial",
+                    "featured": "Featured arsenal",
+                    "estimated": "Estimated banner period",
+                    "unknown": "No schedule available"
+                },
+                "scheduleNote": "Banner periods are estimated from game data in Beijing time (UTC+8). Featured periods only affect placement in the arsenal. Check in-game for actual availability.",
+                "calendar": {
+                    "byDate": "By date",
+                    "byPeriod": "By period",
+                    "todayDate": "Today · {date}",
+                    "today": "Back to today",
+                    "search": "Search operators, weapons or banners",
+                    "number": "Period {n}",
+                    "chartered": "Chartered",
+                    "special": "Special",
+                    "rerun": "Rerun",
+                    "extras": "Special / Rerun",
+                    "up": "Rate up",
+                    "first": "Debut",
+                    "possible": "Off-rate 1 / 2",
+                    "off": "Off-rate {n} / 2",
+                    "available": "Signature weapon available",
+                    "panHint": "Click a banner to toggle its highlight. Scroll or drag sideways to browse.",
+                    "calendar": "Calendar",
+                    "month": "{year} / {n}",
+                    "gap": "Between banners",
+                    "operators": "Operators & weapons",
+                    "lineup": "Currently open · {date} (UTC+8)",
+                    "viewShop": "View {name} in the shop",
+                    "limitedOnly": "Off-rate entries only include past chartered operators.",
+                    "none": "No timed operator banners are listed at this time.",
+                    "missingContent": "Banner contents are missing. Off-rate operators could not be confirmed.",
+                    "rule": "Off-rate availability is checked against the next two chartered banners after an operator’s debut. Special and rerun banners do not count.",
+                    "wait": "Days since last rate up",
+                    "operator": "Operator",
+                    "lastUp": "Last rate up",
+                    "asOf": "As of {time}. Counted from the last rate-up end, excluding current rate-up and off-rate operators.",
+                    "ended": "Ended {date}",
+                    "days": "{n} d",
+                    "more": "Show all {n} operators",
+                    "less": "Collapse rankings",
+                    "all": "All banners ({n})",
+                    "empty": "No matching banners in this range."
+                },
+                "pool": {
                     "character": "Character Recruitment",
                     "weapon": "Arsenal Recruitment",
                     "type": "Type",
@@ -3769,7 +3848,29 @@
                     "end": "End",
                     "duration": "Duration (days)",
                     "timeline": "Recruitment Timeline"
+                }
+            },
+            "activity": {
+                "unnamedActivity": "Unnamed event",
+                "stageNumber": "Stage {index}",
+                "unnamedTag": "Unnamed category",
+                "unnamedItem": "Unnamed item",
+                "periods": {
+                    "open": "Availability",
+                    "schedule": "Related periods",
+                    "calendar": "Calendar listing",
+                    "recommended": "Featured event",
+                    "boost": "Construction boost",
+                    "preview": "Event preview",
+                    "notice": "Event notification",
+                    "announced": "Announced content"
                 },
+                "title": "Events",
+                "search": "Search events (name/ID)",
+                "loading": "Loading event data...",
+                "select": "Select an event",
+                "noMatches": "No matching events",
+                "loadFailed": "Failed to load: {message}",
                 "typeFallback": "Type {type}",
                 "types": {
                     "regular": "Regular Event",
@@ -4205,6 +4306,7 @@
                     "title": "Data partnerships",
                     "introduction": "AKEData provides data to the following tools and websites.",
                     "perlicaBot": "A QQ bot and Arknights: Endfield game assistant.",
+                    "priestessQqbot": "An open-source official QQ bot for Arknights: Endfield player groups.",
                     "atlasName": "Endfield Atlas",
                     "endfieldAtlas": "A map tool for Endfield.",
                     "cepName": "CEP Endfield Essence Planner",

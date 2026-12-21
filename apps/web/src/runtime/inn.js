@@ -1,4 +1,5 @@
 import { cnRange, formatCnRangeParts } from './game-time.js';
+import { gameTextContent } from './game-text.js';
 
 export default function initialize() {
     'use strict';
@@ -136,6 +137,9 @@ export default function initialize() {
         const { body, ...content } = kind === 'dish' || kind === 'drink' ? recipe(row, c)
             : kind === 'topic' ? topic(row, c)
             : kind === 'skill' ? bonus(row, c) : otherEntry(row, c);
+        content.header.title = ui.entryLink({
+            plugin: 'inn', id: row.id, label: row.name, content: gameTextContent(content.header.title)
+        });
         const card = ui.card({
             density: 'regular',
             media: row.icon ? { src: row.icon } : undefined,
@@ -209,6 +213,7 @@ export default function initialize() {
                 layout: 'entity',
                 title: group.name, active: group.kind === activeKind && !results.some(row => row.id === activeId),
                 count: String(group.members.length),
+                plugin: 'inn',
                 shortcutId: group.id,
                 attributes: { 'data-catalog-id': group.id }
             }));
@@ -218,6 +223,7 @@ export default function initialize() {
             matches.append(...results.map(row => ui.directoryItem({
                 layout: 'entity', title: row.name, active: row.id === activeId,
                 icon: row.icon ? { src: row.icon } : undefined,
+                plugin: 'inn',
                 shortcutId: row.id,
                 attributes: { 'data-catalog-id': row.id }
             })));

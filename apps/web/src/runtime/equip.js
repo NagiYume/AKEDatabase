@@ -148,6 +148,7 @@ export default function initialize() {
             const item = window.AKEUI.directoryItem({
                 layout: 'entity',
                 title: suit.name,
+                plugin: 'v3_equip',
                 shortcutId: suit.suitID,
                 id: suit.suitID,
                 icon: { src: suit.icon || '', alt: '' },
@@ -507,7 +508,7 @@ export default function initialize() {
             const label = changeType && changeLabel(changeType);
 
             return `
-                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-density="regular"${changeType ? ` data-ake-change="${changeType}" data-ake-change-label="${escapeHtml(label)}"` : ''}>
+                <article class="ake-ui-card has-media" data-ake-component="card" data-card-kind="equipment" data-equip-piece="${escapeHtml(itemId)}" data-density="regular"${changeType ? ` data-ake-change="${changeType}" data-ake-change-label="${escapeHtml(label)}"` : ''}>
                     <div class="ake-ui-card__content">
                         <header class="ake-ui-card__header">
                             <div class="ake-ui-card__media"><img src="${iconSrc}" alt=""></div>
@@ -687,6 +688,7 @@ export default function initialize() {
                 const data = await window.AKEV3.detail('equip', suit.suitID);
                 if (generation !== detailRequestGeneration || activeSuitId !== suit.suitID) return;
                 container.innerHTML = renderDetail(data, suit);
+                container.firstElementChild.dataset.equipDetailId = suit.suitID;
                 window.AKEModuleOverview?.renderVersionDiff(container, data);
                 window.AKEUI.updateDetailChapters(container);
             } catch (err) {
@@ -778,8 +780,7 @@ export default function initialize() {
         async function initModule() {
             if (isInitialized) return;
             isInitialized = true;
-            if (window.configLoaded) await window.configLoaded;
-            await loadMaps();
+            await Promise.all([window.configLoaded, loadMaps()]);
 
             const detail = document.getElementById('v2equipDetail');
             detail?.addEventListener('click', openNarrowEquipAction, true);

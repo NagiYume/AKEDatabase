@@ -6,6 +6,8 @@ export default function initialize() {
     const STYLE_ID = 'ake-sidebar-resize-style';
     const STORAGE_KEY = 'akedata-sidebar-widths';
     const DEFAULT_MEDIA_QUERY = '(min-width: 1000px)';
+    const DRAG_THRESHOLD = 4;
+    const CLICK_DELAY = 250;
     const instances = new WeakMap();
     const modulePresets = new Map();
     const moduleSessionWidths = new Map();
@@ -231,21 +233,23 @@ export default function initialize() {
         }
     }
 
-    function readWidth(key) {
-        const width = Number(readWidths()[key]);
+    function readWidth(widths, key) {
+        const width = Number(widths[key]);
         return Number.isFinite(width) && width > 0 ? width : null;
     }
 
-    function writeWidth(key, width) {
+    function writeWidth(key, width, restoreWidth) {
         const widths = readWidths();
         widths[key] = Math.round(width);
+        if (restoreWidth) widths[`${key}:restore`] = restoreWidth;
+        else delete widths[`${key}:restore`];
         storage.set(STORAGE_KEY, JSON.stringify(widths));
     }
 
     function removeWidth(key) {
         const widths = readWidths();
-        if (!(key in widths)) return;
         delete widths[key];
+        delete widths[`${key}:restore`];
         if (Object.keys(widths).length) storage.set(STORAGE_KEY, JSON.stringify(widths));
         else storage.remove(STORAGE_KEY);
     }
@@ -332,6 +336,7 @@ export default function initialize() {
         config.maxWidth = Math.max(config.minWidth, config.maxWidth);
 
         const layoutElement = config.layout === 'grid' ? element.parentElement : null;
+        const mainSidebar = layoutElement ? mainInstance?.element : null;
         const originalElementStyles = {
             width: element.style.width,
             minWidth: element.style.minWidth,
@@ -346,17 +351,22 @@ export default function initialize() {
         handle.tabIndex = 0;
         handle.setAttribute('role', 'separator');
         handle.setAttribute('aria-orientation', 'vertical');
-        handle.setAttribute('aria-label', 'Resize sidebar');
-        handle.title = 'Drag to resize; double-click to restore the default width';
+        handle.dataset.i18nAriaLabel = 'nav.resizeSidebar';
+        handle.setAttribute('aria-label', '调整侧栏宽度');
+        handle.setAttribute('aria-keyshortcuts', 'Enter Space ArrowLeft ArrowRight Home');
         element.classList.add('ake-resizable-sidebar');
         element.appendChild(handle);
 
+        const widths = readWidths();
         let active = false;
         let destroyed = false;
         let currentWidth = null;
         let defaultWidth = config.defaultWidth;
-        let preferredWidth = readWidth(storageKey);
+        let preferredWidth = options.session?.width ?? readWidth(widths, storageKey);
+        let restoreWidth = options.session?.restoreWidth ?? readWidth(widths, `${storageKey}:restore`);
         let dragState = null;
+        let ignoreClick = false;
+        let toggleTimer = 0;
         let resizeFrame = 0;
         let compact = false;
         let compactObserver = null;
@@ -459,6 +469,14 @@ export default function initialize() {
             }));
         }
 
+        function updateHandleTitle(collapsed) {
+            const key = collapsed ? 'nav.restoreSidebar' : 'nav.collapseSidebar';
+            if (handle.dataset.i18nTitle === key) return;
+            handle.dataset.i18nTitle = key;
+            handle.title = collapsed ? '单击恢复侧栏宽度' : '单击收起侧栏';
+            window.akeI18n?.translateDOM(handle);
+        }
+
         function applyWidth(value, source) {
             if (!active || destroyed) return currentWidth;
             const bounds = getBounds();
@@ -467,6 +485,7 @@ export default function initialize() {
             handle.setAttribute('aria-valuemin', String(bounds.min));
             handle.setAttribute('aria-valuemax', String(bounds.max));
             handle.setAttribute('aria-valuenow', String(width));
+            updateHandleTitle(width === bounds.min);
 
             if (config.layout === 'grid' && layoutElement) {
                 layoutElement.classList.add('ake-sidebar-grid-layout');
@@ -513,29 +532,49 @@ export default function initialize() {
                 const initialWidth = preferredWidth ?? ensureDefaultWidth();
                 applyWidth(initialWidth, 'media');
             } else {
+                clearTimeout(toggleTimer);
+                finishDrag(false);
                 clearAppliedWidth();
             }
         }
 
-        function setWidth(value, persist = true, source = 'api') {
-            const width = applyWidth(value, source);
+        function commitWidth(width, persist = true) {
             if (!Number.isFinite(width)) return null;
+            const previousWidth = preferredWidth ?? ensureDefaultWidth();
+            if (width > config.minWidth) restoreWidth = null;
+            else if (previousWidth > config.minWidth) restoreWidth = previousWidth;
             preferredWidth = width;
-            if (persist) writeWidth(storageKey, width);
+            if (persist) writeWidth(storageKey, width, restoreWidth);
             return width;
         }
 
+        function setWidth(value, persist = true, source = 'api') {
+            return commitWidth(applyWidth(value, source), persist);
+        }
+
+        function toggleWidth() {
+            clearTimeout(toggleTimer);
+            if (!active || destroyed || dragState) return;
+            const target = currentWidth === config.minWidth
+                ? restoreWidth ?? ensureDefaultWidth()
+                : config.minWidth;
+            // 空间不足时只限制显示宽度，保留原宽度供窗口或主菜单变化后恢复。
+            commitWidth(target);
+            applyWidth(target, 'toggle');
+        }
+
         function reset() {
+            clearTimeout(toggleTimer);
             removeWidth(storageKey);
+            restoreWidth = null;
             preferredWidth = active ? ensureDefaultWidth() : null;
             if (active) applyWidth(preferredWidth, 'reset');
         }
 
         function finishDrag(commit) {
             if (!dragState) return;
-            if (commit && Number.isFinite(dragState.width)) {
-                preferredWidth = dragState.width;
-                writeWidth(storageKey, preferredWidth);
+            if (commit && dragState.moved && Number.isFinite(dragState.width)) {
+                commitWidth(dragState.width);
             } else if (!commit) {
                 preferredWidth = dragState.preferredWidth;
                 applyWidth(dragState.startWidth, 'cancel');
@@ -549,11 +588,16 @@ export default function initialize() {
         }
 
         function onPointerDown(event) {
-            if (!active || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            if (!active || dragState || event.button !== 0) return;
             event.preventDefault();
+            clearTimeout(toggleTimer);
+            ignoreClick = true;
+            handle.focus({ preventScroll: true });
             dragState = {
                 pointerId: event.pointerId,
                 startX: event.clientX,
+                startY: event.clientY,
+                moved: false,
                 startWidth: currentWidth ?? element.getBoundingClientRect().width,
                 preferredWidth,
                 width: currentWidth
@@ -565,16 +609,43 @@ export default function initialize() {
 
         function onPointerMove(event) {
             if (!dragState || event.pointerId !== dragState.pointerId) return;
-            dragState.width = applyWidth(dragState.startWidth + event.clientX - dragState.startX, 'pointer');
+            const dx = event.clientX - dragState.startX;
+            if (!dragState.moved && Math.hypot(dx, event.clientY - dragState.startY) < DRAG_THRESHOLD) return;
+            dragState.moved = true;
+            dragState.width = applyWidth(dragState.startWidth + dx, 'pointer');
         }
 
         function onPointerUp(event) {
             if (!dragState || event.pointerId !== dragState.pointerId) return;
+            onPointerMove(event);
+            ignoreClick = dragState.moved;
             finishDrag(true);
+        }
+
+        function onPointerCancel(event) {
+            if (dragState?.pointerId === event.pointerId) finishDrag(false);
+        }
+
+        function onClick(event) {
+            if (!active || dragState) return;
+            if (event.detail === 0) return toggleWidth();
+            if (ignoreClick) return;
+            // 等待双击重置，避免第一次单击就将分隔线移出指针位置。
+            clearTimeout(toggleTimer);
+            toggleTimer = setTimeout(toggleWidth, CLICK_DELAY);
+        }
+
+        function onDoubleClick() {
+            if (!ignoreClick && !dragState) reset();
         }
 
         function onKeyDown(event) {
             if (!active) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (!event.repeat) toggleWidth();
+                return;
+            }
             if (event.key === 'Home') {
                 event.preventDefault();
                 reset();
@@ -587,6 +658,7 @@ export default function initialize() {
             }
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             event.preventDefault();
+            clearTimeout(toggleTimer);
             const step = event.shiftKey ? 32 : 12;
             const direction = event.key === 'ArrowLeft' ? -1 : 1;
             setWidth((currentWidth ?? ensureDefaultWidth()) + direction * step, true, 'keyboard');
@@ -604,16 +676,20 @@ export default function initialize() {
         function destroy() {
             if (destroyed) return;
             destroyed = true;
+            clearTimeout(toggleTimer);
             finishDrag(false);
             if (resizeFrame) cancelAnimationFrame(resizeFrame);
             compactObserver?.disconnect();
             scrollAffordances.forEach(affordance => affordance.destroy());
+            handle.removeEventListener('click', onClick);
             handle.removeEventListener('pointerdown', onPointerDown);
             handle.removeEventListener('pointermove', onPointerMove);
             handle.removeEventListener('pointerup', onPointerUp);
-            handle.removeEventListener('pointercancel', onPointerUp);
+            handle.removeEventListener('pointercancel', onPointerCancel);
+            handle.removeEventListener('lostpointercapture', onPointerCancel);
             handle.removeEventListener('keydown', onKeyDown);
-            handle.removeEventListener('dblclick', reset);
+            handle.removeEventListener('dblclick', onDoubleClick);
+            mainSidebar?.removeEventListener('ake:sidebar-resize', onWindowResize);
             window.removeEventListener('resize', onWindowResize);
             if (media.removeEventListener) media.removeEventListener('change', updateMode);
             else media.removeListener(updateMode);
@@ -623,12 +699,15 @@ export default function initialize() {
             instances.delete(element);
         }
 
+        handle.addEventListener('click', onClick);
         handle.addEventListener('pointerdown', onPointerDown);
         handle.addEventListener('pointermove', onPointerMove);
         handle.addEventListener('pointerup', onPointerUp);
-        handle.addEventListener('pointercancel', onPointerUp);
+        handle.addEventListener('pointercancel', onPointerCancel);
+        handle.addEventListener('lostpointercapture', onPointerCancel);
         handle.addEventListener('keydown', onKeyDown);
-        handle.addEventListener('dblclick', reset);
+        handle.addEventListener('dblclick', onDoubleClick);
+        mainSidebar?.addEventListener('ake:sidebar-resize', onWindowResize);
         window.addEventListener('resize', onWindowResize);
         if (media.addEventListener) media.addEventListener('change', updateMode);
         else media.addListener(updateMode);
@@ -641,6 +720,7 @@ export default function initialize() {
             setWidth,
             reset,
             destroy,
+            get session() { return { width: preferredWidth ?? currentWidth, restoreWidth }; },
             get width() { return currentWidth; }
         };
         instances.set(element, instance);
@@ -657,7 +737,7 @@ export default function initialize() {
                 '.module-item',
                 '.module-nav-icon',
                 '.module-name',
-                '.module-list',
+                '.sidebar-navigation',
                 '.brand-copy, .sidebar-tool-label',
                 { minWidth: 72, compactThreshold: 160 }
             ),
@@ -672,9 +752,9 @@ export default function initialize() {
     }
 
     function unmountModule() {
-        const width = moduleInstance?.width;
-        if (moduleInstanceId && Number.isFinite(width)) {
-            moduleSessionWidths.set(moduleInstanceId, width);
+        const session = moduleInstance?.session;
+        if (moduleInstanceId && Number.isFinite(session?.width)) {
+            moduleSessionWidths.set(moduleInstanceId, session);
         }
         moduleInstance?.destroy();
         moduleInstance = null;
@@ -708,13 +788,10 @@ export default function initialize() {
         if (!(element instanceof HTMLElement)) return null;
         moduleInstance = create(element, {
             ...preset,
+            session: moduleSessionWidths.get(moduleId),
             storageKey: `module:${moduleId}`
         });
         moduleInstanceId = moduleId;
-        const sessionWidth = moduleSessionWidths.get(moduleId);
-        if (Number.isFinite(sessionWidth)) {
-            moduleInstance?.setWidth(sessionWidth, false, 'session');
-        }
         return moduleInstance;
     }
 

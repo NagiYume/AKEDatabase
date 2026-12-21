@@ -48,7 +48,7 @@ export default function initialize() {
     function renderStats(state, formatStatValue) {
         const entries = Object.entries(state.stats || {});
         if (!entries.length) return '';
-        return `<div class="v2d-attr-grid">${entries.map(([name, value]) => (
+        return `<div class="v2d-attr-grid ake-ui-scroll-y">${entries.map(([name, value]) => (
             `<div class="v2d-attr-item"><span class="v2d-attr-key">${escapeHtml(name)}</span><span class="v2d-attr-val">${formatStatValue(value, state.baseResult?.details?.[name])}</span></div>`
         )).join('')}</div>`;
     }

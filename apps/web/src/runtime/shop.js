@@ -5,6 +5,7 @@ import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.j
 import { weeklyShopTimeId } from './shop-rotation.js';
 import { shopGoodsPrice } from './shop-price.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
+import { arsenalShopIndex, gachaEntryId } from './gacha-periods.js';
 
 export default function initialize() {
     let pendingRouteId = window.__deepLinkId;
@@ -49,6 +50,8 @@ export default function initialize() {
         weeklyRotations: [],
         activeGroupId: '',
         activeShopId: '',
+        activeGoodsId: '',
+        arsenalEntries: new Map(),
         query: ''
     };
 
@@ -615,6 +618,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
+            plugin: MODULE_ID,
             shortcutId: group.shopGroupId,
             subtitle: groupType(group),
             count: productCount(group),
@@ -748,6 +752,10 @@ export default function initialize() {
         const changeHtml = changeTag(product.changeType);
         const targetId = product.weapon ? (product.pool?.upWeaponIds?.[0] || '') : (product.rewards.length === 1 ? product.rewards[0].id : '');
         const targetPlugin = targetId && state.tables.weapons[targetId] ? 'v3_weapon' : 'v3_item';
+        const bannerLink = product.pool ? window.AKEUI.entryLinkHtml({
+            plugin: 'v3_gacha', id: gachaEntryId('weapon', product.goods.weaponGachaPoolId),
+            label: product.name, content: t('viewGacha'), className: 'akeshop-banner-link'
+        }) : '';
         const card = window.AKEUI.card({
             density: 'regular',
             media,
@@ -755,6 +763,7 @@ export default function initialize() {
             attributes: { 'data-card-kind': 'shop-product' }
         });
         if (product.hidden) card.classList.add('is-hidden');
+        if (product.pool && product.id === state.activeGoodsId) card.classList.add('akeshop-focused-product');
         if (changeHtml) card.insertAdjacentHTML('afterbegin', changeHtml);
         if (targetId) {
             const title = card.querySelector('.ake-ui-card__title');
@@ -774,7 +783,7 @@ export default function initialize() {
             ${exchangeRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.exchange', { range: exchangeRange }))}</div>` : ''}
             ${topRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.featured', { range: topRange }))}</div>` : ''}
             ${renderUnlockRequirements(product.goods, 'goods')}
-            <footer class="ake-ui-card__footer"><span>${escapeHtml(limitLabel(product))}</span>${renderChannelUnlocks(product)}</footer>`);
+            <footer class="ake-ui-card__footer"><span>${escapeHtml(limitLabel(product))}</span>${bannerLink}${renderChannelUnlocks(product)}</footer>`);
         return card.outerHTML;
     }
 
@@ -1017,17 +1026,38 @@ export default function initialize() {
     }
 
 
-    function selectGroup(groupId, updateUrl) {
+    function selectGroup(groupId, updateUrl, product = null) {
         if (!state.groups.some(group => group.shopGroupId === groupId)) return false;
         const changed = state.activeGroupId !== groupId;
         state.activeGroupId = groupId;
-        state.activeShopId = '';
+        state.activeShopId = product?.shopId || '';
+        state.activeGoodsId = product?.goodsId || '';
+        if (product) state.query = search.value = '';
         renderGroupLists();
         renderDetail();
         if (changed) content.scrollTop = 0;
         closeDirectoryDrawer(root);
         if (updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, groupId);
         return true;
+    }
+
+    function selectEntry(id) {
+        const product = state.arsenalEntries.get(id);
+        if (!product) return selectGroup(id, false);
+        if (!selectGroup(product.groupId, false, product)) return false;
+        window.__akeRouter.updateUrl(MODULE_ID, id, { restoreScroll: false });
+        requestAnimationFrame(() => {
+            if (root.isConnected && state.activeGoodsId === product.goodsId) {
+                content.querySelector('.akeshop-focused-product')?.scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
+        });
+        return true;
+    }
+
+    function clearProductFocus() {
+        if (!state.activeGoodsId) return;
+        state.activeGoodsId = '';
+        window.__akeRouter.updateUrl(MODULE_ID, state.activeGroupId, { restoreScroll: false });
     }
 
     function onGroupClick(event) {
@@ -1090,6 +1120,7 @@ export default function initialize() {
             const loaded = await loadTables();
             const raw = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
             state.tables = remapShopTables(raw);
+            state.arsenalEntries = arsenalShopIndex(state.tables.shopGroups, state.tables.shops, state.tables.goods).byEntry;
             prepareWeeklyRotations();
             prepareChannelUnlocks();
             state.groups = Object.values(state.tables.shopGroups);
@@ -1107,7 +1138,7 @@ export default function initialize() {
             }
             const deepId = pendingRouteId;
             pendingRouteId = null;
-            if (deepId && !selectGroup(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
+            if (deepId && !selectEntry(deepId)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
             scheduleSaleRefresh();
         } catch (error) {
@@ -1128,6 +1159,7 @@ export default function initialize() {
         if (!button || button.dataset.shopId === state.activeShopId) return;
         const restoreFocus = document.activeElement === button;
         const scrollLeft = button.parentElement.scrollLeft;
+        clearProductFocus();
         state.activeShopId = button.dataset.shopId;
         renderDetail();
         const activeButton = content.querySelector('.akeshop-shop-tabs .is-active');
@@ -1137,6 +1169,7 @@ export default function initialize() {
         }
     });
     search.addEventListener('input', () => {
+        clearProductFocus();
         state.query = search.value.trim().toLowerCase();
         renderGroupLists();
         renderDetail();
@@ -1170,5 +1203,5 @@ export default function initialize() {
             stopCountdown();
         }
     };
-    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectGroup(id, false), load());
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, selectEntry, load());
 }

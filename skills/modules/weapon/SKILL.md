@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的武器模块（v3_weapon）。weaponManifest 
 
 # 武器
 
+首页按 WeaponBasicTable 与 ForesightWeaponTable 的武器键收录，当前 ItemTable 补名称和图片。weapon.js 在渲染完成后设置 data-weapon-detail-id，首页从最近更新按武器键直达详情。
+
 [版本变更](../version-changes/SKILL.md)　比较攻击成长、技能实际文案、故事、材料和标签。isStoryWeapon 不参与判断。
 
 weaponManifest / weaponDetail 合并常规武器和 ForesightWeaponTable 的前瞻数据，按武器条目展示攻击成长、词条、基质推荐与阶段材料。

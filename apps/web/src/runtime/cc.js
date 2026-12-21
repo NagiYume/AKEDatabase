@@ -307,6 +307,7 @@ export default function initialize() {
         const item = window.AKEUI.directoryItem({
             layout: 'entity',
             title: displayGameName(game),
+            plugin: 'v3_cc',
             shortcutId: game.gameId,
             id: game.activityId || game.gameId,
             icon,

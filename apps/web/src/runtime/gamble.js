@@ -42,7 +42,7 @@ export default function createController(context) {
                 for (const table of body.querySelectorAll('.ake-ui-table-shell')) table.tabIndex = 0;
             }
             return ui.card({
-                header: { title: entry.name, id: c.hidden() ? entry.id : undefined },
+                header: { title: ui.entryLink({ plugin: 'gamble', id: entry.id, label: entry.name }), id: c.hidden() ? entry.id : undefined },
                 sections: body.hasChildNodes() ? [{ content: body }] : [],
                 attributes: { 'data-gamble-entry': entry.id, 'data-gamble-kind': entry.kind, tabindex: '-1' }
             }).outerHTML;
@@ -128,6 +128,7 @@ export default function createController(context) {
                         target.replaceChildren(...groups.map(group => ui.directoryItem({
                             layout: 'entity',
                             title: group.name, active: group.kind === active?.kind,
+                            plugin: 'gamble',
                             shortcutId: group.id,
                             attributes: { 'data-catalog-id': group.id }
                         })));

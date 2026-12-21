@@ -461,6 +461,7 @@ export default function initialize() {
     }
 
     function archiveFilterChanged() {
+        updateArchiveFilterSummary();
         window.AKEVoicePlayer?.stop();
         state.overviewState = null;
         state.activeItemId = '';
@@ -485,24 +486,34 @@ export default function initialize() {
             entry.dataset.akeGameText = option.label;
             return entry;
         }));
-        elements.regionFilter.value = state.activeRegionId;
-        window.AKEUI.refreshSelect(elements.regionFilter);
-
         const typeOptions = [
             { value: '', label: t('filters.allTypes', null, '全部类型') },
             ...state.pages.map(page => ({ value: String(page.pageType || ''), label: pageDisplayName(page) }))
         ];
         elements.typeFilter.replaceChildren(...typeOptions.map(option => window.AKEUI.filterButton({
             label: option.label,
-            pressed: state.activePageType === option.value,
             mode: 'single',
             attributes: { 'data-ake-filter-value': option.value },
             onChange: () => {
                 state.activePageType = option.value;
-                renderArchiveFilters();
                 archiveFilterChanged();
             }
         })));
+        syncArchiveFilters();
+    }
+
+    function syncArchiveFilters() {
+        if (elements.regionFilter.value !== state.activeRegionId) {
+            elements.regionFilter.value = state.activeRegionId;
+            window.AKEUI.refreshSelect(elements.regionFilter);
+        }
+        for (const button of elements.typeFilter.children) {
+            window.AKEUI.setFilterButtonPressed(button, button.dataset.akeFilterValue === state.activePageType);
+        }
+        updateArchiveFilterSummary();
+    }
+
+    function updateArchiveFilterSummary() {
         const activeCount = Number(Boolean(state.activeRegionId)) + Number(Boolean(state.activePageType));
         window.AKEUI?.updateFilterPanel?.(document.getElementById('akeArchiveFilterBar'), {
             summary: activeCount ? window.akeI18n.t('common.filterCount', { count: activeCount }, `筛选（${activeCount}）`)
@@ -512,7 +523,6 @@ export default function initialize() {
 
     function onRegionChange() {
         state.activeRegionId = elements.regionFilter.value;
-        renderArchiveFilters();
         archiveFilterChanged();
     }
 
@@ -1059,7 +1069,6 @@ export default function initialize() {
                 || compareRows(a, b, 'firstLvId');
         });
         annotateRegions();
-        renderArchiveFilters();
         state.groups.forEach(group => {
             const itemRows = Object.values(state.tables.items || {})
                 .filter(item => String(item?.firstLvId || '') === String(group.firstLvId || ''));
@@ -1134,6 +1143,7 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: directoryRichText(gameHtml(groupDisplayName(group))),
+            plugin: MODULE_ID,
             shortcutId: group.firstLvId,
             subtitle: directoryRichText(gameHtml(secondary)),
             icon: { src: groupIcon(group), alt: '' },
@@ -1196,6 +1206,7 @@ export default function initialize() {
         const subtitle = `${archiveRegionLabel(group)} · ${groupSecondary(group, pageForCategory(group.categoryId), record.items[0])}`;
         const changeInfo = groupVersionInfo(group.firstLvId);
         return window.AKEUI.card({
+            element: 'a',
             interactive: true,
             density: 'compact',
             media: window.AKEUI.fragment(groupIconTag(group, '', '')),
@@ -1204,7 +1215,11 @@ export default function initialize() {
                 subtitle: window.AKEUI.fragment(gameHtml(subtitle))
             },
             footer: window.AKEUI.fragment(`${groupChangeTag(changeInfo)}<span class="ake-ui-badge">${gameHtml(categoryDisplayName(category))}</span><span class="ake-ui-badge">${escapeHtml(tr('counts.entries', { count: record.items.length }, `${record.items.length} 条记录`))}</span>`),
-            attributes: { 'data-akearchive-action': 'open-group', 'data-group-id': group.firstLvId }
+            attributes: {
+                ...window.__akeRouter.entryAttributes(MODULE_ID, group.firstLvId, groupDisplayName(group)),
+                'data-ake-local-select': 'true',
+                'data-akearchive-action': 'open-group', 'data-group-id': group.firstLvId
+            }
         }).outerHTML;
     }
 
@@ -1244,7 +1259,7 @@ export default function initialize() {
                 <div class="ake-ui-page__status akearchive-overview-status">
                     <div class="akearchive-overview-counts"><strong>${escapeHtml(tr('counts.groups', { count: records.length }, `${records.length} 组档案`))}</strong>
                     <span>${escapeHtml(tr('counts.entries', { count: visibleCount }, `${visibleCount} 条记录`))}</span></div>
-                    <button type="button" class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.title', null, '情报采集'))}</button>
+                    <a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, 'investigations'))}" data-ake-local-select class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.title', null, '情报采集'))}</a>
                 </div>
             </header>
             ${renderPageTabs(allRecords)}
@@ -1261,6 +1276,7 @@ export default function initialize() {
         const count = (row.collectionIdList || []).length;
         const changeInfo = investigationVersionInfo(row);
         return window.AKEUI.card({
+            element: 'a',
             interactive: true,
             density: 'compact',
             header: {
@@ -1271,9 +1287,8 @@ export default function initialize() {
             attributes: {
                 'data-akearchive-action': 'open-investigation',
                 'data-investigation-id': row.id,
-                'data-ake-entry-plugin': 'v3_archive',
-                'data-ake-entry-label': investigationDisplayName(row),
-                'data-ake-entry-id': `investigation:${row.id}`
+                ...window.__akeRouter.entryAttributes(MODULE_ID, `investigation:${row.id}`, investigationDisplayName(row)),
+                'data-ake-local-select': 'true'
             }
         }).outerHTML;
     }
@@ -1340,7 +1355,7 @@ export default function initialize() {
         });
         elements.content.innerHTML = `<article class="ake-ui-detail" data-detail-kind="archive">
             ${header?.outerHTML || ''}
-            <div class="akearchive-detail-actions"><button type="button" class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.back', null, '返回情报采集'))}</button></div>
+            <div class="akearchive-detail-actions"><a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, 'investigations'))}" data-ake-local-select class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.back', null, '返回情报采集'))}</a></div>
             ${categories.map(category => `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${gameHtml(investigationSectionName(category))}</h2>
                 <span class="ake-ui-section__meta">${escapeHtml(tr('investigate.noteCount', { count: (category.noteIdList || []).length }, `批注 ${((category.noteIdList || []).length)} 条`))}</span></header>
                 <div class="akearchive-investigation-columns"><div class="akearchive-investigation-text">${(category.collectionIdList || []).map(investigationItemContent).join('')}</div>
@@ -1515,7 +1530,10 @@ export default function initialize() {
             items: items.map((item, index) => ({
                 active: item.id === activeItem.id,
                 label: window.AKEUI.fragment(`${gameHtml(itemDisplayName(item, `${t('details.entry', null, '条目')} ${index + 1}`))}${itemChangeTag(item)}`),
-                attributes: { 'data-akearchive-action': 'select-entry', 'data-entry-id': item.id }
+                attributes: {
+                    ...window.__akeRouter.selectionAttributes(MODULE_ID, item.id),
+                    'data-akearchive-action': 'select-entry', 'data-entry-id': item.id
+                }
             }))
         }).outerHTML;
     }
@@ -1637,7 +1655,7 @@ export default function initialize() {
         if (!remembered && options?.resetRegion) {
             state.activeRegionId = '';
         }
-        if (options?.resetPage !== false || options?.resetRegion || remembered) renderArchiveFilters();
+        if (options?.resetPage !== false || options?.resetRegion || remembered) syncArchiveFilters();
         renderDirectories();
         renderOverview();
         closeDirectoryDrawer(root, { restoreFocus: options?.restoreFocus });
@@ -1749,7 +1767,7 @@ export default function initialize() {
         if (action === 'filter-page') {
             const pageType = String(target.dataset.pageType || '');
             state.activePageType = state.activePageType === pageType ? '' : pageType;
-            renderArchiveFilters();
+            syncArchiveFilters();
             renderDirectories();
             renderOverview();
             elements.content.scrollTop = 0;

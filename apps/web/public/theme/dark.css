@@ -1,7 +1,9 @@
 /* Dark theme tokens. Structural and component rules live in light.css. */
+.gc { --gc-up: #26688c; --gc-off: #80d9c4; --gc-weapon: #c4a6ef; --gc-extra: #efc27f; --gc-mark: #ac531f; }
 .ake-about { --ake-about-hero: #233246; }
 .pre-release-watermark { --ake-watermark-image: var(--ake-watermark-dark); }
 .ake-ui-directory[data-ake-module="businesscard"] { --businesscard-preview-border: #404044; }
+[data-ake-module="cardgame"] { --cg-board: var(--tag-bg); --cg-ink: var(--text-color); }
 [data-ake-module="contingency_contract_tasks"] { --ake-contract-inline-icon-filter: none; }
 @scope (body[data-ake-module="spaceship"]) {
     .ake-ui-directory { --ake-spaceship-icon-filter: brightness(0) invert(13.72549%); }
@@ -126,21 +128,13 @@
     --ake-shell-nav-active-text: #252a31;
     --ake-shell-nav-icon-filter: none;
     --ake-shell-nav-active-icon-filter: brightness(0) saturate(100%);
-    --ake-shell-priority-border: #666666;
     --ake-shell-welcome-text: #b8b8b8;
-    --ake-shell-welcome-muted: #aaaaaa;
     --ake-shell-welcome-surface: #171717;
-    --ake-shell-welcome-border: #3a3a3a;
-    --ake-shell-footer-note: #888888;
-    --ake-shell-footer-border: #303030;
-    --ake-shell-footer-code: #1f1f1f;
     --ake-shell-tool-border: #4a4a4a;
     --ake-shell-tool-hover: #242424;
     --ake-shell-tool-hover-border: #666666;
     --ake-shell-tool-active: #303030;
     --ake-shell-settings-border: #4a4a4a;
-    --ake-shell-settings-about: #171717;
-    --ake-shell-settings-about-text: #b8b8b8;
 }
 
 @scope (body[data-ake-module="tech_tree"]) {
@@ -156,4 +150,10 @@
 
 .ake-ui-directory[data-ake-module="inn"] {
     --inn-category-icon-bg: #151a23;
+}
+
+.app.is-home {
+    --home-accent: #ff987d;
+    --home-selected: #462c27;
+    --home-border: #6d4439;
 }
