@@ -1,12 +1,26 @@
 # Special announcement
 
-AKEData 1.4 is here! The new Vue 3 site is faster and easier to use.
-
-Visit the previous version at [v1d3.akedata.wiki](https://v1d3.akedata.wiki/)
+AKEData 1.5 is here! Explore the redesigned home page in our biggest feature update since launch.
 
 Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.aspx#).
 
 # AKEData Version Changelog
+
+### v1.5.0
+
+- The home page now shows featured operators alongside ongoing and upcoming events. Hover over a card or focus it with the keyboard to switch from the countdown to start and end times in Beijing time (UTC+8). Select a card to open the banner or event.
+- Recent updates lists operators, weapons, equipment, and events added since the baseline version. Operators and weapons have separate labels for previews and releases. Use Continue browsing to reopen an entry, or expand History to view or clear your list.
+- Select the data status on the home page to see the data version and when it was updated. With Latest selected, the home page checks for updates every minute and reloads when new data is available. If you select a historical version, the site stays on that version.
+- Headhunting has moved out of Events and into Gameplay & Missions. Browse the calendar by date or banner number and drag the timeline sideways to revisit past banners. Select a banner to highlight its operator and signature weapon, or search by operator, weapon, or banner name.
+- The calendar shows when each operator debuted, whether they were available off-rate in the next two chartered banners, and how many days have passed since their last rate-up. Select a Weapon Claim name to open the corresponding Shop item, then select “View banner” to return. Dates are estimates based on game data. Pinning an Arsenal banner only changes its position in recommendations. Check in-game for exact dates.
+- Turn on “Show hidden modules” in Global settings, then open Gameplay & Missions → Card Games. The new Card game overview lists schedules, player counts, and tutorial links. Browse the Relic gallery, view illustrated effects, or select a sample hand to enlarge it.
+- The standalone Version changes page has been removed. Go to Global settings → Game data and turn on “Show changes between data versions” to compare values and text within entries. The default baseline is the last available hotfix of the previous major game version. You can also choose an earlier version manually. Turn on “Show hidden modules” as well to access “Show configuration file changes”.
+- The new light theme uses warm grays and orange-red accents across the home page and all modules. To keep the blue-gray palette, choose Global settings → Theme → Light (Classic).
+- On desktop, click the right edge of the main menu or page directory to collapse it. Click again to restore its previous width, drag to resize, or double-click to reset the width. Ctrl+K (⌘K on Mac) focuses the home page search box or opens sitewide search on other pages.
+- Desktop and mobile now remember “Open entries in a new tab” separately. New visitors open entries in the current tab by default. Existing desktop preferences carry over. Use the middle mouse button or the context menu to open an individual link in a new tab.
+- On wide desktop screens, drag and fling the letters in the AKEData logo on the home page. Double-click the logo or press Esc to bring them back. This animation is disabled when your system requests reduced motion.
+- Fixed an issue that stopped the page from scrolling when the pointer was over a short list. Changing an archive filter now keeps keyboard focus on the selected button.
+- Fixed repeated downloads after using “Force-refresh web cache”. Refreshing preserves your settings and browsing history. Fixed incorrect emoji in Baker reactions and dialogue choices.
 
 ### v1.4.8
 
