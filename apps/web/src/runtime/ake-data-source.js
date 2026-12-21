@@ -1,4 +1,4 @@
-export default function initialize() {
+export default function initialize(metadataTimestamp) {
     if (window.akeDataSource) return;
 
     const BASE_URL_KEY = 'akedata-data-base-url';
@@ -169,7 +169,7 @@ export default function initialize() {
     async function loadManifest(baseUrl, localFallbackBaseUrl = null, refreshSignal = null) {
         const url = new URL(manifestPath, `${baseUrl}/`);
         const cacheKey = `${MANIFEST_CACHE_PREFIX}v2:${url.href}`;
-        const forceRefresh = refreshSignal ? Date.now() : window.__akeForceRefreshTimestamp;
+        const forceRefresh = refreshSignal ? Date.now() : metadataTimestamp;
         let cached = null;
         let fetchedAt = 0;
         try {

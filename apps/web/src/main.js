@@ -29,7 +29,10 @@ function bootstrap() {
     const styleGateTimer = setTimeout(releaseStyleGate, 3000);
     window.__akeStylesReady.then(releaseStyleGate);
 
-    const requestedRefresh = new URLSearchParams(location.search).get('t');
+    // Consume the settings action once. Older clients may still arrive with ?t=.
+    const { akeRefreshMetadata, ...routeState } = history.state || {};
+    if (akeRefreshMetadata) history.replaceState(routeState, '');
+    const metadataTimestamp = akeRefreshMetadata ? String(Date.now()) : new URLSearchParams(location.search).get('t');
     const version = Object.freeze(__AKE_SITE_VERSION__);
     window.__akeBootstrapVersion = version;
     window.akeVersion = version;
@@ -38,9 +41,9 @@ function bootstrap() {
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
             const url = new URL('/version.json', location.href);
-            if (requestedRefresh) url.searchParams.set('t', requestedRefresh);
+            if (metadataTimestamp) url.searchParams.set('t', metadataTimestamp);
             const response = await fetch(url.href, {
-                cache: requestedRefresh ? 'no-store' : 'default',
+                cache: metadataTimestamp ? 'no-store' : 'default',
                 signal: controller.signal
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -122,11 +125,9 @@ function bootstrap() {
         watermark.style.setProperty('--ake-watermark-dark', background(markDark));
         document.body.appendChild(watermark);
     }
-    const refreshTimestamp = window.__akeForceRefreshTimestamp;
     const resourceUrl = src => {
         const url = new URL(src, location.href);
         url.searchParams.set('v', version.appversion);
-        if (refreshTimestamp) url.searchParams.set('t', refreshTimestamp);
         return url.href;
     };
     const assetLink = document.getElementById('asset-style');
@@ -135,7 +136,7 @@ function bootstrap() {
     if (modelViewerStyleLink) modelViewerStyleLink.href = resourceUrl('/theme/model-viewer.css');
     try {
         initAkeImageFallback();
-        initAkeDataSource();
+        initAkeDataSource(metadataTimestamp);
         initIndexParseFallback();
         initI18n();
         initAkeUi();
@@ -143,7 +144,7 @@ function bootstrap() {
         initAkeCache();
         initAkeDataWorker();
         initAkeDataLoader();
-        initAkeAssetIndex();
+        initAkeAssetIndex(metadataTimestamp);
         initSidebarResize();
         initModuleViewState();
         initV3TableData();

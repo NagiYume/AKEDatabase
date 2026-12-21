@@ -19,7 +19,7 @@ export function* assetFileGroups(section) {
     }
 }
 
-export default function initialize() {
+export default function initialize(metadataTimestamp) {
     if (window.akeAssetIndex) return;
 
     const bootstrap = window.__akeBootstrapVersion || {};
@@ -91,14 +91,13 @@ export default function initialize() {
 
     async function load(options = {}) {
         const requestedBase = options?.baseUrl ? normalizeBaseUrl(options.baseUrl) : '';
-        const forceRefresh = window.__akeForceRefreshTimestamp || '';
         const state = await window.akeDataSource.ready;
         const base = requestedBase || (state.debugMode ? productionBase : state.baseUrl);
-        const cacheKey = JSON.stringify([base, state.manifest?.sharedRevision, forceRefresh]);
+        const cacheKey = JSON.stringify([base, state.manifest?.sharedRevision]);
         const pending = sharedLoad(sharedPromises, cacheKey, async () => {
             const url = new URL(`${base}/asset-sync-index.json`);
-            if (forceRefresh) url.searchParams.set('t', forceRefresh);
-            const response = await fetch(url.href, { cache: forceRefresh ? 'no-store' : 'no-cache' });
+            if (metadataTimestamp) url.searchParams.set('t', metadataTimestamp);
+            const response = await fetch(url.href, { cache: metadataTimestamp ? 'no-store' : 'no-cache' });
             if (!response.ok) throw new Error(`无法加载远端资产索引 (HTTP ${response.status})`);
             return Object.freeze(await validateIndex(await response.json()));
         });

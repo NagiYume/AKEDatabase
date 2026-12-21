@@ -30,7 +30,6 @@ export default defineConfig({
       name: 'ake-version',
       transformIndexHtml(html) {
         return html.replace('__AKE_THEME_VERSION__', siteVersion.appversion)
-          .replace('__AKE_THEME_DEBUG__', String(siteVersion.debugmode === true))
       },
       configureServer(server) {
         // Serve the local data snapshot in development without copying it into dist.

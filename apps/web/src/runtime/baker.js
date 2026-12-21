@@ -12,8 +12,6 @@ export default function initialize() {
 
     const t = window.akeI18n.scope('modules.baker');
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
-    // Legacy ordinal mapping: see skills/akedatabase-development/references/data-contracts.md.
-    const LEGACY_STICKER_PACK_SIZES = [16, 18, 20, 16, 16, 16, 16, 16];
     const unresolvedStickers = new Set();
     const CHAT_TYPES = {
         1: { label: t('contacts'), order: 2 },
@@ -105,29 +103,18 @@ export default function initialize() {
         return `<img class="baker-avatar ${extraClass}" src="${escapeHtml(url)}" alt="" loading="lazy">`;
     }
 
-    function stickerUrl(resourceId) {
+    function emojiUrl(resourceId) {
         const resource = String(resourceId || '').trim().replace(/\\/g, '/').toLowerCase();
+        if (/^sns_emoji_\d+$/.test(resource)) {
+            return `${IMAGE_ROOT}/sns/emoji/${resource}.png`;
+        }
         if (/^sns_sticker_(?:\d{3}|\d{2}\/sns_sticker_\d{2}_\d{2})$/.test(resource)) {
             return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
         }
         const packed = resource.match(/^(sns_sticker_\d{2})_\d{2}$/);
         if (packed) return `${IMAGE_ROOT}/sns/sticker/${packed[1]}/${resource}.png`;
-        const emojiMatch = resource.match(/^sns_emoji_(\d{3})$/);
-        if (!emojiMatch) {
-            if (resource) unresolvedStickers.add(resource);
-            return '';
-        }
-        let index = Number(emojiMatch[1]);
-        for (let packIndex = 0; packIndex < LEGACY_STICKER_PACK_SIZES.length; packIndex += 1) {
-            const packSize = LEGACY_STICKER_PACK_SIZES[packIndex];
-            if (index > 0 && index <= packSize) {
-                const pack = String(packIndex + 1).padStart(2, '0');
-                const item = String(index).padStart(2, '0');
-                return `${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`;
-            }
-            index -= packSize;
-        }
-        return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
+        if (resource) unresolvedStickers.add(resource);
+        return '';
     }
 
     async function loadSticker(image) {
@@ -138,12 +125,7 @@ export default function initialize() {
             image.replaceWith(document.createTextNode(stickerLabel));
         };
         try {
-            let blob = await window.akeDataLoader.loadImage(path);
-            const name = stickerId.trim().toLowerCase();
-            const named = `${IMAGE_ROOT}/sns/sticker/${name}.png`;
-            if (!blob && image.isConnected && /^sns_emoji_\d{3}$/.test(name) && named !== path) {
-                blob = await window.akeDataLoader.loadImage(named);
-            }
+            const blob = await window.akeDataLoader.loadImage(path);
             if (!image.isConnected) return;
             if (!blob) { showLabel(); return; }
             unresolvedStickers.delete(stickerId);
@@ -318,7 +300,7 @@ export default function initialize() {
         return `<div class="baker-reactions">${reactions.map(reaction => {
             const people = (reaction.npcIds || []).map(id => chatName(state.chats[id])).join('、');
             const resourceId = reaction.emojiResPath || '';
-            const source = stickerUrl(resourceId);
+            const source = emojiUrl(resourceId);
             const label = showHidden() ? resourceId || t('emoji') : t('emoji');
             const emoji = source ? `<img class="baker-reaction__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="${escapeHtml(t('emoji'))}">` : escapeHtml(label);
             return `<span class="baker-reaction">${emoji}<span>${escapeHtml(people || t('people', { count: reaction.npcCount || 0 }))}</span></span>`;
@@ -367,7 +349,7 @@ export default function initialize() {
         return `<div class="baker-options">${ids.map(id => {
             const option = state.options[id];
             const resourceId = option.optionResPath || '';
-            const source = stickerUrl(resourceId);
+            const source = emojiUrl(resourceId);
             const label = option.optionDesc?.text || (showHidden() ? resourceId || id : t('emoji'));
             const content = source ? `<img class="baker-option__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="">` : escapeHtml(label);
             return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${paint(changes.get(dialog.dialogId), 'option/' + id, content, escapeHtml)}</button>`;

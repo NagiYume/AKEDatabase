@@ -1,6 +1,7 @@
 import { nextTick } from 'vue'
 import { gameImageTagPattern, normalizeGameText } from './game-text.js'
 import { navigation } from '../navigation.js'
+import { currentTheme, themes } from '../themes.js'
 import { stopPreload } from '../primary-preload.js'
 import { importPageModule, loadPageModule, showPage } from '../pages.js'
 import { createModuleController } from './module-controller.js'
@@ -279,7 +280,7 @@ export default function initialize() {
 
     let config = {
         language: window.akeI18n?.getLanguage?.() || 'CH',
-        theme: 'light',
+        get theme() { return currentTheme.value; },
         showHidden: false,
         showExportButton: true,
         showConfigurationChanges: storage.get('akedata-showConfigurationChanges', 'false') === 'true',
@@ -416,7 +417,6 @@ export default function initialize() {
     window.akeRenderMarkdown = async function (source, documentUrl, headingPrefix) {
         const url = new URL('/plugin/js/article-markdown.js', location.href);
         url.searchParams.set('v', bootstrapVersion.appversion);
-        if (window.__akeForceRefreshTimestamp) url.searchParams.set('t', window.__akeForceRefreshTimestamp);
         const { renderMarkdown } = await import(/* @vite-ignore */ url.href);
         return renderMarkdown(source, documentUrl, headingPrefix);
     };
@@ -498,8 +498,12 @@ export default function initialize() {
         window.AKEUI?.refreshSelect(select);
     }
 
+    function updateConfigurationChangesVisibility() {
+        configurationChangesField.hidden = !modalShowVersionChanges.checked || !modalShowHiddenCheck.checked;
+    }
+
     function updateComparisonFields(preferred) {
-        configurationChangesField.hidden = !modalShowHiddenCheck.checked;
+        updateConfigurationChangesVisibility();
         const enabled = modalShowVersionChanges.checked;
         document.getElementById('newTagScopeField').hidden = enabled;
         document.getElementById('comparisonBaselineField').hidden = !enabled;
@@ -1073,15 +1077,15 @@ export default function initialize() {
 
     function setTheme(themeName) {
         const requestedTheme = String(themeName || '').toLowerCase();
-        const lowerTheme = ['light', 'yellow', 'dark'].includes(requestedTheme) ? requestedTheme : 'light';
-        config.theme = lowerTheme;
-        if (lowerTheme === 'light') {
+        const lowerTheme = themes.includes(requestedTheme) ? requestedTheme : 'light';
+        currentTheme.value = lowerTheme;
+        document.documentElement.dataset.akeTheme = lowerTheme;
+        if (lowerTheme === 'light' || lowerTheme === 'classic') {
             themeLink.removeAttribute('href');
             themeLink.disabled = true;
         } else {
             const themeUrl = new URL(`/theme/${lowerTheme}.css`, window.location.href);
             themeUrl.searchParams.set('v', bootstrapVersion.appversion);
-            if (window.__akeForceRefreshTimestamp) themeUrl.searchParams.set('t', window.__akeForceRefreshTimestamp);
             themeLink.disabled = false;
             if (themeLink.href !== themeUrl.href) themeLink.href = themeUrl.href;
         }
@@ -2518,7 +2522,7 @@ export default function initialize() {
         });
         modalShowHiddenCheck.addEventListener('change', (e) => {
             config.showHidden = e.target.checked;
-            configurationChangesField.hidden = !config.showHidden;
+            updateConfigurationChangesVisibility();
             document.documentElement.classList.toggle('ake-show-hidden', config.showHidden);
             applyFilterAndRender();
             storage.set('akedata-showHidden', config.showHidden);
@@ -2688,7 +2692,7 @@ export default function initialize() {
             applyFilterAndRender();
             storage.set('akedata-showHidden', val);
             if (modalShowHiddenCheck) modalShowHiddenCheck.checked = val;
-            configurationChangesField.hidden = !val;
+            updateConfigurationChangesVisibility();
             window.dispatchEvent(new CustomEvent('globalConfigChanged', { detail: { showHidden: val } }));
             if (config.showVersionChanges) location.reload();
         },

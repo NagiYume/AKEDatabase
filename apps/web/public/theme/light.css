@@ -6197,6 +6197,89 @@ a.module-item:focus-visible {
     --ake-shell-settings-border: #cbd6e6;
     --ake-shell-settings-about: #eef3fa;
     --ake-shell-settings-about-text: #2c3e50;
+
+    --home-accent: var(--accent-color);
+    --home-selected: var(--active-bg);
+    --home-border: var(--border-color);
+}
+
+/* Classic keeps the original base palette. Both light modes share this stylesheet. */
+:root[data-ake-theme="light"] {
+    --sidebar-bg: #f7f7f6;
+    --border-color: #e8e6e3;
+    --text-color: #292929;
+    --desc-color: #6b6b6b;
+    --text-secondary: var(--desc-color);
+    --text-color-secondary: var(--desc-color);
+    --ake-ui-nested-heading-color: var(--desc-color);
+    --accent-color: #bf4425;
+    --link-color: var(--accent-color);
+    --active-bg: #ffefe8;
+    --ake-ui-selected-border: #f4cebf;
+    --home-border: var(--ake-ui-selected-border);
+    --hover-bg: #fff6f1;
+    --ake-ui-surface-hover: var(--hover-bg);
+    --tag-bg: #f1f0ee;
+    --tag-text: #55524f;
+    --table-header-bg: var(--sidebar-bg);
+    --tooltip-text: var(--text-color);
+    --content-bg: var(--module-bg);
+    --icon-bg: var(--sidebar-bg);
+    --button-bg: var(--tag-bg);
+    --loader-color: var(--desc-color);
+    --ake-ui-shadow-hover: 0 5px 16px rgb(61 42 32 / 9%);
+
+    --dialog-header: var(--sidebar-bg);
+    --dialog-border: var(--border-color);
+    --dialog-text: var(--text-color);
+    --dialog-muted: var(--desc-color);
+    --dialog-close-hover: var(--hover-bg);
+    --dialog-focus: var(--accent-color);
+    --control-section-border: var(--border-color);
+    --control-section-title: var(--text-color);
+    --control-accent: var(--accent-color);
+    --control-label: var(--text-color);
+    --control-border: #d8d5d1;
+    --control-border-hover: var(--accent-color);
+    --control-surface: var(--sidebar-bg);
+    --control-muted: var(--desc-color);
+    --control-row-surface: var(--sidebar-bg);
+    --control-row-hover: var(--hover-bg);
+    --control-row-border: var(--border-color);
+    --control-row-border-hover: var(--ake-ui-selected-border);
+    --control-toggle-border: #aaa6a1;
+    --control-toggle-bg: #cfccc8;
+    --control-toggle-checked: var(--accent-color);
+    --control-primary: var(--accent-color);
+    --control-primary-hover: #a6381d;
+    --control-secondary-bg: var(--tag-bg);
+
+    --ake-shell-page: var(--module-bg);
+    --ake-shell-brand-text: var(--text-color);
+    --ake-shell-brand-muted: var(--desc-color);
+    --ake-scrollbar-track: var(--sidebar-bg);
+    --ake-scrollbar-thumb: #c4c0bc;
+    --ake-shell-nav-hover: var(--hover-bg);
+    --ake-shell-nav-active: var(--active-bg);
+    --ake-shell-nav-marker: var(--accent-color);
+    --ake-shell-nav-text: #595653;
+    --ake-shell-nav-hover-text: var(--control-primary-hover);
+    --ake-shell-nav-active-text: var(--accent-color);
+    --ake-shell-priority-border: var(--border-color);
+    --ake-shell-welcome-text: var(--text-color);
+    --ake-shell-welcome-muted: var(--desc-color);
+    --ake-shell-welcome-surface: var(--sidebar-bg);
+    --ake-shell-welcome-border: var(--border-color);
+    --ake-shell-footer-note: var(--desc-color);
+    --ake-shell-footer-border: var(--border-color);
+    --ake-shell-footer-code: var(--tag-bg);
+    --ake-shell-tool-border: var(--border-color);
+    --ake-shell-tool-hover: var(--hover-bg);
+    --ake-shell-tool-hover-border: var(--ake-ui-selected-border);
+    --ake-shell-tool-active: var(--active-bg);
+    --ake-shell-settings-border: var(--border-color);
+    --ake-shell-settings-about: var(--sidebar-bg);
+    --ake-shell-settings-about-text: var(--text-color);
 }
 
 /* Theme bridge: layout is defined once; overlays only replace tokens. */
@@ -13408,7 +13491,71 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     .ake-version-diff > button { padding: 4px 7px; min-height: 30px; font-size: inherit; }
 }
 
-/* Home uses the shared shell and surface tokens. Only the highlights have their own palette. */
+/* New light palette. Keep entity stripes, card footers and status badges data-driven. */
+:where([data-ake-theme="light"]) .ake-ui-directory__search:focus-within {
+    box-shadow: 0 0 0 3px var(--active-bg);
+}
+:where([data-ake-theme="light"]) .ake-ui-directory__item {
+    --ake-ui-nav-accent: var(--border-color);
+}
+[data-ake-theme="light"] .ake-ui-directory__item:is(.is-active, [aria-current="true"]) {
+    background: var(--active-bg);
+    border-color: var(--ake-ui-selected-border);
+    box-shadow: none;
+}
+[data-ake-theme="light"] .ake-ui-directory__item:where(:not([data-layout="entity"])):is(.is-active, [aria-current="true"]) {
+    border-inline-start-color: var(--ake-ui-nav-accent);
+}
+:where([data-ake-theme="light"]) .ake-ui-directory__item:where(:not([data-accent], [data-ake-rarity], [data-ake-status])):is(.is-active, [aria-current="true"]) {
+    --ake-ui-nav-accent: var(--accent-color);
+}
+[data-ake-theme="light"] .ake-ui-directory__item:is(.is-active, [aria-current="true"]) :is(.ake-ui-directory__item-title, .module-title),
+:where([data-ake-theme="light"]) .sidebar .module-item.active .module-title {
+    color: var(--accent-color);
+    font-weight: 700;
+}
+:where([data-ake-theme="light"]) .ake-ui-tree__item:is(.is-active, [aria-current="true"], [aria-selected="true"]),
+:where([data-ake-theme="light"]) .ake-ui-select__option:enabled.is-selected,
+:where([data-ake-theme="light"]) .ake-ui-tabs[data-layout="equal"] .ake-ui-tabs__button.is-active,
+:where([data-ake-theme="light"]) .mobile-bottom-bar .mobile-bottom-bar__action[aria-expanded="true"] {
+    color: var(--accent-color);
+    background: var(--active-bg);
+}
+:where([data-ake-theme="light"]) .ake-ui-filter__button:hover {
+    border-color: var(--ake-ui-selected-border);
+}
+:where([data-ake-theme="light"]) .ake-ui-filter__button:where(:not([data-spaceship-skills] *)):is(.is-active, [aria-pressed="true"]),
+:where([data-ake-theme="light"]) :is(.v2i-header-filter, .ake-ui-badge[data-ake-filter-group]):where(:not([data-accent]))[aria-pressed="true"],
+:where([data-ake-theme="light"]) .ake-ui-button:where(:not(:disabled, [aria-disabled="true"]))[aria-pressed="true"],
+:where([data-ake-theme="light"]) .ake-overview-heading[data-level="group"] .ake-overview-heading__meta {
+    color: var(--accent-color);
+    border-color: var(--ake-ui-selected-border);
+    background: var(--active-bg);
+    box-shadow: none;
+}
+:where([data-ake-theme="light"]) .ake-ui-filter__toggle:has(+ .ake-ui-filter__content [aria-pressed="true"]) .ake-ui-filter__summary {
+    color: var(--accent-color);
+}
+:where([data-ake-theme="light"]) .ake-overview-heading {
+    --ake-overview-heading-accent: var(--accent-color);
+}
+:where([data-ake-theme="light"]) .ake-ui-detail .ake-ui-section__header:not(.ake-ui-section__header--nested)::before {
+    background: var(--accent-color);
+}
+:where([data-ake-theme="light"]) .character-detail-nav a:is(:hover, :focus-visible, .is-active, [aria-current="location"]) {
+    color: var(--accent-color);
+    border-bottom-color: currentColor;
+}
+:where([data-ake-theme="light"]) .ake-ui-card.is-interactive:where(:not([aria-pressed="true"])):hover {
+    border-color: var(--ake-ui-selected-border);
+    background-color: var(--hover-bg);
+}
+:where([data-ake-theme="light"]) .ake-ui-card.is-interactive[aria-pressed="true"] {
+    border-color: var(--accent-color);
+    background-color: var(--active-bg);
+}
+
+/* Light palettes share highlights with modules. Overlay themes keep their home accents. */
 .app.is-home {
     --home-text: var(--text-color);
     --home-bg: var(--ake-shell-content);
@@ -13418,9 +13565,6 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     --home-secondary: var(--ake-shell-nav-text);
     --home-line: var(--border-color);
     --home-neutral: var(--ake-ui-surface-muted);
-    --home-accent: #bf4425;
-    --home-selected: #ffefe8;
-    --home-border: #f4cebf;
     --accent-color: var(--home-accent);
 }
 .home-nav { display: grid; gap: 4px; padding: 2px 4px 12px; }

@@ -283,15 +283,10 @@ export default function initialize() {
         workerUrl.searchParams.set('v', version.appversion);
         workerUrl.searchParams.set('dataBaseUrl', dataSource?.baseUrl || '');
         workerUrl.searchParams.set('sharedRevision', dataSource?.manifest?.sharedRevision || '');
-        if (window.__akeForceRefreshTimestamp) {
-            workerUrl.searchParams.set('t', window.__akeForceRefreshTimestamp);
-            workerUrl.searchParams.set('forceRefreshTimestamp', window.__akeForceRefreshTimestamp);
-        }
         const notify = worker => worker?.postMessage({
             type: 'AKE_VERSION',
             dataBaseUrl: dataSource?.baseUrl || '',
-            sharedRevision: dataSource?.manifest?.sharedRevision || '',
-            forceRefreshTimestamp: window.__akeForceRefreshTimestamp || ''
+            sharedRevision: dataSource?.manifest?.sharedRevision || ''
         });
         try {
             const registration = await navigator.serviceWorker.register(workerUrl.href, { scope: '/' });
@@ -522,8 +517,7 @@ export default function initialize() {
             await window.akeDataSource?.ready;
         }
         const resolvedUrl = window.akeDataSource?.resolveUrl(request.url) || request.url;
-        const forceRefreshTimestamp = window.__akeForceRefreshTimestamp || (version?.debugmode === true ? String(Date.now()) : '');
-        const forceRefresh = Boolean(forceRefreshTimestamp);
+        const debugMode = version?.debugmode === true;
         const isPublic = request.method === 'GET' && ['table', 'shared', 'site-public', 'model-bundle'].includes(resourceType);
         const cacheable = version && isPublic && !request.headers.has('Range') && !request.headers.has('Authorization');
         const revalidate = init?.akeRevalidate === true;
@@ -531,16 +525,14 @@ export default function initialize() {
             if (version && isApplicationResource(request)) {
                 const appUrl = new URL(request.url);
                 if (!appUrl.searchParams.get('v')) appUrl.searchParams.set('v', version.appversion);
-                if (forceRefresh) appUrl.searchParams.set('t', forceRefreshTimestamp);
-                const cache = forceRefresh ? 'no-store' : (request.cache === 'default' ? 'force-cache' : request.cache);
+                const cache = debugMode ? 'no-store' : (request.cache === 'default' ? 'force-cache' : request.cache);
                 return fetch(new Request(appUrl.href, request), { cache });
             }
             // Data routing must survive a failed website version lookup.
             if (isPublic) {
                 const publicUrl = new URL(resolvedUrl);
                 if (resourceType === 'site-public' && version) publicUrl.searchParams.set('v', version.appversion);
-                if (forceRefresh) publicUrl.searchParams.set('t', forceRefreshTimestamp);
-                return fetch(new Request(publicUrl.href, request), forceRefresh ? { cache: 'no-store' } : undefined);
+                return fetch(new Request(publicUrl.href, request), debugMode ? { cache: 'no-store' } : undefined);
             }
             return fetch(request);
         }
@@ -549,9 +541,9 @@ export default function initialize() {
         const canonicalUrl = canonicalResolvedUrl.origin + canonicalResolvedUrl.pathname + canonicalResolvedUrl.search;
         const cacheVersion = window.akeDataSource?.cacheNamespace(request, version.appversion) || `site|${version.appversion}`;
         const key = `${cacheVersion}|${canonicalUrl}`;
-        const pendingKey = `${generation}|${forceRefreshTimestamp}|${revalidate}|${key}`;
+        const pendingKey = `${generation}|${revalidate}|${key}`;
 
-        if (!forceRefresh && !revalidate && memoryResponses.has(key)) {
+        if (!debugMode && !revalidate && memoryResponses.has(key)) {
             const progressId = trackProgress ? beginProgress(canonicalUrl, 'memory') : null;
             const record = memoryResponses.get(key);
             setProgressSource(progressId, 'memory');
@@ -568,7 +560,7 @@ export default function initialize() {
         const progressId = trackProgress ? beginProgress(canonicalUrl, 'cache') : null;
         const loadPromise = (async () => {
             const db = revalidate ? null : (await databasePromise).db;
-            const cached = forceRefresh || revalidate ? null : await readRecord(db, key);
+            const cached = debugMode || revalidate ? null : await readRecord(db, key);
             if (cached && generation === cacheGeneration) {
                 memoryResponses.set(key, cached);
                 updateProgress(progressId, cached.body.size, cached.body.size);
@@ -579,7 +571,6 @@ export default function initialize() {
             setProgressSource(progressId, 'network');
             const requestUrl = new URL(resolvedUrl);
             if (resourceType === 'site-public') requestUrl.searchParams.set('v', version.appversion);
-            if (forceRefresh) requestUrl.searchParams.set('t', forceRefreshTimestamp);
             const versionedResource = Boolean(requestUrl.searchParams.get('v')) ||
                 (resourceType === 'table' && /^\/public\/[^/]+\/[^/]+\/TableCfg\//.test(requestUrl.pathname));
             const headers = new Headers(request.headers);
@@ -593,7 +584,7 @@ export default function initialize() {
                 referrerPolicy: request.referrerPolicy,
                 integrity: request.integrity,
                 signal: init?.akeAssetRequest ? AbortSignal.timeout?.(ASSET_TIMEOUT_MS) : undefined,
-                cache: forceRefresh ? 'no-store' : (request.cache === 'default'
+                cache: debugMode ? 'no-store' : (request.cache === 'default'
                     ? (versionedResource ? 'default' : 'no-cache')
                     : request.cache)
             });
@@ -779,12 +770,10 @@ export default function initialize() {
             }
         },
         async forceRefresh() {
-            const timestamp = String(Date.now());
-            window.__akeForceRefreshTimestamp = timestamp;
             await this.clear();
-            const url = new URL(window.location.href);
-            url.searchParams.set('t', timestamp);
-            window.location.replace(url.href);
+            // Keep the one-shot refresh local to this history entry and out of resource URLs.
+            history.replaceState({ ...history.state, akeRefreshMetadata: true }, '');
+            window.location.reload();
         },
         estimate() {
             return navigator.storage?.estimate ? navigator.storage.estimate() : Promise.resolve({ usage: 0, quota: 0 });

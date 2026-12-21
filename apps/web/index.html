@@ -10,24 +10,22 @@
     <style>html.ake-styles-pending body { visibility: hidden; }</style>
     <link rel="stylesheet" id="base-style">
     <link rel="stylesheet" id="theme-style">
-    <script data-version="__AKE_THEME_VERSION__" data-debug="__AKE_THEME_DEBUG__">
+    <script data-version="__AKE_THEME_VERSION__">
         // Start both stylesheets before the module graph or translations are ready.
         (() => {
-            const { version, debug } = document.currentScript.dataset;
-            const refresh = debug === 'true' ? String(Date.now()) : new URLSearchParams(location.search).get('t');
-            window.__akeForceRefreshTimestamp = refresh || '';
+            const { version } = document.currentScript.dataset;
             let theme = 'light';
             try {
                 const saved = localStorage.getItem('akedata-theme')?.toLowerCase();
-                if (saved === 'dark' || saved === 'yellow') theme = saved;
+                if (saved === 'classic' || saved === 'dark' || saved === 'yellow') theme = saved;
             } catch {}
             const root = document.documentElement;
-            root.style.backgroundColor = { light: '#ffffff', dark: '#171717', yellow: '#fdf8f0' }[theme];
+            root.dataset.akeTheme = theme;
+            root.style.backgroundColor = { dark: '#171717', yellow: '#fdf8f0' }[theme] || '#ffffff';
             const load = (id, name) => new Promise(resolve => {
                 const link = document.getElementById(id);
                 const url = new URL('/theme/' + name + '.css', location.origin);
                 url.searchParams.set('v', version);
-                if (refresh) url.searchParams.set('t', refresh);
                 link.onload = link.onerror = () => {
                     link.onload = link.onerror = null;
                     resolve();
@@ -36,7 +34,7 @@
             });
             window.__akeStylesReady = Promise.all([
                 load('base-style', 'light'),
-                theme === 'light' ? null : load('theme-style', theme)
+                theme === 'dark' || theme === 'yellow' ? load('theme-style', theme) : null
             ]);
         })();
     </script>

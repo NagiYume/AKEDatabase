@@ -87,7 +87,6 @@ export default function initialize() {
         const url = new URL(`/public/${directory}/i18n.json`, window.location.href);
         const appVersion = window.__akeBootstrapVersion?.appversion;
         if (appVersion) url.searchParams.set('v', appVersion);
-        if (window.__akeForceRefreshTimestamp) url.searchParams.set('t', window.__akeForceRefreshTimestamp);
         return url.href;
     }
 
@@ -95,11 +94,9 @@ export default function initialize() {
         const info = LANGUAGES[language];
         document.documentElement.lang = info.htmlLang;
         try {
-            const forceRefresh = Boolean(window.__akeForceRefreshTimestamp);
             const loadMessages = async directory => {
                 const response = await fetch(buildI18nUrl(directory), {
-                    cache: forceRefresh || import.meta.env.DEV ? 'no-store' : 'force-cache',
-                    headers: forceRefresh ? { 'X-AKE-Page-Cache': '1' } : undefined
+                    cache: import.meta.env.DEV || window.__akeBootstrapVersion?.debugmode === true ? 'no-store' : 'force-cache'
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();

@@ -8,7 +8,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 
 ## 从访问入口到条目详情
 
-各模块起始页和目录使用[原生条目链接](modules/misc/SKILL.md)，浏览器右键和中键可直接打开详情。普通左键偏好与旧用户迁移见[全局设置](modules/settings/SKILL.md)。首屏主题由 Vite 注入版本的 [index.html](../apps/web/index.html) 提前加载，App.vue 承载第一次加载进度，index-app.js 并行准备语言、清单与目标页面。首页和模块分开导入。启动时序与失败回退见[导航维护](modules/misc/SKILL.md)。
+各模块起始页和目录使用[原生条目链接](modules/misc/SKILL.md)，浏览器右键和中键可直接打开详情。普通左键偏好与旧用户迁移见[全局设置](modules/settings/SKILL.md)。首屏主题由 Vite 注入版本的 [index.html](../apps/web/index.html) 提前加载，新旧亮色共用 light.css，设置与教程共用 [themes.js](../apps/web/src/themes.js)。App.vue 承载第一次加载进度，index-app.js 并行准备语言、清单与目标页面。首页和模块分开导入。启动时序与失败回退见[导航维护](modules/misc/SKILL.md)。
 
 | 要回答的问题 | 从哪里读 | 需要追踪的关系 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 页面怎样启动，某个模块为何可见？ | [首页](../apps/web/index.html)、[应用控制器](../apps/web/src/runtime/index-app.js)、[模块清单](../apps/web/public/plugin/manifest.json) | apps/web/src/main.js 初始化版本与数据服务，App.vue 挂载网站外壳。模块清单记录入口、顺序和可见性，路由按模块 ID 加载 page 字段指定的 Vue 组件或跳转到 `externalUrl`。[数据库首页](../apps/web/src/Home.vue) 展示[数据同步状态](../apps/web/src/HomeDataStatus.vue)、[当前寻访](modules/gacha/SKILL.md)、[进行中与即将到来的活动](modules/activity/SKILL.md)、网站信息、[四类新增](modules/version-changes/SKILL.md)和本机浏览记录。新手教程按版本配置启用。桌面侧栏与移动抽屉共用常用区和折叠分类，首页与移动抽屉共用模块快速匹配，配置和更新提醒见[导航维护](modules/misc/SKILL.md)。 |
 | 一个条目由谁取数、谁渲染？ | [v3 数据适配器](../apps/web/src/runtime/table-data.js)、清单指定的 Vue 组件及其导入的控制器 | 角色、敌人等 v3 入口复用既有控制器。商店、档案等有独立控制器。应由实际 Vue 组件的 import 追踪依赖，同名或同前缀不足以判断归属。 |
 | 游戏表、补充配置、素材各在哪里？ | [数据源](../apps/web/src/runtime/ake-data-source.js)、[公共加载器](../apps/web/src/runtime/ake-data-loader.js)、[资产索引](../apps/web/src/runtime/ake-asset-index.js)、[数据调用指南](../DATA_API.md) | 数据域根清单选出游戏版本及 Hotfix 的 TableCfg 目录；共享资产索引记录这些版本的逐表文件，也索引 Json 与图片。表外数据如危机合约指标需核对专用文件与索引。 |
-| 为什么换版本或刷新后看见旧内容？ | [网站版本清单](../version.json)、[缓存实现](../apps/web/src/runtime/ake-cache.js)、[Service Worker](../apps/web/public/ake-sw.js) | 网站模块、脚本、CSS 的版本用于站点资源刷新；游戏 Hotfix、根清单 sharedRevision、资产索引 revision 各有独立语义。首页 CDN 缓存另见开发规则。 |
+| 为什么换版本或刷新后看见旧内容？ | [网站版本清单](../version.json)、[缓存实现](../apps/web/src/runtime/ake-cache.js)、[Service Worker](../apps/web/public/ake-sw.js) | [强制刷新](modules/settings/SKILL.md)清理本站缓存，仅网站版本、数据源根清单和资产索引追加刷新时间戳。网站模块、脚本和 CSS 使用网站版本。游戏 Hotfix、根清单 sharedRevision、资产索引 revision 各有独立语义。首页 CDN 缓存另见开发规则。 |
 | 怎样复用请求与目录？ | [共享请求](../apps/web/src/runtime/shared-request.js)、[目录索引](../apps/web/src/runtime/ake-asset-index.js) | 公共加载器统一缓存表与文本映射。取消只停止当前订阅，失败只清除原请求。目录随每份完整清单动态建立，不能按当前文件数或目录名单限制收录。网站清缓存后下次查询重新取清单。 |
 | 搜索结果如何落到正确条目？ | [模块用表索引](../apps/web/src/runtime/search-index.js)、[归属与跳转](../apps/web/src/runtime/search-data.js)、[模块内搜索](../apps/web/src/runtime/ake-module-search.js) | 全站检索先找到文本，再由业务关联生成模块与条目深链。模块内拼音筛选有独立实现。 |
 

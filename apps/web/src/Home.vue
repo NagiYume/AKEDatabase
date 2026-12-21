@@ -5,6 +5,7 @@ import ModuleSearch from './ModuleSearch.vue'
 import HomeActivities from './HomeActivities.vue'
 import HomeDataStatus from './HomeDataStatus.vue'
 import { navigation } from './navigation.js'
+import { themes } from './themes.js'
 import { clearHistory, homeAdditions, homeHistory, homeKinds } from './runtime/home-data.js'
 
 const t = window.akeI18n.scope('dashboard')
@@ -126,7 +127,7 @@ onBeforeUnmount(() => {
             <select class="ake-ui-control ake-ui-control--select" id="homeTutorialLanguage" aria-labelledby="homeTutorialLanguageLabel"></select>
         </div>
         <div id="homeTutorialThemes" role="group" data-i18n-aria-label="settings.theme" hidden>
-            <button v-for="theme in ['light', 'yellow', 'dark']" :key="theme" type="button"
+            <button v-for="theme in themes" :key="theme" type="button"
                 class="ake-ui-button ake-ui-button--secondary" :data-home-theme="theme"
                 :data-i18n="'settings.themes.' + theme"></button>
         </div>

@@ -20,7 +20,7 @@ export default function initialize() {
     function contextKey() {
         const state = window.akeDataSource?.getState?.();
         return JSON.stringify([endpoint, state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
-            state?.manifest?.sharedRevision, window.__akeForceRefreshTimestamp, window.akeI18n.getLanguageInfo().table]);
+            state?.manifest?.sharedRevision, window.akeI18n.getLanguageInfo().table]);
     }
 
     function parseResponse(raw) {

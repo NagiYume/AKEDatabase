@@ -1,11 +1,12 @@
 <script setup>
-import { ref, onActivated } from 'vue'
+import { ref, onActivated, watch } from 'vue'
 import PrimaryPreload from '../PrimaryPreload.vue'
+import { currentTheme, themes } from '../themes.js'
 const windowApi = window.akeData
-const theme = ref(windowApi.getConfig().theme)
+const themeSelect = ref(null)
 const showHidden = ref(windowApi.getConfig().showHidden)
+watch(currentTheme, () => window.AKEUI.refreshSelect(themeSelect.value), { flush: 'post' })
 onActivated(() => {
-  theme.value = windowApi.getConfig().theme
   showHidden.value = windowApi.getConfig().showHidden
 })
 </script>
@@ -15,9 +16,9 @@ onActivated(() => {
     <h3 data-i18n="modules.settings.basicTitle">modules.settings.basicTitle</h3>
     <div class="ake-ui-form-row">
         <label id="settingsThemeLabel" for="themeSelect" data-i18n="settings.theme">settings.theme</label>
-        <select class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel" v-model="theme" @change="windowApi.setTheme(theme)">
-            <option value="light" data-i18n="settings.themes.light">settings.themes.light</option>
-            <option value="dark" data-i18n="settings.themes.dark">settings.themes.dark</option>
+        <select ref="themeSelect" class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel"
+            :value="currentTheme" @change="windowApi.setTheme($event.target.value)">
+            <option v-for="name in themes" :key="name" :value="name">{{ windowApi.t('settings.themes.' + name) }}</option>
         </select>
     </div>
     <div class="ake-ui-form-row">

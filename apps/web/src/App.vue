@@ -8,6 +8,7 @@ import ModuleMenu from "./ModuleMenu.vue"
 import ModuleSearch from "./ModuleSearch.vue"
 import { createModuleMenuDrag } from "./module-menu-drag.js"
 import { navigation } from "./navigation.js"
+import { themes } from './themes.js'
 
 const tr = key => window.akeI18n?.t(key) ?? key
 const searchModule = computed(() => navigation.top.find(item => item.id === 'search'))
@@ -201,9 +202,9 @@ const contentDropHint = computed(() => {
                     <div class="app-field">
                         <label class="app-field-label" for="modalThemeSelect" data-i18n="settings.theme">settings.theme</label>
                         <select class="ake-ui-control ake-ui-control--select" id="modalThemeSelect">
-                            <option value="light" data-i18n="settings.themes.light">settings.themes.light</option>
-                            <option value="yellow" data-i18n="settings.themes.yellow">settings.themes.yellow</option>
-                            <option value="dark" data-i18n="settings.themes.dark">settings.themes.dark</option>
+                            <option v-for="theme in themes" :key="theme" :value="theme" :data-i18n="'settings.themes.' + theme">
+                                {{ tr('settings.themes.' + theme) }}
+                            </option>
                         </select>
                     </div>
                     <div class="app-field app-field--toggle">
@@ -341,7 +342,7 @@ const contentDropHint = computed(() => {
                 <PrimaryPreload />
                 <div class="app-section app-section--standalone-action">
                     <button class="ake-ui-button ake-ui-button--primary" id="forceRefreshCacheBtn" type="button" data-i18n="settings.cache.forceRefresh">强制刷新网页缓存</button>
-                    <p class="app-help" data-i18n="settings.cache.description">由于服务器数据存在延迟，若您显示的页面中没有最新的数据，可以点击此按钮获取最新数据</p>
+                    <p class="app-help" data-i18n="settings.cache.description">清除本站的网页缓存并重新加载当前页面。设置和浏览记录会保留。</p>
                 </div>
 
                 <div class="app-meta" id="appVersionInfo">
