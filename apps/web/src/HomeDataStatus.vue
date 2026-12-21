@@ -141,10 +141,10 @@ watch(mode, (current, previous, onCleanup) => {
 </script>
 
 <template>
-    <div v-if="data" class="home-status" data-ake-popover-anchor>
+    <div v-if="data" class="ake-ui-popover-anchor home-status">
         <button type="button" :data-status="label" data-ake-popover-trigger data-ake-popover-pin
             aria-expanded="false" aria-controls="homeDataInfo">{{ t(label) }}</button>
-        <div id="homeDataInfo" class="home-status-panel" data-ake-popover-pinnable>
+        <div id="homeDataInfo" class="ake-ui-popover__panel home-status-panel" data-ake-popover-pinnable>
             <dl>
                 <div><dt>{{ t('dataVersion') }}</dt><dd>{{ data.selected.id }}</dd></div>
                 <div><dt>{{ t('updatedAt') }}</dt><dd :title="t('zone')">{{ formatTime(published) }}</dd></div>

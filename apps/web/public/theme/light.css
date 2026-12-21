@@ -13592,24 +13592,139 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     align-items: center;
     gap: 12px;
 }
-.home-title { position: relative; gap: 18px; flex-wrap: wrap; }
-.home-status { position: relative; }
+.home-title {
+    --title-gap: clamp(8px, 2.4cqi, 18px);
+    position: relative;
+    min-width: 0;
+    gap: var(--title-gap);
+}
+.home-wordmark {
+    display: flex;
+    flex: none;
+    align-items: end;
+    gap: .065em;
+    font-size: 52px;
+    line-height: 1;
+    color: color-mix(in srgb, #ff562b 82%, var(--home-text));
+}
+.home-wordmark > .home-wordmark__slot {
+    width: .84em;
+    height: 1em;
+}
+.home-wordmark__glyph {
+    position: relative;
+    display: block;
+    height: 100%;
+    pointer-events: none;
+}
+.home-wordmark__glyph i {
+    display: block;
+    height: 100%;
+    filter: drop-shadow(0 .045em .035em rgb(35 20 27 / 12%));
+}
+.home-wordmark__glyph i::before,
+.home-wordmark__glyph i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: var(--glyph);
+}
+.home-wordmark__glyph i::before {
+    transform: translate(.05em, .037em);
+    background: linear-gradient(150deg, #fe9a70 22%, #9d3928 86%);
+}
+.home-wordmark__glyph i::after {
+    background: linear-gradient(148deg, color-mix(in srgb, var(--home-text) 80%, #ffd1d6), var(--home-text) 84%);
+}
+.home-wordmark__a {
+    --glyph: polygon(evenodd, 0 100%, 37% 0, 73% 0, 100% 100%, 74% 100%, 68% 78%, 32% 78%, 24% 100%, 0 100%, 40% 58%, 62% 58%, 54% 23%, 40% 58%, 0 100%);
+}
+.home-wordmark__k {
+    --glyph: polygon(10% 0, 35% 0, 31% 39%, 69% 0, 98% 0, 57% 45%, 100% 100%, 69% 100%, 39% 64%, 27% 78%, 25% 100%, 0 100%);
+}
+.home-wordmark .home-wordmark__e {
+    width: .78em;
+    --glyph: polygon(11% 0, 92% 0, 100% 9%, 98% 23%, 34% 23%, 32% 40%, 85% 40%, 83% 61%, 29% 61%, 27% 78%, 95% 78%, 93% 91%, 82% 100%, 0 100%);
+}
+.home-wordmark b {
+    display: flex;
+    margin: 0 0 -.065em .16em;
+    font: italic 900 .48em/1 "Arial Black", "Segoe UI", sans-serif;
+    letter-spacing: -.045em;
+}
+.home-wordmark b span { font-family: inherit; }
+/* Keep the grab targets in the header. Flying glyphs and trails never enlarge the scroll area. */
+.ake-home:has(.home-wordmark.is-moving) { overflow: clip; }
+.home-wordmark.is-moving { position: relative; z-index: 5; }
+.home-wordmark.is-grabbed { cursor: grabbing; }
+.home-wordmark__glyph.is-held { z-index: 1; }
+@media (min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .home-wordmark { user-select: none; }
+    .home-wordmark:not(.is-grabbed) .home-wordmark__slot { cursor: grab; }
+    /* At rest the jet starts just inside the lower stroke. A and K have an open base. */
+    .home-wordmark__e { --jet-offset: .48em; }
+    .home-wordmark b { --jet-offset: .32em; }
+    .home-wordmark__glyph {
+        isolation: isolate;
+        transition: transform 300ms cubic-bezier(.36, 0, .28, 1);
+    }
+    .home-wordmark__glyph::after {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        top: 50%;
+        right: 50%;
+        width: 1em;
+        height: .16em;
+        border-radius: 50%;
+        background:
+            radial-gradient(ellipse at 83% 50%, #f1fffd, #91f7e6 16%, transparent 53%),
+            linear-gradient(90deg, transparent, #539faf80 36%, #38bec3 80%);
+        filter: drop-shadow(0 0 .055em #28808f);
+        opacity: var(--trail-opacity, 0);
+        transform-origin: right center;
+        transform: translateY(-50%) rotate(var(--trail-angle, -90deg))
+            translateX(calc(-1 * var(--jet-offset, .26em))) scaleX(var(--trail-length, 0));
+        transition: opacity var(--ake-ui-motion);
+    }
+    .home-wordmark:not(.is-moving) .home-wordmark__glyph::after {
+        transition: opacity var(--ake-ui-motion), transform 280ms ease-out;
+    }
+    .home-wordmark:not(.is-moving) .home-wordmark__slot:hover .home-wordmark__glyph {
+        transform: translateY(-.14em) rotate(-4deg);
+        transition: transform 440ms cubic-bezier(.28, .12, .26, 1.46);
+        --trail-opacity: .78;
+        --trail-length: .52;
+    }
+}
+.home-title-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    padding-inline-start: var(--title-gap);
+    border-inline-start: 1px solid var(--home-line);
+}
+.home-title h1 { font-size: 1.0625rem; line-height: 1.25; letter-spacing: .035em; text-wrap: balance; }
+.home-status { max-width: 100%; }
 .home-status button {
     display: flex;
     align-items: center;
     gap: 8px;
     color: var(--home-muted);
-    font-size: .875rem;
-    white-space: nowrap;
-    min-height: 36px;
+    font-size: .8125rem;
+    line-height: 1.4;
+    min-height: 30px;
+    padding-inline: 4px;
+    margin-inline: -4px;
 }
-.home-status button::before { content: ''; background: var(--home-muted); width: 8px; height: 8px; border-radius: 50%; }
+.ake-home .home-status button:focus-visible { outline-offset: -2px; }
+.home-status button::before { content: ''; background: var(--home-muted); flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .home-status button[data-status="latest"]::before { background: #159c77; }
 .home-status button:is([data-status="error"], [data-status="offline"])::before { background: #dc3535; }
 .home-status button[data-status="stopped"]::before { background: #eab308; }
 .home-status button:is([data-status="updating"], [data-status="pending"])::before { background: #3184ef; }
 .home-status-panel {
-    display: none;
     position: absolute;
     inset: 100% auto auto 0;
     z-index: 8;
@@ -13623,10 +13738,14 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     box-shadow: var(--ake-ui-shadow-hover);
     font-size: .8125rem;
 }
-/* Touch uses the shared click-to-pin handler. Avoid a sticky hover after the second tap. */
-.home-status-panel.pinned { display: block; }
-@media (hover: hover) {
-    .home-status:hover .home-status-panel { display: block; }
+/* On touch, a synthetic hover can outlast the second tap that unpins the panel. */
+@media (hover: none) {
+    .home-status:hover > .home-status-panel:not(.pinned) {
+        display: none;
+        opacity: 0;
+        pointer-events: none;
+        interactivity: inert;
+    }
 }
 .home-status dl { display: grid; gap: 8px; margin: 0; }
 .home-status dl > div { display: flex; justify-content: space-between; gap: 12px; }
@@ -13641,9 +13760,10 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     text-align: end;
 }
 .home-status-panel a:hover { text-decoration: underline; }
-.home-body { width: min(100%, 1440px); margin-inline: auto; padding: clamp(24px, 3.5cqi, 44px) clamp(24px, 4.5cqi, 54px) 24px; }
+/* Split the wordmark's extra 10px across the two gaps to keep the search and activity rows aligned. */
+.home-body { width: min(100%, 1440px); margin-inline: auto; padding: clamp(19px, 3.5cqi - 5px, 39px) clamp(24px, 4.5cqi, 54px) 24px; }
 .home-heading, .home-subhead, .home-date { justify-content: space-between; }
-.home-heading h1 { font-size: 1.8125rem; letter-spacing: -.035em; line-height: 1.3; }
+.home-heading { margin-bottom: clamp(15px, 2.5cqi - 5px, 27px); }
 .home-heading .module-search { width: min(42%, 365px); margin: 0; }
 .home-heading .ake-module-search-row { border: 1px solid var(--home-line); background: var(--home-surface); min-height: 42px; border-radius: 9px; padding: 3px 10px; color: var(--home-muted); }
 .home-heading .ake-module-search-row:focus-within { border-color: var(--home-accent); box-shadow: 0 0 0 3px var(--home-selected); }
@@ -13651,7 +13771,6 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 .home-heading .ake-module-search-row input::placeholder { color: var(--home-muted); }
 .home-heading .ake-module-search-row button { color: var(--home-secondary); }
 .home-heading .module-matches { color: var(--home-text); }
-.home-heading { margin-bottom: clamp(20px, 2.5cqi, 32px); }
 .home-activities {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
@@ -13860,12 +13979,12 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 /* Keep mobile controls reachable regardless of the width of the dashboard container. */
 @media (max-width: 999px) {
     .home-title .home-mobile-tip {
-        min-width: 44px;
-        min-height: 44px;
+        flex-basis: 44px;
+        height: 44px;
         margin-inline-start: auto;
-        padding-inline: 6px;
-        font-size: .875rem;
     }
+    .home-status { margin-bottom: -8px; }
+    .home-status button { padding-bottom: 8px; }
     .home-status-panel a { min-height: 44px; padding-block: 12px; margin-bottom: -10px; }
     .home-activities h2 button { padding-block: 9px; margin-block: -9px; }
     .home-heading kbd { display: none; }
@@ -13887,15 +14006,11 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(260px, 1fr); }
     .home-info dl { column-gap: 8px; }
 }
-@container dashboard (580px < width <= 799px) {
-    .home-activity-window:not(.scrollable) .ake-ui-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .home-activities li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-}
 @container dashboard (max-width: 799px) {
     .home-body { padding: 12px clamp(14px, 4cqi, 24px) 16px; }
-    .home-title { gap: 4px 12px; }
+    .home-wordmark { font-size: 44px; }
+    .home-title h1 { font-size: .9375rem; line-height: 1.2; }
     .home-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; }
-    .home-heading h1 { font-size: 1.4375rem; }
     .home-heading .module-search { width: 100%; min-width: 0; }
     .home-status { position: static; }
     .home-status-panel { width: min(100%, 23rem); padding: 12px; }
@@ -13929,9 +14044,15 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     .home-footer p { margin-top: 6px; }
     #homeUpdateCountdown { gap: 4px 12px; }
 }
+@container dashboard (580px < width <= 799px) {
+    .home-body { padding-top: 8px; }
+    .home-heading { margin-bottom: 14px; }
+    .home-activity-window:not(.scrollable) .ake-ui-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .home-activities li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @container dashboard (max-width: 580px) {
-    .home-title { gap: 2px 8px; }
-    .home-title h1 { flex-basis: 100%; }
+    .home-title { min-height: 73px; }
+    .home-wordmark { font-size: clamp(28px, 9.3cqi, 36px); }
     .home-heading kbd { display: none; }
     .home-activities section:not(.home-activities__gacha) ul { gap: 0; }
     .home-activities section:not(.home-activities__gacha) :is(.home-activity-window.scrollable, .home-activity-window:not(.scrollable) ul) {
@@ -13963,7 +14084,7 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     .home-history:lang(en) .home-subhead:has(button + button) h2 { flex-basis: 100%; }
 }
 @container dashboard (max-width: 380px) {
-    .home-heading h1 { font-size: 1.3125rem; }
+    .home-title h1 { font-size: .875rem; }
     .home-filters .ake-ui-filter__button { padding-inline: 4px; }
     .home-grid .home-subhead { column-gap: 8px; }
     .home-grid .home-subhead button { font-size: .8125rem; }

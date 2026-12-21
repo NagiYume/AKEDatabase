@@ -4,6 +4,7 @@ import AkeIcon from './AkeIcon.vue'
 import ModuleSearch from './ModuleSearch.vue'
 import HomeActivities from './HomeActivities.vue'
 import HomeDataStatus from './HomeDataStatus.vue'
+import HomeWordmark from './HomeWordmark.vue'
 import { navigation } from './navigation.js'
 import { themes } from './themes.js'
 import { clearHistory, homeAdditions, homeHistory, homeKinds } from './runtime/home-data.js'
@@ -136,11 +137,16 @@ onBeforeUnmount(() => {
         <div v-if="navigation.error" class="ake-ui-state" data-state="error" data-density="compact" role="alert">{{ navigation.error }}</div>
         <div class="home-heading">
             <div class="home-title">
-                <h1 data-i18n="app.title">AKEData · 终末地数据库</h1>
-                <HomeDataStatus :data="data" />
-                <button id="homeMobileTipButton" class="ake-ui-button home-mobile-tip" type="button" aria-haspopup="dialog" aria-controls="tipModal"
+                <HomeWordmark />
+                <div class="home-title-info">
+                    <h1 data-i18n="app.databaseTitle" data-i18n-aria-label="app.title">终末地数据库</h1>
+                    <HomeDataStatus :data="data" />
+                </div>
+                <button id="homeMobileTipButton" class="ake-ui-icon-button home-mobile-tip" data-variant="quiet" type="button" aria-haspopup="dialog" aria-controls="tipModal"
                     :aria-expanded="navigation.announcementOpen" @click="navigation.openAnnouncement?.()"
-                    data-i18n-aria-label="home.announcement">{{ t('notice') }}</button>
+                    data-i18n-aria-label="home.announcement" data-i18n-title="home.announcement">
+                    <AkeIcon name="megaphone" />
+                </button>
             </div>
             <ModuleSearch ref="homeSearch" dashboard />
         </div>

@@ -1,5 +1,11 @@
 # 正式站与测试站
 
+- **首页互动艺术字与数据状态浮层（1.4.8-1-pre42，2026-12-21，`beta` 未提交）**　基于 `2a68127c`，同步根目录 version.json。以下路径相对 apps/web。
+  - src/Home.vue 恢复 AKEData 艺术字，右侧分两行显示数据库名和数据状态。移动端公告改用图标按钮，图标在 src/runtime/ake-icon-paths.js。public/public 下 14 个语言包新增 `app.databaseTitle`，简中、繁中、日、韩使用本地译名，其余 10 个沿用英文，标题的无障碍名称保留完整 `app.title`。
+  - 新增 src/HomeWordmark.vue，配合 public/theme/light.css 固定七个字母的占位，飞出的字形不拦截页面点击。视口宽度至少 1101 px、有精细指针且未启用减少动态效果时支持悬停抬升、拖抛、碰撞和尾焰，触摸操作不触发拖动。
+  - 字母停稳 450 ms 后自动飞回，双击艺术字、按 Esc 或聚焦首页搜索可提前召回。普通点击和局部列表滚动不再打断动画。主内容滚动、窗口失焦或字标及视口尺寸变化时直接复位，避免沿用旧坐标。
+  - src/HomeDataStatus.vue 接入 AKEUI 浮层的公共淡入淡出，保留原定位与点击固定。light.css 保留触屏关闭规则，避免模拟悬停导致二次点按无法收起。前期用内置浏览器查看桌面和手机宽度下的首页并在桌面拖动字母。后续归位逻辑和浮层过渡仅静态核对，尚未复测，未运行构建或自动化测试。
+
 - **首页组件、筛选过渡与列表滚动（1.4.8-1-pre41，2026-12-21，`beta` 未提交）**　基于 `bcf5dac7`，同步根目录 version.json。以下路径相对 apps/web。
   - src/Home.vue、HomeActivities.vue 复用 AKEUI 卡片、筛选、徽章、状态提示和按钮。活动列表显示滚动位置，倒计时与日期交替淡入。最近更新按分类切换触发公共淡入，展开更多和重复选中不重播。public/theme/light.css 统一筛选文字颜色和字重的 160 ms 过渡，保留减少动态效果设置和各模块配色。侧栏父分类去掉左侧色带，子项保留选中标记。
   - src/runtime/archive.js 在数据加载时创建筛选项，切换类型或地区时保留按钮节点和焦点，避免重建打断过渡。短列表直接限制滚动会拦住整页滚轮。首页和侧栏复用已有溢出判断，src/runtime/ake-ui.js 为 `ake-ui-scroll-y` 列表按实际溢出切换纵向滚动限制。接入点包括 src/runtime 下的 activity-timeline.js、ake-enemy-renderer.js、misc-guide-image-generator.js 和 src/pages 下的 AssetPage.vue、GuideImageGeneratorPage.vue。
