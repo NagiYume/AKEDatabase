@@ -461,6 +461,7 @@ export default function initialize() {
     }
 
     function archiveFilterChanged() {
+        updateArchiveFilterSummary();
         window.AKEVoicePlayer?.stop();
         state.overviewState = null;
         state.activeItemId = '';
@@ -485,24 +486,34 @@ export default function initialize() {
             entry.dataset.akeGameText = option.label;
             return entry;
         }));
-        elements.regionFilter.value = state.activeRegionId;
-        window.AKEUI.refreshSelect(elements.regionFilter);
-
         const typeOptions = [
             { value: '', label: t('filters.allTypes', null, '全部类型') },
             ...state.pages.map(page => ({ value: String(page.pageType || ''), label: pageDisplayName(page) }))
         ];
         elements.typeFilter.replaceChildren(...typeOptions.map(option => window.AKEUI.filterButton({
             label: option.label,
-            pressed: state.activePageType === option.value,
             mode: 'single',
             attributes: { 'data-ake-filter-value': option.value },
             onChange: () => {
                 state.activePageType = option.value;
-                renderArchiveFilters();
                 archiveFilterChanged();
             }
         })));
+        syncArchiveFilters();
+    }
+
+    function syncArchiveFilters() {
+        if (elements.regionFilter.value !== state.activeRegionId) {
+            elements.regionFilter.value = state.activeRegionId;
+            window.AKEUI.refreshSelect(elements.regionFilter);
+        }
+        for (const button of elements.typeFilter.children) {
+            window.AKEUI.setFilterButtonPressed(button, button.dataset.akeFilterValue === state.activePageType);
+        }
+        updateArchiveFilterSummary();
+    }
+
+    function updateArchiveFilterSummary() {
         const activeCount = Number(Boolean(state.activeRegionId)) + Number(Boolean(state.activePageType));
         window.AKEUI?.updateFilterPanel?.(document.getElementById('akeArchiveFilterBar'), {
             summary: activeCount ? window.akeI18n.t('common.filterCount', { count: activeCount }, `筛选（${activeCount}）`)
@@ -512,7 +523,6 @@ export default function initialize() {
 
     function onRegionChange() {
         state.activeRegionId = elements.regionFilter.value;
-        renderArchiveFilters();
         archiveFilterChanged();
     }
 
@@ -1059,7 +1069,6 @@ export default function initialize() {
                 || compareRows(a, b, 'firstLvId');
         });
         annotateRegions();
-        renderArchiveFilters();
         state.groups.forEach(group => {
             const itemRows = Object.values(state.tables.items || {})
                 .filter(item => String(item?.firstLvId || '') === String(group.firstLvId || ''));
@@ -1646,7 +1655,7 @@ export default function initialize() {
         if (!remembered && options?.resetRegion) {
             state.activeRegionId = '';
         }
-        if (options?.resetPage !== false || options?.resetRegion || remembered) renderArchiveFilters();
+        if (options?.resetPage !== false || options?.resetRegion || remembered) syncArchiveFilters();
         renderDirectories();
         renderOverview();
         closeDirectoryDrawer(root, { restoreFocus: options?.restoreFocus });
@@ -1758,7 +1767,7 @@ export default function initialize() {
         if (action === 'filter-page') {
             const pageType = String(target.dataset.pageType || '');
             state.activePageType = state.activePageType === pageType ? '' : pageType;
-            renderArchiveFilters();
+            syncArchiveFilters();
             renderDirectories();
             renderOverview();
             elements.content.scrollTop = 0;

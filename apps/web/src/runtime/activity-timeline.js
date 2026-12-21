@@ -124,7 +124,7 @@ export function renderActivityTimeline(items, onSelect) {
     const todayOffset = (now - rangeStart) / TIMELINE_DAY_MS;
 
     const viewport = document.createElement('div');
-    viewport.className = 'activity-timeline__viewport';
+    viewport.className = 'activity-timeline__viewport ake-ui-scroll-y';
     viewport.style.setProperty('--timeline-days', dayCount);
     viewport.style.setProperty('--timeline-day-width', `${TIMELINE_DAY_WIDTH}px`);
     const canvas = document.createElement('div');

@@ -133,12 +133,12 @@ onBeforeUnmount(() => {
         </div>
     </div>
     <main class="home-body">
-        <p v-if="navigation.error" class="home-empty" role="alert">{{ navigation.error }}</p>
+        <div v-if="navigation.error" class="ake-ui-state" data-state="error" data-density="compact" role="alert">{{ navigation.error }}</div>
         <div class="home-heading">
             <div class="home-title">
                 <h1 data-i18n="app.title">AKEData · 终末地数据库</h1>
                 <HomeDataStatus :data="data" />
-                <button id="homeMobileTipButton" class="home-mobile-tip" type="button" aria-haspopup="dialog" aria-controls="tipModal"
+                <button id="homeMobileTipButton" class="ake-ui-button home-mobile-tip" type="button" aria-haspopup="dialog" aria-controls="tipModal"
                     :aria-expanded="navigation.announcementOpen" @click="navigation.openAnnouncement?.()"
                     data-i18n-aria-label="home.announcement">{{ t('notice') }}</button>
             </div>
@@ -149,40 +149,45 @@ onBeforeUnmount(() => {
             @settled="alignHistory" @open="open" @open-activities="navigation.open(modules.get('v3_activity'))" />
         <div class="home-grid">
             <section class="home-updates">
-                <div class="home-subhead">
-                    <h2>{{ t('updates') }}</h2>
-                </div>
-                <div class="home-filters" role="group" :aria-label="t('updates')">
-                    <button v-for="key in ['all', ...kinds]" :key="key" type="button" :aria-pressed="filter === key" @click="filter = key">{{ t(key) }}</button>
+                <h2>{{ t('updates') }}</h2>
+                <div class="ake-ui-filter__options home-filters" role="group" :aria-label="t('updates')">
+                    <button v-for="key in ['all', ...kinds]" :key="key" type="button" class="ake-ui-filter__button"
+                        :class="{ 'is-active': filter === key }" :aria-pressed="filter === key" @click="filter = key">{{ t(key) }}</button>
                 </div>
                 <div class="home-date" v-if="comparison">
                     <strong v-if="published">{{ published }}</strong>
                     <span><bdi>{{ comparison.baseline.id }}</bdi> <bdi>→&nbsp;{{ comparison.current.id }}</bdi></span>
                 </div>
                 <div aria-live="polite">
-                    <p v-if="failed.length" class="home-empty">{{ t('failed', { kinds: failed.map(key => t(key)).join('、') }) }}
-                        <button type="button" @click="load">{{ t('retry') }}</button>
-                    </p>
-                    <p v-if="!rows.length && (loading || !failed.length)" class="home-empty">{{ t(loading ? 'loading' : comparison ? 'empty' : 'unavailable') }}</p>
+                    <div v-if="failed.length" class="ake-ui-state" data-state="error" data-density="compact">
+                        {{ t('failed', { kinds: failed.map(key => t(key)).join('、') }) }}
+                        <button type="button" class="ake-ui-button" @click="load">{{ t('retry') }}</button>
+                    </div>
+                    <div v-if="!rows.length && (loading || !failed.length)" class="ake-ui-state" data-density="compact"
+                        :data-state="loading ? 'loading' : 'empty'">{{ t(loading ? 'loading' : comparison ? 'empty' : 'unavailable') }}</div>
                 </div>
-                <a v-for="row in rows.slice(0, limit)" :key="row.kind + row.id" class="home-row"
-                    v-bind="link(row)" :data-ake-entry-target="row.kind === 'equip' ? 'self' : undefined"
-                    @click="open($event, row)">
-                    <img :src="row.icon || modules.get(row.moduleId).navIcon" alt="" />
-                    <strong>{{ row.name }}</strong>
-                    <span>{{ t(row.released ? 'released' : row.preview ? 'upcoming' : 'added', { kind: t(row.kind) }) }}</span>
-                    <span>{{ t('details') }} <AkeIcon name="chevron-right" /></span>
-                </a>
-                <button v-if="rows.length > limit" type="button" class="home-more" @click="limit += 8">{{ t('more', { count: rows.length - limit }) }}</button>
+                <div v-if="rows.length" :key="filter" data-ake-tab-panel>
+                    <a v-for="row in rows.slice(0, limit)" :key="row.kind + row.id" class="home-row"
+                        v-bind="link(row)" :data-ake-entry-target="row.kind === 'equip' ? 'self' : undefined"
+                        @click="open($event, row)">
+                        <img :src="row.icon || modules.get(row.moduleId).navIcon" alt="" />
+                        <strong>{{ row.name }}</strong>
+                        <span>{{ t(row.released ? 'released' : row.preview ? 'upcoming' : 'added', { kind: t(row.kind) }) }}</span>
+                        <span>{{ t('details') }} <AkeIcon name="chevron-right" /></span>
+                    </a>
+                    <button v-if="rows.length > limit" type="button" class="ake-ui-button home-more" @click="limit += 8">{{ t('more', { count: rows.length - limit }) }}</button>
+                </div>
             </section>
 
             <section ref="historySection" class="home-history" tabindex="-1" :aria-label="t('resume')">
                 <div class="home-subhead">
                     <h2>{{ t('resume') }}</h2>
-                    <button v-if="expanded && recent.length" type="button" @click="clearHistory(); refreshHistory()">{{ t('clear') }}</button>
-                    <button type="button" :aria-expanded="expanded" @click="expanded = !expanded">{{ t(expanded ? 'less' : 'history') }}<AkeIcon name="chevron-right" /></button>
+                    <button v-if="expanded && recent.length" type="button" class="ake-ui-button" @click="clearHistory(); refreshHistory()">{{ t('clear') }}</button>
+                    <button type="button" class="ake-ui-disclosure-button" :aria-expanded="expanded" @click="expanded = !expanded">
+                        {{ t(expanded ? 'less' : 'history') }}<AkeIcon name="chevron-right" />
+                    </button>
                 </div>
-                <p v-if="!recent.length" class="home-empty">{{ t('noHistory') }}</p>
+                <div v-if="!recent.length" class="ake-ui-state" data-state="empty" data-density="compact">{{ t('noHistory') }}</div>
                 <a v-for="row in recent.slice(0, expanded ? recent.length : 4)" :key="row.moduleId + ':' + row.entryId"
                     class="home-row" v-bind="link(row)" @click="open($event, row)">
                     <img :src="row.icon || modules.get(row.moduleId).navIcon" alt="" />
@@ -194,8 +199,8 @@ onBeforeUnmount(() => {
                 <h2 id="homeInfoTitle">{{ t('siteInfo') }}</h2>
                 <section>
                     <h3>{{ t('domains') }}</h3>
-                    <a href="https://www.akedata.wiki/" target="_blank" rel="noopener noreferrer">www.akedata.wiki <small>{{ t('mainSite') }}</small></a>
-                    <a href="https://beta.akedata.wiki/" target="_blank" rel="noopener noreferrer">beta.akedata.wiki <small>{{ t('betaSite') }}</small></a>
+                    <a href="https://www.akedata.wiki/" target="_blank" rel="noopener noreferrer">www.akedata.wiki <span class="ake-ui-badge" data-tone="accent">{{ t('mainSite') }}</span></a>
+                    <a href="https://beta.akedata.wiki/" target="_blank" rel="noopener noreferrer">beta.akedata.wiki <span class="ake-ui-badge" data-tone="muted">{{ t('betaSite') }}</span></a>
                 </section>
                 <section>
                     <h3>{{ t('contact') }}</h3>
@@ -214,7 +219,7 @@ onBeforeUnmount(() => {
                     <a href="https://ef.yituliu.cn/" target="_blank" rel="noopener noreferrer">{{ about('partners.yituliuName') }} <AkeIcon name="arrow-right" /></a>
                     <a href="https://opendfieldmap.cn/" target="_blank" rel="noopener noreferrer">{{ about('partners.atlasName') }} <AkeIcon name="arrow-right" /></a>
                 </section>
-                <button v-if="modules.has('about')" type="button" @click="navigation.open(modules.get('about'))">
+                <button v-if="modules.has('about')" type="button" class="ake-ui-button" @click="navigation.open(modules.get('about'))">
                     {{ t('aboutUs') }} <AkeIcon name="chevron-right" />
                 </button>
             </aside>

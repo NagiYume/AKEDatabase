@@ -43,7 +43,7 @@ async function loadBanners(signal) {
 // Load each source independently so a failed request does not hide the other columns.
 function useSchedule(key, load) {
     const rows = shallowRef([])
-    const status = ref('')
+    const status = shallowRef(null)
     const attempt = ref(0)
     watch([() => props[key], attempt], async ([enabled], previous, onCleanup) => {
         rows.value = []
@@ -51,15 +51,15 @@ function useSchedule(key, load) {
         const controller = new AbortController()
         const { signal } = controller
         onCleanup(() => controller.abort())
-        status.value = key + 'Loading'
+        status.value = { state: 'loading', label: key + 'Loading' }
         try {
             const result = await load(signal)
             if (signal.aborted) return
             rows.value = result
-            status.value = ''
+            status.value = null
         } catch {
             if (signal.aborted) return
-            status.value = key + 'Failed'
+            status.value = { state: 'error', label: key + 'Failed' }
         }
         refresh()
         await nextTick()
@@ -98,16 +98,32 @@ function scrollAttributes(group) {
     return { class: 'scrollable', tabindex: 0, role: 'region', 'aria-label': t(group.title) }
 }
 
+function syncScrollHint(viewport) {
+    const { scrollHeight, clientHeight, scrollTop } = viewport
+    const frame = viewport.parentElement
+    const range = scrollHeight - clientHeight
+    frame.classList.toggle('has-overflow', range > 1)
+    if (range <= 1) return
+
+    // The track spans the outer border on compact cards, including both edges.
+    const track = viewport.offsetHeight
+    const thumb = Math.max(20, track * clientHeight / scrollHeight)
+    const progress = Math.max(0, Math.min(1, scrollTop / range))
+    frame.style.setProperty('--thumb-height', thumb + 'px')
+    frame.style.setProperty('--thumb-offset', (track - thumb) * progress + 'px')
+}
+
 // Measure the full grid, so constraining its parent never changes the measured row heights.
 function fitSchedule(list) {
     const viewport = list.parentElement
     if (list.childElementCount <= visibleRows) {
         viewport.style.removeProperty('--schedule-height')
-        return
+    } else {
+        const first = list.firstElementChild.getBoundingClientRect()
+        const last = list.children[visibleRows - 1].getBoundingClientRect()
+        viewport.style.setProperty('--schedule-height', (last.bottom - first.top) + 'px')
     }
-    const first = list.firstElementChild.getBoundingClientRect()
-    const last = list.children[visibleRows - 1].getBoundingClientRect()
-    viewport.style.setProperty('--schedule-height', (last.bottom - first.top) + 'px')
+    syncScrollHint(viewport)
 }
 
 const listObserver = new ResizeObserver(entries => {
@@ -151,37 +167,44 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="home-activities">
-        <section v-for="group in groups" :key="group.key" :class="'home-activities__' + group.key">
+        <section v-for="group in groups" :key="group.key" :class="{ 'home-activities__gacha': group.key === 'gacha' }">
             <h2>
                 <template v-if="group.key === 'gacha'">
-                    {{ t(group.title) }}<span v-if="!group.source.status">{{ group.rows.length }}</span>
+                    {{ t(group.title) }}<span v-if="!group.source.status" class="ake-ui-badge" data-tone="accent">{{ group.rows.length }}</span>
                 </template>
                 <button v-else type="button" @click="emit('openActivities')">
-                    {{ t(group.title) }}<span v-if="!group.source.status">{{ group.rows.length }}</span>
+                    {{ t(group.title) }}<span v-if="!group.source.status" class="ake-ui-badge"
+                        :data-tone="group.key === 'active' ? 'accent' : 'muted'">{{ group.rows.length }}</span>
                 </button>
             </h2>
-            <p v-if="group.source.status" class="home-empty" role="status">
-                {{ t(group.source.status) }}
-                <button v-if="group.source.status.endsWith('Failed')" type="button" @click="group.source.retry">{{ t('retry') }}</button>
-            </p>
-            <p v-else-if="!group.rows.length" class="home-empty">{{ t(group.empty) }}</p>
-            <div v-else class="home-activity-window" v-bind="scrollAttributes(group)">
-                <ul v-schedule-list="group.rows.length">
-                    <li v-for="row in group.rows" :key="row.entryId">
-                        <a v-bind="row.link" @click="emit('open', $event, row)">
-                            <img v-if="row.icon" :src="row.icon" alt="" loading="lazy" />
-                            <strong>{{ row.name }}</strong>
-                            <span v-if="row.targets" class="home-up">UP · {{ row.targets }}</span>
-                            <span class="home-activity-time">
-                                <span v-if="group.key === 'upcoming'">{{ getCountdownText(row.start, false, now) }}</span>
-                                <span v-else-if="Number.isFinite(row.end)">{{ getCountdownText(row.end, true, now) }}</span>
-                                <span class="home-activity-range">
-                                    <span v-for="part in formatCnRangeParts(row.start, row.end)" :key="part">{{ part }}</span>
-                                </span>
-                            </span>
-                        </a>
-                    </li>
-                </ul>
+            <div v-if="group.source.status" class="ake-ui-state" :data-state="group.source.status.state" data-density="compact" role="status">
+                {{ t(group.source.status.label) }}
+                <button v-if="group.source.status.state === 'error'" type="button" class="ake-ui-button" @click="group.source.retry">{{ t('retry') }}</button>
+            </div>
+            <div v-else-if="!group.rows.length" class="ake-ui-state" data-state="empty" data-density="compact">{{ t(group.empty) }}</div>
+            <div v-else class="home-activity-frame">
+                <div class="home-activity-window" v-bind="scrollAttributes(group)"
+                     @scroll.passive="syncScrollHint($event.currentTarget)">
+                    <ul v-schedule-list="group.rows.length" class="ake-ui-card-grid" data-size="full">
+                        <li v-for="row in group.rows" :key="row.entryId">
+                            <a class="ake-ui-card is-interactive" data-ake-component="card" data-layout="aligned"
+                                v-bind="row.link" @click="emit('open', $event, row)">
+                                <div class="ake-ui-card__content">
+                                    <img v-if="row.icon" :src="row.icon" alt="" loading="lazy" />
+                                    <h3 class="ake-ui-card__title">{{ row.name }}</h3>
+                                    <span v-if="row.targets" class="home-up">UP · {{ row.targets }}</span>
+                                    <span class="home-activity-time">
+                                        <span v-if="group.key === 'upcoming'">{{ getCountdownText(row.start, false, now) }}</span>
+                                        <span v-else-if="Number.isFinite(row.end)">{{ getCountdownText(row.end, true, now) }}</span>
+                                        <span class="home-activity-range">
+                                            <span v-for="part in formatCnRangeParts(row.start, row.end)" :key="part">{{ part }}</span>
+                                        </span>
+                                    </span>
+                                </div>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </section>
     </div>

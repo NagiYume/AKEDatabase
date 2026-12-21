@@ -831,6 +831,24 @@ export default function initialize() {
         root.querySelectorAll?.('.ake-ui-state').forEach(enhanceState);
     }
 
+    // Containment on a short list would swallow wheel input meant for the page.
+    const scrollRegionObserver = new ResizeObserver(entries => {
+        for (const { target } of entries) {
+            target.classList.toggle('has-overflow', target.scrollHeight > target.clientHeight + 1);
+        }
+    });
+
+    function trackScrollRegion(region) {
+        // Restart after content changes even if the box stays at its max-height.
+        scrollRegionObserver.unobserve(region);
+        if (region.isConnected) scrollRegionObserver.observe(region);
+    }
+
+    function trackScrollRegions(root = document) {
+        if (root.matches?.('.ake-ui-scroll-y')) trackScrollRegion(root);
+        root.querySelectorAll('.ake-ui-scroll-y').forEach(trackScrollRegion);
+    }
+
     function setState(target, options = {}) {
         if (!(target instanceof Element)) return null;
         const node = stateView(options);
@@ -1537,15 +1555,18 @@ export default function initialize() {
     artworkViewport.addEventListener('change', () => syncArtworkLayout(document.documentElement));
     new MutationObserver(records => {
         records.forEach(record => {
+            if (record.target.classList?.contains('ake-ui-scroll-y')) trackScrollRegion(record.target);
             record.addedNodes.forEach(node => {
                 if (node instanceof Element && node.isConnected) {
                     enhanceSelects(node);
                     enhanceStates(node);
+                    trackScrollRegions(node);
                     if (node.matches('.ake-ui-directory, .ake-ui-detail, .ake-ui-artwork')) syncArtworkLayout(node);
                 }
             });
             record.removedNodes.forEach(node => {
                 if (!(node instanceof Element) || node.isConnected) return;
+                trackScrollRegions(node);
                 const selects = node.matches('select') ? [node] : node.querySelectorAll('select.ake-ui-select__native');
                 selects.forEach(select => {
                     if (!select.isConnected) selectInstances.get(select)?.detachMenu();
@@ -1681,4 +1702,5 @@ export default function initialize() {
 
     enhanceSelects();
     enhanceStates();
+    trackScrollRegions();
 }

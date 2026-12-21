@@ -1,5 +1,11 @@
 # 正式站与测试站
 
+- **首页组件、筛选过渡与列表滚动（1.4.8-1-pre41，2026-12-21，`beta` 未提交）**　基于 `bcf5dac7`，同步根目录 version.json。以下路径相对 apps/web。
+  - src/Home.vue、HomeActivities.vue 复用 AKEUI 卡片、筛选、徽章、状态提示和按钮。活动列表显示滚动位置，倒计时与日期交替淡入。最近更新按分类切换触发公共淡入，展开更多和重复选中不重播。public/theme/light.css 统一筛选文字颜色和字重的 160 ms 过渡，保留减少动态效果设置和各模块配色。侧栏父分类去掉左侧色带，子项保留选中标记。
+  - src/runtime/archive.js 在数据加载时创建筛选项，切换类型或地区时保留按钮节点和焦点，避免重建打断过渡。短列表直接限制滚动会拦住整页滚轮。首页和侧栏复用已有溢出判断，src/runtime/ake-ui.js 为 `ake-ui-scroll-y` 列表按实际溢出切换纵向滚动限制。接入点包括 src/runtime 下的 activity-timeline.js、ake-enemy-renderer.js、misc-guide-image-generator.js 和 src/pages 下的 AssetPage.vue、GuideImageGeneratorPage.vue。
+  - 移除已停用的 src/HomeWordmark.vue、旧绘图代码和 light、dark、yellow 三份主题中的废弃样式。public/public 下 14 个语言包同步删除旧首页图片说明、侧栏空提示和 17 个档案旧键，逐项核对其余文案未变。保留侧栏品牌字标及新手引导。
+  - 内置浏览器在 1440、390、360、320 px 实测首页、活动、Baker、资产、档案库筛选，核对过渡、布局及档案组合筛选。复测首页、侧栏和时间轴的滚动边界、资产条件增删及副本短属性卡的页面滚动。手机使用模拟宽度，受限攻略图工具未能实测。最后清理仅做静态核对，未运行构建或自动化测试。
+
 - **Baker 表情直接读取原图（1.4.8-1-pre40，2026-12-21，`beta` 未提交）**　apps/web/src/runtime/baker.js 将消息反应和对话选项的 `sns_emoji_*` 改为从 `sns/emoji` 读取同名 PNG，移除旧贴纸分包序号映射及回退请求。三个显式引用 `sns_sticker_*` 的测试选项沿用贴纸路径。同步 [Baker 维护说明](modules/baker/SKILL.md)、[数据契约](akedatabase-development/references/data-contracts.md)和 version.json。已静态核对本地表中 35 个选项表情资源名、4 个反应表情资源名及对应文件。浏览器显示与线上资源待验证。
 
 - **强制刷新后的正常缓存（1.4.8-1-pre39，2026-12-21，`beta` 未提交）**　原网页刷新时间戳会传给全局请求和 Service Worker，导致后续浏览持续绕过缓存。apps/web/src/runtime/ake-cache.js 沿用本站缓存清理和代次隔离，改为在当前历史条目设置一次性标记并重载。src/main.js 消费标记，仅给 version.json、runtime/ake-data-source.js 的数据源根清单和 runtime/ake-asset-index.js 的资产索引传刷新时间戳，兼容旧入口的 t 参数。apps/web/index.html、vite.config.js、runtime/index-app.js、i18n.js、search-data.js 和 public/ake-sw.js 移除全局刷新状态，普通请求保留原有版本路径、版本号、缓存和合并策略。App.vue 和 CH、EN 的 i18n.json 更新按钮说明。同步[全局设置](modules/settings/SKILL.md)、[总览](overview.md)与 version.json。已静态核对请求参数、缓存读写、刷新标记、Service Worker 和 Git 差异。未运行测试、构建或浏览器，清理期间在途请求、实际缓存命中、跨标签页和旧 Service Worker 更新待实测。

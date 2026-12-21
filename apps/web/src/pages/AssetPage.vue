@@ -35,7 +35,7 @@ onMounted(() => {
                 <div>
                     <span id="akeAssetNameLabel" data-i18n="modules.asset.advanced.name">文件名包含</span>
                     <p id="akeAssetNameHint" data-i18n="modules.asset.advanced.nameHint">文件名必须包含每一项。</p>
-                    <div id="akeAssetNameTerms">
+                    <div id="akeAssetNameTerms" class="ake-ui-scroll-y">
                         <div class="asset-advanced-search__term">
                             <input class="ake-ui-control" type="search" autocomplete="off" spellcheck="false"
                                 aria-labelledby="akeAssetNameLabel" aria-describedby="akeAssetNameHint">
