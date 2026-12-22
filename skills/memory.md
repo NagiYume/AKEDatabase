@@ -1,5 +1,9 @@
 # 正式站与测试站
 
+- **牌局总览、目录及子页（1.5.0-pre7，2026-12-22，`beta` 未提交）**　总览按玩法分配入口，侧栏和移动目录分组，保留游戏原图与原深链。所有图片静态展示，移除放大按钮和相关样式。补齐遗物图鉴全量平铺与筛选、结算矩阵、分组牌型、分页教学和表情页签，调整其余资料页与返回入口。遗物平铺显示完整效果，移除查看详情入口。桌面和移动目录移除单件遗物、附术分组，搜索和计数以页面为单位，保留单件深链。牌面与花色在四组常规牌后单独补齐小王、大王，共 54 张。apps/web/src 下 pages/CardgamePage.vue、CardgameDirectory.vue、CardgamePanels.vue、runtime/cardgame.js 和 runtime/ake-catalog.js，apps/web/public 下 theme/light.css、CH 与 EN i18n.json、[模块说明](modules/cardgame/SKILL.md) 与 version.json 已调整。静态核对组件、数据与 Git 差异，未运行浏览器、测试或构建。各主题、移动抽屉、窄屏切页与缺图待实测。
+
+- **活动全历史时间轴（1.5.0-pre4，2026-12-22，`beta` 未提交）**　取消近期窗口和 12 条回看限制，按当前版本活动清单从开服日连续展示，保留预告和永久活动分组。针对滚动时行高突变，改为跨越活动边界时才更新，按寻访节奏渐变行高与透明度。共用滚轮改按帧间隔平滑衔接，反向取消余量。静态核对本地 ActivityTable.timeId → TimeRangeTable 首时段，116 条限时、17 条永久，其中 13 条配置起点早于开服日。apps/web/src/runtime 下 activity-timeline.js、activity.js、gacha-scroll.js 与新增 timeline-pan.js、src/GachaCalendar.vue、public/theme/light.css、中英文语言包、[活动](modules/activity/SKILL.md)与[寻访](modules/gacha/SKILL.md)说明及 version.json 已调整。已审阅源码和 Git 差异，未运行测试、构建或浏览器。桌面及窄屏的拖动、回到今天、折叠和寻访交互待实测。
+
 - **AKEData 1.5.0 发版准备（2026-12-21，`beta` 未提交）**　以 `main` 的 1.4.8-1 为基线，核对至 `111f74c1` 的首页、寻访、牌局、条目对比和浏览交互。更新根 README.md、version.json 和 apps/web/public/public 下 CH、EN 的 tip.md，在已有中文草稿中补充字标互动及列表滚动，补齐英文公告。用户更新中文「特别说明」后，同步英文版的 1.5 首页改版介绍和反馈问卷，并移除该段的旧版站链接。已静态核对源码、语言项、中英文公告及 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。
 
 - **首页互动艺术字与数据状态浮层（1.4.8-1-pre42，2026-12-21，`beta` 未提交）**　基于 `2a68127c`，同步根目录 version.json。以下路径相对 apps/web。

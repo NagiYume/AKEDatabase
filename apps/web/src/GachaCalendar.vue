@@ -15,7 +15,7 @@ const now = ref(Date.now())
 const byDate = ref(true)
 const query = ref('')
 const expanded = ref(false)
-const { viewport, labelColumn, dateScale, view, frame, align, onScroll, onWheel, onPointerDown, onPointerMove, endDrag, onClickCapture } =
+const { viewport, labelColumn, dateScale, view, frame, align, onScroll } =
     useGachaScroll(model, now, byDate)
 const archiveOpen = ref(!view.value)
 const waiting = computed(() => waitingOperators(model.banners, now.value))
@@ -165,8 +165,7 @@ onBeforeUnmount(stopClock)
         <small>{{ tr('panHint') }}</small>
       </div>
       <div ref="viewport" class="gc-scroll" role="region" tabindex="0" :aria-label="t('pool.timeline')"
-        @scroll.passive="onScroll" @wheel="onWheel" @pointerdown="onPointerDown" @pointermove="onPointerMove"
-        @pointerup="endDrag" @pointercancel="endDrag" @lostpointercapture="endDrag" @click.capture="onClickCapture" @dragstart.prevent>
+        @scroll.passive="onScroll">
         <div class="gc-grid" :style="{ '--gc-width': view.width + 'px' }">
           <div class="gc-head">
             <div v-if="byDate" class="gc-row">

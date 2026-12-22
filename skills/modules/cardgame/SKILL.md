@@ -7,24 +7,27 @@ description: 维护牌局总览、遗物图鉴、教学、结算、商店、牌�
 
 入口 `/?plugin=cardgame`，清单保持 `hidden: true`。[CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 沿用 DirectoryDrawer 和 AKECatalog，数据组织和详情渲染在 [cardgame.js](../../../apps/web/src/runtime/cardgame.js)。目录搜索、分组、条目选择、隐藏开关重建、来源数据与深链由 [ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js) 管理。保留 search-index.js 用表和 search-data.js 原有精确归属。总览与图鉴只增加浏览入口，搜索仍可直达原条目。
 
+## 分组目录
+
+桌面侧栏与移动抽屉共用 [CardgameDirectory.vue](../../../apps/web/src/CardgameDirectory.vue)。总览置顶，遗物图鉴和改牌选项归巫数乱斗。单件遗物与附术设置 directoryParent，分别指向图鉴与改牌选项。目录列表和计数省略单件，名称与说明并入所属页面的目录搜索，单件深链选中所属页面。全站搜索和单件详情保留。玩法标题图标来自游戏中心，分组按 groupKey，未列出的新组追加至末尾。
+
 ## 条目与数据关联
 
 - `overview` 为 shared 首项。复用 `schedule` 的活动名和总期，逐行展示 MultiplayerGameCenterTable 的 gameName、gameDesc 和 availableTimeId 对应时段。roomMaxPlayerNum 为数字时显示人数徽标。按完整表键与 GameplayGuideTable 关联到 `guide:<玩法键>`，不拼版本号。缺教学保留玩法卡并报告。
-- 快速入口用 AKEUI.entryLinkHtml 指向原条目。遗物、牌型、牌局效果、改牌选项、房间 NPC、战术表情分别显示对应表的行数。改牌只计 CardGameCardChangTable，表情按 MultiplayerEmojiInfoTable 计数。商店、结算、牌面与花色、开放时间不标数量。
+- 总览顶部并列活动名、国服总期和开放时间链接。玩法卡片在宽屏并排，窄屏上下排列。教学按完整玩法键关联，其他入口按 modes 归类。巫数乱斗放遗物、结算、效果、改牌、商店，环带斗牌放牌型、用时和牌面。未知玩法保留封面、介绍与可用教学并报告 unknown-mode。底部通用区放房间与成就、NPC、表情及牌面。
+- 快速入口用 AKEUI.entryLinkHtml 指向原条目。遗物、牌型、牌局效果、改牌选项、房间 NPC、战术表情分别显示对应表的行数。改牌只计 CardGameCardChangTable，表情按 MultiplayerEmojiInfoTable 计数。
 - `schedule` 按 ActivityTable.timeId 或同活动 ActivityPushPopupTable.previewCountdownTimeId 读取总期。收录 ActivityConditionalMultiStageTable.stageList 的 timeId，补充 `time_<活动>_stage_<玩法>`。blackjack 对应巫数乱斗，landlord/doudizhu 对应环带斗牌。保留各自的结束时间。活动提醒用弹窗自身 timeId。所有时段通过 game-time.js 读 TimeRangeTable 国服档。
-- `guide:<玩法键>` 按 GameplayGuideTable.guideGroups 顺序，匹配 TextTable 同玩法、同教学编号的前缀，正文按键自然排序。缺少文本的引导组保留缺失状态。
-- `rounds` 用 AKEUI.metaGrid 展示 CardGameBlackjackConst.initialHp，结算表按 CardGameBlackjackRoundSettleTable 轮次和名次排列，保留 rank 0。`effects` 按 CardGameBlackjackEffectTable 展示图标和说明，%s 用省略号代替。使用 narrow 网格，560 px 及以下排两列。
+- `guide:<玩法键>` 按 GameplayGuideTable.guideGroups、TextTable 同玩法同编号前缀及自然顺序保留所有教学文本。每页最多五个编号步骤，同一步的输入提示一起显示，缺文组保留缺失状态。教学、图鉴、结算、牌型及表情由 [CardgamePanels.vue](../../../apps/web/src/CardgamePanels.vue) 接收页面数据，mountDetail 在切页时卸载。
+- `rounds` 显示 CardGameBlackjackConst.initialHp，按 CardGameBlackjackRoundSettleTable 所有名次取列，包含名次 0。仅当连续轮次各名次、金块和扣点均一致时合并行，缺少名次用横线表示。可选中一列高亮。`effects` 保留 CardGameBlackjackEffectTable 图标和说明，%s 用省略号代替。
 - `changes` 先列全部 CardGameCardEnhanceTable 附术卡，再列 CardGameCardChangTable 改牌卡。卡底按 shopGoodsId 显示商品名徽标，按 enhanceType 链接到 `enhance:<附术键>`，关联缺失时报告 missing-reference。
 - `shop` 只将名称、说明或图片至少有一项可展示的 CardGameShopGoodsTable 商品按 slotType 分节。标题取 `modules.cardgame.slot.<slotType>`（4 牌包、5 卡牌变化），缺译时保留类型编号并报告 unknown-slot。其余商品合并到末尾，公开视图用 unnamedOffers 显示总数，开启隐藏信息时用默认收起的 c.section 列出 goodsId 和 slotType。第三个参数为 open，省略即收起。
-- `relics` 排在同组单件之前，枚举 CardGameRelicInfoTable。occupySlotCount 为 0 时单独标明不占槽位，仅多种 rarity 并存时显示稀有度。`relic:<遗物键>`、`enhance:<附术键>` 用 detailHeaderOptions 传入大图和说明，保留 AKECatalog 的标题、分组筛选徽标和隐藏 ID 逻辑。
-- `hands` 从 CardGameDoudizhuCardTypeTable 的 cardCombine1、cardCombine2 分别读取主牌和带牌，按数组顺序处理分号分隔的牌，用 + 分隔两部分。`timings` 读 LandLoardConst。`cards` 展示四花色各 13 点、CardGameConst 的两种颜色及 CardMaterialTable.cardType 样式。
+- `relics` 按 CardGameRelicInfoTable 全量平铺，名称、效果和实际 occupySlotCount 筛选后直接遍历所有匹配项。每张卡显示静态小图、名称、槽位和效果，卡片不提供详情入口，以原条目 target 为键。不占槽位单独标明，多种 rarity 并存时显示稀有度。单件遗物与附术详情保留返回图鉴或改牌选项的入口。
+- `hands` 按 cardDisplayType 分组并保留未知类型，按 cardCombine1、cardCombine2 数组顺序拆分主牌和带牌，组间用 + 分隔。`timings` 用紧凑名称与数值行列出 LandLoardConst。`cards` 展示四花色各 13 张及独立一行的小王、大王（复用王炸的 14、15 牌面）、CardGameConst 的两种颜色及 CardMaterialTable.cardType 样式。
 - `room` 按 MultiplayerGameConst.achievementIds 取 AchievementTable，奖章读 displayTimeId，保留会话时长和游戏中心折叠区。`npcs` 按 MultiplayerNpcPoolInfoTable.templateId、avatarId 关联 CharacterTable 与 UserAvatarTable，头像取 icon 相对路径。用 narrow 网格展示干员链接、昵称，仅 signature 有内容时输出正文。`emoji` 按 MultiplayerEmojiTabTable.sortId、emojiIds 排列 MultiplayerEmojiInfoTable 的表情与 interjectionIds 数量，保留未编组项。
 
 ## 组件与限制
 
-- `cg-gallery` 复用 ake-ui-card-grid 与 AKEUI.card。玩法、遗物、附术用 AKEUI.entryLink 将标题链接的点击范围扩至卡片，独立的图片按钮保留键盘焦点与 data-catalog-media 原位展开。不要嵌套交互元素。
-- 图片均经 catalogImagePath。玩法封面取 MultiplayerGameCenterTable.gameSelectCardImgName，按卡宽等比显示，gameIntroIconName 缩小放在标题旁，两者目录均为 multiplayer。封面字段无法解析或图片加载失败时，改用标题图标作为预览和放大图，避免重复展示。表情取 multiplayer/emoji。
-- 牌包用 cardgame/cardbagsmall，展开用 cardbag。遗物用 cardgame/iconrelicsmall，展开及详情用 iconrelic。效果用 iconrelic，附术与改牌用 iconchange。白色图标和带白光的遗物用 `cg-icon` 深色底板，展开时也保留底色。缺图沿用 AKEImageFallback，保留文字与链接。
-- 商店底板为 5.5rem。公共 showMedia 将按钮替换为 `.ake-ui-table-shell` 后，仅在 `.cg-icon` 内让图片随容器等比缩小，宽度上限 24rem。玩法封面展开时卡片占整行，图片上限 38.25rem。教学示意图沿用公共滚动行为。
+- 玩法卡片与通用资料使用 AKEUI.card 和独立入口链接。所有图片静态展示，不接入 data-catalog-media、放大按钮或整卡图片链接。附术标题可进入详情。图鉴卡片直接展示效果，目录条目保留选中与导航。
+- 图片经 catalogImagePath 读取。multiplayer 下的玩法封面使用 gameSelectCardImgName，失败改用 gameIntroIconName 并移除重复标题图标。表情取 multiplayer/emoji。牌包用 cardgame/cardbagsmall，遗物小图用 iconrelicsmall，详情与效果用 iconrelic，附术与改牌用 iconchange。深色底板用于白色图标，缺图保留文字与链接。
 - `cg-hand` 内的 `cg-group` 可换行，牌略重叠。`cg-card` 以 aria-label 标识牌面。仅花色和点数按固定枚举拼 cardgame/iconsuit/icon_suit_*、cardgame/iconrank/icon_rank_1 至 13。14、15 用文字王，未知 token 报 unknown-card。黑桃、梅花用 blackSuitColor，红桃、方块用 redSuitColor，仅六位十六进制可传入 --cg-face，异常报 invalid-color 并用中性底板。点数或花色触发公共缺图占位时改显牌面文字。
 - 样式在 [light.css](../../../apps/web/public/theme/light.css) 的 `[data-ake-module="cardgame"]` 作用域。暗色在 dark.css 覆盖底板变量，护眼沿用主题文字色与表面色。三套主题的牌面边框均使用 --desc-color。界面词条维护 CH、EN 的 modules.cardgame。仅 c.hidden() 为真时显示游戏 ID，缺名走 c.name，未知类型保留可识别字段并用 c.issue 报告。

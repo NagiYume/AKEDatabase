@@ -1,5 +1,6 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import { calendarView, positionDates, visibleCalendar } from './gacha-calendar.js';
+import { bindTimelinePan } from './timeline-pan.js';
 
 export function useGachaScroll(model, now, byDate) {
     const viewport = ref(null);
@@ -70,79 +71,15 @@ export function useGachaScroll(model, now, byDate) {
         const el = event.currentTarget;
         if (!el.isConnected || !el.clientWidth) return;
         if (Math.abs(el.scrollLeft - left.value) > 1) {
-            stopWheel();
+            pan?.stopWheel();
             panTo(el.scrollLeft);
         }
     }
 
-    let animation = 0, target = 0, drag = null, dragged = false;
-    function stopWheel() {
-        cancelAnimationFrame(animation);
-        animation = 0;
-    }
+    let pan;
     function align(pool = null) {
-        stopWheel();
+        pan?.stopWheel();
         center.value = pool ? (pool.start + Math.min(pool.end, view.value.end)) / 2 : null;
-    }
-    function step() {
-        target = clamp(target);
-        const delta = target - left.value;
-        if (Math.abs(delta) < 3) {
-            panTo(target);
-            animation = 0;
-            return;
-        }
-        panTo(left.value + delta * .32);
-        animation = requestAnimationFrame(step);
-    }
-    function onWheel(event) {
-        if (event.ctrlKey || event.metaKey || drag || !maxLeft.value || !event.cancelable) return;
-        const amount = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? available.value : 1;
-        const origin = animation ? target : left.value;
-        const next = clamp(origin + amount * unit);
-        // At either end, let vertical wheel events continue down or up the page.
-        if (next === origin && !animation) return;
-        event.preventDefault();
-        target = next;
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            stopWheel();
-            panTo(target);
-        } else if (!animation) animation = requestAnimationFrame(step);
-    }
-    function onPointerDown(event) {
-        stopWheel();
-        dragged = false;
-        if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || !maxLeft.value
-            || event.target.closest('a:not(.gc-pick),button,input,select')) return;
-        const el = event.currentTarget;
-        if (event.offsetY >= el.clientHeight && event.target === el) return;
-        drag = { id: event.pointerId, x: event.clientX, left: left.value };
-    }
-    function onPointerMove(event) {
-        if (drag?.id !== event.pointerId) return;
-        if (!(event.buttons & 1)) return endDrag();
-        const distance = drag.x - event.clientX;
-        // Leave ordinary clicks on the poster. Capture the viewport only once panning starts.
-        if (!dragged) {
-            if (Math.abs(distance) < 5) return;
-            dragged = true;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            event.currentTarget.classList.add('is-dragging');
-        }
-        panTo(drag.left + distance);
-    }
-    function onClickCapture(event) {
-        if (!dragged || !event.detail) return;
-        dragged = false;
-        event.preventDefault();
-        event.stopPropagation();
-    }
-    function endDrag() {
-        const el = viewport.value;
-        if (drag && el?.hasPointerCapture(drag.id)) el.releasePointerCapture(drag.id);
-        el?.classList.remove('is-dragging');
-        drag = null;
     }
 
     let observer;
@@ -150,12 +87,16 @@ export function useGachaScroll(model, now, byDate) {
         observer?.disconnect();
         dateObserver?.disconnect();
         labels = [];
-        stopWheel();
-        endDrag();
+        pan?.dispose();
+        pan = null;
     }
     function attach() {
         detach();
         if (!viewport.value?.isConnected || !labelColumn.value) return;
+        pan = bindTimelinePan(viewport.value, {
+            left: () => left.value, width: () => available.value, maxLeft: () => maxLeft.value,
+            panTo, draggable: '.gc-pick'
+        });
         observer = new ResizeObserver(measure);
         observer.observe(viewport.value);
         observer.observe(labelColumn.value);
@@ -166,9 +107,9 @@ export function useGachaScroll(model, now, byDate) {
     watch([viewport, labelColumn], attach, { flush: 'post' });
     watch([dateScale, frame], observeDates, { flush: 'post' });
     watch(left, syncScroll, { flush: 'post' });
-    watch([available, byDate], stopWheel);
+    watch([available, byDate], () => pan?.stopWheel());
     onActivated(attach);
     onDeactivated(detach);
     onBeforeUnmount(detach);
-    return { viewport, labelColumn, dateScale, view, frame, align, onScroll, onWheel, onPointerDown, onPointerMove, endDrag, onClickCapture };
+    return { viewport, labelColumn, dateScale, view, frame, align, onScroll };
 }

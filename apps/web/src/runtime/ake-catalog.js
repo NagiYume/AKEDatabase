@@ -172,23 +172,30 @@ export default function initialize() {
             const overview = id === null && (view || spec.renderOverview);
             if (!overview && !rows.some(row => row.id === id)) return false;
             activeId = id;
-            renderList(); renderDetail(); closeDirectoryDrawer(root);
+            renderList(true); renderDetail(); closeDirectoryDrawer(root);
             if (update) {
                 if (spec.navigate) spec.navigate(id);
                 else window.__akeRouter?.updateUrl(spec.id, id);
             }
             return true;
         }
-        function renderList() {
+        function renderList(selecting = false) {
             for (const button of overviewButtons) button.setAttribute('aria-pressed', String(activeId === null));
             if (view) { view.update({ rows, ctx, activeId }); return; }
-            const query = search.value.trim().toLocaleLowerCase();
-            const filtered = rows.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
-            if (count) count.textContent = t('count', { count: filtered.length, total: rows.length });
-            if (directory) render(vnode(CatalogList, {
+            let query = search.value.trim().toLocaleLowerCase();
+            const directoryId = spec.directoryComponent ? rows.find(row => row.id === activeId)?.directoryParent || activeId : activeId;
+            const entries = spec.directoryComponent ? rows.filter(row => !row.directoryParent) : rows;
+            let filtered = entries.filter(row => (!filter?.value || row.group === filter.value) && (!query || window.AKEModuleSearch.matches(`${row.name} ${row.group} ${row.search || ''} ${hidden() ? row.id : ''}`, query)));
+            if (selecting === true && spec.directoryComponent && query && !filtered.some(row => row.id === directoryId)) {
+                search.value = query = '';
+                filtered = entries;
+            }
+            if (count) count.textContent = t('count', { count: filtered.length, total: entries.length });
+            if (directory) render(vnode(spec.directoryComponent || CatalogList, {
+                ...(spec.directoryComponent ? { query } : {}),
                 plugin: spec.id,
                 rows: filtered,
-                activeId,
+                activeId: directoryId,
                 showIds: hidden(),
                 emptyMessage: t('noMatches')
             }), directory);

@@ -1,6 +1,9 @@
 import { cnRange, cnTimestamp, formatCnRange } from './game-time.js';
 import { catalogImagePath } from './ake-catalog.js';
 import { gamePlainText } from './game-text.js';
+import CardgameDirectory from '../CardgameDirectory.vue';
+import { h, render } from 'vue';
+import CardgamePanels from '../CardgamePanels.vue';
 
 export default function initialize() {
     'use strict';
@@ -71,30 +74,32 @@ export default function initialize() {
             hand: row => `<div class="cg-hand">${[combine(row.cardCombine1), combine(row.cardCombine2)]
                 .filter(Boolean).join('<strong>+</strong>')}</div>`,
             deck: () => Object.keys(suits).map(suit =>
-                group(Array.from({ length: 13 }, (_, i) => face(suit, i + 1)))).join('')
+                group(Array.from({ length: 13 }, (_, i) => face(suit, i + 1)))).join('') + group([face(null, 14), face(null, 15)])
         };
     }
     window.AKECatalog.mount({
-        id: 'cardgame', tables,
+        id: 'cardgame', tables, directoryComponent: CardgameDirectory,
         optional: ['TimeRangeTable', 'ActivityTable', 'ActivityPushPopupTable', 'ActivityConditionalMultiStageTable'],
         build(c) {
             const T = c.tables, pages = [];
             const add = (id, group, name, raw, body, search = '', header) => {
-                pages.push({ id, group: tr(group), name, raw, body, search, header });
+                const panel = typeof body === 'object' && body ? body : null;
+                pages.push({ id, group: tr(group), groupKey: group, name, raw, search, header, panel,
+                    body: panel ? '<div class="cg-panel"></div>' : body });
             };
             const grid = (keys, rows) => c.table(keys.map(key => tr(key)), rows);
-            const media = (directory, icon, label, fullDirectory = directory) => {
+            const records = items => items.length ? `<div class="cg-records cg-gallery">${items.join('')}</div>` : c.state();
+            const media = (directory, icon, label) => {
                 const path = catalogImagePath(directory, icon);
                 if (icon && !path) c.issue('unresolved-media', directory || 'UserAvatarTable', icon);
                 if (!path) return '';
-                const title = c.h(gamePlainText(label || c.t('unnamed')));
                 const dark = directory.startsWith('cardgame/icon');
-                return `<div class="cg-icon${dark ? ' cg-icon-dark' : ''}">
-                    <button type="button" data-catalog-media="${c.h(catalogImagePath(fullDirectory, icon))}"
-                        data-media-title="${title}" aria-label="${c.h(c.t('showImage'))} · ${title}">
-                        <img alt="" loading="lazy" decoding="async" src="${c.h(path)}">
-                    </button></div>`;
+                return `<img class="cg-icon${dark ? ' cg-icon-dark' : ''}" loading="lazy" decoding="async"
+                    alt="${c.h(gamePlainText(label || ''))}" src="${c.h(path)}">`;
             };
+            const lines = entries => entries.length
+                ? `<dl class="cg-lines">${entries.map(([name, value]) =>
+                    `<div><dt>${name}</dt><dd>${value || '—'}</dd></div>`).join('')}</dl>` : c.state();
             const gallery = (items, size = 'regular') => items.length
                 ? `<div class="cg-gallery ake-ui-card-grid" data-size="${size}">${items.join('')}</div>` : c.state();
             const tile = ({ title, target, titleIcon, image, subtitle, body, footer, kind, attributes }) => {
@@ -166,7 +171,7 @@ export default function initialize() {
                 const notices = popups.map(row => [
                     c.h(tr('notice.' + row.style, {}, tr('notice.other'))), c.h(timeText(row.timeId) || c.t('unavailable'))
                 ]);
-                const body = grid(['stage', 'period'], rows) + (notices.length ? c.section(tr('notices'), grid(['stage', 'period'], notices)) : '');
+                const body = lines(rows) + (notices.length ? c.section(tr('notices'), lines(notices)) : '');
                 schedules.push({ name: gamePlainText(name), total, body, open: cnTimestamp(cnRange(T.TimeRangeTable, totalId).open) });
             }
             schedules.sort((a, b) => (b.open || 0) - (a.open || 0));
@@ -176,76 +181,130 @@ export default function initialize() {
                 if (!name && !desc) c.issue('unknown-center-entry', 'MultiplayerGameCenterTable', id);
                 return { id, name: c.name(name, id), desc, row };
             });
+            const shortcut = (id, table, key = id) => {
+                const label = tr(key);
+                const count = table ? `<small>${Object.keys(table).length}</small>` : '';
+                const guide = key === 'guide';
+                return ui.entryLinkHtml({
+                    plugin: 'cardgame', id, label, className: guide ? 'ake-ui-badge cg-guide' : 'ake-ui-badge',
+                    contentHtml: `<span>${c.h(label)}</span>${guide ? '<span aria-hidden="true">→</span>' : count}`
+                });
+            };
+            const shortcuts = (label, links) => links.length
+                ? `<nav class="cg-shortcuts" aria-label="${c.h(gamePlainText(label))}">${links.join('')}</nav>` : '';
+            const modeLinks = new Map([
+                ['blackjack', [
+                    shortcut('relics', T.CardGameRelicInfoTable, 'relicGallery'), shortcut('rounds'),
+                    shortcut('effects', T.CardGameBlackjackEffectTable),
+                    shortcut('changes', T.CardGameCardChangTable), shortcut('shop')
+                ]],
+                ['doudizhu', [shortcut('hands', T.CardGameDoudizhuCardTypeTable), shortcut('timings'), shortcut('cards')]]
+            ]);
+            const sharedLinks = [
+                shortcut('room'), shortcut('npcs', T.MultiplayerNpcPoolInfoTable),
+                shortcut('emoji', T.MultiplayerEmojiInfoTable), shortcut('cards')
+            ];
+            const modeIcons = new Map();
             const modeCards = centers.map(({ id, name, desc, row }) => {
                 const guide = id.startsWith('cardgame-') && T.GameplayGuideTable[id];
                 if (!guide) c.issue('missing-reference', 'GameplayGuideTable', id);
+                const mode = modes[id.split('-')[1]];
+                const titleIcon = catalogImagePath('multiplayer', row.gameIntroIconName);
+                if (mode && titleIcon) modeIcons.set(mode, titleIcon);
+                const links = [...(modeLinks.get(mode) || [])];
+                if (!mode) c.issue('unknown-mode', 'MultiplayerGameCenterTable', id);
+                if (guide) links.unshift(shortcut('guide:' + id, null, 'guide'));
                 const cover = media('multiplayer', row.gameSelectCardImgName, name);
                 const players = Number.isFinite(row.roomMaxPlayerNum)
                     ? ui.badge(tr('players', { count: row.roomMaxPlayerNum })).outerHTML : '';
                 return tile({
-                    kind: 'mode', title: name, target: guide ? 'guide:' + id : null,
+                    kind: 'mode', title: name,
                     attributes: { 'data-cg-cover': Boolean(cover) },
                     image: cover || media('multiplayer', row.gameIntroIconName, name),
-                    titleIcon: cover && catalogImagePath('multiplayer', row.gameIntroIconName),
+                    titleIcon: cover && titleIcon,
                     body: c.rich(desc), subtitle: players + c.h(timeText(row.availableTimeId) || c.t('unavailable')),
-                    footer: guide ? c.h(tr('guide')) + ' →' : ''
+                    footer: shortcuts(name, links)
                 });
             });
-            const periods = schedules.map(({ name, total }) => ({ label: name, value: total }));
-            const shortcuts = [
-                ['relics', T.CardGameRelicInfoTable, 'relicGallery'], ['hands', T.CardGameDoudizhuCardTypeTable],
-                ['shop'], ['rounds'], ['effects', T.CardGameBlackjackEffectTable], ['changes', T.CardGameCardChangTable],
-                ['cards'], ['npcs', T.MultiplayerNpcPoolInfoTable], ['emoji', T.MultiplayerEmojiInfoTable],
-                ['schedule', null, 'availability']
-            ];
-            const links = shortcuts.map(([id, table, key = id]) => {
-                const label = tr(key);
-                const count = table ? `<small>${Object.keys(table).length}</small>` : '';
-                return ui.entryLinkHtml({ plugin: 'cardgame', id, label, className: 'ake-ui-badge',
-                    contentHtml: c.h(label) + count });
-            });
+            const periods = schedules.map(({ name, total }) =>
+                `<div><strong>${c.h(name)}</strong><span>${c.h(tr('period'))} · ${c.h(total)}</span></div>`).join('');
+            const schedule = shortcut('schedule', null, 'availability');
             add('overview', 'shared', tr('overview'), T.MultiplayerGameCenterTable,
-                section(tr('eventTime'), ui.metaGrid(periods, { layout: 'auto' })?.outerHTML || c.state(c.t('unavailable')))
-                + section(tr('availability'), gallery(modeCards, 'wide'))
-                + section(tr('shortcuts'), `<nav class="cg-shortcuts">${links.join('')}</nav>`),
+                `<div class="cg-periods"><div>${periods || c.state(c.t('unavailable'))}</div>${schedule}</div>`
+                + gallery(modeCards, 'wide')
+                + section(tr('sharedLinks'), shortcuts(tr('sharedLinks'), sharedLinks)),
                 searchable([...schedules.map(row => row.name), ...centers.flatMap(row => [row.name, row.desc])]));
             add('schedule', 'shared', tr('availability'), schedules.map(row => row.name),
-                schedules.map(row => c.section(row.name, row.body, true)).join('') || c.state(c.t('unavailable')),
+                schedules.map(row => section(row.name, row.body)).join('') || c.state(c.t('unavailable')),
                 schedules.map(row => row.name).join(' '));
             const guideTexts = Object.entries(T.TextTable).filter(([key]) => key.startsWith('guide_text_')).sort(byOrder);
             for (const [id, guide] of Object.entries(T.GameplayGuideTable).sort(byOrder)) {
                 if (!id.startsWith('cardgame-')) continue;
                 const mode = id.split('-')[1];
-                let search = '';
-                const sections = guide.guideGroups.map(({ guideGroupId }, index) => {
+                const chapters = [];
+                const search = [];
+                for (const [index, { guideGroupId }] of guide.guideGroups.entries()) {
                     const stem = /^guide_group_(\w+?_newbie_\d+)(?:_|$)/.exec(guideGroupId)?.[1];
-                    const lines = stem ? guideTexts.filter(([key]) => key.startsWith(`guide_text_${stem}_`)) : [];
-                    if (!lines.length) c.issue('missing-guide-text', 'GameplayGuideTable', id, guideGroupId);
-                    search += ' ' + searchable(lines.map(([, ref]) => ref));
-                    return c.section(tr('lesson', { number: index + 1 }), lines.length
-                        ? lines.map(([, ref]) => `<p>${c.rich(ref)}</p>`).join('') : c.state(c.t('unavailable')), index === 0);
-                });
-                const group = ['blackjack', 'doudizhu'].includes(mode) ? mode : 'shared';
-                const dates = modePeriods.get(group) || [];
-                const periodInfo = dates.length ? c.section(tr('availability'), dates.map(date => c.h(date)).join('<br>'), true) : '';
-                add('guide:' + id, group, tr('guide') + ' · ' + tr(group), guide, periodInfo + sections.join(''), search);
+                    const entries = stem ? guideTexts.filter(([key]) => key.startsWith(`guide_text_${stem}_`)) : [];
+                    if (!entries.length) c.issue('missing-guide-text', 'GameplayGuideTable', id, guideGroupId);
+                    search.push(...entries.map(([, ref]) => ref));
+                    // Keep the input variants of the same numbered instruction together.
+                    const steps = new Map();
+                    for (const [key, ref] of entries) {
+                        const step = key.slice(('guide_text_' + stem + '_').length).split('_')[0];
+                        if (!steps.has(step)) steps.set(step, []);
+                        steps.get(step).push(c.rich(ref) || c.state(c.t('unavailable')));
+                    }
+                    const parts = [...steps.values()];
+                    const title = tr('lesson', { number: index + 1 });
+                    if (!parts.length) chapters.push({ title, text: [c.state(c.t('unavailable'))] });
+                    for (let i = 0; i < parts.length; i += 5) {
+                        chapters.push({
+                            title: parts.length > 5 ? title + ' · ' + (i / 5 + 1) : title,
+                            text: parts.slice(i, i + 5).flat()
+                        });
+                    }
+                }
+                const group = modes[mode] || 'shared';
+                const related = group === 'blackjack' ? [shortcut('rounds'), shortcut('relics', null, 'relicGallery'), shortcut('shop')]
+                    : group === 'doudizhu' ? [shortcut('hands'), shortcut('timings')] : [];
+                const other = centers.find(center => center.id !== id && center.id.startsWith('cardgame-') && T.GameplayGuideTable[center.id]);
+                const switchMode = other ? c.link('cardgame', 'guide:' + other.id, tr('guide') + ' · ' + other.name) : '';
+                add('guide:' + id, group, tr('guide') + ' · ' + tr(group), guide,
+                    { type: 'guide', chapters, dates: modePeriods.get(group) || [], switchMode,
+                        links: shortcuts(tr('guide'), related) }, searchable(search));
             }
 
             const rounds = T.CardGameBlackjackRoundSettleTable;
             const initial = T.CardGameBlackjackConst;
-            const settle = Object.entries(rounds).sort(byOrder).flatMap(([round, config]) =>
-                Object.values(config.rankMap).sort((a, b) => a.rank - b.rank).map(rank =>
-                    [c.h(round), c.number(rank.rank), c.number(rank.goldGain), c.number(rank.hpLoss)]));
-            add('rounds', 'blackjack', tr('rounds'), { initial, rounds },
-                ui.metaGrid([{ label: tr('initialHp'), value: ui.fragment(c.number(initial.initialHp)) }], { layout: 'cg-hp' }).outerHTML
-                + grid(['round', 'rank', 'gold', 'hpLoss'], settle));
+            const rankSet = new Set();
+            const ranges = [];
+            for (const [round, config] of Object.entries(rounds).sort(byOrder)) {
+                const ranks = Object.values(config.rankMap).sort((a, b) => a.rank - b.rank);
+                const signature = JSON.stringify(ranks.map(r => [r.rank, r.goldGain, r.hpLoss]));
+                const previous = ranges.at(-1);
+                if (previous && Number(round) === Number(previous.end) + 1 && signature === previous.signature) {
+                    previous.end = round;
+                    continue;
+                }
+                const cells = new Map();
+                for (const rank of ranks) {
+                    rankSet.add(rank.rank);
+                    cells.set(rank.rank, [c.number(rank.goldGain), c.number(rank.hpLoss)]);
+                }
+                ranges.push({ start: round, end: round, cells, signature });
+            }
+            add('rounds', 'blackjack', tr('rounds'), { initial, rounds }, {
+                type: 'rounds', ranges, ranks: [...rankSet].sort((a, b) => a - b),
+                hp: c.number(initial.initialHp)
+            });
 
             const effects = Object.entries(T.CardGameBlackjackEffectTable).sort(byOrder);
             add('effects', 'blackjack', tr('effects'), T.CardGameBlackjackEffectTable,
-                gallery(effects.map(([, r]) => {
+                records(effects.map(([, r]) => {
                     const desc = c.text(r.desc).replace(/%s/g, '…') || c.t('unavailable');
-                    return tile({ kind: 'effect', subtitle: c.rich(desc), image: media('cardgame/iconrelic', r.icon, desc) });
-                }), 'narrow'),
+                    return `<div class="cg-record">${media('cardgame/iconrelic', r.icon, desc)}<div>${c.rich(desc)}</div></div>`;
+                })),
                 searchable(effects.map(([, r]) => r.desc)));
 
             const enhancements = Object.entries(T.CardGameCardEnhanceTable).sort(byOrder).map(([id, row]) => {
@@ -266,13 +325,13 @@ export default function initialize() {
             });
             add('changes', 'blackjack', tr('changes'), T.CardGameCardChangTable,
                 section(tr('enhancements'), gallery(enhancements.map(tile), 'narrow'))
-                + section(tr('changes'), gallery(changeCards)),
+                + section(tr('changes'), records(changeCards)),
                 searchable(changes.flatMap(([, r]) => [r.name, r.desc])));
             const goods = Object.values(T.CardGameShopGoodsTable).sort((a, b) => a.slotType - b.slotType);
             const slots = new Map(), unnamed = [];
             for (const r of goods) {
                 const title = c.name(r.name, r.goodsId);
-                const image = media('cardgame/cardbagsmall', r.icon, title, 'cardgame/cardbag');
+                const image = media('cardgame/cardbagsmall', r.icon, title);
                 if (!c.text(r.name) && !c.text(r.desc) && !image) {
                     unnamed.push(r);
                     continue;
@@ -283,7 +342,7 @@ export default function initialize() {
             const shop = [...slots].map(([slotType, offers]) => {
                 const name = tr('slot.' + slotType, {}, '');
                 if (!name) c.issue('unknown-slot', 'CardGameShopGoodsTable', slotType);
-                return section(name || tr('slotType') + ' · ' + (slotType ?? c.t('unnamed')), gallery(offers));
+                return section(name || tr('slotType') + ' · ' + (slotType ?? c.t('unnamed')), records(offers));
             });
             if (unnamed.length) {
                 const summary = tr('unnamedOffers', { count: unnamed.length });
@@ -296,17 +355,27 @@ export default function initialize() {
 
             const faces = cardFaces(c);
             const hands = Object.entries(T.CardGameDoudizhuCardTypeTable).sort(byOrder);
+            const categories = new Map();
+            for (const [id, row] of hands) {
+                const key = row.cardDisplayType;
+                if (!categories.has(key)) {
+                    const title = tr('handGroup.' + key, {}, '');
+                    if (!title) c.issue('unknown-hand-group', 'CardGameDoudizhuCardTypeTable', id, key);
+                    categories.set(key, { title: title || tr('hand') + ' · ' + (key ?? c.t('unnamed')), items: [] });
+                }
+                categories.get(key).items.push({
+                    name: label(row.cardTypeName), desc: c.rich(row.cardTypeDesc), example: faces.hand(row)
+                });
+            }
             add('hands', 'doudizhu', tr('hands'), T.CardGameDoudizhuCardTypeTable,
-                gallery(hands.map(([, r]) => tile({
-                    title: c.name(r.cardTypeName), subtitle: c.rich(r.cardTypeDesc), body: faces.hand(r)
-                })), 'wide'),
+                { type: 'hands', categories: [...categories.values()] },
                 searchable(hands.flatMap(([, r]) => [r.cardTypeName, r.cardTypeDesc])));
             const timings = Object.entries(T.LandLoardConst);
-            add('timings', 'doudizhu', tr('timings'), T.LandLoardConst, grid(['action', 'milliseconds'], timings.map(([key, value]) => {
+            add('timings', 'doudizhu', tr('timings'), T.LandLoardConst, section(tr('milliseconds'), lines(timings.map(([key, value]) => {
                 const name = tr('timing.' + key, {}, '');
                 if (!name) c.issue('unknown-timing', 'LandLoardConst', key);
                 return [c.h(name || c.name(null, key)), c.number(value)];
-            })));
+            }))));
 
             const materials = Object.values(T.CardMaterialTable);
             const styles = materials.map(r => {
@@ -329,10 +398,11 @@ export default function initialize() {
                 if (!row) c.issue('missing-reference', 'AchievementTable', id);
                 const descriptions = Object.values(row?.levelInfos || {}).map(level => level.completeDesc);
                 achievementText.push(row?.name, ...descriptions);
-                return [label(row?.name), descriptions.map(c.rich).join('<br>'), c.h(timeText(row?.displayTimeId) || '—')];
+                return tile({ kind: 'achievement', title: c.name(row?.name), body: descriptions.map(c.rich).join('<br>'),
+                    footer: c.h(tr('displayPeriod')) + ' · ' + c.h(timeText(row?.displayTimeId) || '—') });
             });
             add('room', 'multiplayer', tr('room'), { room, center: T.MultiplayerGameCenterTable },
-                grid(['achievement', 'requirement', 'displayPeriod'], achievements) + c.section(tr('sessionDuration'), c.number(room.ps5JoinSessionValidDuration), true)
+                gallery(achievements) + lines([[c.h(tr('sessionDuration')), c.number(room.ps5JoinSessionValidDuration)]])
                 + c.section(tr('center'), grid(['name', 'description'], centers.map(({ name, desc }) =>
                     [label(name), c.rich(desc) || '—']))), searchable(achievementText));
             const npcs = Object.entries(T.MultiplayerNpcPoolInfoTable).sort(byOrder);
@@ -341,12 +411,12 @@ export default function initialize() {
                 if (!avatar && npc.avatarId) c.issue('missing-reference', 'UserAvatarTable', id, npc.avatarId);
                 if (!char && npc.templateId) c.issue('missing-reference', 'CharacterTable', id, npc.templateId);
                 return tile({
-                    title: c.name(npc.nickname), body: c.rich(npc.signature),
+                    kind: 'npc', title: c.name(npc.nickname), body: c.rich(npc.signature),
                     subtitle: char ? c.link('v3_character', npc.templateId, c.name(char.name)) : label(null),
                     image: media('', avatar?.icon?.replace(/^CharRemoteIcon\//i, 'charremoteicon/'), c.text(char?.name) || c.text(npc.nickname))
                 });
             });
-            add('npcs', 'multiplayer', tr('npcs'), T.MultiplayerNpcPoolInfoTable, gallery(npcRows, 'narrow'),
+            add('npcs', 'multiplayer', tr('npcs'), T.MultiplayerNpcPoolInfoTable, records(npcRows),
                 searchable(npcs.flatMap(([, r]) => [T.CharacterTable[r.templateId]?.name, r.nickname, r.signature])));
             const listed = new Set();
             const emojiGrid = ids => gallery(ids.map(id => {
@@ -358,10 +428,11 @@ export default function initialize() {
                     image: media('multiplayer/emoji', r?.emojiIcon, c.text(r?.emojiDesc)) });
             }), 'compact');
             const tabs = Object.values(T.MultiplayerEmojiTabTable).sort((a, b) => a.sortId - b.sortId);
-            const emojiSections = tabs.map(tab => c.section(c.name(tab.emojiTabName), emojiGrid(tab.emojiIds || []), true));
+            const emojiSections = tabs.map(tab => ({ title: c.name(tab.emojiTabName), html: emojiGrid(tab.emojiIds || []) }));
             const unassigned = Object.keys(T.MultiplayerEmojiInfoTable).filter(id => !listed.has(id));
-            if (unassigned.length) emojiSections.push(c.section(tr('unassigned'), emojiGrid(unassigned), true));
-            add('emoji', 'multiplayer', tr('emoji'), { tabs, emoji: T.MultiplayerEmojiInfoTable }, emojiSections.join('') || c.state(),
+            if (unassigned.length) emojiSections.push({ title: tr('unassigned'), html: emojiGrid(unassigned) });
+            add('emoji', 'multiplayer', tr('emoji'), { tabs, emoji: T.MultiplayerEmojiInfoTable },
+                { type: 'emoji', categories: emojiSections },
                 searchable([...tabs.map(r => r.emojiTabName), ...Object.values(T.MultiplayerEmojiInfoTable).map(r => r.emojiDesc)]));
             const relics = Object.entries(T.CardGameRelicInfoTable).sort(byOrder);
             const showRarity = new Set(relics.map(([, r]) => r.rarity)).size > 1;
@@ -373,9 +444,22 @@ export default function initialize() {
                 return { target: 'relic:' + id, title: c.name(r.relicName, id), row: r, body: c.rich(r.relicDesc),
                     subtitle: `<span class="ake-ui-card__badges">${badges.join('')}</span>` };
             });
-            add('relics', 'relics', tr('relicGallery'), T.CardGameRelicInfoTable,
-                gallery(relicDetails.map(detail => tile({ ...detail,
-                    image: media('cardgame/iconrelicsmall', detail.row.relicIcon, detail.title, 'cardgame/iconrelic') }))));
+            const back = shortcut('overview');
+            const relatedPages = {
+                hands: [shortcut('timings'), shortcut('cards')], timings: [shortcut('hands')], cards: [shortcut('hands')],
+                rounds: [shortcut('effects'), shortcut('hands')], effects: [shortcut('rounds'), shortcut('relics', null, 'relicGallery')],
+                changes: [shortcut('shop'), shortcut('relics', null, 'relicGallery')], shop: [shortcut('changes')],
+                room: [shortcut('emoji'), shortcut('npcs')], npcs: [shortcut('room'), shortcut('emoji')], emoji: [shortcut('room'), shortcut('npcs')]
+            };
+            add('relics', 'relics', tr('relicGallery'), T.CardGameRelicInfoTable, {
+                type: 'relics',
+                items: relicDetails.map(({ title, target, row, body, subtitle }) => ({
+                    target, title: gamePlainText(title), slots: row.occupySlotCount, body, subtitle,
+                    text: gamePlainText(title + ' ' + c.text(row.relicDesc)),
+                    image: media('cardgame/iconrelicsmall', row.relicIcon, title)
+                })),
+                links: shortcuts(tr('relicGallery'), [shortcut('changes'), shortcut('shop')])
+            });
             for (const { target, title, row, body, subtitle } of relicDetails) {
                 add(target, 'relics', title, row, '', c.text(row.relicDesc),
                     { image: media('cardgame/iconrelic', row.relicIcon, title), badges: subtitle, body });
@@ -383,21 +467,43 @@ export default function initialize() {
             for (const { target, title, row, image, body } of enhancements) {
                 add(target, 'enhancements', title, row, '', c.text(row.desc), { image, body });
             }
+            for (const page of pages) {
+                page.groupIcon = modeIcons.get(page.groupKey);
+                if (page.id === 'overview') continue;
+                if (page.id.startsWith('relic:')) page.directoryParent = 'relics';
+                if (page.id.startsWith('enhance:')) page.directoryParent = 'changes';
+                const parent = page.directoryParent === 'relics' ? shortcut('relics', null, 'relicGallery')
+                    : page.directoryParent ? shortcut(page.directoryParent) : '';
+                const related = relatedPages[page.id] || [];
+                page.nav = `<nav class="cg-back" aria-label="${c.h(tr('title'))}">${back}${parent}${related.join('')}</nav>`;
+            }
+            // Keep individual deep links, but route directory searches to the page containing each item.
+            const byId = new Map(pages.map(page => [page.id, page]));
+            for (const page of pages) {
+                const parent = byId.get(page.directoryParent);
+                if (parent) parent.search += ' ' + [page.group, page.name, page.search, c.hidden() ? page.id : ''].join(' ');
+            }
             return pages;
         },
-        mountDetail({ id }, c, detail) {
+        mountDetail({ id, panel }, c, detail) {
+            detail.scrollTop = 0;
+            if (panel) {
+                const host = detail.querySelector('.cg-panel');
+                render(h(CardgamePanels, { panel }), host);
+                return () => render(null, host);
+            }
             if (id !== 'overview') return;
             for (const icon of detail.querySelectorAll('.cg-mode-icon')) {
                 const card = icon.closest('[data-cg-cover]');
-                const button = card.querySelector('[data-catalog-media]');
-                const cover = button.querySelector('img');
+                if (!card) continue;
+                const cover = card.querySelector('.cg-icon');
+                if (!cover) continue;
                 const fallback = icon.getAttribute('src');
                 // Try the title art before handing any further errors back to AKEImageFallback.
                 cover.dataset.akeImageFallback = 'defer';
                 cover.addEventListener('error', () => {
                     delete cover.dataset.akeImageFallback;
                     delete card.dataset.cgCover;
-                    button.dataset.catalogMedia = fallback;
                     cover.src = fallback;
                     icon.remove();
                 }, { once: true });
@@ -411,6 +517,9 @@ export default function initialize() {
                 content: ui.fragment(`${header.badges || ''}<div class="ake-ui-detail-summary">${header.body}</div>`)
             };
         },
-        render(page) { return page.body; }
+        render(page) {
+            if (page.id === 'overview') return page.body;
+            return `<div class="cg-subpage" data-cg-page="${page.id.split(':')[0]}">${page.body}${page.nav}</div>`;
+        }
     });
 }

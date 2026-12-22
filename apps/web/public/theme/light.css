@@ -3679,51 +3679,49 @@ a.module-item:focus-visible {
 .activity-timeline {
     --activity-today-color: #d62828;
     margin-block: var(--ake-ui-space-2) var(--ake-ui-space-4);
-}.activity-timeline__viewport {
+}
+.activity-timeline__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ake-ui-space-2);
+    padding: 6px 10px;
+    color: var(--desc-color);
+}
+.activity-timeline__toolbar .ake-ui-button { flex: none; }
+.activity-timeline__viewport {
     min-width: 0;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
-}.activity-timeline__viewport:focus-visible {
+    overflow-anchor: none;
+    scrollbar-width: none;
+    cursor: grab;
+    user-select: none;
+}
+.activity-timeline__viewport::-webkit-scrollbar { display: none; }
+.activity-timeline__viewport.is-dragging,
+.activity-timeline__viewport.is-dragging * { cursor: grabbing; }
+.activity-timeline__viewport img { -webkit-user-drag: none; }
+.activity-timeline__viewport:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: -2px;
-}.activity-timeline__canvas {
+}
+.activity-timeline__canvas {
     position: relative;
     width: calc(var(--timeline-days) * var(--timeline-day-width));
     min-width: 100%;
     padding-bottom: 8px;
-}.activity-timeline__axis,
-.activity-timeline__row {
-    display: grid;
-    grid-template-columns: repeat(var(--timeline-days), var(--timeline-day-width));
-}.activity-timeline__axis {
-    min-height: 38px;
-    border-bottom: 1px solid var(--border-color, #d9e0e8);
-    background: var(--sidebar-bg, #f2f4f8);
-}.activity-timeline__tick {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-right: 1px solid color-mix(in srgb, var(--border-color, #d9e0e8) 65%, transparent);
-    color: var(--desc-color, #5b6f86);
-    font-size: 0.7rem;
-    white-space: nowrap;
-}.activity-timeline__tick.is-month-start {
-    color: var(--text-color, #1e2b3c);
-    font-weight: 700;
-    border-left: 2px solid var(--accent-color, #1e6f9f);
-}.activity-timeline__tick[aria-current="date"] {
-    color: var(--text-color);
-    font-weight: 700;
-    box-shadow: inset 0 -2px var(--activity-today-color);
 }
-/* The canvas keeps a minimum day width. Its children share the actual width after stretching. */
-.activity-timeline__canvas--daily > * {
+.activity-timeline__canvas > * {
     --timeline-day-width: calc(100% / var(--timeline-days));
 }
-.activity-timeline__canvas--daily .activity-timeline__axis {
+.activity-timeline__axis {
+    display: grid;
     grid-template-columns: repeat(var(--timeline-days), minmax(0, 1fr));
     grid-template-rows: 22px 26px;
     font-variant-numeric: tabular-nums;
+    border-bottom: var(--ake-ui-border);
+    background: var(--sidebar-bg);
 }
 .activity-timeline__month {
     grid-row: 1;
@@ -3731,30 +3729,75 @@ a.module-item:focus-visible {
     font-size: .75rem;
     line-height: 22px;
     border-bottom: var(--ake-ui-border);
+    border-left: 2px solid var(--accent-color);
 }
 .activity-timeline__month strong {
     position: sticky;
     left: 0;
     display: inline-block;
-    min-width: 26px;
-    text-align: center;
+    padding-inline: 6px;
     font-weight: 700;
+    white-space: nowrap;
 }
-.activity-timeline__canvas--daily .activity-timeline__tick {
+.activity-timeline__tick {
     grid-row: 2;
-    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+    color: var(--desc-color);
+    font-size: .7rem;
+    white-space: nowrap;
 }
-.activity-timeline__month,
-.activity-timeline__canvas--daily .activity-timeline__tick.is-month-start {
+.activity-timeline__tick.is-month-start {
+    color: var(--text-color);
     border-left: 2px solid var(--accent-color);
 }
+.activity-timeline__tick[aria-current="date"] {
+    color: var(--text-color);
+    font-weight: 700;
+    box-shadow: inset 0 -2px var(--activity-today-color);
+}
+.activity-timeline__permanent > summary {
+    height: 36px;
+    overflow: clip;
+    list-style: none;
+    cursor: pointer;
+    background: var(--ake-ui-surface-muted);
+}
+.activity-timeline__permanent > summary::-webkit-details-marker { display: none; }
+.activity-timeline__permanent > summary > span {
+    position: sticky;
+    left: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ake-ui-space-2);
+    min-height: 36px;
+    padding-inline: 10px;
+    font-size: .78rem;
+    color: var(--text-color);
+}
+.activity-timeline__permanent .ake-ui-icon { width: 14px; height: 14px; }
 .activity-timeline__row {
     position: relative;
-    min-height: 44px;
-    align-items: center;
-    border-bottom: 1px solid color-mix(in srgb, var(--border-color, #d9e0e8) 60%, transparent);
-    background-image: repeating-linear-gradient(to right, transparent 0 calc(var(--timeline-day-width) - 1px), color-mix(in srgb, var(--border-color, #d9e0e8) 40%, transparent) calc(var(--timeline-day-width) - 1px) var(--timeline-day-width));
-}.activity-timeline__row:last-of-type { border-bottom: none; }.activity-timeline__bar {
+    height: 44px;
+    overflow: clip;
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--border-color) 60%, transparent);
+    background-image: repeating-linear-gradient(to right, transparent 0 calc(var(--timeline-day-width) - 1px), color-mix(in srgb, var(--border-color) 40%, transparent) calc(var(--timeline-day-width) - 1px) var(--timeline-day-width));
+}
+.activity-timeline__row[inert],
+.activity-timeline__permanent[inert] > summary {
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .activity-timeline__viewport.is-panning .activity-timeline__row,
+    .activity-timeline__viewport.is-panning .activity-timeline__permanent > summary {
+        transition: height 240ms cubic-bezier(.22,.75,.22,1), opacity 180ms ease;
+    }
+}
+.activity-timeline__bar {
     z-index: 1;
     position: absolute;
     top: 6px;
@@ -9344,7 +9387,10 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
         top: 0;
         z-index: 3;
     }
-    .ake-ui-directory[data-ake-module="activity"] .activity-timeline__row:has(> button) { min-height: 54px; }
+    .activity-timeline__toolbar .ake-ui-button,
+    .activity-timeline__permanent > summary > span { min-height: 44px; }
+    .activity-timeline__permanent:not([inert]) > summary { height: 44px; }
+    .activity-timeline__row:not([inert]) { height: 54px; }
     .ake-ui-directory[data-ake-module="activity"] .activity-timeline__bar { height: 44px; top: 4px; }
     .ake-ui-detail[data-detail-kind="activity"] > .ake-ui-section[id] { scroll-margin-block-start: 62px; }
     .ake-ui-detail[data-detail-kind="activity"] .ake-ui-card-grid { grid-template-columns: minmax(0, 1fr); }
@@ -14097,6 +14143,79 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     --cg-icon-size: 4rem;
 }
 [data-ake-module="cardgame"] .ake-ui-detail { overflow-wrap: anywhere; }
+[data-ake-module="cardgame"] .cg-result-count { margin: 0 var(--ake-ui-space-3) var(--ake-ui-space-2); }
+[data-ake-module="cardgame"] .ake-ui-directory__search:has(input:placeholder-shown) + .cg-result-count { display: none; }
+[data-ake-module="cardgame"] #cardgameList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--ake-ui-space-2) var(--ake-ui-space-3);
+    scrollbar-gutter: stable;
+    scroll-padding-top: 3.5rem;
+}
+[data-ake-module="cardgame"] .cg-directory-home {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: var(--ake-ui-space-1);
+    background: var(--ake-ui-surface-muted);
+}
+[data-ake-module="cardgame"] .cg-directory-group {
+    border-top: var(--ake-ui-border);
+    padding-block: var(--ake-ui-space-1);
+}
+[data-ake-module="cardgame"] .cg-directory-group h3 { margin: 0; font-size: .85rem; }
+[data-ake-module="cardgame"] .cg-directory-group button {
+    display: flex;
+    align-items: center;
+    gap: var(--ake-ui-space-2);
+    width: 100%;
+    min-height: 36px;
+    padding: var(--ake-ui-space-1) var(--ake-ui-space-2);
+    border: 0;
+    border-radius: var(--ake-ui-radius);
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+[data-ake-module="cardgame"] .cg-directory-group button:enabled:hover { background: var(--ake-ui-surface-hover); }
+[data-ake-module="cardgame"] .cg-directory-group button:disabled { opacity: 1; cursor: default; }
+[data-ake-module="cardgame"] .cg-directory-group button img { width: 24px; height: 24px; object-fit: contain; }
+[data-ake-module="cardgame"] .cg-directory-group small { color: var(--desc-color); font-weight: 400; }
+[data-ake-module="cardgame"] .cg-directory-group button small { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+[data-ake-module="cardgame"] .cg-directory-group button[aria-expanded="false"] .ake-ui-filter__chevron { transform: rotate(-45deg); }
+[data-ake-module="cardgame"] .cg-directory-items {
+    margin-inline-start: var(--ake-ui-space-3);
+    padding-inline-start: var(--ake-ui-space-1);
+    border-inline-start: var(--ake-ui-border);
+}
+[data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item[data-layout="entity"] {
+    height: auto;
+    min-height: 32px;
+    margin: 0;
+    padding: 5px 8px 5px 12px;
+    border-color: transparent;
+    background: transparent;
+    text-decoration: none;
+}
+[data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item-title {
+    font-size: .83rem;
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+[data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item:not(.is-active)::before { display: none; }
+[data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item[data-layout="entity"]:hover { background: var(--ake-ui-surface-hover); }
+[data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item[data-layout="entity"].is-active { background: var(--active-bg); }
+[data-ake-module="cardgame"] .cg-directory .is-active .ake-ui-directory__item-title,
+[data-ake-module="cardgame"] .cg-directory-home .ake-ui-directory__item-title { color: var(--accent-color); font-weight: 650; }
+@media (max-width: 1000px) {
+    [data-ake-module="cardgame"] .cg-directory .ake-ui-directory__item[data-layout="entity"],
+    [data-ake-module="cardgame"] .cg-directory-group button { min-height: 44px; }
+}
 [data-ake-module="cardgame"] .ake-ui-details__body pre { overflow: auto; }
 [data-ake-module="cardgame"] .ake-ui-meta-grid__item dt { min-width: 0; }
 [data-ake-module="cardgame"] .ake-ui-detail > .ake-ui-details { margin-block-start: var(--ake-ui-space-3); }
@@ -14106,24 +14225,46 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     vertical-align: middle;
 }
 [data-ake-module="cardgame"] .cg-unnamed { margin: var(--ake-ui-space-3) 0 0; color: var(--desc-color); font-size: .8rem; }
-[data-ake-module="cardgame"] .ake-ui-meta-grid[data-layout="cg-hp"] {
-    max-width: 22rem;
-    margin-bottom: var(--ake-ui-space-4);
-    border-inline-start: var(--ake-ui-space-1) solid var(--accent-color);
+[data-ake-module="cardgame"] .cg-periods {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ake-ui-space-2);
+    margin-bottom: var(--ake-ui-space-3);
 }
-[data-ake-module="cardgame"] [data-layout="cg-hp"] dt { font-size: .9rem; }
-[data-ake-module="cardgame"] [data-layout="cg-hp"] dd { color: var(--accent-color); font-size: 1.5rem; }
-[data-ake-module="cardgame"] .cg-shortcuts { display: flex; flex-wrap: wrap; gap: var(--ake-ui-space-2); }
-[data-ake-module="cardgame"] .cg-shortcuts a {
+[data-ake-module="cardgame"] .cg-periods > div { display: grid; gap: var(--ake-ui-space-2); min-width: 0; }
+[data-ake-module="cardgame"] .cg-periods strong { display: block; font-size: 1rem; }
+[data-ake-module="cardgame"] .cg-periods strong + span { color: var(--desc-color); font-size: .82rem; }
+[data-ake-module="cardgame"] .cg-periods + .cg-gallery { --ake-ui-card-grid-min: 18rem; }
+[data-ake-module="cardgame"] .cg-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    gap: var(--ake-ui-space-2);
+}
+[data-ake-module="cardgame"] :is(.cg-shortcuts, .cg-periods) a.ake-ui-badge {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 36px;
+    justify-content: space-between;
     gap: var(--ake-ui-space-2);
     padding: var(--ake-ui-space-2) var(--ake-ui-space-3);
-    color: var(--accent-color);
+    color: var(--text-color);
     background: var(--ake-ui-surface-muted);
     font-size: .85rem;
+    line-height: 1.4;
+    white-space: normal;
     text-decoration: none;
 }
-[data-ake-module="cardgame"] .cg-shortcuts small { color: var(--desc-color); font-weight: 400; }
-[data-ake-module="cardgame"] .cg-shortcuts a:hover { border-color: var(--accent-color); }
+[data-ake-module="cardgame"] .cg-shortcuts small { flex: none; color: var(--desc-color); font-weight: 400; }
+[data-ake-module="cardgame"] .cg-shortcuts a.ake-ui-badge.cg-guide,
+[data-ake-module="cardgame"] .cg-periods > a.ake-ui-badge { color: var(--accent-color); background: var(--active-bg); }
+[data-ake-module="cardgame"] :is(.cg-shortcuts, .cg-periods) a.ake-ui-badge:hover {
+    border-color: var(--accent-color);
+    background: var(--ake-ui-surface-hover);
+}
 [data-ake-module="cardgame"] .cg-gallery .ake-ui-card { border-radius: var(--ake-ui-radius-lg); }
 [data-ake-module="cardgame"] .cg-gallery .ake-ui-card__content { box-sizing: border-box; height: 100%; }
 [data-ake-module="cardgame"] .cg-gallery .ake-ui-card__header { align-items: center; gap: var(--ake-ui-space-3); }
@@ -14139,13 +14280,6 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 [data-ake-module="cardgame"] .cg-gallery .ake-ui-section { margin: 0; font-size: .85rem; }
 [data-ake-module="cardgame"] .cg-gallery .ake-ui-card__subtitle { margin-top: var(--ake-ui-space-1); font-size: .8rem; }
-[data-ake-module="cardgame"] [data-cg-kind="effect"] .ake-ui-card__subtitle {
-    margin: 0;
-    color: var(--text-color);
-    font-size: .85rem;
-    line-height: 1.55;
-}
-[data-ake-module="cardgame"] [data-cg-kind="shop"] { --cg-icon-size: 5.5rem; }
 [data-ake-module="cardgame"] [data-cg-kind="change"] .ake-ui-card__footer { justify-content: flex-start; }
 [data-ake-module="cardgame"] [data-cg-kind="change"] a.ake-ui-badge { color: var(--accent-color); }
 [data-ake-module="cardgame"] [data-cg-kind="mode"] .ake-ui-card__header {
@@ -14162,107 +14296,214 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     gap: var(--ake-ui-space-2);
     font-size: 1.15rem;
 }
-[data-ake-module="cardgame"] .cg-mode-icon { width: 3rem; height: 2rem; object-fit: contain; }
+[data-ake-module="cardgame"] .cg-mode-icon { width: 2rem; height: 2rem; object-fit: contain; }
 [data-ake-module="cardgame"] [data-cg-kind="mode"] .ake-ui-card__subtitle {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: var(--ake-ui-space-2);
 }
-[data-ake-module="cardgame"] [data-cg-kind="mode"] .ake-ui-card__footer {
-    justify-content: flex-end;
-    color: var(--accent-color);
-    font-size: .85rem;
-    font-weight: 600;
+[data-ake-module="cardgame"] .cg-periods ~ .ake-ui-section {
+    container-type: inline-size;
+}
+@container (min-width: 38rem) {
+    [data-ake-module="cardgame"] .ake-ui-section__body > .cg-shortcuts {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+[data-ake-module="cardgame"] [data-cg-kind="mode"] .cg-shortcuts > a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
 }
 [data-ake-module="cardgame"] [data-cg-kind="emoji"] .ake-ui-card__header { flex-direction: column; text-align: center; }
-[data-ake-module="cardgame"] .cg-link { color: inherit; text-decoration: none; }
-[data-ake-module="cardgame"] .cg-link::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--ake-ui-radius-lg);
-}
-[data-ake-module="cardgame"] .cg-link:hover { color: var(--accent-color); }
-[data-ake-module="cardgame"] .cg-link:hover::after { box-shadow: inset 0 0 0 1px var(--accent-color); }
-[data-ake-module="cardgame"] .cg-link:focus-visible { outline: none; }
-[data-ake-module="cardgame"] .cg-link:focus-visible::after,
-[data-ake-module="cardgame"] .cg-icon button:focus-visible,
-[data-ake-module="cardgame"] .ake-ui-detail a.ake-ui-badge:focus-visible {
-    outline: 2px solid var(--accent-color);
-    outline-offset: 2px;
-}
-
-[data-ake-module="cardgame"] .cg-hero { --cg-icon-size: 7rem; align-items: center; }
+[data-ake-module="cardgame"] .cg-link { color: var(--accent-color); text-decoration: underline; text-underline-offset: .2em; }
+[data-ake-module="cardgame"] .cg-hero { --cg-icon-size: 6rem; align-items: center; }
 [data-ake-module="cardgame"] .cg-hero-media { min-width: 0; max-width: 100%; }
-[data-ake-module="cardgame"] .cg-hero .ake-ui-detail-summary { line-height: 1.6; }
-/* Keep the preview button above the card's stretched link. */
-[data-ake-module="cardgame"] .ake-ui-card:has(.cg-link) .cg-icon {
-    position: relative;
-    z-index: 1;
-}
+[data-ake-module="cardgame"] .cg-hero .ake-ui-detail-summary { line-height: 1.7; }
 [data-ake-module="cardgame"] .cg-icon {
-    max-width: 100%;
-    width: fit-content;
-    margin-inline: auto;
-}
-[data-ake-module="cardgame"] .cg-icon button {
     display: block;
+    box-sizing: border-box;
     width: var(--cg-icon-size);
-    min-height: var(--cg-icon-size);
+    height: var(--cg-icon-size);
+    max-width: 100%;
     padding: var(--ake-ui-space-1);
-    border: var(--ake-ui-border);
     border-radius: var(--ake-ui-radius);
-    background: var(--ake-ui-surface-muted);
-    color: var(--text-color);
-    font-size: .75rem;
-    overflow-wrap: anywhere;
-    cursor: zoom-in;
-}
-[data-ake-module="cardgame"] .cg-icon button:has(img) { height: var(--cg-icon-size); }
-[data-ake-module="cardgame"] .cg-icon button img {
-    display: block;
-    width: 100%;
-    height: 100%;
     object-fit: contain;
+    background: var(--ake-ui-surface-muted);
+    font-size: .75rem;
 }
-[data-ake-module="cardgame"] [data-cg-kind="mode"] .cg-icon { width: 100%; }
-[data-ake-module="cardgame"] [data-cg-kind="mode"] .cg-icon :is(button, .ake-ui-table-shell) {
+[data-ake-module="cardgame"] .cg-icon-dark { background: var(--cg-board); color: var(--cg-ink); }
+[data-ake-module="cardgame"] [data-cg-kind="mode"] .cg-icon {
     width: 100%;
     height: auto;
     padding: 0;
-    border: 0;
     background: transparent;
 }
-[data-ake-module="cardgame"] [data-cg-kind="mode"] .cg-icon button img { height: auto; }
-[data-ake-module="cardgame"] [data-cg-kind="mode"]:not([data-cg-cover]) .cg-icon button img {
-    max-height: 5.5rem;
+[data-ake-module="cardgame"] [data-cg-kind="mode"]:not([data-cg-cover]) .cg-icon { max-height: 5.5rem; }
+
+[data-ake-module="cardgame"] .cg-subpage {
+    container-type: inline-size;
+    min-width: 0;
+    --cg-icon-size: 3.25rem;
 }
-[data-ake-module="cardgame"] .cg-icon-dark :is(button, .ake-ui-table-shell) {
-    background: var(--cg-board);
-    color: var(--cg-ink);
+[data-ake-module="cardgame"] .cg-subpage > .ake-ui-section:first-child { margin-top: 0; }
+[data-ake-module="cardgame"] :is(.cg-panel, .cg-reading) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ake-ui-space-3);
 }
-[data-ake-module="cardgame"] .cg-icon button:hover { border-color: var(--accent-color); }
-[data-ake-module="cardgame"] .cg-icon button:disabled { cursor: default; }
-/* Only fit images expanded from a thumbnail. Guide diagrams keep the catalog defaults. */
-[data-ake-module="cardgame"] :is(.cg-hero, .ake-ui-card__header):has(.cg-icon > .ake-ui-table-shell) {
-    flex-direction: column;
-    align-items: stretch;
+[data-ake-module="cardgame"] :is(.cg-tabs, .cg-back, .cg-pager, .cg-spread) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ake-ui-space-2);
 }
-[data-ake-module="cardgame"] .cg-icon .ake-ui-table-shell {
-    box-sizing: border-box;
-    max-width: min(100%, 24rem);
-    margin-inline: auto;
-    overflow: visible;
+[data-ake-module="cardgame"] :is(.cg-pager, .cg-spread) {
+    justify-content: space-between;
+    color: var(--desc-color);
+    font-size: .85rem;
 }
-[data-ake-module="cardgame"] [data-cg-cover]:has(.cg-icon > .ake-ui-table-shell) { grid-column: 1 / -1; }
-[data-ake-module="cardgame"] [data-cg-cover] .cg-icon .ake-ui-table-shell { max-width: min(100%, 38.25rem); }
-[data-ake-module="cardgame"] .cg-icon .ake-ui-table-shell img {
-    display: block;
-    margin-inline: auto;
-    width: auto;
-    height: auto;
+[data-ake-module="cardgame"] :is(.cg-back, .cg-pager) {
+    border-top: var(--ake-ui-border);
+    padding-block-start: var(--ake-ui-space-3);
+    margin-block-start: var(--ake-ui-space-3);
+}
+[data-ake-module="cardgame"] :is(.cg-back, .cg-spread) a.ake-ui-badge {
+    color: var(--accent-color);
+    padding: var(--ake-ui-space-2) var(--ake-ui-space-3);
+    font-size: .84rem;
+    text-decoration: none;
+}
+[data-ake-module="cardgame"] .cg-panel .ake-ui-button {
+    min-width: 0;
     max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: var(--ake-ui-space-2);
+    font-size: .85rem;
+}
+[data-ake-module="cardgame"] .cg-panel .ake-ui-button[aria-pressed="true"] {
+    background: var(--active-bg);
+    color: var(--accent-color);
+    border-color: var(--accent-color);
+    font-weight: 650;
+}
+[data-ake-module="cardgame"] .cg-tabs small { margin-inline-start: var(--ake-ui-space-1); }
+[data-ake-module="cardgame"] .cg-search { width: min(100%, 24rem); }
+[data-ake-module="cardgame"] .cg-relic-grid { --ake-ui-card-grid-min: 17rem; }
+[data-ake-module="cardgame"] .cg-relic {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ake-ui-space-3);
+    min-width: 0;
+    border-radius: var(--ake-ui-radius-lg);
+}
+[data-ake-module="cardgame"] .cg-relic header {
+    display: flex;
+    align-items: center;
+    gap: var(--ake-ui-space-3);
+}
+[data-ake-module="cardgame"] .cg-relic header > div:first-child:has(img) { flex: none; }
+[data-ake-module="cardgame"] .cg-relic h3 { margin: 0 0 var(--ake-ui-space-1); font-size: 1rem; }
+[data-ake-module="cardgame"] .cg-relic-description { font-size: .88rem; line-height: 1.7; }
+[data-ake-module="cardgame"] .cg-reading {
+    background: var(--ake-ui-surface-muted);
+    padding: var(--ake-ui-space-4);
+    border-radius: var(--ake-ui-radius-lg);
+    line-height: 1.8;
+}
+[data-ake-module="cardgame"] .cg-reading h3 { margin: 0; font-size: 1.1rem; }
+[data-ake-module="cardgame"] .cg-reading { width: min(100%, 46rem); margin-inline: auto; box-sizing: border-box; }
+[data-ake-module="cardgame"] .cg-reading img { max-width: 100%; object-fit: contain; }
+[data-ake-module="cardgame"] .cg-hp { color: var(--accent-color); font-size: 1.45rem; }
+[data-ake-module="cardgame"] .cg-matrix .ake-ui-table :is(td, th) {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    min-width: 3.1rem;
+    padding: var(--ake-ui-space-3) var(--ake-ui-space-1);
+}
+[data-ake-module="cardgame"] .cg-matrix .ake-ui-table .cg-hit {
+    color: var(--accent-color);
+    font-weight: 650;
+    background: var(--active-bg);
+}
+[data-ake-module="cardgame"] .cg-hand-row {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, .5fr) minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--ake-ui-space-3);
+    border-top: var(--ake-ui-border);
+    padding-block: var(--ake-ui-space-3);
+    font-size: .88rem;
+    line-height: 1.65;
+}
+[data-ake-module="cardgame"] .cg-lines { margin: var(--ake-ui-space-2) 0; }
+[data-ake-module="cardgame"] .cg-lines > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ake-ui-space-2);
+    flex-wrap: wrap;
+    padding: var(--ake-ui-space-3) var(--ake-ui-space-2);
+    border-bottom: var(--ake-ui-border);
+    font-size: .88rem;
+}
+[data-ake-module="cardgame"] .cg-lines dd { margin: 0; color: var(--desc-color); font-variant-numeric: tabular-nums; }
+[data-ake-module="cardgame"] .cg-subpage .cg-deck > .cg-group {
+    background: var(--ake-ui-surface-muted);
+    padding: var(--ake-ui-space-3);
+    gap: var(--ake-ui-space-1);
+    border-radius: var(--ake-ui-radius);
+}
+[data-ake-module="cardgame"] .cg-subpage :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) .ake-ui-card__content {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: var(--ake-ui-space-3);
+}
+[data-ake-module="cardgame"] .cg-subpage :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) .ake-ui-card__header { display: contents; }
+[data-ake-module="cardgame"] .cg-subpage :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) .ake-ui-card__media { grid-row: 1 / span 2; }
+[data-ake-module="cardgame"] .cg-subpage :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) :is(.ake-ui-card__heading, .ake-ui-section) { grid-column: 2; }
+[data-ake-module="cardgame"] [data-cg-kind="change"] .ake-ui-card__footer { grid-column: 1 / -1; }
+[data-ake-module="cardgame"] .cg-records { --cg-icon-size: 2.75rem; }
+[data-ake-module="cardgame"] .cg-records > :is(.cg-record, .ake-ui-card) {
+    border: 0;
+    border-bottom: var(--ake-ui-border);
+    border-radius: 0;
+    background: transparent;
+}
+[data-ake-module="cardgame"] .cg-records .cg-record {
+    display: flex;
+    align-items: center;
+    gap: var(--ake-ui-space-3);
+    padding: var(--ake-ui-space-2);
+    font-size: .9rem;
+}
+[data-ake-module="cardgame"] .cg-records .cg-record img { flex: none; }
+[data-ake-module="cardgame"] .cg-records .ake-ui-card__content { padding: var(--ake-ui-space-3) var(--ake-ui-space-2); }
+[data-ake-module="cardgame"] .cg-records .ake-ui-card__title { font-size: .92rem; }
+[data-ake-module="cardgame"] .cg-records .ake-ui-section { margin: 0; font-size: .86rem; line-height: 1.6; }
+[data-ake-module="cardgame"] .cg-records [data-cg-kind="shop"] { --cg-icon-size: 4rem; }
+[data-ake-module="cardgame"] .cg-records [data-cg-kind="change"] .ake-ui-card__footer {
+    border: 0;
+    padding: 0;
+    grid-column: 2;
+    margin: 0;
+}
+@container (min-width: 38rem) {
+    [data-ake-module="cardgame"] .cg-subpage .cg-records :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) .ake-ui-card__content {
+        grid-template-columns: auto minmax(8rem, 1fr) minmax(0, 2fr);
+    }
+    [data-ake-module="cardgame"] .cg-subpage .cg-records .ake-ui-card .ake-ui-section { grid-column: 3; grid-row: 1; }
+    [data-ake-module="cardgame"] .cg-records [data-cg-kind="change"] .ake-ui-card__footer { grid-column: 3; }
+}
+[data-ake-module="cardgame"] [data-cg-kind="emoji"] { --cg-icon-size: 5rem; }
+@container (max-width: 40rem) {
+    [data-ake-module="cardgame"] .cg-hand-row { grid-template-columns: minmax(0, 1fr); gap: var(--ake-ui-space-2); }
+    [data-ake-module="cardgame"] .cg-panel .ake-ui-button { min-height: 44px; }
+    [data-ake-module="cardgame"] .cg-matrix .ake-ui-table :is(th,td) { min-width: 2.35rem; font-size: .78rem; padding-inline: 2px; }
 }
 
 [data-ake-module="cardgame"] .cg-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ake-ui-space-3); }
@@ -14297,18 +14538,16 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 [data-ake-module="cardgame"] .cg-joker { max-width: 5rem; padding: var(--ake-ui-space-1); text-align: center; }
 [data-ake-module="cardgame"] .cg-card:has(img[src$="/icon_default_missing.png"]) img { display: none; }
 [data-ake-module="cardgame"] .cg-card:has(img[src$="/icon_default_missing.png"])::before { content: attr(aria-label); }
+@media (max-width: 1000px) {
+    [data-ake-module="cardgame"] :is(.cg-shortcuts, .cg-periods) a.ake-ui-badge { min-height: 44px; }
+}
 @media (max-width: 560px) {
     [data-ake-module="cardgame"] .ake-ui-detail { padding: var(--ake-ui-space-2); }
+    [data-ake-module="cardgame"] .cg-shortcuts a.ake-ui-badge {
+        padding-inline: var(--ake-ui-space-2);
+        gap: var(--ake-ui-space-1);
+    }
     [data-ake-module="cardgame"] .cg-hero { --cg-icon-size: 5rem; align-items: flex-start; }
     [data-ake-module="cardgame"] .cg-gallery[data-size="compact"] { --ake-ui-card-grid-min: 8rem; }
-    [data-ake-module="cardgame"] .cg-gallery:has(> [data-cg-kind="effect"]) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--ake-ui-space-2);
-    }
-    [data-ake-module="cardgame"] [data-cg-kind="effect"] .ake-ui-card__header {
-        flex-direction: column;
-        gap: var(--ake-ui-space-2);
-        text-align: center;
-    }
     [data-ake-module="cardgame"] .ake-ui-detail a.ake-ui-badge { min-height: 44px; }
 }
