@@ -6,6 +6,16 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.5.1
+
+- Card Games is now visible by default under Gameplay & Missions. The overview and directory group resources by mode. Open Blackjack or Landlord to see schedules, player counts, and step-by-step tutorials.
+- The Relic gallery shows all relics and their effects on one page. Search by name or effect and filter by slots used. Find enhancements under Card changes. The directory no longer lists each relic and enhancement separately, but sitewide search still opens individual entries.
+- In Round settlement, select a rank to highlight its column and compare gold gained and HP lost across rounds.
+- See all 54 cards, including both jokers, in “Card faces and suits”. Cards have a white background with the rank and suit in the upper left. In “Hands and examples”, hands are grouped by type. Cards overlap within each group, and a plus sign separates the main hand from its kickers. Clicking images in Card Games no longer enlarges them.
+- The Event Timeline in Event Overview now covers limited-time events since launch. Scroll or drag sideways to browse, select an event for details, or choose “Back to today” to return to the current date. Names and artwork for long events stay in view as you scroll.
+- The Event Timeline and Headhunting calendar now respond immediately when you reverse the scroll direction. Dragging is also less likely to trigger an accidental click on an event or banner.
+- Updated the sponsor list on the About page.
+
 ### v1.5.0
 
 - The home page now shows featured operators alongside ongoing and upcoming events. Hover over a card or focus it with the keyboard to switch from the countdown to start and end times in Beijing time (UTC+8). Select a card to open the banner or event.

@@ -1,6 +1,6 @@
 import { changedTitle, fieldHtml } from './version-changes.js';
 import { activityName, getActivityStatus, getCountdownText } from './activity-schedule.js';
-import { hideTimelineTooltip, renderActivityTimeline } from './activity-timeline.js';
+import { renderActivityTimeline } from './activity-timeline.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnTimestamp, formatCnRange, formatCnRangeParts } from './game-time.js'
 
@@ -12,6 +12,7 @@ export default function initialize() {
         let allActivities = [];
         let rawAllActivities = [];
         let activeActivityId = null;
+        let disposeTimeline;
         const listeners = new AbortController();
         let manifestRequest = 0;
         let detailRequest = 0;
@@ -27,6 +28,11 @@ export default function initialize() {
 
         function parseText(text) {
             return window.parseText(text, IMAGE_BASE_PATH);
+        }
+
+        function clearTimeline() {
+            disposeTimeline?.();
+            disposeTimeline = null;
         }
 
         function clearActivitySelection() {
@@ -136,12 +142,13 @@ export default function initialize() {
                 variant: 'landscape',
                 group: item => { const status = getActivityStatus(item.openTime, item.closeTime); return { id: status.class, name: status.text, order: statusOrder[status.class] }; },
                 onReset: () => { detailRequest++; activeActivityId = null; },
-                afterRender: () => {
-                    const timeline = renderActivityTimeline(items, item => {
+                afterRender: root => {
+                    clearTimeline();
+                    const heading = root.querySelector('.ake-overview-heading[data-level="page"]');
+                    disposeTimeline = renderActivityTimeline(heading, items, item => {
                         activeActivityId = item.activityId;
                         renderActivityList();
                     });
-                    if (timeline) container.querySelector('.ake-overview-heading[data-level="page"]')?.after(timeline);
                 },
                 onSelect: item => { activeActivityId = item.activityId; renderActivityList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-activity-id="${CSS.escape(item.activityId)}"]`,
@@ -185,7 +192,7 @@ export default function initialize() {
             const container = document.getElementById('activityList');
             const detailContainer = document.getElementById('activityDetail');
             if (!container || !detailContainer) return;
-            hideTimelineTooltip();
+            clearTimeline();
 
             const filtered = filterActivities(allActivities);
             container.innerHTML = '';
@@ -254,7 +261,7 @@ export default function initialize() {
         async function loadActivityDetail(activity, container) {
             if (!container) return;
             const request = ++detailRequest;
-            hideTimelineTooltip();
+            clearTimeline();
             container.scrollTop = 0;
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
@@ -468,6 +475,7 @@ export default function initialize() {
             } catch (error) {
                 if (request !== manifestRequest || !list.isConnected) return;
                 detailRequest++;
+                clearTimeline();
                 window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: error.message }) });
                 return;
             }
@@ -514,6 +522,7 @@ export default function initialize() {
         return () => {
             detailRequest++;
             listeners.abort();
+            clearTimeline();
             document.getElementById('activityTimelineTooltip')?.remove();
         };
     }
