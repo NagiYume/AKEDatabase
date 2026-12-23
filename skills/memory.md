@@ -1,5 +1,10 @@
 # 正式站与测试站
 
+- **首页品牌字标与洁尔佩塔互动（1.5.1-pre1，2026-12-23，`beta` 未提交）**　基于 `7ab0ef44`，同步根目录 version.json。以下路径相对 apps/web。
+  - src/HomeWordmark.vue 复用 BrandArtwork 的亮暗主题 SVG，与侧栏字标一致。桌面按倾斜字缝切成七个独立字形，沿用拖抛、碰撞、尾焰和归位。抓取与飞行样式由 Vue 状态控制，过拖动阈值后小人躲藏，等所有字母复位才重新探头。public/theme/light.css 移除旧多边形和斜体拼字，按首页容器宽度为耳朵和法杖留白。
+  - src/HomeGilberta.vue 和 src/gilberta/ 下的 motion.js、sprite.js 使用活动 v1d7_belt 的 7 张原图。默认从 Data 后自然探头，保留视线跟随、眨眼、抖耳、点按表情和悬停或长按躲藏。耳根与发结保持在同一张贴图上。两组表情按需加载，待机和互动分别以 15、30 帧为目标，出视口、切后台或字母飞动时暂停绘制。减少动态效果或无法读取像素时显示静态原图。
+  - 清理视线冗余计算和 src/Home.vue 页脚的字面翻译键。public/public 下 CH、EN 的 i18n.json 新增 `dashboard.mascotAction`。静态核对资源、拖动和暂停逻辑、三套主题及 Git 差异，接入首页后未运行构建、测试或浏览器复测。`showMascot` 属性默认开启，尚未接入设置。小人拖动和坐法杖悬浮留待后续。
+
 - **AKEData 1.5.1 发版准备（2026-12-23，`beta` 未提交）**　以 `main` 的 1.5.0 为基线，核对至 `dff0dc99` 及工作区的牌局、活动时间轴、寻访滚动与赞助名单改动。移除 apps/web/public/plugin/manifest.json 中 cardgame 的 hidden 标记，使「玩法与任务」及全站搜索默认可见，保留原有隐藏字段开关。更新 version.json、README.md、apps/web/public/public 下 CH 和 EN 的 tip.md 及[牌局说明](modules/cardgame/SKILL.md)，保留两种语言的特别说明。静态核对导航、搜索、公告及 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。
 
 - **牌局实机牌面（1.5.0-pre9，2026-12-23，`beta` 未提交）**　对照 BV1JNU2zKESE 的封面、视频预览帧与本地游戏教学图，修正牌面与花色、牌型示例将花色当作底色的问题。apps/web/src/runtime/cardgame.js 和 apps/web/public/theme/light.css 共用白底、左上点数与花色、右下图案。大小王使用 public 中 HUD 162、163 原图转正裁切，J、Q、K 的兔子按教学图近似补绘。图鉴分组平铺，示例组内叠牌。同步[牌局说明](modules/cardgame/SKILL.md)与 version.json。静态核对本地素材、配置表、主题和 Git 差异，未运行浏览器、测试或构建，窄屏换行、混色和裁切效果待实测。

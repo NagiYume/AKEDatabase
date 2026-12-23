@@ -13650,17 +13650,69 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     min-width: 0;
     gap: var(--title-gap);
 }
-.home-wordmark {
-    display: flex;
+.home-brand {
+    position: relative;
+    /* Both the static and interactive versions use the same 630:100 width to cap height. */
+    --letter-height: .65em;
     flex: none;
-    align-items: end;
-    gap: .065em;
+    width: calc(6.3 * var(--letter-height));
+    height: 1em;
     font-size: 52px;
-    line-height: 1;
-    color: color-mix(in srgb, #ff562b 82%, var(--home-text));
 }
-.home-wordmark > .home-wordmark__slot {
-    width: .84em;
+.home-wordmark {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+}
+/* Keep the header in place. Only lower the mark where there is too little room above it. */
+.home-brand.has-mascot { top: max(0px, 42px - 3.5cqi); }
+.home-gilberta {
+    /* The 292 × 185 stage sits behind the a/t, ending one unit below the lowercase cap line. */
+    position: absolute;
+    left: 51.87%;
+    bottom: calc(50% + .195em);
+    width: 45.44%;
+    aspect-ratio: 292 / 185;
+    overflow: clip;
+    pointer-events: none;
+}
+.home-gilberta canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: transform 420ms 65ms cubic-bezier(.2, .83, .29, 1);
+}
+.home-gilberta.is-hiding canvas {
+    transform: translateY(100%);
+    transition: transform 160ms ease-in;
+}
+.home-gilberta button {
+    /* Hit the head only. Keep the slanted letter targets below it available for dragging. */
+    position: absolute;
+    inset: auto auto 13% 24%;
+    width: 52%;
+    height: max(24px, 54%);
+    z-index: 1;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    user-select: none;
+}
+.home-gilberta button:disabled { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+    .home-gilberta canvas { transition: none; }
+}
+.home-wordmark__slot {
+    position: relative;
+    flex: none;
+    font-size: var(--letter-height);
+    width: var(--letter-width);
     height: 1em;
 }
 .home-wordmark__glyph {
@@ -13669,53 +13721,37 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     height: 100%;
     pointer-events: none;
 }
-.home-wordmark__glyph i {
-    display: block;
-    height: 100%;
-    filter: drop-shadow(0 .045em .035em rgb(35 20 27 / 12%));
-}
-.home-wordmark__glyph i::before,
-.home-wordmark__glyph i::after {
-    content: '';
+/* Slant the clipping windows along the letter gaps, then undo the skew on
+   the original artwork. Include its 4 units of top and 5 of bottom padding. */
+.home-wordmark__glyph .brand-artwork {
     position: absolute;
-    inset: 0;
-    clip-path: var(--glyph);
+    inset: -.04em 0 -.05em;
+    overflow: clip;
+    transform: skewX(-10deg);
 }
-.home-wordmark__glyph i::before {
-    transform: translate(.05em, .037em);
-    background: linear-gradient(150deg, #fe9a70 22%, #9d3928 86%);
+.home-wordmark__glyph .brand-artwork > img {
+    width: 6.3em;
+    transform: skewX(10deg) translateX(var(--letter-offset));
 }
-.home-wordmark__glyph i::after {
-    background: linear-gradient(148deg, color-mix(in srgb, var(--home-text) 80%, #ffd1d6), var(--home-text) 84%);
-}
-.home-wordmark__a {
-    --glyph: polygon(evenodd, 0 100%, 37% 0, 73% 0, 100% 100%, 74% 100%, 68% 78%, 32% 78%, 24% 100%, 0 100%, 40% 58%, 62% 58%, 54% 23%, 40% 58%, 0 100%);
-}
-.home-wordmark__k {
-    --glyph: polygon(10% 0, 35% 0, 31% 39%, 69% 0, 98% 0, 57% 45%, 100% 100%, 69% 100%, 39% 64%, 27% 78%, 25% 100%, 0 100%);
-}
-.home-wordmark .home-wordmark__e {
-    width: .78em;
-    --glyph: polygon(11% 0, 92% 0, 100% 9%, 98% 23%, 34% 23%, 32% 40%, 85% 40%, 83% 61%, 29% 61%, 27% 78%, 95% 78%, 93% 91%, 82% 100%, 0 100%);
-}
-.home-wordmark b {
-    display: flex;
-    margin: 0 0 -.065em .16em;
-    font: italic 900 .48em/1 "Arial Black", "Segoe UI", sans-serif;
-    letter-spacing: -.045em;
-}
-.home-wordmark b span { font-family: inherit; }
 /* Keep the grab targets in the header. Flying glyphs and trails never enlarge the scroll area. */
 .ake-home:has(.home-wordmark.is-moving) { overflow: clip; }
-.home-wordmark.is-moving { position: relative; z-index: 5; }
+.home-wordmark.is-moving { z-index: 5; }
 .home-wordmark.is-grabbed { cursor: grabbing; }
 .home-wordmark__glyph.is-held { z-index: 1; }
 @media (min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
     .home-wordmark { user-select: none; }
     .home-wordmark:not(.is-grabbed) .home-wordmark__slot { cursor: grab; }
-    /* At rest the jet starts just inside the lower stroke. A and K have an open base. */
-    .home-wordmark__e { --jet-offset: .48em; }
-    .home-wordmark b { --jet-offset: .32em; }
+    /* Hit the slanted slice without skewing the rectangle measured for collisions. */
+    .home-wordmark__slot { pointer-events: none; }
+    .home-wordmark__slot::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: skewX(-10deg);
+        pointer-events: auto;
+    }
+    /* K's diagonal meets the centre line a little higher than the other strokes. */
+    .home-wordmark__slot:nth-child(2) { --jet-offset: .38em; }
     .home-wordmark__glyph {
         isolation: isolate;
         transition: transform 300ms cubic-bezier(.36, 0, .28, 1);
@@ -13736,7 +13772,7 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
         opacity: var(--trail-opacity, 0);
         transform-origin: right center;
         transform: translateY(-50%) rotate(var(--trail-angle, -90deg))
-            translateX(calc(-1 * var(--jet-offset, .26em))) scaleX(var(--trail-length, 0));
+            translateX(calc(-1 * var(--jet-offset, .46em))) scaleX(var(--trail-length, 0));
         transition: opacity var(--ake-ui-motion);
     }
     .home-wordmark:not(.is-moving) .home-wordmark__glyph::after {
@@ -14060,7 +14096,7 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 @container dashboard (max-width: 799px) {
     .home-body { padding: 12px clamp(14px, 4cqi, 24px) 16px; }
-    .home-wordmark { font-size: 44px; }
+    .home-brand { font-size: 44px; }
     .home-title h1 { font-size: .9375rem; line-height: 1.2; }
     .home-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; }
     .home-heading .module-search { width: 100%; min-width: 0; }
@@ -14098,13 +14134,16 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 @container dashboard (580px < width <= 799px) {
     .home-body { padding-top: 8px; }
+    .home-title:has(.home-brand.has-mascot) { min-height: 64px; }
+    .home-brand.has-mascot { top: 14px; }
     .home-heading { margin-bottom: 14px; }
     .home-activity-window:not(.scrollable) .ake-ui-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .home-activities li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container dashboard (max-width: 580px) {
     .home-title { min-height: 73px; }
-    .home-wordmark { font-size: clamp(28px, 9.3cqi, 36px); }
+    .home-brand { font-size: clamp(28px, 9.3cqi, 36px); }
+    .home-brand.has-mascot { top: 0; }
     .home-heading kbd { display: none; }
     .home-activities section:not(.home-activities__gacha) ul { gap: 0; }
     .home-activities section:not(.home-activities__gacha) :is(.home-activity-window.scrollable, .home-activity-window:not(.scrollable) ul) {
