@@ -3801,9 +3801,9 @@ a.module-item:focus-visible {
     z-index: 1;
     position: absolute;
     top: 6px;
-    display: flex;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     align-items: center;
-    gap: 8px;
     box-sizing: border-box;
     height: 32px;
     min-width: 0;
@@ -3821,24 +3821,30 @@ a.module-item:focus-visible {
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
-}.activity-timeline__bar-title {
+}
+/* Share the full bar so each edge can stick independently within the timeline viewport. */
+.activity-timeline__bar-title,
+.activity-timeline__bar-icon {
+    grid-area: 1 / 1;
     position: sticky;
+    min-width: 0;
+}
+.activity-timeline__bar-title {
+    justify-self: start;
     left: 4px;
     z-index: 1;
-    min-width: 0;
-    max-width: calc(100vw - 110px);
+    max-width: min(100%, calc(100vw - 110px));
     padding: 2px 6px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     border-radius: 3px;
     background: color-mix(in srgb, var(--content-bg, #fff) 82%, transparent);
-}.activity-timeline__bar-icon {
-    position: absolute;
+}
+.activity-timeline__bar-icon {
+    justify-self: end;
     z-index: 0;
-    top: 0;
     right: 0;
-    bottom: 0;
     width: auto;
     max-width: 70%;
     height: 100%;
@@ -14451,10 +14457,18 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 [data-ake-module="cardgame"] .cg-lines dd { margin: 0; color: var(--desc-color); font-variant-numeric: tabular-nums; }
 [data-ake-module="cardgame"] .cg-subpage .cg-deck > .cg-group {
+    display: grid;
+    grid-template-columns: repeat(13, minmax(0, 4rem));
     background: var(--ake-ui-surface-muted);
     padding: var(--ake-ui-space-3);
     gap: var(--ake-ui-space-1);
     border-radius: var(--ake-ui-radius);
+}
+@container (max-width: 41rem) {
+    [data-ake-module="cardgame"] .cg-subpage .cg-deck > .cg-group { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@container (max-width: 24rem) {
+    [data-ake-module="cardgame"] .cg-subpage .cg-deck > .cg-group { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 [data-ake-module="cardgame"] .cg-subpage :is([data-cg-kind="shop"], [data-cg-kind="change"], [data-cg-kind="npc"]) .ake-ui-card__content {
     display: grid;
@@ -14508,36 +14522,87 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 
 [data-ake-module="cardgame"] .cg-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ake-ui-space-3); }
 [data-ake-module="cardgame"] .cg-hand,
-[data-ake-module="cardgame"] .cg-group {
+[data-ake-module="cardgame"] .cg-hand .cg-group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ake-ui-space-2);
     min-width: 0;
 }
-[data-ake-module="cardgame"] .cg-group { column-gap: 0; }
+[data-ake-module="cardgame"] .cg-hand .cg-group {
+    --cg-overlap: 1.75rem;
+    column-gap: 0;
+    padding-right: var(--cg-overlap);
+}
+[data-ake-module="cardgame"] .cg-hand .cg-card {
+    flex: none;
+    width: 3.25rem;
+    margin-right: calc(-1 * var(--cg-overlap));
+}
 [data-ake-module="cardgame"] .cg-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
     display: grid;
-    justify-items: center;
-    align-content: space-evenly;
-    min-width: 2.5rem;
-    min-height: 3.625rem;
-    border: 1px solid var(--desc-color);
-    border-radius: var(--ake-ui-radius);
-    background: var(--cg-face, var(--cg-board));
-    color: var(--cg-ink);
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 5 / 7;
+    border-radius: 6% / 4.3%;
+    box-shadow: 0 1px 3px #0003, 0 0 0 1px color-mix(in srgb, var(--desc-color) 30%, transparent);
+    background: #fff;
+    color: var(--cg-face, #222);
     font-size: .85rem;
     font-weight: 700;
     line-height: 1.2;
+    text-align: center;
 }
-[data-ake-module="cardgame"] .cg-hand .cg-card:not(:last-child) {
-    margin-inline-end: calc(-1 * var(--ake-ui-space-1));
+[data-ake-module="cardgame"] .cg-card img,
+[data-ake-module="cardgame"] .cg-court {
+    position: absolute;
+    max-width: none;
+    height: auto;
+    pointer-events: none;
 }
-[data-ake-module="cardgame"] .cg-card img { width: 1.5rem; height: 1.5rem; object-fit: contain; }
-[data-ake-module="cardgame"] .cg-card img + img { width: 1.125rem; height: 1.125rem; }
-[data-ake-module="cardgame"] .cg-joker { max-width: 5rem; padding: var(--ake-ui-space-1); text-align: center; }
-[data-ake-module="cardgame"] .cg-card:has(img[src$="/icon_default_missing.png"]) img { display: none; }
+/* 白色透明精灵先转黑，叠加花色墨色时保留牌纸和印刷细节。 */
+[data-ake-module="cardgame"] .cg-standard {
+    container-type: inline-size;
+    background: linear-gradient(#999, #999) left 95% / 55% 1% no-repeat,
+        linear-gradient(#fff 87%, #e3e3e3 87%);
+}
+[data-ake-module="cardgame"] .cg-standard:not(:has(img[src$="/icon_default_missing.png"]))::before {
+    content: "END\A FIELD";
+    white-space: pre;
+    position: absolute;
+    bottom: 4%;
+    right: 5%;
+    z-index: 1;
+    font: 900 5.6cqi / 1 sans-serif;
+    color: #222;
+}
+[data-ake-module="cardgame"] .cg-standard img { filter: brightness(0); }
+[data-ake-module="cardgame"] .cg-standard::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    mix-blend-mode: lighten;
+}
+[data-ake-module="cardgame"] .cg-rank { width: 55%; left: -10%; top: -3%; }
+[data-ake-module="cardgame"] .cg-standard:is([data-rank="1"], [data-rank="10"]) .cg-rank { left: -4%; }
+[data-ake-module="cardgame"] .cg-suit { width: 51%; left: -6%; top: 31%; }
+[data-ake-module="cardgame"] .cg-pip { width: 96%; left: 29%; top: 35%; }
+[data-ake-module="cardgame"] .cg-court { width: 61%; right: 0; bottom: 13%; }
+/* 王炸原图自带左右倾角和透明外边距，转正后由牌框裁切。 */
+[data-ake-module="cardgame"] .cg-joker img {
+    width: 162%;
+    left: -30%;
+    top: 50%;
+    transform: translateY(-50%) rotate(15deg);
+}
+[data-ake-module="cardgame"] .cg-joker[data-rank="15"] img { transform: translateY(-50%) rotate(-15deg); }
+[data-ake-module="cardgame"] .cg-card:has(img[src$="/icon_default_missing.png"]) > * { display: none; }
 [data-ake-module="cardgame"] .cg-card:has(img[src$="/icon_default_missing.png"])::before { content: attr(aria-label); }
+[data-ake-module="cardgame"] .cg-hand .cg-group:has(.cg-unknown, img[src$="/icon_default_missing.png"]) { --cg-overlap: 0px; }
 @media (max-width: 1000px) {
     [data-ake-module="cardgame"] :is(.cg-shortcuts, .cg-periods) a.ake-ui-badge { min-height: 44px; }
 }

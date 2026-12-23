@@ -1,5 +1,11 @@
 # 正式站与测试站
 
+- **AKEData 1.5.1 发版准备（2026-12-23，`beta` 未提交）**　以 `main` 的 1.5.0 为基线，核对至 `dff0dc99` 及工作区的牌局、活动时间轴、寻访滚动与赞助名单改动。移除 apps/web/public/plugin/manifest.json 中 cardgame 的 hidden 标记，使「玩法与任务」及全站搜索默认可见，保留原有隐藏字段开关。更新 version.json、README.md、apps/web/public/public 下 CH 和 EN 的 tip.md 及[牌局说明](modules/cardgame/SKILL.md)，保留两种语言的特别说明。静态核对导航、搜索、公告及 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。
+
+- **牌局实机牌面（1.5.0-pre9，2026-12-23，`beta` 未提交）**　对照 BV1JNU2zKESE 的封面、视频预览帧与本地游戏教学图，修正牌面与花色、牌型示例将花色当作底色的问题。apps/web/src/runtime/cardgame.js 和 apps/web/public/theme/light.css 共用白底、左上点数与花色、右下图案。大小王使用 public 中 HUD 162、163 原图转正裁切，J、Q、K 的兔子按教学图近似补绘。图鉴分组平铺，示例组内叠牌。同步[牌局说明](modules/cardgame/SKILL.md)与 version.json。静态核对本地素材、配置表、主题和 Git 差异，未运行浏览器、测试或构建，窄屏换行、混色和裁切效果待实测。
+
+- **活动时间轴图片跟随可见右缘（1.5.0-pre8，2026-12-23，`beta` 未提交）**　基于 `dff0dc99`，修复长活动的 tabImg 固定在区间末端、横向浏览时移出视野的问题。apps/web/public/theme/light.css 将标题和图片放在同一网格单元内，分别左右吸附，保留活动条边界与标题层级。同步[活动说明](modules/activity/SKILL.md)及 version.json。静态核对 DOM、主题样式和 Git 差异，未运行浏览器、测试或构建，桌面与窄屏滚动效果待实测。
+
 - **牌局总览、目录及子页（1.5.0-pre7，2026-12-22，`beta` 未提交）**　总览按玩法分配入口，侧栏和移动目录分组，保留游戏原图与原深链。所有图片静态展示，移除放大按钮和相关样式。补齐遗物图鉴全量平铺与筛选、结算矩阵、分组牌型、分页教学和表情页签，调整其余资料页与返回入口。遗物平铺显示完整效果，移除查看详情入口。桌面和移动目录移除单件遗物、附术分组，搜索和计数以页面为单位，保留单件深链。牌面与花色在四组常规牌后单独补齐小王、大王，共 54 张。apps/web/src 下 pages/CardgamePage.vue、CardgameDirectory.vue、CardgamePanels.vue、runtime/cardgame.js 和 runtime/ake-catalog.js，apps/web/public 下 theme/light.css、CH 与 EN i18n.json、[模块说明](modules/cardgame/SKILL.md) 与 version.json 已调整。静态核对组件、数据与 Git 差异，未运行浏览器、测试或构建。各主题、移动抽屉、窄屏切页与缺图待实测。
 
 - **活动全历史时间轴（1.5.0-pre4，2026-12-22，`beta` 未提交）**　取消近期窗口和 12 条回看限制，按当前版本活动清单从开服日连续展示，保留预告和永久活动分组。针对滚动时行高突变，改为跨越活动边界时才更新，按寻访节奏渐变行高与透明度。共用滚轮改按帧间隔平滑衔接，反向取消余量。静态核对本地 ActivityTable.timeId → TimeRangeTable 首时段，116 条限时、17 条永久，其中 13 条配置起点早于开服日。apps/web/src/runtime 下 activity-timeline.js、activity.js、gacha-scroll.js 与新增 timeline-pan.js、src/GachaCalendar.vue、public/theme/light.css、中英文语言包、[活动](modules/activity/SKILL.md)与[寻访](modules/gacha/SKILL.md)说明及 version.json 已调整。已审阅源码和 Git 差异，未运行测试、构建或浏览器。桌面及窄屏的拖动、回到今天、折叠和寻访交互待实测。

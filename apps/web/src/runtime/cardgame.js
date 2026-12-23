@@ -37,6 +37,22 @@ export default function initialize() {
     ];
     const ui = window.AKEUI;
     const suits = { Spades: '♠', Clubs: '♣', Hearts: '♥', Diamonds: '♦' };
+    // 教学图中的 J、Q、K 共用兔子轮廓，分别配长矛、花和剑。
+    const courtMarks = {
+        11: '<path d="M17 45 5 66h9v17h3zM38 68h12v3L38 82zm0 17 12-11v11z"/>',
+        12: `<path d="M35 21v-6l5 2 4-7 4 7 5-2v6zM34 68l10-2 10 2-3 5-4 2v9h-6v-9l-4-2z"/>
+            <path d="M11 56Q3 52 1 58l6 1-2 5q7 0 6-8m0 0q8-4 10 2l-6 1 2 5q-7 0-6-8m0 0q-5-2-4-8l4 3 4-3q1 6-4 8M12 72Q4 73 3 66q8-2 9 6m3 10q3-7 10-4-3 7-10 4"/>
+            <path d="M11 63c8 9 1 14 1 21" fill="none" stroke="currentColor" stroke-width="1.5"/>`,
+        13: `<path d="M9 29l6 6v37H9zM7 73h10v3H7zm4 4h2v8h-2zM34 21l-1-10 6 4 5-9 5 9 6-4-1 10zM36 68h16l-8 13z"/>
+            <path fill="white" d="M44 57q-5-5-10 1l-4 1q8 6 14 1 6 5 14-1l-4-1q-5-6-10-1"/>`
+    };
+    function courtFigure(rank) {
+        return `<svg class="cg-court" viewBox="0 0 60 86" fill="currentColor" aria-hidden="true">
+            <path d="M22 1q10 0 10 15v9h23v-9Q55 1 65 1v64H24v-3h-5v-3h3z"/>
+            <path fill="white" d="M26 43q4-19 10 0l-5-4zm0 2 5 4 5-4q-6 19-10 0m25-2q5-19 10 0l-5-4zm0 2 5 4 5-4q-5 19-10 0"/>
+            ${courtMarks[rank]}
+        </svg>`;
+    }
     function cardFaces(c) {
         const color = key => {
             const value = c.tables.CardGameConst[key];
@@ -46,16 +62,23 @@ export default function initialize() {
         };
         const black = color('blackSuitColor'), red = color('redSuitColor');
         const face = (suit, rank) => {
-            if (rank > 13) {
-                const joker = c.h(tr(rank === 14 ? 'smallJoker' : 'bigJoker'));
-                return `<span class="cg-card cg-joker" role="img" aria-label="${joker}">${joker}</span>`;
+            if (rank === 14 || rank === 15) {
+                const small = rank === 14;
+                const joker = c.h(tr(small ? 'smallJoker' : 'bigJoker'));
+                const src = '/public/images/assets/beyond/dynamicassets/gameplay/ui/prefabs/cardgame/deco_card_game_hud_'
+                    + (small ? '162' : '163') + '.png';
+                return `<span class="cg-card cg-joker" data-rank="${rank}" role="img" aria-label="${joker}">
+                    <img alt="" src="${src}">
+                </span>`;
             }
-            const bg = suit === 'Spades' || suit === 'Clubs' ? black : red;
-            const style = bg ? ` style="--cg-face: ${bg}"` : '';
+            const ink = suit === 'Spades' || suit === 'Clubs' ? black : red;
+            const style = ink ? ` style="--cg-face: ${ink}"` : '';
             const name = suits[suit] + ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[rank] || rank);
-            return `<span class="cg-card" role="img" aria-label="${name}"${style}>
-                <img alt="" src="${catalogImagePath('cardgame/iconrank', 'icon_rank_' + rank)}">
-                <img alt="" src="${catalogImagePath('cardgame/iconsuit', 'icon_suit_' + suit.toLowerCase())}">
+            const symbol = catalogImagePath('cardgame/iconsuit', 'icon_suit_' + suit.toLowerCase());
+            return `<span class="cg-card cg-standard" data-rank="${rank}" role="img" aria-label="${name}"${style}>
+                <img class="cg-rank" alt="" src="${catalogImagePath('cardgame/iconrank', 'icon_rank_' + rank)}">
+                <img class="cg-suit" alt="" src="${symbol}">
+                ${courtMarks[rank] ? courtFigure(rank) : `<img class="cg-pip" alt="" src="${symbol}">`}
             </span>`;
         };
         const tokenFace = token => {
@@ -65,7 +88,7 @@ export default function initialize() {
             }
             c.issue('unknown-card', 'CardGameDoudizhuCardTypeTable', token);
             const name = c.hidden() ? c.h(token) : '？';
-            return `<span class="cg-card cg-joker" role="img" aria-label="${name}">${name}</span>`;
+            return `<span class="cg-card cg-unknown" role="img" aria-label="${name}">${name}</span>`;
         };
         const group = cards => `<span class="cg-group">${cards.join('')}</span>`;
         const combine = groups => (groups || []).map(tokens => group(String(tokens).split(';').map(tokenFace))).join('');

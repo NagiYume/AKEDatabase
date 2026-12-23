@@ -5,7 +5,7 @@ description: 维护牌局总览、遗物图鉴、教学、结算、商店、牌�
 
 # 牌局
 
-入口 `/?plugin=cardgame`，清单保持 `hidden: true`。[CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 沿用 DirectoryDrawer 和 AKECatalog，数据组织和详情渲染在 [cardgame.js](../../../apps/web/src/runtime/cardgame.js)。目录搜索、分组、条目选择、隐藏开关重建、来源数据与深链由 [ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js) 管理。保留 search-index.js 用表和 search-data.js 原有精确归属。总览与图鉴只增加浏览入口，搜索仍可直达原条目。
+入口 `/?plugin=cardgame`，在「玩法与任务」中默认可见。[清单](../../../apps/web/public/plugin/manifest.json) 中归类为 `play`，不设 `hidden`。[CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 沿用 DirectoryDrawer 和 AKECatalog，数据组织和详情渲染在 [cardgame.js](../../../apps/web/src/runtime/cardgame.js)。目录搜索、分组、条目选择、隐藏开关重建、来源数据与深链由 [ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js) 管理。保留 search-index.js 用表和 search-data.js 原有精确归属。总览与图鉴只增加浏览入口，搜索仍可直达原条目。
 
 ## 分组目录
 
@@ -29,5 +29,6 @@ description: 维护牌局总览、遗物图鉴、教学、结算、商店、牌�
 
 - 玩法卡片与通用资料使用 AKEUI.card 和独立入口链接。所有图片静态展示，不接入 data-catalog-media、放大按钮或整卡图片链接。附术标题可进入详情。图鉴卡片直接展示效果，目录条目保留选中与导航。
 - 图片经 catalogImagePath 读取。multiplayer 下的玩法封面使用 gameSelectCardImgName，失败改用 gameIntroIconName 并移除重复标题图标。表情取 multiplayer/emoji。牌包用 cardgame/cardbagsmall，遗物小图用 iconrelicsmall，详情与效果用 iconrelic，附术与改牌用 iconchange。深色底板用于白色图标，缺图保留文字与链接。
-- `cg-hand` 内的 `cg-group` 可换行，牌略重叠。`cg-card` 以 aria-label 标识牌面。仅花色和点数按固定枚举拼 cardgame/iconsuit/icon_suit_*、cardgame/iconrank/icon_rank_1 至 13。14、15 用文字王，未知 token 报 unknown-card。黑桃、梅花用 blackSuitColor，红桃、方块用 redSuitColor，仅六位十六进制可传入 --cg-face，异常报 invalid-color 并用中性底板。点数或花色触发公共缺图占位时改显牌面文字。
-- 样式在 [light.css](../../../apps/web/public/theme/light.css) 的 `[data-ake-module="cardgame"]` 作用域。暗色在 dark.css 覆盖底板变量，护眼沿用主题文字色与表面色。三套主题的牌面边框均使用 --desc-color。界面词条维护 CH、EN 的 modules.cardgame。仅 c.hidden() 为真时显示游戏 ID，缺名走 c.name，未知类型保留可识别字段并用 c.issue 报告。
+- `cardFaces` 为图鉴和牌型示例生成同一套 5:7 白底牌，参照 guide_pic_intro_doudizhu_3、_6 和 guide_pic_intro_blackjack_2。图鉴每组按可用宽度分 13、7、5 列，`cg-hand` 内同组叠牌并为每行末张留足宽度。`cg-card` 以 aria-label 标识牌面，触发公共缺图占位时显示文字并取消该组叠放。未知 token 报 unknown-card。
+- 左上点数和花色复用 cardgame/iconrank/icon_rank_1 至 13 与 cardgame/iconsuit/icon_suit_*。黑桃、梅花用 blackSuitColor，红桃、方块用 redSuitColor。--cg-face 为印刷墨色，仅接受六位十六进制，异常报 invalid-color 并使用深灰。A 至 10 右下放大花色，J、Q、K 用 courtFigure 和 courtMarks 近似绘制教学图中的兔子。小王 14 与大王 15 分别通过 gameplay/ui/prefabs/cardgame/deco_card_game_hud_162.png 和 _163.png 读取完整牌图，按原图倾角反向旋转裁切，忽略王炸 token 的方块花色。
+- 样式在 [light.css](../../../apps/web/public/theme/light.css) 的 `[data-ake-module="cardgame"]` 作用域。暗色在 dark.css 覆盖图标底板变量，护眼沿用主题文字色与表面色。三套主题保持白色牌纸，边缘阴影使用 --desc-color。界面词条维护 CH、EN 的 modules.cardgame。仅 c.hidden() 为真时显示游戏 ID，缺名走 c.name，未知类型保留可识别字段并用 c.issue 报告。
