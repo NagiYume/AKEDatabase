@@ -13678,6 +13678,14 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     overflow: clip;
     pointer-events: none;
 }
+/* Match the original 408 × 336 pose in the crop without loading the desktop rig. */
+.home-gilberta > img {
+    position: absolute;
+    left: 2.94%;
+    top: 25%;
+    width: 80.34%;
+    height: auto;
+}
 .home-gilberta canvas {
     display: block;
     width: 100%;
@@ -13699,15 +13707,23 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     background: transparent;
     border: 0;
     border-radius: 50%;
-    cursor: pointer;
+    cursor: grab;
     pointer-events: auto;
     touch-action: manipulation;
     user-select: none;
 }
 .home-gilberta button:disabled { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-    .home-gilberta canvas { transition: none; }
+.home-gilberta.is-away {
+    overflow: visible;
+    z-index: 4;
 }
+.home-gilberta.is-away :is(canvas, button) {
+    position: fixed;
+    inset: 0 auto auto 0;
+}
+.home-gilberta.is-away canvas { transition: opacity 160ms ease; }
+.home-gilberta.is-away:not(.is-dragging) canvas.is-dimmed { opacity: .18; }
+.home-gilberta.is-dragging button { cursor: grabbing; }
 .home-wordmark__slot {
     position: relative;
     flex: none;

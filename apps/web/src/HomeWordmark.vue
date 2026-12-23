@@ -1,9 +1,11 @@
 <script setup>
 import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import BrandArtwork from './BrandArtwork.vue'
+import idle from './gilberta/idle.png'
 
 defineProps({ showMascot: { type: Boolean, default: true } })
 const HomeGilberta = defineAsyncComponent(() => import('./HomeGilberta.vue'))
+const staticMascot = ref(false)
 const inFlight = ref(false)
 const heldIndex = ref(-1)
 
@@ -419,7 +421,11 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="home-brand" :class="{ 'has-mascot': showMascot }">
-        <HomeGilberta v-if="showMascot" :in-flight="inFlight" />
+        <HomeGilberta v-if="showMascot && interactive && !staticMascot" :in-flight="inFlight"
+            @unavailable="staticMascot = true" />
+        <div v-else-if="showMascot" class="home-gilberta" aria-hidden="true">
+            <img :src="idle" alt="" draggable="false">
+        </div>
         <div v-if="interactive" ref="wordmark" class="home-wordmark" aria-hidden="true"
             :class="{ 'is-moving': inFlight, 'is-grabbed': heldIndex >= 0 }"
             @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag"

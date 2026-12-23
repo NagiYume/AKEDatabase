@@ -1,9 +1,12 @@
 # 正式站与测试站
 
-- **首页品牌字标与洁尔佩塔互动（1.5.1-pre1，2026-12-23，`beta` 未提交）**　基于 `7ab0ef44`，同步根目录 version.json。以下路径相对 apps/web。
-  - src/HomeWordmark.vue 复用 BrandArtwork 的亮暗主题 SVG，与侧栏字标一致。桌面按倾斜字缝切成七个独立字形，沿用拖抛、碰撞、尾焰和归位。抓取与飞行样式由 Vue 状态控制，过拖动阈值后小人躲藏，等所有字母复位才重新探头。public/theme/light.css 移除旧多边形和斜体拼字，按首页容器宽度为耳朵和法杖留白。
-  - src/HomeGilberta.vue 和 src/gilberta/ 下的 motion.js、sprite.js 使用活动 v1d7_belt 的 7 张原图。默认从 Data 后自然探头，保留视线跟随、眨眼、抖耳、点按表情和悬停或长按躲藏。耳根与发结保持在同一张贴图上。两组表情按需加载，待机和互动分别以 15、30 帧为目标，出视口、切后台或字母飞动时暂停绘制。减少动态效果或无法读取像素时显示静态原图。
-  - 清理视线冗余计算和 src/Home.vue 页脚的字面翻译键。public/public 下 CH、EN 的 i18n.json 新增 `dashboard.mascotAction`。静态核对资源、拖动和暂停逻辑、三套主题及 Git 差异，接入首页后未运行构建、测试或浏览器复测。`showMascot` 属性默认开启，尚未接入设置。小人拖动和坐法杖悬浮留待后续。
+- **首页品牌字标与洁尔佩塔互动（1.5.1-pre2，2026-12-23，`beta` 未提交）**　基于 `7a8cd9f0`，同步根目录 version.json。以下路径相对 apps/web。
+  - 1.5.1-pre1 已提交为 `7a8cd9f0`。src/HomeWordmark.vue 复用 BrandArtwork 的亮暗主题 SVG，与侧栏字标一致。桌面七个字形可拖抛、碰撞和归位。src/HomeGilberta.vue 使用活动 v1d7_belt 原画，从 Data 后探头，支持视线跟随、眨眼、抖耳、点按表情和悬停躲藏。CH、EN 首次加入小人互动文案。已清理 src/Home.vue 页脚的字面翻译键。
+  - 小人按钮的无障碍名称使用 `dashboard.mascotAction`。保留 CH、EN 原文，按 v1d7_belt 活动分享文案中的角色译名，在 public/public 下 BR、DE、FR、ID、IT、JP、KR、MX、RU、TC、TH、VN 的 i18n.json 仅补此键。已逐份解析 14 个语言包并核对该键均有本地文案，首页其他文案与回退逻辑未改。
+  - 本轮在 src/HomeWordmark.vue、src/HomeGilberta.vue 和 public/theme/light.css 接入拖动与悬浮。视口至少 1101 px、有精细指针且未开启减少动态效果时才加载互动组件，触摸不触发拖动。其余情况及贴图解码或像素读取失败时使用 idle.png。两组点按表情各三帧，按需加载。`showMascot` 默认开启，未接入设置。
+  - src/gilberta/ 下 ride.js 管理拖离、松手惯性、镜像转向和归位。拖回字标、点按悬浮小人或可见状态下闲置 45 秒可归位。landing.js 负责落点避让，阅读重叠的卡片或列表行时小人淡出。motion.js、sprite.js 和 flight.js 用七张切片衔接探头与坐杖，保留耳根与发结连接，双腿共用同向靴子。整身镜像会翻转左右装饰。trail.js 按杖尾的屏幕位移和时间差调整尾焰长度、弯曲与火星，转向时重置采样。
+  - 针对头部整片写回和双腿重复采样，按区域更新耳尖、马尾及视线，缓存靴子并复用渐变。探头待机、悬浮和拖动的目标分别为每秒 15、30、60 帧。探头离开视口或字母飞动时暂停，悬浮时独立运行，页面隐藏时均暂停。
+  - 已核对 14 张素材引用、样式及 Git 差异。本地 Vue 编译与 Node 组件模拟覆盖拖动、转向、尾焰、避让、归位、静态回退、后台暂停和卸载清理。对比第三阶段优化前，60 Hz 模拟下上述三种状态每帧写回的像素量分别减少约 70%、74%、73%。内置浏览器不可用，真实设备帧率、视觉效果及点击区域待复测，未运行整站构建。
 
 - **AKEData 1.5.1 发版准备（2026-12-23，`beta` 未提交）**　以 `main` 的 1.5.0 为基线，核对至 `dff0dc99` 及工作区的牌局、活动时间轴、寻访滚动与赞助名单改动。移除 apps/web/public/plugin/manifest.json 中 cardgame 的 hidden 标记，使「玩法与任务」及全站搜索默认可见，保留原有隐藏字段开关。更新 version.json、README.md、apps/web/public/public 下 CH 和 EN 的 tip.md 及[牌局说明](modules/cardgame/SKILL.md)，保留两种语言的特别说明。静态核对导航、搜索、公告及 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。
 

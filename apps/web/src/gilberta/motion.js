@@ -1,12 +1,12 @@
 const { sin, PI } = Math
 const clamp = n => Math.max(0, Math.min(1, n))
 
-function smooth(n) {
+export function smooth(n) {
     const x = clamp(n)
     return x * x * (3 - 2 * x)
 }
 
-function pulse(time, start, duration) {
+export function pulse(time, start, duration) {
     return sin(PI * clamp((time - start) / duration)) ** 2
 }
 
@@ -38,6 +38,29 @@ function idle(t) {
         earL: -left - .88 * breathe, earR: right + .7 * breathe,
         left: 1.5 * sin(breath - .5) - .26 * left, right: -1.88 * sin(breath - .79) + .31 * right,
         staff: .34 * sin(breath - .44), hand: -.44 * breathe
+    }
+}
+
+export function flightPose(t) {
+    const q = PI * t / 6, breath = sin(4 * q + .4), float = sin(3 * q), tilt = sin(3 * q - .9)
+    const liftFar = pulse(t, 1.64, 1.14) + .78 * pulse(t, 7.96, 1.15)
+    const answer = pulse(t, 2.52, 1.22) + .78 * pulse(t, 8.88, 1.25)
+    const look = pulse(t, .48, 2.5) - .74 * pulse(t, 4.38, 2.15) + .79 * pulse(t, 7.3, 2.3) - .45 * pulse(t, 10.14, 1.68)
+    const tw = flick(t - .71) + flick(t - 3.82) + flick(t - 4.17) + flick(t - 8.67) + flick(t - 10.82)
+    const twR = flick(t - .86) + flick(t - 4) + flick(t - 4.3) + flick(t - 8.8) + flick(t - 10.95)
+    return {
+        time: t, x: 3.6 * sin(2 * q), y: 9.1 * float + 1.3 * sin(6 * q - .11), pitch: 3.6 + 1.75 * tilt + .66 * sin(2 * q),
+        liftFar,
+        leftKnee: liftFar, rightKnee: answer,
+        leftReach: .445 + .16 * sin(6 * q + .16) + .365 * liftFar - .145 * answer,
+        rightReach: .14 - .15 * sin(6 * q - .22) + .49 * answer - .04 * liftFar,
+        back: -.82 + 1.52 * sin(3 * q + .34) - look * 1.48, breath, hem: 3.1 * sin(3 * q - .81) - 1.4 * breath,
+        tail: 4 + 2.4 * sin(4 * q - .26) + 1.2 * tilt, tip: 4.6 + 4.4 * sin(4 * q - 1.36) + 1.15 * sin(8 * q - 1.13),
+        head: -3.2 + 1.42 * sin(3 * q - .14) - 3.1 * look + .63 * breath,
+        look, blink: blink(t - 1.17) || blink(t - 3.73) || blink(t - 4.06) || blink(t - 6.72) || blink(t - 9.47) || blink(t - 11.26),
+        eyeX: -1.45 * look, eyeY: .75 * look, earL: -tw - 1.32 * breath, earR: twR + .96 * breath,
+        left: 2.7 + 2.68 * sin(3 * q - 1.02) + 1.22 * sin(6 * q - .19) - tw * .34 + 2.16 * look,
+        right: -3.72 * sin(3 * q - 1.25) - 1.02 * sin(6 * q - .48) + twR * .31 + 1.73 * look
     }
 }
 
@@ -93,7 +116,7 @@ export function createMotion() {
             dwell = 0
         } else {
             dwell += dt
-            if (dwell >= (point.touch ? .58 : 2.15)) {
+            if (dwell >= 2.15) {
                 side = dx > 0 ? -1 : 1
                 hiding = time
                 latched = true
