@@ -3620,6 +3620,258 @@ a.module-item:focus-visible {
     }
 }
 
+@scope (.ake-about__history) {
+    :scope { container: history / inline-size; }
+    .ake-ui-section__header.history-header {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--ake-ui-space-2);
+    }
+    .history-header .ake-ui-section__title { flex: 1 0 max-content; max-width: 100%; }
+    .history-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--ake-ui-space-1);
+        margin-inline-start: auto;
+        font-variant-numeric: tabular-nums;
+    }
+    .history-actions .ake-ui-muted { margin-right: var(--ake-ui-space-2); font-size: .82rem; }
+    .history-actions button:disabled { opacity: .45; cursor: default; }
+
+    /* The rail moves under the guide. Her hand is at y=235 on the 360-unit canvas. */
+    .history-stage {
+        position: relative;
+        isolation: isolate;
+        --guide-width: min(30cqi, clamp(78px, 15cqi, 112px));
+        --axis: 50%;
+    }
+    .history-stage::before {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        inset: calc(var(--axis) - 1px) calc(var(--guide-width) * .4) auto 0;
+        height: 2px;
+        background: var(--accent-color);
+    }
+    .history-guide {
+        position: absolute;
+        pointer-events: none;
+        width: var(--guide-width);
+        height: auto;
+        right: 0;
+        top: var(--axis);
+        transform: translateY(-65.28%);
+        z-index: 1;
+    }
+    .guide-shadow { fill: var(--text-color); opacity: .12; }
+    .guide-turn { transform-origin: 208px 235px; }
+    .is-forward .guide-turn { transform: scaleX(-1); }
+    .guide-body { transform-origin: 231px 294px; }
+    .guide-foot { transform-origin: 223px 294px; }
+    .guide-staff { transform-origin: 165px 235px; }
+    .guide-tail { transform-origin: 243px 273px; }
+    .guide-head { transform-origin: 234px 231px; }
+    @media (prefers-reduced-motion: no-preference) {
+        .is-walking .guide-foot { animation: ake-guide-step .48s ease-in-out infinite; }
+        .is-walking .guide-right { animation-name: ake-guide-stride; }
+        .is-walking .guide-body { animation: ake-guide-rise .24s ease-in-out infinite; }
+        .is-walking .guide-staff { animation: ake-guide-swing .48s ease-in-out infinite alternate; }
+        .is-walking .guide-tail { animation: ake-guide-swing .24s ease-in-out infinite alternate-reverse; }
+        .is-walking .guide-head { animation: ake-guide-nod .24s ease-in-out infinite alternate; }
+    }
+    .history-rail {
+        --pitch: min(33.333333cqi, clamp(10rem, 25cqi, 11.75rem));
+        display: flex;
+        list-style: none;
+        padding: 12px 8px;
+        margin: 0;
+        overflow: auto hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        user-select: none;
+        cursor: grab;
+    }
+    .history-rail:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+    .history-rail.is-dragging { cursor: grabbing; }
+    .history-rail img { pointer-events: none; }
+    /* Keep the full last card to the left of the guide, including on narrow screens. */
+    .history-rail::after { content: ""; flex: 0 0 calc(var(--pitch) + var(--guide-width) - 8px); }
+    .history-stop {
+        --reveal: 0;
+        --stem: min(1, calc(var(--reveal) * 1.5));
+        --fold: calc((1 - var(--stem)) * .62 * var(--guide-width));
+        --anchor: 28%;
+        flex: 0 0 var(--pitch);
+        min-width: 0;
+        display: grid;
+        grid-template-columns: 100%;
+        grid-template-rows: 1fr calc(1.24 * var(--guide-width)) 1fr;
+    }
+    .history-joint {
+        grid-area: 2 / 1;
+        position: relative;
+        background: repeating-linear-gradient(to right, var(--border-color) 0 1px, transparent 1px 10%) center / 100% 9px no-repeat;
+    }
+    .history-joint::before, .history-joint::after {
+        content: "";
+        position: absolute;
+        left: var(--anchor);
+    }
+    .history-joint::before {
+        top: 0;
+        height: 50%;
+        width: 1px;
+        transform-origin: bottom;
+        transform: scaleY(var(--stem));
+        background: color-mix(in srgb, var(--accent-color) 48%, var(--ake-ui-surface));
+    }
+    .history-stop:nth-child(even) .history-joint::before { top: 50%; transform-origin: top; }
+    .history-joint::after {
+        top: 50%;
+        transform: translate(-50%, -50%) scale(min(1, calc(var(--reveal) * 4)));
+        width: 8px;
+        height: 8px;
+        border: 3px solid var(--ake-ui-surface);
+        border-radius: 50%;
+        box-sizing: content-box;
+        background: var(--accent-color);
+        box-shadow: 0 0 0 1px var(--accent-color);
+    }
+    .history-card {
+        --direction: 1;
+        --pivot: bottom;
+        grid-area: 1 / 1;
+        align-self: end;
+        box-sizing: border-box;
+        width: calc(200% - 16px);
+        min-height: 7.9rem;
+        display: flex;
+        align-items: center;
+        gap: var(--ake-ui-space-3);
+        padding: var(--ake-ui-space-3);
+        border-radius: 36px 9px 32px 5px;
+        border: var(--ake-ui-border);
+        background: var(--ake-ui-surface);
+        box-shadow: 0 3px 10px color-mix(in srgb, var(--text-color) 6%, transparent);
+        transform-origin: calc(var(--anchor) / 2) var(--pivot);
+        transform: translateY(calc(var(--direction) * var(--fold))) scale(calc(.42 + .58 * var(--reveal)));
+        opacity: clamp(0, calc(var(--reveal) * 1.4 - .2), 1);
+    }
+    .history-stop:nth-child(even) .history-card {
+        --direction: -1;
+        --pivot: top;
+        grid-area: 3 / 1;
+        align-self: start;
+        border-radius: 5px 32px 9px 36px;
+    }
+    .history-art {
+        display: block;
+        width: 31%;
+        flex: none;
+        aspect-ratio: 1;
+        object-fit: contain;
+        border-radius: 23px 6px 20px 6px;
+        overflow: hidden;
+    }
+    .history-art[data-style="icon"] {
+        padding: min(1.8cqi, 15px);
+        background: color-mix(in srgb, var(--accent-color) 16%, #222931);
+    }
+    .history-art[data-style="cover"] { object-fit: cover; object-position: 72% center; }
+    .history-art[data-style="banner"] { object-fit: cover; object-position: right center; }
+    .history-stop:nth-child(even) .history-art { border-radius: 6px 20px 6px 23px; }
+    .history-copy { min-width: 0; overflow-wrap: anywhere; }
+    .history-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px var(--ake-ui-space-2);
+        font: 600 .74rem/1.35 ui-monospace, Consolas, monospace;
+        color: var(--desc-color);
+    }
+    .history-meta time { color: var(--accent-color); }
+    .history-copy h3 { margin: 4px 0; font-size: 1.02rem; line-height: 1.35; color: var(--text-color); }
+    .history-copy p { margin: 0; color: var(--desc-color); font-size: .84rem; line-height: 1.55; }
+    @container history (max-width: 500px) {
+        .history-card { padding: 10px; gap: 9px; }
+        .history-art { width: 28%; }
+    }
+    @container history (max-width: 420px) {
+        .history-card {
+            display: grid;
+            grid-template-columns: 38px minmax(0, 1fr);
+            align-content: center;
+            gap: 5px 8px;
+            padding: 13px;
+        }
+        .history-copy { display: contents; }
+        .history-art { width: 100%; }
+        .history-meta { font-size: .69rem; }
+        .history-copy:first-child .history-meta { grid-column: 1 / -1; }
+        .history-copy h3, .history-copy p { grid-column: 1 / -1; }
+        .history-copy h3 { font-size: .94rem; margin: 0; }
+        .history-copy p { font-size: .8rem; }
+        .history-stop { --anchor: 23%; }
+    }
+    .history-months {
+        margin-top: var(--ake-ui-space-3);
+        position: relative;
+        display: flex;
+        gap: var(--ake-ui-space-1);
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+    .history-months .ake-ui-button {
+        flex: 1 0 max(3.25rem, calc((100% - 9 * var(--ake-ui-space-1)) / 10));
+        padding-inline: 0;
+        min-width: 0;
+        font-size: .8rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--desc-color);
+        border-color: transparent;
+        border-top-color: var(--border-color);
+        border-radius: 0;
+        background: transparent;
+    }
+    .history-months .starts-year { font-weight: 700; color: var(--text-color); }
+    .history-months .ake-ui-button:focus-visible { outline-offset: -2px; }
+    .history-months .ake-ui-button:hover { background: var(--ake-ui-surface-hover); }
+    .history-months .ake-ui-button[aria-current] {
+        font-weight: 700;
+        color: var(--accent-color);
+        background: var(--active-bg);
+        box-shadow: inset 0 2px var(--accent-color);
+    }
+    @media (pointer: coarse), (max-width: 800px) {
+        .history-actions button, .history-months button { min-height: 44px; min-width: 44px; }
+        .history-actions .ake-ui-icon-button { flex-basis: 44px; }
+    }
+    @container history (max-width: 500px) {
+        .history-month-number { display: none; }
+    }
+    @container history (max-width: 310px) {
+        .history-actions .ake-ui-muted { margin-right: 0; }
+    }
+}
+@keyframes ake-guide-step {
+    0%, 100% { transform: rotate(-26deg); }
+    25% { transform: translateY(5px); }
+    50% { transform: rotate(29deg); }
+    75% { transform: translateY(-8px); }
+}
+@keyframes ake-guide-stride {
+    0%, 100% { transform: rotate(-29deg); }
+    25% { transform: translateY(-8px); }
+    50% { transform: rotate(26deg); }
+    75% { transform: translateY(5px); }
+}
+@keyframes ake-guide-rise {
+    0%, 100% { transform: translateY(3px) rotate(2deg); }
+    50% { transform: translateY(-5px) rotate(4deg); }
+}
+@keyframes ake-guide-swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes ake-guide-nod { from { transform: rotate(1deg); } to { transform: rotate(-3deg); } }
+
 /* Source: theme/activity.css */
 @scope (body[data-ake-module="v3_activity"]) {.activity-item__background {
     position: absolute;
@@ -13650,17 +13902,85 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     min-width: 0;
     gap: var(--title-gap);
 }
-.home-wordmark {
-    display: flex;
+.home-brand {
+    position: relative;
+    /* Both the static and interactive versions use the same 630:100 width to cap height. */
+    --letter-height: .65em;
     flex: none;
-    align-items: end;
-    gap: .065em;
+    width: calc(6.3 * var(--letter-height));
+    height: 1em;
     font-size: 52px;
-    line-height: 1;
-    color: color-mix(in srgb, #ff562b 82%, var(--home-text));
 }
-.home-wordmark > .home-wordmark__slot {
-    width: .84em;
+.home-wordmark {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+}
+/* Keep the header in place. Only lower the mark where there is too little room above it. */
+.home-brand.has-mascot { top: max(0px, 42px - 3.5cqi); }
+.home-gilberta {
+    /* The 292 × 185 stage sits behind the a/t, ending one unit below the lowercase cap line. */
+    position: absolute;
+    left: 51.87%;
+    bottom: calc(50% + .195em);
+    width: 45.44%;
+    aspect-ratio: 292 / 185;
+    overflow: clip;
+    pointer-events: none;
+}
+/* Match the original 408 × 336 pose in the crop without loading the desktop rig. */
+.home-gilberta > img {
+    position: absolute;
+    left: 2.94%;
+    top: 25%;
+    width: 80.34%;
+    height: auto;
+}
+.home-gilberta canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: transform 420ms 65ms cubic-bezier(.2, .83, .29, 1);
+}
+.home-gilberta.is-hiding canvas {
+    transform: translateY(100%);
+    transition: transform 160ms ease-in;
+}
+.home-gilberta button {
+    /* Hit the head only. Keep the slanted letter targets below it available for dragging. */
+    position: absolute;
+    inset: auto auto 13% 24%;
+    width: 52%;
+    height: max(24px, 54%);
+    z-index: 1;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: manipulation;
+    user-select: none;
+}
+.home-gilberta button:disabled { pointer-events: none; }
+.home-gilberta.is-away {
+    overflow: visible;
+    z-index: 4;
+}
+.home-gilberta.is-away :is(canvas, button) {
+    position: fixed;
+    inset: 0 auto auto 0;
+}
+.home-gilberta.is-away canvas { transition: opacity 160ms ease; }
+.home-gilberta.is-away:not(.is-dragging) canvas.is-dimmed { opacity: .18; }
+.home-gilberta.is-dragging button { cursor: grabbing; }
+.home-wordmark__slot {
+    position: relative;
+    flex: none;
+    font-size: var(--letter-height);
+    width: var(--letter-width);
     height: 1em;
 }
 .home-wordmark__glyph {
@@ -13669,53 +13989,37 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
     height: 100%;
     pointer-events: none;
 }
-.home-wordmark__glyph i {
-    display: block;
-    height: 100%;
-    filter: drop-shadow(0 .045em .035em rgb(35 20 27 / 12%));
-}
-.home-wordmark__glyph i::before,
-.home-wordmark__glyph i::after {
-    content: '';
+/* Slant the clipping windows along the letter gaps, then undo the skew on
+   the original artwork. Include its 4 units of top and 5 of bottom padding. */
+.home-wordmark__glyph .brand-artwork {
     position: absolute;
-    inset: 0;
-    clip-path: var(--glyph);
+    inset: -.04em 0 -.05em;
+    overflow: clip;
+    transform: skewX(-10deg);
 }
-.home-wordmark__glyph i::before {
-    transform: translate(.05em, .037em);
-    background: linear-gradient(150deg, #fe9a70 22%, #9d3928 86%);
+.home-wordmark__glyph .brand-artwork > img {
+    width: 6.3em;
+    transform: skewX(10deg) translateX(var(--letter-offset));
 }
-.home-wordmark__glyph i::after {
-    background: linear-gradient(148deg, color-mix(in srgb, var(--home-text) 80%, #ffd1d6), var(--home-text) 84%);
-}
-.home-wordmark__a {
-    --glyph: polygon(evenodd, 0 100%, 37% 0, 73% 0, 100% 100%, 74% 100%, 68% 78%, 32% 78%, 24% 100%, 0 100%, 40% 58%, 62% 58%, 54% 23%, 40% 58%, 0 100%);
-}
-.home-wordmark__k {
-    --glyph: polygon(10% 0, 35% 0, 31% 39%, 69% 0, 98% 0, 57% 45%, 100% 100%, 69% 100%, 39% 64%, 27% 78%, 25% 100%, 0 100%);
-}
-.home-wordmark .home-wordmark__e {
-    width: .78em;
-    --glyph: polygon(11% 0, 92% 0, 100% 9%, 98% 23%, 34% 23%, 32% 40%, 85% 40%, 83% 61%, 29% 61%, 27% 78%, 95% 78%, 93% 91%, 82% 100%, 0 100%);
-}
-.home-wordmark b {
-    display: flex;
-    margin: 0 0 -.065em .16em;
-    font: italic 900 .48em/1 "Arial Black", "Segoe UI", sans-serif;
-    letter-spacing: -.045em;
-}
-.home-wordmark b span { font-family: inherit; }
 /* Keep the grab targets in the header. Flying glyphs and trails never enlarge the scroll area. */
 .ake-home:has(.home-wordmark.is-moving) { overflow: clip; }
-.home-wordmark.is-moving { position: relative; z-index: 5; }
+.home-wordmark.is-moving { z-index: 5; }
 .home-wordmark.is-grabbed { cursor: grabbing; }
 .home-wordmark__glyph.is-held { z-index: 1; }
 @media (min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
     .home-wordmark { user-select: none; }
     .home-wordmark:not(.is-grabbed) .home-wordmark__slot { cursor: grab; }
-    /* At rest the jet starts just inside the lower stroke. A and K have an open base. */
-    .home-wordmark__e { --jet-offset: .48em; }
-    .home-wordmark b { --jet-offset: .32em; }
+    /* Hit the slanted slice without skewing the rectangle measured for collisions. */
+    .home-wordmark__slot { pointer-events: none; }
+    .home-wordmark__slot::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: skewX(-10deg);
+        pointer-events: auto;
+    }
+    /* K's diagonal meets the centre line a little higher than the other strokes. */
+    .home-wordmark__slot:nth-child(2) { --jet-offset: .38em; }
     .home-wordmark__glyph {
         isolation: isolate;
         transition: transform 300ms cubic-bezier(.36, 0, .28, 1);
@@ -13736,7 +14040,7 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
         opacity: var(--trail-opacity, 0);
         transform-origin: right center;
         transform: translateY(-50%) rotate(var(--trail-angle, -90deg))
-            translateX(calc(-1 * var(--jet-offset, .26em))) scaleX(var(--trail-length, 0));
+            translateX(calc(-1 * var(--jet-offset, .46em))) scaleX(var(--trail-length, 0));
         transition: opacity var(--ake-ui-motion);
     }
     .home-wordmark:not(.is-moving) .home-wordmark__glyph::after {
@@ -14060,7 +14364,7 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 @container dashboard (max-width: 799px) {
     .home-body { padding: 12px clamp(14px, 4cqi, 24px) 16px; }
-    .home-wordmark { font-size: 44px; }
+    .home-brand { font-size: 44px; }
     .home-title h1 { font-size: .9375rem; line-height: 1.2; }
     .home-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 20px; }
     .home-heading .module-search { width: 100%; min-width: 0; }
@@ -14098,13 +14402,16 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 @container dashboard (580px < width <= 799px) {
     .home-body { padding-top: 8px; }
+    .home-title:has(.home-brand.has-mascot) { min-height: 64px; }
+    .home-brand.has-mascot { top: 14px; }
     .home-heading { margin-bottom: 14px; }
     .home-activity-window:not(.scrollable) .ake-ui-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .home-activities li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container dashboard (max-width: 580px) {
     .home-title { min-height: 73px; }
-    .home-wordmark { font-size: clamp(28px, 9.3cqi, 36px); }
+    .home-brand { font-size: clamp(28px, 9.3cqi, 36px); }
+    .home-brand.has-mascot { top: 0; }
     .home-heading kbd { display: none; }
     .home-activities section:not(.home-activities__gacha) ul { gap: 0; }
     .home-activities section:not(.home-activities__gacha) :is(.home-activity-window.scrollable, .home-activity-window:not(.scrollable) ul) {

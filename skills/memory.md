@@ -1,5 +1,19 @@
 # 正式站与测试站
 
+- **AKEData 1.5.2 发版准备与关于页开发时间轴（2026-12-24，`beta` 未提交）**　以 `main` 的 1.5.1 为基线，核对首页字标与洁尔佩塔互动提交 `7a8cd9f0`、`3e34df93` 和工作区的开发时间轴，更新根 version.json、README.md 及 apps/web/public/public 下 CH、EN 的 tip.md。两份特别说明保留原文。
+  - [关于](modules/about/SKILL.md) 在数据调用前接入 `apps/web/src/about/DevelopmentTimeline.vue`，配套 AboutPage.vue、CH/EN 的 i18n.json、light.css。居中横轴，上下交错卡片，默认定位最新。TimelineGuide.vue 复用首页洁尔佩塔分层 PNG，固定在右端，前进朝右、回看朝左。卡片从向导身后展开，支持反向收回及减少动态效果。主轴与月份栏复用 `bindTimelinePan`，每年首个开发月显示年份，单行最多可见十格，可横滚。点击平滑跳转并保持目标高亮。
+  - 同目录 history.json 共 148 个双语节点，history.js 按日期稳定排序。用户指定本轮预发布记录留空配图，保留字标互动和拖动悬浮两次进展，pre3 至 pre6 的时间轴迭代合并到 1.5.2 正式版，配图 `gilberta-stars` 使用首页 stars-1.png。已移除生成的 SVG 插图和主侧栏导航图标，7 张活动横图使用 `banner` 右对齐裁切。
+  - [发版规则](akedatabase-development/references/versions.md#正式版开发时间轴)、开发 skill 索引和关于页说明已同步。仅在正式发版时更新 history.json，按里程碑择要补录零个或多个预发布节点。优先选用对应新增或修改模块中的条目素材，拿不准时必须询问用户。
+  - 已静态核对源码、素材路径、模块注册清单与 Git 差异。未运行构建、测试或浏览器，四主题、触屏、跨年滚动和跳转动画待实测。未提交、推送或部署。
+
+- **首页品牌字标与洁尔佩塔互动（1.5.1-pre2，2026-12-23，`beta` 未提交）**　基于 `7a8cd9f0`，同步根目录 version.json。以下路径相对 apps/web。
+  - 1.5.1-pre1 已提交为 `7a8cd9f0`。src/HomeWordmark.vue 复用 BrandArtwork 的亮暗主题 SVG，与侧栏字标一致。桌面七个字形可拖抛、碰撞和归位。src/HomeGilberta.vue 使用活动 v1d7_belt 原画，从 Data 后探头，支持视线跟随、眨眼、抖耳、点按表情和悬停躲藏。CH、EN 首次加入小人互动文案。已清理 src/Home.vue 页脚的字面翻译键。
+  - 小人按钮的无障碍名称使用 `dashboard.mascotAction`。保留 CH、EN 原文，按 v1d7_belt 活动分享文案中的角色译名，在 public/public 下 BR、DE、FR、ID、IT、JP、KR、MX、RU、TC、TH、VN 的 i18n.json 仅补此键。已逐份解析 14 个语言包并核对该键均有本地文案，首页其他文案与回退逻辑未改。
+  - 本轮在 src/HomeWordmark.vue、src/HomeGilberta.vue 和 public/theme/light.css 接入拖动与悬浮。视口至少 1101 px、有精细指针且未开启减少动态效果时才加载互动组件，触摸不触发拖动。其余情况及贴图解码或像素读取失败时使用 idle.png。两组点按表情各三帧，按需加载。`showMascot` 默认开启，未接入设置。
+  - src/gilberta/ 下 ride.js 管理拖离、松手惯性、镜像转向和归位。拖回字标、点按悬浮小人或可见状态下闲置 45 秒可归位。landing.js 负责落点避让，阅读重叠的卡片或列表行时小人淡出。motion.js、sprite.js 和 flight.js 用七张切片衔接探头与坐杖，保留耳根与发结连接，双腿共用同向靴子。整身镜像会翻转左右装饰。trail.js 按杖尾的屏幕位移和时间差调整尾焰长度、弯曲与火星，转向时重置采样。
+  - 针对头部整片写回和双腿重复采样，按区域更新耳尖、马尾及视线，缓存靴子并复用渐变。探头待机、悬浮和拖动的目标分别为每秒 15、30、60 帧。探头离开视口或字母飞动时暂停，悬浮时独立运行，页面隐藏时均暂停。
+  - 已核对 14 张素材引用、样式及 Git 差异。本地 Vue 编译与 Node 组件模拟覆盖拖动、转向、尾焰、避让、归位、静态回退、后台暂停和卸载清理。对比第三阶段优化前，60 Hz 模拟下上述三种状态每帧写回的像素量分别减少约 70%、74%、73%。内置浏览器不可用，真实设备帧率、视觉效果及点击区域待复测，未运行整站构建。
+
 - **AKEData 1.5.1 发版准备（2026-12-23，`beta` 未提交）**　以 `main` 的 1.5.0 为基线，核对至 `dff0dc99` 及工作区的牌局、活动时间轴、寻访滚动与赞助名单改动。移除 apps/web/public/plugin/manifest.json 中 cardgame 的 hidden 标记，使「玩法与任务」及全站搜索默认可见，保留原有隐藏字段开关。更新 version.json、README.md、apps/web/public/public 下 CH 和 EN 的 tip.md 及[牌局说明](modules/cardgame/SKILL.md)，保留两种语言的特别说明。静态核对导航、搜索、公告及 Git 差异，未运行构建、测试或浏览器，未提交、推送或部署。
 
 - **牌局实机牌面（1.5.0-pre9，2026-12-23，`beta` 未提交）**　对照 BV1JNU2zKESE 的封面、视频预览帧与本地游戏教学图，修正牌面与花色、牌型示例将花色当作底色的问题。apps/web/src/runtime/cardgame.js 和 apps/web/public/theme/light.css 共用白底、左上点数与花色、右下图案。大小王使用 public 中 HUD 162、163 原图转正裁切，J、Q、K 的兔子按教学图近似补绘。图鉴分组平铺，示例组内叠牌。同步[牌局说明](modules/cardgame/SKILL.md)与 version.json。静态核对本地素材、配置表、主题和 Git 差异，未运行浏览器、测试或构建，窄屏换行、混色和裁切效果待实测。

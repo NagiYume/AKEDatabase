@@ -1,10 +1,27 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import BrandArtwork from './BrandArtwork.vue'
+import idle from './gilberta/idle.png'
+
+defineProps({ showMascot: { type: Boolean, default: true } })
+const HomeGilberta = defineAsyncComponent(() => import('./HomeGilberta.vue'))
+const staticMascot = ref(false)
+const inFlight = ref(false)
+const heldIndex = ref(-1)
+
+// B-Vector/wordmark.svg is 630 × 109. Cut through the gaps at mid-height,
+// where the 10° slant crosses each upright physics box (100 units per em).
+const cuts = [0, 112, 210, 293, 391, 476, 541, 630]
+const letters = cuts.slice(0, -1).map((start, index) => ({
+    '--letter-offset': -start / 100 + 'em',
+    '--letter-width': (cuts[index + 1] - start) / 100 + 'em'
+}))
 
 const wordmark = ref(null)
 const canFling = window.matchMedia(
     '(min-width: 1101px) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)'
 )
+const interactive = ref(canFling.matches)
 const maxSpeed = 1650
 const maxSpin = 10
 const hoverTime = .12
@@ -55,7 +72,6 @@ function prepare() {
     viewport.addEventListener('scroll', reset, { signal, passive: true })
     document.addEventListener('visibilitychange', reset, { signal })
     window.addEventListener('blur', reset, { signal })
-    canFling.addEventListener('change', reset, { signal })
     resizeObserver = new ResizeObserver(() => {
         const rect = root.getBoundingClientRect()
         if (rect.x !== mark.x || rect.y !== mark.y || rect.width !== mark.width || rect.height !== mark.height ||
@@ -67,7 +83,7 @@ function prepare() {
 }
 
 function startDrag(event) {
-    if (!canFling.matches || event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || drag || returning) return
+    if (event.pointerType === 'touch' || !event.isPrimary || event.button !== 0 || drag || returning) return
     const slot = event.target.closest('.home-wordmark__slot')
     if (!slot || (!bodies.length && !prepare())) return
     const body = bodies.find(item => item.slot === slot)
@@ -89,11 +105,10 @@ function moveDrag(event) {
     const dx = x - drag.targetX
     const dy = y - drag.targetY
     if (!dx && !dy) return
-    if (!drag.moved) {
+    if (heldIndex.value < 0) {
         if (Math.hypot(dx, dy) < 3) return
-        drag.moved = true
-        wordmark.value.classList.add('is-moving', 'is-grabbed')
-        drag.body.glyph.classList.add('is-held')
+        heldIndex.value = bodies.indexOf(drag.body)
+        inFlight.value = true
     }
     const seconds = Math.max(8, event.timeStamp - drag.time) / 1000
     drag.vx = dx / seconds
@@ -106,17 +121,16 @@ function moveDrag(event) {
 
 function releaseDrag() {
     if (!drag) return
-    const { body, pointerId } = drag
+    const { pointerId } = drag
     drag = null
-    body.glyph.classList.remove('is-held')
-    wordmark.value.classList.remove('is-grabbed')
+    heldIndex.value = -1
     if (wordmark.value.hasPointerCapture(pointerId)) wordmark.value.releasePointerCapture(pointerId)
 }
 
 function finishDrag(event) {
     if (drag?.pointerId !== event.pointerId) return
-    const { body, vx, vy, time, gripX, gripY, moved } = drag
-    if (moved) {
+    const { body, vx, vy, time, gripX, gripY } = drag
+    if (heldIndex.value >= 0) {
         // A quick release can arrive before the next animation frame.
         simulate(clamp(event.timeStamp - previousTime, 1, 16) / 1000)
         previousTime = event.timeStamp
@@ -127,7 +141,7 @@ function finishDrag(event) {
         body.spin = clamp(lever * body.inverseInertia * .16 + followThrough * .21, -maxSpin, maxSpin)
     }
     releaseDrag()
-    if (wordmark.value.classList.contains('is-moving')) requestFrame()
+    if (inFlight.value) requestFrame()
     else reset()
 }
 
@@ -388,26 +402,40 @@ function reset() {
     cancelAnimationFrame(frame)
     frame = 0
     returning = false
-    wordmark.value.classList.remove('is-moving')
+    inFlight.value = false
     for (const body of bodies) body.glyph.removeAttribute('style')
     bodies.length = 0
 }
 
-onBeforeUnmount(reset)
+function updateInteraction(event) {
+    reset()
+    interactive.value = event.matches
+}
+
+onMounted(() => canFling.addEventListener('change', updateInteraction))
+onBeforeUnmount(() => {
+    canFling.removeEventListener('change', updateInteraction)
+    reset()
+})
 </script>
 
 <template>
-    <div ref="wordmark" class="home-wordmark" aria-hidden="true"
-        @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag"
-        @pointercancel="cancelDrag" @lostpointercapture="cancelDrag" @dblclick="recall">
-        <span v-for="letter in ['a', 'k', 'e']" :key="letter" class="home-wordmark__slot"
-            :class="`home-wordmark__${letter}`">
-            <span class="home-wordmark__glyph"><i></i></span>
-        </span>
-        <b>
-            <span v-for="(letter, index) in 'Data'" :key="index" class="home-wordmark__slot">
-                <span class="home-wordmark__glyph">{{ letter }}</span>
+    <div class="home-brand" :class="{ 'has-mascot': showMascot }">
+        <HomeGilberta v-if="showMascot && interactive && !staticMascot" :in-flight="inFlight"
+            @unavailable="staticMascot = true" />
+        <div v-else-if="showMascot" class="home-gilberta" aria-hidden="true">
+            <img :src="idle" alt="" draggable="false">
+        </div>
+        <div v-if="interactive" ref="wordmark" class="home-wordmark" aria-hidden="true"
+            :class="{ 'is-moving': inFlight, 'is-grabbed': heldIndex >= 0 }"
+            @pointerdown="startDrag" @pointermove="moveDrag" @pointerup="finishDrag"
+            @pointercancel="cancelDrag" @lostpointercapture="cancelDrag" @dblclick="recall">
+            <span v-for="(letter, index) in letters" :key="index" class="home-wordmark__slot" :style="letter">
+                <span class="home-wordmark__glyph" :class="{ 'is-held': index === heldIndex }">
+                    <BrandArtwork variant="wordmark" />
+                </span>
             </span>
-        </b>
+        </div>
+        <BrandArtwork v-else class="home-wordmark" variant="wordmark" aria-hidden="true" />
     </div>
 </template>

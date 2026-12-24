@@ -233,8 +233,8 @@ onBeforeUnmount(() => {
         <footer class="home-footer">
             <!-- renderHomeCountdown owns the translated content after mount. -->
             <div id="homeUpdateCountdown"></div>
-            <p data-i18n="home.precisionNote">home.precisionNote</p>
-            <p data-i18n="home.disclaimer">home.disclaimer</p>
+            <p data-i18n="home.precisionNote"></p>
+            <p data-i18n="home.disclaimer"></p>
             <a href="https://beian.miit.gov.cn/#/Integrated/index" target="_blank" rel="noopener noreferrer">浙ICP备2026014728号-1</a>
         </footer>
     </main>
