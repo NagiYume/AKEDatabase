@@ -3620,6 +3620,258 @@ a.module-item:focus-visible {
     }
 }
 
+@scope (.ake-about__history) {
+    :scope { container: history / inline-size; }
+    .ake-ui-section__header.history-header {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--ake-ui-space-2);
+    }
+    .history-header .ake-ui-section__title { flex: 1 0 max-content; max-width: 100%; }
+    .history-actions {
+        display: flex;
+        align-items: center;
+        gap: var(--ake-ui-space-1);
+        margin-inline-start: auto;
+        font-variant-numeric: tabular-nums;
+    }
+    .history-actions .ake-ui-muted { margin-right: var(--ake-ui-space-2); font-size: .82rem; }
+    .history-actions button:disabled { opacity: .45; cursor: default; }
+
+    /* The rail moves under the guide. Her hand is at y=235 on the 360-unit canvas. */
+    .history-stage {
+        position: relative;
+        isolation: isolate;
+        --guide-width: min(30cqi, clamp(78px, 15cqi, 112px));
+        --axis: 50%;
+    }
+    .history-stage::before {
+        content: "";
+        position: absolute;
+        pointer-events: none;
+        inset: calc(var(--axis) - 1px) calc(var(--guide-width) * .4) auto 0;
+        height: 2px;
+        background: var(--accent-color);
+    }
+    .history-guide {
+        position: absolute;
+        pointer-events: none;
+        width: var(--guide-width);
+        height: auto;
+        right: 0;
+        top: var(--axis);
+        transform: translateY(-65.28%);
+        z-index: 1;
+    }
+    .guide-shadow { fill: var(--text-color); opacity: .12; }
+    .guide-turn { transform-origin: 208px 235px; }
+    .is-forward .guide-turn { transform: scaleX(-1); }
+    .guide-body { transform-origin: 231px 294px; }
+    .guide-foot { transform-origin: 223px 294px; }
+    .guide-staff { transform-origin: 165px 235px; }
+    .guide-tail { transform-origin: 243px 273px; }
+    .guide-head { transform-origin: 234px 231px; }
+    @media (prefers-reduced-motion: no-preference) {
+        .is-walking .guide-foot { animation: ake-guide-step .48s ease-in-out infinite; }
+        .is-walking .guide-right { animation-name: ake-guide-stride; }
+        .is-walking .guide-body { animation: ake-guide-rise .24s ease-in-out infinite; }
+        .is-walking .guide-staff { animation: ake-guide-swing .48s ease-in-out infinite alternate; }
+        .is-walking .guide-tail { animation: ake-guide-swing .24s ease-in-out infinite alternate-reverse; }
+        .is-walking .guide-head { animation: ake-guide-nod .24s ease-in-out infinite alternate; }
+    }
+    .history-rail {
+        --pitch: min(33.333333cqi, clamp(10rem, 25cqi, 11.75rem));
+        display: flex;
+        list-style: none;
+        padding: 12px 8px;
+        margin: 0;
+        overflow: auto hidden;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        user-select: none;
+        cursor: grab;
+    }
+    .history-rail:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+    .history-rail.is-dragging { cursor: grabbing; }
+    .history-rail img { pointer-events: none; }
+    /* Keep the full last card to the left of the guide, including on narrow screens. */
+    .history-rail::after { content: ""; flex: 0 0 calc(var(--pitch) + var(--guide-width) - 8px); }
+    .history-stop {
+        --reveal: 0;
+        --stem: min(1, calc(var(--reveal) * 1.5));
+        --fold: calc((1 - var(--stem)) * .62 * var(--guide-width));
+        --anchor: 28%;
+        flex: 0 0 var(--pitch);
+        min-width: 0;
+        display: grid;
+        grid-template-columns: 100%;
+        grid-template-rows: 1fr calc(1.24 * var(--guide-width)) 1fr;
+    }
+    .history-joint {
+        grid-area: 2 / 1;
+        position: relative;
+        background: repeating-linear-gradient(to right, var(--border-color) 0 1px, transparent 1px 10%) center / 100% 9px no-repeat;
+    }
+    .history-joint::before, .history-joint::after {
+        content: "";
+        position: absolute;
+        left: var(--anchor);
+    }
+    .history-joint::before {
+        top: 0;
+        height: 50%;
+        width: 1px;
+        transform-origin: bottom;
+        transform: scaleY(var(--stem));
+        background: color-mix(in srgb, var(--accent-color) 48%, var(--ake-ui-surface));
+    }
+    .history-stop:nth-child(even) .history-joint::before { top: 50%; transform-origin: top; }
+    .history-joint::after {
+        top: 50%;
+        transform: translate(-50%, -50%) scale(min(1, calc(var(--reveal) * 4)));
+        width: 8px;
+        height: 8px;
+        border: 3px solid var(--ake-ui-surface);
+        border-radius: 50%;
+        box-sizing: content-box;
+        background: var(--accent-color);
+        box-shadow: 0 0 0 1px var(--accent-color);
+    }
+    .history-card {
+        --direction: 1;
+        --pivot: bottom;
+        grid-area: 1 / 1;
+        align-self: end;
+        box-sizing: border-box;
+        width: calc(200% - 16px);
+        min-height: 7.9rem;
+        display: flex;
+        align-items: center;
+        gap: var(--ake-ui-space-3);
+        padding: var(--ake-ui-space-3);
+        border-radius: 36px 9px 32px 5px;
+        border: var(--ake-ui-border);
+        background: var(--ake-ui-surface);
+        box-shadow: 0 3px 10px color-mix(in srgb, var(--text-color) 6%, transparent);
+        transform-origin: calc(var(--anchor) / 2) var(--pivot);
+        transform: translateY(calc(var(--direction) * var(--fold))) scale(calc(.42 + .58 * var(--reveal)));
+        opacity: clamp(0, calc(var(--reveal) * 1.4 - .2), 1);
+    }
+    .history-stop:nth-child(even) .history-card {
+        --direction: -1;
+        --pivot: top;
+        grid-area: 3 / 1;
+        align-self: start;
+        border-radius: 5px 32px 9px 36px;
+    }
+    .history-art {
+        display: block;
+        width: 31%;
+        flex: none;
+        aspect-ratio: 1;
+        object-fit: contain;
+        border-radius: 23px 6px 20px 6px;
+        overflow: hidden;
+    }
+    .history-art[data-style="icon"] {
+        padding: min(1.8cqi, 15px);
+        background: color-mix(in srgb, var(--accent-color) 16%, #222931);
+    }
+    .history-art[data-style="cover"] { object-fit: cover; object-position: 72% center; }
+    .history-art[data-style="banner"] { object-fit: cover; object-position: right center; }
+    .history-stop:nth-child(even) .history-art { border-radius: 6px 20px 6px 23px; }
+    .history-copy { min-width: 0; overflow-wrap: anywhere; }
+    .history-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px var(--ake-ui-space-2);
+        font: 600 .74rem/1.35 ui-monospace, Consolas, monospace;
+        color: var(--desc-color);
+    }
+    .history-meta time { color: var(--accent-color); }
+    .history-copy h3 { margin: 4px 0; font-size: 1.02rem; line-height: 1.35; color: var(--text-color); }
+    .history-copy p { margin: 0; color: var(--desc-color); font-size: .84rem; line-height: 1.55; }
+    @container history (max-width: 500px) {
+        .history-card { padding: 10px; gap: 9px; }
+        .history-art { width: 28%; }
+    }
+    @container history (max-width: 420px) {
+        .history-card {
+            display: grid;
+            grid-template-columns: 38px minmax(0, 1fr);
+            align-content: center;
+            gap: 5px 8px;
+            padding: 13px;
+        }
+        .history-copy { display: contents; }
+        .history-art { width: 100%; }
+        .history-meta { font-size: .69rem; }
+        .history-copy:first-child .history-meta { grid-column: 1 / -1; }
+        .history-copy h3, .history-copy p { grid-column: 1 / -1; }
+        .history-copy h3 { font-size: .94rem; margin: 0; }
+        .history-copy p { font-size: .8rem; }
+        .history-stop { --anchor: 23%; }
+    }
+    .history-months {
+        margin-top: var(--ake-ui-space-3);
+        position: relative;
+        display: flex;
+        gap: var(--ake-ui-space-1);
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+    }
+    .history-months .ake-ui-button {
+        flex: 1 0 max(3.25rem, calc((100% - 9 * var(--ake-ui-space-1)) / 10));
+        padding-inline: 0;
+        min-width: 0;
+        font-size: .8rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--desc-color);
+        border-color: transparent;
+        border-top-color: var(--border-color);
+        border-radius: 0;
+        background: transparent;
+    }
+    .history-months .starts-year { font-weight: 700; color: var(--text-color); }
+    .history-months .ake-ui-button:focus-visible { outline-offset: -2px; }
+    .history-months .ake-ui-button:hover { background: var(--ake-ui-surface-hover); }
+    .history-months .ake-ui-button[aria-current] {
+        font-weight: 700;
+        color: var(--accent-color);
+        background: var(--active-bg);
+        box-shadow: inset 0 2px var(--accent-color);
+    }
+    @media (pointer: coarse), (max-width: 800px) {
+        .history-actions button, .history-months button { min-height: 44px; min-width: 44px; }
+        .history-actions .ake-ui-icon-button { flex-basis: 44px; }
+    }
+    @container history (max-width: 500px) {
+        .history-month-number { display: none; }
+    }
+    @container history (max-width: 310px) {
+        .history-actions .ake-ui-muted { margin-right: 0; }
+    }
+}
+@keyframes ake-guide-step {
+    0%, 100% { transform: rotate(-26deg); }
+    25% { transform: translateY(5px); }
+    50% { transform: rotate(29deg); }
+    75% { transform: translateY(-8px); }
+}
+@keyframes ake-guide-stride {
+    0%, 100% { transform: rotate(-29deg); }
+    25% { transform: translateY(-8px); }
+    50% { transform: rotate(26deg); }
+    75% { transform: translateY(5px); }
+}
+@keyframes ake-guide-rise {
+    0%, 100% { transform: translateY(3px) rotate(2deg); }
+    50% { transform: translateY(-5px) rotate(4deg); }
+}
+@keyframes ake-guide-swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes ake-guide-nod { from { transform: rotate(1deg); } to { transform: rotate(-3deg); } }
+
 /* Source: theme/activity.css */
 @scope (body[data-ake-module="v3_activity"]) {.activity-item__background {
     position: absolute;

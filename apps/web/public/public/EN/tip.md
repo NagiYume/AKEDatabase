@@ -6,6 +6,14 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.5.2
+
+- The About page now has a Development timeline. It opens at the latest release. Scroll, drag sideways, or use the arrow keys to explore past updates. Select “Latest” to return to the end.
+- Select a month below the timeline to jump to its first entry. The first month with entries each year shows the year instead. Select it to jump to that year’s first entry. Scroll horizontally to see more months.
+- Gilberta walks along the right edge of the timeline as you scroll. Cards unfold behind her, alternating above and below the line, and fold away when you reverse direction.
+- Gilberta peeks out from behind the new AKEData wordmark on the home page. Click her to see different expressions, or drag her out to watch her hover on her staff. Click her again or drag her back to the wordmark to send her home.
+- The home page interactions are available on wide screens with a mouse or another fine pointer. Narrow screens show a still image of Gilberta. With reduced motion enabled, Gilberta stays still on the home page and timeline jumps are instant.
+
 ### v1.5.1
 
 - Card Games is now visible by default under Gameplay & Missions. The overview and directory group resources by mode. Open Blackjack or Landlord to see schedules, player counts, and step-by-step tutorials.

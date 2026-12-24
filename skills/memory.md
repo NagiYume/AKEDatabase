@@ -1,5 +1,11 @@
 # 正式站与测试站
 
+- **AKEData 1.5.2 发版准备与关于页开发时间轴（2026-12-24，`beta` 未提交）**　以 `main` 的 1.5.1 为基线，核对首页字标与洁尔佩塔互动提交 `7a8cd9f0`、`3e34df93` 和工作区的开发时间轴，更新根 version.json、README.md 及 apps/web/public/public 下 CH、EN 的 tip.md。两份特别说明保留原文。
+  - [关于](modules/about/SKILL.md) 在数据调用前接入 `apps/web/src/about/DevelopmentTimeline.vue`，配套 AboutPage.vue、CH/EN 的 i18n.json、light.css。居中横轴，上下交错卡片，默认定位最新。TimelineGuide.vue 复用首页洁尔佩塔分层 PNG，固定在右端，前进朝右、回看朝左。卡片从向导身后展开，支持反向收回及减少动态效果。主轴与月份栏复用 `bindTimelinePan`，每年首个开发月显示年份，单行最多可见十格，可横滚。点击平滑跳转并保持目标高亮。
+  - 同目录 history.json 共 148 个双语节点，history.js 按日期稳定排序。用户指定本轮预发布记录留空配图，保留字标互动和拖动悬浮两次进展，pre3 至 pre6 的时间轴迭代合并到 1.5.2 正式版，配图 `gilberta-stars` 使用首页 stars-1.png。已移除生成的 SVG 插图和主侧栏导航图标，7 张活动横图使用 `banner` 右对齐裁切。
+  - [发版规则](akedatabase-development/references/versions.md#正式版开发时间轴)、开发 skill 索引和关于页说明已同步。仅在正式发版时更新 history.json，按里程碑择要补录零个或多个预发布节点。优先选用对应新增或修改模块中的条目素材，拿不准时必须询问用户。
+  - 已静态核对源码、素材路径、模块注册清单与 Git 差异。未运行构建、测试或浏览器，四主题、触屏、跨年滚动和跳转动画待实测。未提交、推送或部署。
+
 - **首页品牌字标与洁尔佩塔互动（1.5.1-pre2，2026-12-23，`beta` 未提交）**　基于 `7a8cd9f0`，同步根目录 version.json。以下路径相对 apps/web。
   - 1.5.1-pre1 已提交为 `7a8cd9f0`。src/HomeWordmark.vue 复用 BrandArtwork 的亮暗主题 SVG，与侧栏字标一致。桌面七个字形可拖抛、碰撞和归位。src/HomeGilberta.vue 使用活动 v1d7_belt 原画，从 Data 后探头，支持视线跟随、眨眼、抖耳、点按表情和悬停躲藏。CH、EN 首次加入小人互动文案。已清理 src/Home.vue 页脚的字面翻译键。
   - 小人按钮的无障碍名称使用 `dashboard.mascotAction`。保留 CH、EN 原文，按 v1d7_belt 活动分享文案中的角色译名，在 public/public 下 BR、DE、FR、ID、IT、JP、KR、MX、RU、TC、TH、VN 的 i18n.json 仅补此键。已逐份解析 14 个语言包并核对该键均有本地文案，首页其他文案与回退逻辑未改。

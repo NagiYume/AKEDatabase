@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import BrandArtwork from "../BrandArtwork.vue";
+import DevelopmentTimeline from "../about/DevelopmentTimeline.vue";
 
 const t = window.akeI18n.scope("modules.about.sponsor");
 const language = window.akeI18n.getLanguage();
@@ -89,6 +90,8 @@ onMounted(async () => {
                     >
                 </div>
             </header>
+
+            <DevelopmentTimeline />
 
             <section class="ake-ui-section" data-variant="surface">
                 <header class="ake-ui-section__header">
