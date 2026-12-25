@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onActivated, watch } from 'vue'
 import PrimaryPreload from '../PrimaryPreload.vue'
+import { navigation } from '../navigation.js'
 import { currentTheme, themes } from '../themes.js'
 const windowApi = window.akeData
 const themeSelect = ref(null)
@@ -13,24 +14,23 @@ onActivated(() => {
 <template>
 <div class="ake-ui-page" data-ake-module="settings">
 <section class="ake-ui-section">
-    <h3 data-i18n="modules.settings.basicTitle">modules.settings.basicTitle</h3>
+    <h3 data-i18n="modules.settings.basicTitle">基础设置</h3>
     <div class="ake-ui-form-row">
-        <label id="settingsThemeLabel" for="themeSelect" data-i18n="settings.theme">settings.theme</label>
+        <label id="settingsThemeLabel" for="themeSelect" data-i18n="settings.theme">页面样式：</label>
         <select ref="themeSelect" class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel"
             :value="currentTheme" @change="windowApi.setTheme($event.target.value)">
             <option v-for="name in themes" :key="name" :value="name">{{ windowApi.t('settings.themes.' + name) }}</option>
         </select>
     </div>
     <div class="ake-ui-form-row">
-        <label for="showHiddenCheck" data-i18n="settings.showHidden">settings.showHidden</label>
-        <input type="checkbox" id="showHiddenCheck" v-model="showHidden" @change="windowApi.toggleShowHidden(showHidden)">
+        <label for="showHomeMascot" data-i18n="settings.showHomeMascot">显示首页小人：</label>
+        <input class="ake-ui-switch" type="checkbox" id="showHomeMascot" v-model="navigation.showHomeMascot">
+    </div>
+    <div class="ake-ui-form-row">
+        <label for="showHiddenCheck" data-i18n="settings.showHidden">显示隐藏模块：</label>
+        <input class="ake-ui-switch" type="checkbox" id="showHiddenCheck" v-model="showHidden" @change="windowApi.toggleShowHidden(showHidden)">
     </div>
 </section>
 <PrimaryPreload />
-<section class="ake-ui-section">
-    <h3 data-i18n="modules.settings.aboutTitle">modules.settings.aboutTitle</h3>
-    <p data-i18n="modules.settings.aboutBody">modules.settings.aboutBody</p>
-    <p data-i18n="modules.settings.aboutTheme">modules.settings.aboutTheme</p>
-</section>
 </div>
 </template>

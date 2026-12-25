@@ -2,6 +2,9 @@
     "language": "TC",
     "tableLanguage": "CN",
     "messages": {
+        "tutorial": {
+            "replay": "重看新手教學"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,7 +311,8 @@
             "collapseExtraLevels": "收起多餘等級"
         },
         "dashboard": {
-            "mascotAction": "與潔爾佩塔互動"
+            "mascotAction": "與潔爾佩塔互動",
+            "settings": "設定"
         },
         "home": {
             "precisionNote": "遊戲中所有數值通常都不是整數，但遊戲內只顯示整數部分；本資料庫中的所有數據均比遊戲內更精確一位，方便查閱與計算。",
@@ -324,79 +328,103 @@
             "export": "匯出長圖"
         },
         "settings": {
+            "moduleMenu": {
+                "title": "模組導覽",
+                "pin": "釘選至常用",
+                "reset": "還原預設版面配置",
+                "updates": "接收模組更新通知"
+            },
             "title": "全域設定",
-            "heading": "全域設定",
             "language": "語言/Language：",
             "theme": "頁面樣式：",
             "themes": {
-                "light": "亮色模式",
+                "light": "亮色模式（新版）",
+                "classic": "亮色模式（舊版）",
                 "yellow": "護眼模式",
                 "dark": "暗色模式"
             },
+            "showHomeMascot": "顯示首頁小人：",
             "showHidden": "顯示隱藏模組：",
             "showExport": "顯示匯出按鈕：",
-            "showVersionChanges": "顯示版本間資料改動：",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "保持 URL 完整（網址列隨導航更新）：",
-            "reset": "恢復預設設定",
+            "showConfigurationChanges": "顯示設定檔變更：",
+            "showVersionChanges": "顯示不同版本間的資料變更：",
+            "openEntriesInNewTab": "在新分頁開啟條目：",
+            "keepUrlSync": "切換頁面時同步更新網址：",
+            "reset": "還原所有預設值",
+            "comparisonBaseline": "比較基準版本",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "「新增」標籤的適用範圍",
+                "major": "依遊戲主版本",
+                "hotfix": "依熱更新版本",
+                "none": "不顯示「新增」標籤"
             },
             "dataSource": {
-                "title": "遊戲數據",
-                "version": "數據版本：",
-                "baseUrl": "請求域名：",
-                "reset": "恢復生產資料來源",
+                "title": "遊戲資料",
+                "version": "資料版本：",
+                "baseUrl": "請求網域：",
+                "reset": "還原正式環境的資料來源",
+                "latest": "最新",
                 "fixedVersions": "固定版本",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "版本清單已從資料服務加載",
-                "fallback": "目前正在使用相容版本配置",
-                "debugLocal": "調試模式已啟用，latest 使用當前本地伺服器數據",
-                "debugFixed": "調試模式下正在使用資料服務中的固定版本"
+                "cached": "正在使用最近取得的版本清單",
+                "stale": "資料服務暫時無法使用，沿用上次的版本清單",
+                "online": "已從資料服務載入版本清單",
+                "fallback": "正在使用相容版本設定",
+                "debugLocal": "已啟用偵錯模式，目前使用本機資料",
+                "invalidUrl": "請輸入有效的 HTTP 或 HTTPS 網址。",
+                "manifestUnavailable": "無法從 {origin} 取得版本清單，且沒有可用的快取。"
+            },
+            "preload": {
+                "start": "預先載入常用資料",
+                "stop": "停止載入",
+                "retry": "重新載入",
+                "idle": "預先載入常用模組的頁面和 TableCfg 資料，不含 JSON、Prefab 和圖片。可能耗用較多流量與記憶體。",
+                "preparing": "正在準備常用模組和文字對照表…",
+                "running": "已處理 {done} / {total} 項，失敗 {failed} 項",
+                "complete": "已載入 {pages} 個頁面和 {tables} 張資料表",
+                "partial": "有 {failed} 項載入失敗，已載入的資料仍可使用。",
+                "stopped": "已停止，已處理 {done} / {total} 項",
+                "empty": "常用清單中沒有可載入的頁面",
+                "error": "無法準備預先載入的資料，請稍後再試。"
             },
             "cache": {
-                "forceRefresh": "強制刷新網頁快取",
-                "description": "由於伺服器數據有延遲，若您顯示的頁面中沒有最新的數據，可以點選此按鈕以取得最新數據",
-                "refreshing": "正在清理快取..."
+                "forceRefresh": "強制重新整理網頁快取",
+                "description": "清除本站的網頁快取並重新載入目前頁面。設定和瀏覽記錄都會保留。",
+                "refreshing": "正在清除快取…"
             },
             "levels": {
-                "title": "預設顯示等級設定",
+                "title": "預設顯示的等級",
                 "enabled": "啟用設定：",
-                "hint": "等級篩選：可將需要顯示的等級輸入，使用英文逗號分隔",
+                "hint": "請輸入要顯示的等級，以半形逗號分隔。",
                 "character": "角色等級：",
                 "weapon": "武器等級：",
                 "enemy": "敵人等級：",
                 "skill": "角色技能等級：",
                 "levelPlaceholder": "例：80 或 10,20,30,80",
                 "skillPlaceholder": "例：1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "reset": "還原等級預設值"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "預設顯示的怪物屬性",
+                "enabled": "啟用設定：",
+                "hint": "部分屬性已停用或尚未啟用。勾選預設未選取的屬性時，請留意資料是否仍適用。",
+                "loading": "正在載入屬性清單…",
+                "loadFailed": "屬性清單載入失敗，請稍後再試。",
+                "reset": "還原怪物屬性預設值"
             },
             "tokens": {
-                "title": "存取令牌",
-                "hint": "輸入令牌以解鎖受保護的模組及內容，多個令牌請使用英文逗號分隔",
-                "label": "令牌：",
-                "placeholder": "請輸入存取令牌",
-                "submit": "提交",
-                "clear": "清除所有令牌",
-                "empty": "尚未輸入任何令牌",
-                "count": "已輸入 {count} 個令牌",
-                "enterPrompt": "請輸入令牌",
-                "added": "已新增 {count} 個令牌",
-                "duplicate": "這些令牌已存在",
-                "noneSaved": "目前沒有已儲存的令牌",
-                "cleared": "已清除 {count} 個令牌"
+                "title": "存取權杖",
+                "hint": "輸入權杖即可解鎖受保護的模組和內容。多個權杖請用半形逗號分隔。",
+                "label": "權杖：",
+                "placeholder": "請輸入存取權杖",
+                "submit": "送出",
+                "clear": "清除所有權杖",
+                "empty": "尚未輸入任何權杖",
+                "count": "已輸入 {count} 個權杖",
+                "enterPrompt": "請輸入權杖",
+                "added": "已新增 {count} 個權杖",
+                "duplicate": "這些權杖已存在",
+                "noneSaved": "目前沒有已儲存的權杖",
+                "cleared": "已清除 {count} 個權杖"
             }
         },
         "version": {
@@ -404,7 +432,7 @@
             "unavailable": "更新資訊暫時不可用",
             "appLine": "AKEData · 版本 {version}",
             "gameLine": "遊戲版本 {version}",
-            "hotfixLine": "Hotfix 版本 {version}",
+            "hotfixLine": "熱更新版本 {version}",
             "updatedLine": "最後更新於：{updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "距離下次資料更新還有 {time}",
@@ -421,7 +449,8 @@
             "modified": "修改",
             "detailTitle": "顯示內容差異 · 相較於 {version}",
             "changeCount": "{count} 處變更",
-            "truncated": "差異過多，僅顯示前 500 行。"
+            "truncated": "差異過多，僅顯示前 500 行。",
+            "noEarlier": "沒有更早的熱更新版本"
         },
         "errors": {
             "load": "載入失敗：{message}",
@@ -440,6 +469,15 @@
             "independentEquipment": "獨立裝備"
         },
         "modules": {
+            "energy_point": {
+                "title": "能量淤積點"
+            },
+            "gacha": {
+                "title": "尋訪"
+            },
+            "mission": {
+                "title": "任務"
+            },
             "missionTimes": {
                 "recommended": "推荐时段",
                 "importance": "重要度调整时段",
@@ -522,7 +560,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "緣緣莊",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -724,7 +762,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "搜尋",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -867,7 +905,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "關閉",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1081,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "科技樹",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1102,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "帝江號",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1141,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "教學百科"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "探索手冊"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "工業設施圖鑑"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "提弗洛斯的靶場",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1188,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "戰爭迴響",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1254,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "影拓豐碑",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1472,6 +1510,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "更新文案產生器"
+                },
+                "guideImageGenerator": {
+                    "title": "兔頭攻略圖產生器（橫版／直版）"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1607,7 +1651,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "角色技能彈窗產生器",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1682,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "圖片浮水印解析器",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1719,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "拖曳縮放",
-                    "title": "配方流程查看器",
+                    "title": "配方流程檢視器",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -2638,10 +2682,10 @@
                 "testTitle": "隱藏功能測試"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "名片預覽"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "模型預覽",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2675,16 +2719,13 @@
             },
             "settings": {
                 "title": "設定",
-                "basicTitle": "基礎設定",
-                "aboutTitle": "關於",
-                "aboutBody": "AKEData 動態模組示範 · 版本 1.0",
-                "aboutTheme": "主題檔案存放於 theme/ 資料夾，可自行擴充。"
+                "basicTitle": "基本設定"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "角色",
+                "title": "幹員",
                 "search": "搜尋角色（名稱/ID）",
                 "element": "屬性：",
                 "profession": "職業：",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "地區建設",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",

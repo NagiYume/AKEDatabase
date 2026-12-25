@@ -2,6 +2,9 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "replay": "ดูบทแนะนำอีกครั้ง"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,7 +311,8 @@
             "collapseExtraLevels": "Hide extra levels"
         },
         "dashboard": {
-            "mascotAction": "เล่นกับกิลเบอร์ตา"
+            "mascotAction": "เล่นกับกิลเบอร์ตา",
+            "settings": "การตั้งค่า"
         },
         "home": {
             "precisionNote": "Most in-game values are not integers, although the game only shows the integer portion. This database keeps one extra decimal place for easier reference and calculation.",
@@ -324,88 +328,112 @@
             "export": "Export long image"
         },
         "settings": {
-            "title": "Global settings",
-            "heading": "Global Settings",
-            "language": "Language:",
-            "theme": "Theme:",
-            "themes": {
-                "light": "Light",
-                "yellow": "Warm",
-                "dark": "Dark"
+            "moduleMenu": {
+                "title": "เมนูโมดูล",
+                "pin": "ปักหมุดในรายการโปรด",
+                "reset": "คืนค่าเค้าโครงเริ่มต้น",
+                "updates": "รับการแจ้งเตือนเมื่อโมดูลอัปเดต"
             },
-            "showHidden": "Show hidden modules:",
-            "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "Keep URL synchronized with navigation:",
-            "reset": "Restore defaults",
+            "title": "การตั้งค่าทั่วไป",
+            "language": "ภาษา/Language:",
+            "theme": "ธีม:",
+            "themes": {
+                "light": "โหมดสว่าง (ใหม่)",
+                "classic": "โหมดสว่าง (เดิม)",
+                "yellow": "โหมดถนอมสายตา",
+                "dark": "โหมดมืด"
+            },
+            "showHomeMascot": "แสดงมาสคอตบนหน้าหลัก:",
+            "showHidden": "แสดงโมดูลที่ซ่อนอยู่:",
+            "showExport": "แสดงปุ่มส่งออก:",
+            "showConfigurationChanges": "แสดงการเปลี่ยนแปลงไฟล์กำหนดค่า:",
+            "showVersionChanges": "แสดงข้อมูลที่เปลี่ยนไประหว่างเวอร์ชัน:",
+            "openEntriesInNewTab": "เปิดรายการในแท็บใหม่:",
+            "keepUrlSync": "อัปเดต URL เมื่อเปลี่ยนหน้า:",
+            "reset": "คืนค่าการตั้งค่าทั้งหมดเป็นค่าเริ่มต้น",
+            "comparisonBaseline": "เวอร์ชันอ้างอิงสำหรับเปรียบเทียบ",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "ขอบเขตการแสดงป้าย “ใหม่”",
+                "major": "ตามเวอร์ชันหลักของเกม",
+                "hotfix": "ตามเวอร์ชันฮอตฟิกซ์",
+                "none": "ซ่อนป้าย “ใหม่”"
             },
             "dataSource": {
                 "title": "ข้อมูลเกม",
                 "version": "เวอร์ชันข้อมูล:",
-                "baseUrl": "ขอชื่อโดเมน:",
-                "reset": "การกู้คืนแหล่งข้อมูลการผลิต",
-                "fixedVersions": "เวอร์ชันคงที่",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "รายการเวอร์ชันที่โหลดจากบริการข้อมูล",
-                "fallback": "ขณะนี้ใช้การกำหนดค่าเวอร์ชันที่เข้ากันได้",
-                "debugLocal": "เปิดใช้งานโหมดแก้ไขข้อบกพร่อง ล่าสุดใช้ข้อมูลเซิร์ฟเวอร์ในเครื่องปัจจุบัน",
-                "debugFixed": "มีการใช้เวอร์ชันคงที่ในบริการข้อมูลในโหมดแก้ไขข้อบกพร่อง"
+                "baseUrl": "โดเมนที่ขอข้อมูล:",
+                "reset": "กลับไปใช้แหล่งข้อมูลของเซิร์ฟเวอร์จริง",
+                "latest": "ล่าสุด",
+                "fixedVersions": "เวอร์ชันที่ระบุ",
+                "cached": "กำลังใช้รายการเวอร์ชันที่ดึงมาล่าสุด",
+                "stale": "บริการข้อมูลไม่พร้อมใช้งานชั่วคราว จึงใช้รายการเวอร์ชันจากครั้งก่อน",
+                "online": "โหลดรายการเวอร์ชันจากบริการข้อมูลแล้ว",
+                "fallback": "กำลังใช้การตั้งค่าเวอร์ชันที่รองรับ",
+                "debugLocal": "เปิดโหมดดีบักอยู่ กำลังใช้ข้อมูลในเครื่อง",
+                "invalidUrl": "กรุณาป้อนที่อยู่ HTTP หรือ HTTPS ที่ถูกต้อง",
+                "manifestUnavailable": "ดึงรายการเวอร์ชันจาก {origin} ไม่ได้ และไม่มีแคชที่ใช้ได้"
+            },
+            "preload": {
+                "start": "โหลดข้อมูลรายการโปรดล่วงหน้า",
+                "stop": "หยุดโหลด",
+                "retry": "โหลดอีกครั้ง",
+                "idle": "โหลดหน้าและข้อมูล TableCfg ของโมดูลในรายการโปรดล่วงหน้า ยกเว้น JSON, Prefab และรูปภาพ อาจใช้เน็ตและหน่วยความจำมาก",
+                "preparing": "กำลังเตรียมโมดูลในรายการโปรดและตารางจับคู่ข้อความ…",
+                "running": "ประมวลผลแล้ว {done} / {total} รายการ ไม่สำเร็จ {failed} รายการ",
+                "complete": "โหลดแล้ว {pages} หน้าและตารางข้อมูล {tables} ตาราง",
+                "partial": "โหลดไม่สำเร็จ {failed} รายการ ยังใช้ข้อมูลที่โหลดแล้วได้",
+                "stopped": "หยุดโหลดแล้ว ประมวลผลแล้ว {done} / {total} รายการ",
+                "empty": "ไม่มีหน้าที่โหลดได้ในรายการโปรด",
+                "error": "เตรียมการโหลดล่วงหน้าไม่สำเร็จ โปรดลองอีกครั้งภายหลัง"
             },
             "cache": {
-                "forceRefresh": "บังคับให้รีเฟรชแคชเว็บ",
-                "description": "เนื่องจากความล่าช้าของข้อมูลเซิร์ฟเวอร์ หากหน้าเว็บที่คุณแสดงไม่มีข้อมูลล่าสุด คุณสามารถคลิกปุ่มนี้เพื่อรับข้อมูลล่าสุดได้",
-                "refreshing": "กำลังล้างแคช..."
+                "forceRefresh": "ล้างแคชและโหลดหน้าใหม่",
+                "description": "ล้างแคชของเว็บไซต์นี้แล้วโหลดหน้าปัจจุบันใหม่ ระบบจะเก็บการตั้งค่าและประวัติการเข้าชมไว้",
+                "refreshing": "กำลังล้างแคช…"
             },
             "levels": {
-                "title": "Default Level Display",
-                "enabled": "Enable:",
-                "hint": "Enter levels to display, separated by commas.",
-                "character": "Character levels:",
-                "weapon": "Weapon levels:",
-                "enemy": "Enemy levels:",
-                "skill": "Character skill levels:",
-                "levelPlaceholder": "e.g. 80 or 10,20,30,80",
-                "skillPlaceholder": "e.g. 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "title": "ระดับที่แสดงโดยค่าเริ่มต้น",
+                "enabled": "เปิดใช้งาน:",
+                "hint": "ป้อนระดับที่ต้องการแสดง โดยคั่นด้วยเครื่องหมายจุลภาค (,)",
+                "character": "ระดับตัวละคร:",
+                "weapon": "ระดับอาวุธ:",
+                "enemy": "ระดับศัตรู:",
+                "skill": "ระดับสกิลตัวละคร:",
+                "levelPlaceholder": "เช่น 80 หรือ 10,20,30,80",
+                "skillPlaceholder": "เช่น 1,9,10,11,12",
+                "reset": "คืนค่าระดับเริ่มต้น"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "ค่าสถานะศัตรูที่แสดงโดยค่าเริ่มต้น",
+                "enabled": "เปิดใช้งาน:",
+                "hint": "ค่าสถานะบางรายการเลิกใช้แล้วหรือยังไม่เปิดใช้งาน โปรดตรวจสอบข้อมูลเมื่อเลือกรายการที่ไม่ได้เลือกไว้แต่แรก",
+                "loading": "กำลังโหลดรายการค่าสถานะ…",
+                "loadFailed": "โหลดรายการค่าสถานะไม่สำเร็จ โปรดลองอีกครั้งภายหลัง",
+                "reset": "คืนค่าการแสดงค่าสถานะศัตรูเป็นค่าเริ่มต้น"
             },
             "tokens": {
-                "title": "Access Tokens",
-                "hint": "Enter tokens to unlock protected modules and content. Separate multiple tokens with commas.",
-                "label": "Token:",
-                "placeholder": "Enter an access token",
-                "submit": "Submit",
-                "clear": "Clear all tokens",
-                "empty": "No tokens entered",
-                "count": "{count} tokens entered",
-                "enterPrompt": "Enter a token",
-                "added": "Added {count} token(s)",
-                "duplicate": "These tokens already exist",
-                "noneSaved": "There are no saved tokens",
-                "cleared": "Cleared {count} token(s)"
+                "title": "โทเคนการเข้าถึง",
+                "hint": "ป้อนโทเคนเพื่อปลดล็อกโมดูลและเนื้อหาที่จำกัดสิทธิ์ หากมีหลายโทเคน ให้คั่นด้วยเครื่องหมายจุลภาค (,)",
+                "label": "โทเคน:",
+                "placeholder": "ป้อนโทเคนการเข้าถึง",
+                "submit": "ส่ง",
+                "clear": "ล้างโทเคนทั้งหมด",
+                "empty": "ยังไม่ได้ป้อนโทเคน",
+                "count": "ป้อนแล้ว {count} โทเคน",
+                "enterPrompt": "กรุณาป้อนโทเคน",
+                "added": "เพิ่มแล้ว {count} โทเคน",
+                "duplicate": "มีโทเคนเหล่านี้อยู่แล้ว",
+                "noneSaved": "ไม่มีโทเคนที่บันทึกไว้",
+                "cleared": "ล้างแล้ว {count} โทเคน"
             }
         },
         "version": {
             "loading": "กำลังโหลดข้อมูลการอัปเดต...",
             "unavailable": "ไม่มีข้อมูลการอัปเดต",
-            "appLine": "AKEData · Version {version}",
-            "gameLine": "Game version {version}",
-            "hotfixLine": "Hotfix version {version}",
-            "updatedLine": "Last updated: {updatedAt}{updatedBy}",
+            "appLine": "AKEData · เวอร์ชัน {version}",
+            "gameLine": "เวอร์ชันเกม {version}",
+            "hotfixLine": "เวอร์ชันฮอตฟิกซ์ {version}",
+            "updatedLine": "อัปเดตล่าสุด: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "เหลือเวลาอีก {time} ก่อนการอัปเดตข้อมูลครั้งถัดไป",
             "updateReason": "เหตุผลในการอัปเดต: {desc}"
@@ -421,11 +449,12 @@
             "modified": "ปรับเปลี่ยน",
             "detailTitle": "แสดงความแตกต่างของเนื้อหา · เปรียบเทียบกับ {version}",
             "changeCount": "เปลี่ยนที่ {count}",
-            "truncated": "มีความแตกต่างมากเกินไป แสดงเพียง 500 แถวแรกเท่านั้น"
+            "truncated": "มีความแตกต่างมากเกินไป แสดงเพียง 500 แถวแรกเท่านั้น",
+            "noEarlier": "ไม่มีฮอตฟิกซ์เวอร์ชันก่อนหน้า"
         },
         "errors": {
             "load": "Failed to load: {message}",
-            "startup": "Application startup failed: {message}",
+            "startup": "เริ่มแอปไม่สำเร็จ: {message}",
             "notFoundTitle": "Page not found",
             "notFoundDesc": "The requested module or entry does not exist",
             "returnHome": "Return home",
@@ -440,6 +469,15 @@
             "independentEquipment": "Independent Equipment"
         },
         "modules": {
+            "energy_point": {
+                "title": "อัลลูเวียมพลังงาน"
+            },
+            "gacha": {
+                "title": "สรรหา"
+            },
+            "mission": {
+                "title": "ภารกิจ"
+            },
             "missionTimes": {
                 "recommended": "推荐时段",
                 "importance": "重要度调整时段",
@@ -522,7 +560,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "คฤหาสน์หยวนหยวน",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +596,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "ศึกประชันลานประลอง"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +762,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "ค้นหา",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +816,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "เกมการ์ด",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +905,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "ปิด",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1081,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "ผังเทคโนโลยี",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1102,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "ตี้เจียง",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1141,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "รวมบทฝึกหัด"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "คู่มือสำรวจ"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "สารานุกรมสิ่งปลูกสร้างอุตสาหกรรม"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "สนามยิงธนูของไทฟีอุส",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1188,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "เสียงสะท้อนแห่งสงคราม",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1254,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "อนุสาวรีย์แห่งเงามืด",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1417,7 @@
                     "allRegions": "ทุกภูมิภาค",
                     "allTypes": "ทุกประเภท"
                 },
-                "title": "Archives",
+                "title": "คลังข่าวกรอง",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1510,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "สร้างข้อความอัปเดต"
+                },
+                "guideImageGenerator": {
+                    "title": "สร้างภาพไกด์ Tutou (แนวนอน/แนวตั้ง)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1480,7 +1524,7 @@
                     "durationDays": "{count} 天",
                     "ended": "已结束",
                     "notStarted": "尚未开放",
-                    "title": "Weekly Tasks",
+                    "title": "ภารกิจรายสัปดาห์",
                     "eyebrow": "งานเป็นระยะ",
                     "summary": "ดูชุดงานรายสัปดาห์ คะแนนการทำธุรกรรม และรางวัลตามเป้าหมาย",
                     "weekLabel": "สัปดาห์ภารกิจ",
@@ -1500,7 +1544,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "Protocol Pass Tasks",
+                    "title": "ภารกิจบัตรผ่านโปรโตคอล",
                     "eyebrow": "ผ่านโปรโตคอล",
                     "summary": "ดูภารกิจผ่าน ประสบการณ์ และรางวัลระดับตามฤดูกาลและชุดเปิด",
                     "season": "ฤดูกาล",
@@ -1529,13 +1573,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "Simulation Training Tasks"
+                    "title": "ภารกิจอัลกอริธึมทดสอบ"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "ภารกิจสัญญา"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks"
+                    "title": "ภารกิจดินแดน"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1591,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "ภารกิจความคืบหน้าเมก้าอารีน่า",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1564,7 +1608,7 @@
                     "events": "赛事项目"
                 },
                 "characterIconGenerator": {
-                    "title": "Character Icon Generator",
+                    "title": "สร้างไอคอนตัวละคร",
                     "administratorMale": "Administrator (Male)",
                     "administratorFemale": "Administrator (Female)",
                     "character": "Character",
@@ -1607,7 +1651,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "สร้างป๊อปอัปสกิลตัวละคร",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1682,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "ถอดรหัสลายน้ำภาพ",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1719,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "เลื่อนและซูม",
-                    "title": "配方流程查看器",
+                    "title": "ดูขั้นตอนการผลิต",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1819,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "ต่อสู้",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2634,14 +2678,14 @@
                 }
             },
             "hidden": {
-                "title": "Hidden Module",
+                "title": "โมดูลที่ซ่อนอยู่",
                 "testTitle": "Hidden feature test"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "ดูตัวอย่างนามบัตร"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "ดูตัวอย่างโมเดล",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2674,17 +2718,14 @@
                 }
             },
             "settings": {
-                "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "title": "การตั้งค่า",
+                "basicTitle": "การตั้งค่าพื้นฐาน"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "Characters",
+                "title": "โอเปอเรเตอร์",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -2886,7 +2927,7 @@
             "weapon": {
                 "exchangePeriod": "武库限时兑换",
                 "featuredPeriod": "武库推荐时段",
-                "title": "Weapons",
+                "title": "อาวุธ",
                 "search": "Search weapons (name/ID)",
                 "loading": "Loading weapon data...",
                 "select": "Select a weapon",
@@ -2972,7 +3013,7 @@
                 }
             },
             "enemy": {
-                "title": "Enemies",
+                "title": "ศัตรู",
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
@@ -3060,7 +3101,7 @@
             "equip": {
                 "trialEquipmentReward": "试用活动奖励",
                 "trialEquipmentPreview": "试用奖励装备预览",
-                "title": "Equipment",
+                "title": "อุปกรณ์",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3139,7 +3180,7 @@
                 "viewBusinessCardPreview": "查看预览",
                 "unownedVisible": "未获得时的展示时段",
                 "giftPopular": "礼物流行时段",
-                "title": "Items",
+                "title": "ไอเทม",
                 "search": "Search items (name/ID)",
                 "loading": "Loading item data...",
                 "select": "Select an item",
@@ -3211,7 +3252,7 @@
                 }
             },
             "shop": {
-                "title": "Shop",
+                "title": "ร้านค้า",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
                 "groupList": "Shop group list",
@@ -3326,7 +3367,7 @@
                 "unlockSchedule": "关卡开放",
                 "seriesStart": "随系列开放",
                 "seriesOffset": "系列开放 {hours} 小时后",
-                "title": "Dungeons",
+                "title": "ดันเจี้ยน",
                 "search": "Search dungeon series (name/ID)",
                 "loading": "Loading dungeon data...",
                 "select": "Select dungeon series",
@@ -3432,7 +3473,7 @@
                     "trial": "干员试用",
                     "featured": "武库置顶"
                 },
-                "title": "Events",
+                "title": "กิจกรรม",
                 "search": "Search events (name/ID)",
                 "loading": "Loading event data...",
                 "select": "Select an event",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "การพัฒนาระดับภูมิภาค",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3629,7 +3670,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "achievement": {
-                "title": "Medals",
+                "title": "เหรียญตรา",
                 "search": "Search medal categories (name/ID)",
                 "loading": "Loading medal data...",
                 "select": "Select a category",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "Contingency Contract",
+                "title": "สัญญาฉุกเฉิน",
                 "search": "Search contracts (ID/name)",
                 "loading": "Loading contract data...",
                 "select": "Select contract season",
@@ -3834,7 +3875,7 @@
                 }
             },
             "research": {
-                "title": "Research",
+                "title": "วิจัย",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
                 "select": "Select document",
@@ -3858,7 +3899,7 @@
                 }
             },
             "about": {
-                "title": "About",
+                "title": "เกี่ยวกับ",
                 "introduction": {
                     "tagline": "《明日方舟：终末地》非官方数据查询与研究站",
                     "overview": "查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。",
@@ -4377,7 +4418,7 @@
                         "externalNotice": "External Blackboard keys require runtime source context and are not treated as parse errors."
                     }
                 },
-                "title": "Buff",
+                "title": "บัฟ",
                 "search": "Search effects (ID/name)",
                 "loading": "Loading effect data...",
                 "select": "Select an effect",

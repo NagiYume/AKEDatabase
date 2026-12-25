@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import { gameImageTagPattern, normalizeGameText } from './game-text.js'
 import { navigation } from '../navigation.js'
 import { currentTheme, themes } from '../themes.js'
@@ -278,6 +278,10 @@ export default function initialize() {
     }
     const readEntryTabPreference = () => storage.get(entryTabKey()) === 'true';
 
+    const homeMascotKey = 'akedata-showHomeMascot';
+    navigation.showHomeMascot = storage.get(homeMascotKey) !== 'false';
+    watch(() => navigation.showHomeMascot, visible => storage.set(homeMascotKey, visible), { flush: 'sync' });
+
     let config = {
         language: window.akeI18n?.getLanguage?.() || 'CH',
         get theme() { return currentTheme.value; },
@@ -534,7 +538,7 @@ export default function initialize() {
         const latestVersion = dataState.manifest.versions.find(item => item.id === dataState.manifest.latest);
         const latestOption = document.createElement('option');
         latestOption.value = 'latest';
-        latestOption.textContent = `Latest — ${latestVersion.gameVersion} / ${latestVersion.hotfixVersion}`;
+        latestOption.textContent = `${tr('settings.dataSource.latest')}\u00a0— ${latestVersion.gameVersion} / ${latestVersion.hotfixVersion}`;
         modalDataVersionSelect.appendChild(latestOption);
         const group = document.createElement('optgroup');
         group.label = tr('settings.dataSource.fixedVersions', null, '固定版本');
@@ -550,7 +554,7 @@ export default function initialize() {
         updateComparisonFields();
         if (dataSourceStatus) {
             const sourceText = dataState.debugLocal
-                ? tr('settings.dataSource.debugLocal', null, '调试模式已启用，强制使用当前本地服务器数据')
+                ? tr('settings.dataSource.debugLocal')
                 : dataState.manifestSource === 'network'
                 ? tr('settings.dataSource.online', null, '版本清单已从数据服务加载')
                 : dataState.manifestSource === 'recent-cache'
@@ -631,7 +635,7 @@ export default function initialize() {
 
     function formatUpdatedAt(value) {
         const date = new Date(value);
-        const locale = config.language === 'EN' ? 'en' : 'zh-CN';
+        const locale = window.akeI18n.getLanguageInfo().htmlLang;
         return Number.isNaN(date.getTime()) ? value : date.toLocaleString(locale, { hour12: false });
     }
 
@@ -1118,6 +1122,15 @@ export default function initialize() {
         section.classList.toggle('is-disabled', !enabled.checked);
     }
 
+    function resetLevelSettings() {
+        modalLevelsEnabled.checked = true;
+        modalCharacterLevels.value = '1,20,40,60,80,90';
+        modalWeaponLevels.value = '1,20,40,60,80,90';
+        modalEnemyLevels.value = '1,20,40,60,80,90';
+        document.getElementById('modalSkillLevels').value = '1,9,10,11,12';
+        updateLevelSettingsVisibility();
+    }
+
     function ensureLevelSettingsResetButton() {
         const section = document.getElementById('modalLevelsEnabled')?.closest('.app-section');
         if (!section) return;
@@ -1137,21 +1150,16 @@ export default function initialize() {
             button.textContent = tr('settings.levels.reset');
             actions.append(button);
             section.append(actions);
-            button.addEventListener('click', () => {
-                document.getElementById('modalLevelsEnabled').checked = true;
-                document.getElementById('modalCharacterLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalWeaponLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalEnemyLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalSkillLevels').value = '1,9,10,11,12';
-                updateLevelSettingsVisibility();
-            });
+            button.addEventListener('click', resetLevelSettings);
         }
         updateLevelSettingsVisibility();
     }
 
     function setEnemyAttrBodyVisible(visible) {
         const body = document.getElementById('modalEnemyAttrBody');
-        if (body) body.hidden = !visible;
+        if (!body) return;
+        body.hidden = !visible;
+        if (visible) void loadEnemyAttrOptions(body.querySelector('#modalEnemyAttrGrid'));
     }
 
     function ensureEnemyAttrSettingsSection() {
@@ -1160,21 +1168,20 @@ export default function initialize() {
         if (!levelsSection) return null;
         const section = document.createElement('section');
         section.className = 'app-section';
-        section.dataset.akeAttrSettings = 'true';
         section.innerHTML = `
             <h4 class="app-section-title">
                 <svg class="app-section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4"/></svg>
-                <span data-i18n="settings.enemyAttrs.title">settings.enemyAttrs.title</span>
+                <span data-i18n="settings.enemyAttrs.title">默认显示怪物属性设置</span>
             </h4>
             <div class="app-field app-field--toggle">
-                <label class="app-field-label" for="modalEnemyAttrEnabled" data-i18n="settings.enemyAttrs.enabled">settings.enemyAttrs.enabled</label>
+                <label class="app-field-label" for="modalEnemyAttrEnabled" data-i18n="settings.enemyAttrs.enabled">激活设置：</label>
                 <input class="ake-ui-switch" type="checkbox" id="modalEnemyAttrEnabled">
             </div>
             <div class="app-attr-body" id="modalEnemyAttrBody" hidden>
-                <p class="app-help app-attr-settings__hint" data-i18n="settings.enemyAttrs.hint">settings.enemyAttrs.hint</p>
-                <div class="app-attr-grid" id="modalEnemyAttrGrid"><span class="app-attr-status" data-i18n="settings.enemyAttrs.loading">settings.enemyAttrs.loading</span></div>
+                <p class="app-help app-attr-settings__hint" data-i18n="settings.enemyAttrs.hint">部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别</p>
+                <div class="app-attr-grid" id="modalEnemyAttrGrid"><span class="app-attr-status" data-i18n="settings.enemyAttrs.loading">正在加载属性列表...</span></div>
                 <div class="app-actions">
-                    <button class="ake-ui-button ake-ui-button--secondary" id="resetEnemyAttrSettingsBtn" type="button" data-i18n="settings.enemyAttrs.reset">settings.enemyAttrs.reset</button>
+                    <button class="ake-ui-button ake-ui-button--secondary" id="resetEnemyAttrSettingsBtn" type="button" data-i18n="settings.enemyAttrs.reset">恢复怪物属性默认设置</button>
                 </div>
             </div>`;
         levelsSection.insertAdjacentElement('afterend', section);
@@ -1182,46 +1189,43 @@ export default function initialize() {
         section.querySelector('#modalEnemyAttrEnabled')?.addEventListener('change', event => {
             setEnemyAttrBodyVisible(event.target.checked);
         });
-        section.querySelector('#resetEnemyAttrSettingsBtn')?.addEventListener('click', () => {
-            const enabled = document.getElementById('modalEnemyAttrEnabled');
-            if (enabled) enabled.checked = false;
-            setEnemyAttrBodyVisible(false);
-            setEnemyAttrCheckboxes(DEFAULT_ENEMY_ATTR_TYPES);
-        });
+        section.querySelector('#resetEnemyAttrSettingsBtn').addEventListener('click', resetEnemyAttrSettings);
         enemyAttrSettingsSection = section;
         return section;
     }
 
+    function resetEnemyAttrSettings() {
+        // A pending map request also reads this selection when it finishes.
+        config.enemyAttrSettings = { enabled: false, types: [...DEFAULT_ENEMY_ATTR_TYPES] };
+        renderEnemyAttrSettings();
+    }
+
     function setEnemyAttrCheckboxes(types) {
         const grid = document.getElementById('modalEnemyAttrGrid');
-        if (!grid) return;
+        if (grid?.dataset.loaded !== 'true') return;
         const selected = new Set((Array.isArray(types) ? types : []).map(Number));
         grid.querySelectorAll('input[data-attr-type]').forEach(input => {
             input.checked = selected.has(Number(input.dataset.attrType));
         });
     }
 
-    async function renderEnemyAttrSettings() {
+    function renderEnemyAttrSettings() {
         const section = ensureEnemyAttrSettingsSection();
-        const grid = section?.querySelector('#modalEnemyAttrGrid');
-        if (!grid) return;
-        const enabled = section.querySelector('#modalEnemyAttrEnabled');
-        if (enabled) {
-            enabled.checked = config.enemyAttrSettings.enabled === true;
-            setEnemyAttrBodyVisible(enabled.checked);
-        }
-        if (grid.dataset.loaded === 'true') {
-            setEnemyAttrCheckboxes(config.enemyAttrSettings.types);
-            return;
-        }
+        if (!section) return;
+        const { enabled, types } = config.enemyAttrSettings;
+        section.querySelector('#modalEnemyAttrEnabled').checked = enabled;
+        setEnemyAttrBodyVisible(enabled);
+        setEnemyAttrCheckboxes(types);
+    }
+
+    async function loadEnemyAttrOptions(grid) {
+        if (!grid || grid.dataset.loaded) return;
+        grid.dataset.loaded = 'pending';
         try {
-            const maps = await window.akeLoadMaps();
+            const { ATTR_MAP: names = {}, ATTR_MAP_EN: enums = {} } = await window.akeLoadMaps();
             if (!grid.isConnected) return;
-            const attrMap = maps?.ATTR_MAP || {};
-            const attrEnMap = maps?.ATTR_MAP_EN || {};
-            const types = Object.keys(attrMap).map(Number)
-                .filter(type => Number.isInteger(type))
-                .sort((a, b) => a - b);
+            const types = normalizeEnemyAttrTypes([...Object.keys(names), ...Object.keys(enums)]);
+            if (!types.length) throw new Error('Missing attribute mappings');
             grid.replaceChildren();
             types.forEach(type => {
                 const label = document.createElement('label');
@@ -1229,23 +1233,26 @@ export default function initialize() {
                 const input = document.createElement('input');
                 input.type = 'checkbox';
                 input.dataset.attrType = String(type);
-                const text = document.createElement('span');
-                text.className = 'app-attr-option__text';
                 const name = document.createElement('span');
                 name.className = 'app-attr-option__name';
-                name.textContent = `${type}.${attrMap[type] || attrMap[String(type)] || ''}`;
-                const id = document.createElement('span');
-                id.className = 'app-attr-option__id';
-                id.textContent = attrEnMap[type] || attrEnMap[String(type)] || '';
-                name.title = name.textContent;
-                id.title = id.textContent;
-                text.append(name, id);
-                label.append(input, text);
+                name.textContent = `${type}. ${names[type] || enums[type]}`;
+                label.append(input, name);
+                if (enums[type] && names[type] && enums[type] !== names[type]) {
+                    const id = document.createElement('span');
+                    id.className = 'app-attr-option__id';
+                    // Keep the exact identifier when copied, but allow wrapping between words.
+                    enums[type].split(/(?=[A-Z])/).forEach((word, index) => {
+                        if (index) id.append(document.createElement('wbr'));
+                        id.append(word);
+                    });
+                    label.append(id);
+                }
                 grid.append(label);
             });
             grid.dataset.loaded = 'true';
             setEnemyAttrCheckboxes(config.enemyAttrSettings.types);
         } catch (error) {
+            delete grid.dataset.loaded;
             if (!grid.isConnected) return;
             grid.replaceChildren();
             const status = document.createElement('span');
@@ -1323,11 +1330,11 @@ export default function initialize() {
         updateTokenStatus();
 
         ensureLevelSettingsResetButton();
-        void renderEnemyAttrSettings();
+        renderEnemyAttrSettings();
         navigation.settingsOpen = true;
     }
 
-    function closeSettingsModal({ replayTutorial = false } = {}) {
+    async function closeSettingsModal({ replayTutorial = false } = {}) {
         const reload = () => {
             if (!replayTutorial) {
                 location.reload();
@@ -1342,6 +1349,24 @@ export default function initialize() {
             window.__akeRouter.stripUrl();
             location.reload();
         };
+        let requiresReload = false;
+        const current = window.akeDataSource?.getState();
+        if (current && modalDataVersionSelect && modalDataBaseUrl) {
+            const baseUrl = modalDataBaseUrl.value.trim() || current.defaultBaseUrl;
+            const selection = modalDataVersionSelect.value || 'latest';
+            if (baseUrl !== current.baseUrl || selection !== current.selection) {
+                const warnInvalidUrl = () => {
+                    showToast(tr('settings.dataSource.invalidUrl'), 'warning');
+                    modalDataBaseUrl.focus();
+                };
+                if (modalDataBaseUrl.validity.typeMismatch) return warnInvalidUrl();
+                try {
+                    requiresReload = await window.akeDataSource.configure({ baseUrl, selection });
+                } catch {
+                    return warnInvalidUrl();
+                }
+            }
+        }
         const enabled = modalLevelsEnabled.checked;
         let charLevels = modalCharacterLevels.value;
         let weaponLevels = modalWeaponLevels.value;
@@ -1384,10 +1409,9 @@ export default function initialize() {
             storage.set('akedata-showExportButtonStable', config.showExportButton);
         }
 
-        let requiresReload = false;
         if (modalNewTagScope) {
             const nextScope = modalNewTagScope.value;
-            requiresReload = nextScope !== config.newTagScope;
+            requiresReload ||= nextScope !== config.newTagScope;
             config.newTagScope = nextScope;
             storage.set('akedata-newTagScope', nextScope);
         }
@@ -1425,22 +1449,6 @@ export default function initialize() {
             requiresReload = requiresReload || wasSync !== config.keepUrlSync;
         }
 
-        if (modalDataVersionSelect && modalDataBaseUrl && window.akeDataSource?.getState?.()) {
-            try {
-                const current = window.akeDataSource.getState();
-                const normalizedBase = new URL(modalDataBaseUrl.value.trim() || current.defaultBaseUrl, window.location.href).href.replace(/\/$/, '');
-                const selection = modalDataVersionSelect.value || 'latest';
-                if (normalizedBase !== current.baseUrl || selection !== current.selection) {
-                    window.akeDataSource.configure({ baseUrl: normalizedBase, selection }).then(reload);
-                    navigation.settingsOpen = false;
-                    return;
-                }
-            } catch (error) {
-                showToast(error.message, 'warning');
-                return;
-            }
-        }
-        
         // 主题
         const theme = modalThemeSelect.value;
         if (theme !== config.theme) {
@@ -2405,19 +2413,10 @@ export default function initialize() {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
                 window.AKESidebarResize?.resetAll();
-                document.getElementById('modalLevelsEnabled').checked = true;
-                document.getElementById('modalCharacterLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalWeaponLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalEnemyLevels').value = '1,20,40,60,80,90';
-                document.getElementById('modalSkillLevels').value = '1,9,10,11,12';
-                updateLevelSettingsVisibility();
-                config.enemyAttrSettings = { enabled: false, types: [...DEFAULT_ENEMY_ATTR_TYPES] };
-                storage.set('akedata-enemyAttrSettings', JSON.stringify(config.enemyAttrSettings));
-                const enemyAttrEnabled = document.getElementById('modalEnemyAttrEnabled');
-                if (enemyAttrEnabled) enemyAttrEnabled.checked = false;
-                setEnemyAttrBodyVisible(false);
-                setEnemyAttrCheckboxes(config.enemyAttrSettings.types);
+                resetLevelSettings();
+                resetEnemyAttrSettings();
                 document.getElementById('modalThemeSelect').value = 'light';
+                navigation.showHomeMascot = true;
                 document.getElementById('modalShowHiddenCheck').checked = false;
                 document.getElementById('modalShowExportCheck').checked = true;
                 modalShowConfigurationChanges.checked = false;

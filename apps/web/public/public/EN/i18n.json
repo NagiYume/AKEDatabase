@@ -461,7 +461,6 @@
         "settings": {
             "moduleMenu": { "title": "Module navigation", "pin": "Pin to Favorites", "reset": "Restore default layout", "updates": "Receive module update notifications" },
             "title": "Global settings",
-            "heading": "Global Settings",
             "language": "Language:",
             "theme": "Theme:",
             "themes": {
@@ -470,6 +469,7 @@
                 "yellow": "Warm",
                 "dark": "Dark"
             },
+            "showHomeMascot": "Show homepage mascot:",
             "showHidden": "Show hidden modules:",
             "showExport": "Show export button:",
             "showConfigurationChanges": "Show configuration file changes:",
@@ -487,6 +487,7 @@
             "dataSource": {
                 "title": "Game data",
                 "version": "Data version:",
+                "latest": "Latest",
                 "baseUrl": "Request origin:",
                 "reset": "Restore production data source",
                 "fixedVersions": "Pinned versions",
@@ -494,8 +495,9 @@
                 "stale": "Data service unavailable; using the previous version manifest",
                 "online": "Version manifest loaded from the data service",
                 "fallback": "Using compatibility version configuration",
-                "debugLocal": "Debug mode is enabled; latest uses data from the current local server",
-                "debugFixed": "A pinned data-service version is active in debug mode"
+                "debugLocal": "Debug mode is on. Using local data.",
+                "invalidUrl": "Enter a valid HTTP or HTTPS address.",
+                "manifestUnavailable": "Could not load the version manifest from {origin}. No cached copy is available."
             },
             "preload": {
                 "start": "Preload favorites",
@@ -607,6 +609,9 @@
             "independentEquipment": "Independent Equipment"
         },
         "modules": {
+            "mission": {
+                "title": "Missions"
+            },
             "missionTimes": {
                 "recommended": "Recommendation period",
                 "importance": "Priority override period",
@@ -780,7 +785,7 @@
                 }
             },
             "inn": {
-                "title": "Yuanyuan Villa",
+                "title": "Yuanyuan Manor",
                 "price": "Price",
                 "seconds": "Cooking time: {value}s",
                 "ingredients": "Ingredients",
@@ -819,7 +824,7 @@
                 "title": "Farming and ranching"
             },
             "gamble": {
-                "title": "Baiqu Martial Exhibition"
+                "title": "Arena of Games"
             },
             "life": {
                 "eventSchedule": "Event overview",
@@ -1422,10 +1427,10 @@
                 "limitedTasks": "Limited-time trial missions",
                 "permanentRange": "Permanent shooting range",
                 "eventWindow": "Shooting range event",
-                "title": "Typhoea's Shooting Range",
-                "eyebrow": "Typhoea",
+                "title": "Typhoeus's Archery Range",
+                "eyebrow": "Typhoeus",
                 "summary": "Record the range's level effects, training stages, chips, and affix combinations.",
-                "loading": "Loading Typhoea's Shooting Range",
+                "loading": "Loading Typhoeus's Archery Range",
                 "region": "Region",
                 "mapLevel": "Area level",
                 "levelCount": "Levels",
@@ -1814,6 +1819,12 @@
                 }
             },
             "misc": {
+                "guideImageGenerator": {
+                    "title": "Tutou Guide Image Generator (Landscape/Portrait)"
+                },
+                "updateCopy": {
+                    "title": "Update Notes Generator"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "Activity period · {time}",
                     "nextReset": "Next reset · {time} ({remaining} left)",
@@ -1881,13 +1892,13 @@
                     "unlimitedPeriod": "Unlimited mode",
                     "taskPeriod": "Task availability",
                     "missingTime": "Activity dates are unavailable.",
-                    "title": "Simulation Training Tasks"
+                    "title": "Trial Algorithmics Missions"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Contract Missions"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks",
+                    "title": "Realm Quests",
                     "importantMilestone": "Key milestone"
                 },
                 "taskRewards": {
@@ -1907,7 +1918,7 @@
                     "untitled": "Unnamed activity"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Mega Arena Progress Missions",
                     "stageNumber": "Stage {number}",
                     "activity": "Activity",
                     "state": "Status",
@@ -3038,16 +3049,13 @@
             },
             "settings": {
                 "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "basicTitle": "Basic Settings"
             },
             "character": {
                 "trialPeriod": "Operator trial period",
                 "featuredPools": "Featured headhunting banners",
                 "giftEvent": "Operator giveaway",
-                "title": "Characters",
+                "title": "Operators",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -3427,7 +3435,7 @@
             "equip": {
                 "trialEquipmentReward": "Trial event reward",
                 "trialEquipmentPreview": "Trial equipment reward preview",
-                "title": "Equipment",
+                "title": "Gear",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -4026,7 +4034,7 @@
                     "simulationTraining": "Training Platform"
                 },
                 "archery": {
-                    "title": "Typhoea's Shooting Range",
+                    "title": "Typhoeus's Archery Range",
                     "mapLevel": "Area level: {level}",
                     "levelEffect": "Level effect and unlock condition",
                     "levelId": "Daily training ID",

@@ -2,6 +2,9 @@
     "language": "KR",
     "tableLanguage": "CN",
     "messages": {
+        "tutorial": {
+            "replay": "튜토리얼 다시 보기"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,7 +311,8 @@
             "collapseExtraLevels": "추가 레벨 접기"
         },
         "dashboard": {
-            "mascotAction": "질베르타와 놀기"
+            "mascotAction": "질베르타와 놀기",
+            "settings": "설정"
         },
         "home": {
             "precisionNote": "게임 내 수치는 대부분 정수가 아니지만 게임에서는 정수 부분만 표시됩니다. 이 데이터베이스는 조회와 계산을 쉽게 하기 위해 게임 표시보다 한 자리 더 정확한 수치를 제공합니다.",
@@ -324,47 +328,71 @@
             "export": "세로 긴 이미지 내보내기"
         },
         "settings": {
+            "moduleMenu": {
+                "title": "모듈 메뉴",
+                "pin": "즐겨찾기에 고정",
+                "reset": "기본 레이아웃으로 복원",
+                "updates": "모듈 업데이트 알림 받기"
+            },
             "title": "전역 설정",
-            "heading": "전역 설정",
             "language": "언어/Language:",
             "theme": "테마:",
             "themes": {
-                "light": "라이트",
-                "yellow": "눈 보호",
-                "dark": "다크"
+                "light": "라이트 모드(신규)",
+                "classic": "라이트 모드(기존)",
+                "yellow": "눈 보호 모드",
+                "dark": "다크 모드"
             },
+            "showHomeMascot": "홈 화면에 마스코트 표시:",
             "showHidden": "숨김 모듈 표시:",
             "showExport": "내보내기 버튼 표시:",
+            "showConfigurationChanges": "설정 파일 변경 사항 표시:",
             "showVersionChanges": "데이터 버전 간 변경 사항 표시:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "탐색과 URL 동기화 유지:",
-            "reset": "기본값 복원",
+            "openEntriesInNewTab": "새 탭에서 항목 열기:",
+            "keepUrlSync": "페이지 이동 시 URL 업데이트:",
+            "reset": "모든 설정을 기본값으로 복원",
+            "comparisonBaseline": "비교 기준 버전",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "신규 표시 범위",
+                "major": "게임 메이저 버전 기준",
+                "hotfix": "핫픽스 버전 기준",
+                "none": "신규 표시 숨기기"
             },
             "dataSource": {
                 "title": "게임 데이터",
                 "version": "데이터 버전:",
-                "baseUrl": "요청 도메인 이름:",
-                "reset": "프로덕션 데이터 소스 복원",
+                "baseUrl": "요청 도메인:",
+                "reset": "운영 서버의 데이터 소스로 복원",
+                "latest": "최신",
                 "fixedVersions": "고정 버전",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "데이터 서비스에서 로드된 버전 매니페스트",
-                "fallback": "현재 호환되는 버전 구성을 사용 중입니다.",
-                "debugLocal": "디버그 모드가 활성화되었습니다. 최신 버전은 현재 로컬 서버 데이터를 사용합니다.",
-                "debugFixed": "데이터 서비스의 수정된 버전이 디버그 모드에서 사용되고 있습니다."
+                "cached": "최근에 가져온 버전 목록을 사용 중입니다.",
+                "stale": "데이터 서비스를 일시적으로 사용할 수 없어 이전 버전 목록을 사용합니다.",
+                "online": "데이터 서비스에서 버전 목록을 불러왔습니다.",
+                "fallback": "호환용 버전 설정을 사용 중입니다.",
+                "debugLocal": "디버그 모드가 켜져 있어 로컬 데이터를 사용합니다.",
+                "invalidUrl": "올바른 HTTP 또는 HTTPS 주소를 입력하세요.",
+                "manifestUnavailable": "{origin}에서 버전 목록을 가져올 수 없으며 사용 가능한 캐시가 없습니다."
+            },
+            "preload": {
+                "start": "즐겨찾기 데이터 미리 불러오기",
+                "stop": "불러오기 중지",
+                "retry": "다시 불러오기",
+                "idle": "즐겨찾기 모듈의 페이지와 TableCfg 데이터를 미리 불러옵니다. JSON, Prefab, 이미지는 제외됩니다. 데이터와 메모리 사용량이 늘어날 수 있습니다.",
+                "preparing": "즐겨찾기 모듈과 텍스트 매핑을 준비하는 중…",
+                "running": "{done} / {total}건 처리 완료, {failed}건 실패",
+                "complete": "페이지 {pages}개와 데이터 테이블 {tables}개를 불러왔습니다.",
+                "partial": "{failed}건을 불러오지 못했습니다. 이미 불러온 데이터는 계속 사용할 수 있습니다.",
+                "stopped": "불러오기를 중지했습니다. {done} / {total}건 처리 완료",
+                "empty": "즐겨찾기에 불러올 페이지가 없습니다.",
+                "error": "미리 불러오기를 준비하지 못했습니다. 잠시 후 다시 시도하세요."
             },
             "cache": {
-                "forceRefresh": "웹 캐시 강제 새로 고침",
-                "description": "서버 데이터 지연으로 인해 표시되는 페이지에 최신 데이터가 없는 경우 이 버튼을 클릭하면 최신 데이터를 얻을 수 있습니다.",
-                "refreshing": "캐시 청소 중..."
+                "forceRefresh": "캐시 삭제 후 새로고침",
+                "description": "이 사이트의 웹 캐시를 삭제하고 현재 페이지를 새로고침합니다. 설정과 방문 기록은 유지됩니다.",
+                "refreshing": "캐시 삭제 중…"
             },
             "levels": {
-                "title": "기본 레벨 표시 설정",
+                "title": "기본으로 표시할 레벨",
                 "enabled": "활성화:",
                 "hint": "표시할 레벨을 쉼표로 구분해 입력하세요.",
                 "character": "캐릭터 레벨:",
@@ -373,19 +401,19 @@
                 "skill": "캐릭터 스킬 레벨:",
                 "levelPlaceholder": "예: 80 또는 10,20,30,80",
                 "skillPlaceholder": "예: 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "reset": "레벨 설정을 기본값으로 복원"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "기본으로 표시할 적 속성",
+                "enabled": "활성화:",
+                "hint": "일부 속성은 더 이상 사용되지 않거나 아직 적용되지 않았습니다. 기본으로 선택되지 않은 속성은 값을 확인할 때 주의하세요.",
+                "loading": "속성 목록을 불러오는 중…",
+                "loadFailed": "속성 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
+                "reset": "적 속성 설정을 기본값으로 복원"
             },
             "tokens": {
                 "title": "액세스 토큰",
-                "hint": "토큰을 입력해 보호된 모듈과 콘텐츠를 해제합니다. 여러 개일 경우 쉼표로 구분하세요.",
+                "hint": "토큰을 입력하면 보호된 모듈과 콘텐츠를 이용할 수 있습니다. 여러 개를 입력할 때는 쉼표로 구분하세요.",
                 "label": "토큰:",
                 "placeholder": "액세스 토큰을 입력하세요",
                 "submit": "제출",
@@ -404,7 +432,7 @@
             "unavailable": "업데이트 정보를 사용할 수 없습니다",
             "appLine": "AKEData · 버전 {version}",
             "gameLine": "게임 버전 {version}",
-            "hotfixLine": "Hotfix 버전 {version}",
+            "hotfixLine": "핫픽스 버전 {version}",
             "updatedLine": "마지막 업데이트: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "다음 데이터 업데이트까지 {time}",
@@ -421,7 +449,8 @@
             "modified": "수정",
             "detailTitle": "표시 내용 차이 · {version}와 비교",
             "changeCount": "{count}에서 변경",
-            "truncated": "차이점이 너무 많아 처음 500개 행만 표시됩니다."
+            "truncated": "차이점이 너무 많아 처음 500개 행만 표시됩니다.",
+            "noEarlier": "이전 핫픽스 버전이 없습니다"
         },
         "errors": {
             "load": "불러오기 실패: {message}",
@@ -440,6 +469,15 @@
             "independentEquipment": "독립 장비"
         },
         "modules": {
+            "energy_point": {
+                "title": "에너지 응집점"
+            },
+            "gacha": {
+                "title": "헤드헌팅"
+            },
+            "mission": {
+                "title": "임무"
+            },
             "missionTimes": {
                 "recommended": "推荐时段",
                 "importance": "重要度调整时段",
@@ -522,7 +560,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "인연 마을",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +596,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "다채로운 연무"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +762,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "검색",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +816,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "카드 대전",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +905,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "닫기",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1081,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "기술 트리",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1102,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "제강호",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1141,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "가이드 모음"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "탐색 수첩"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "공업 시설 도감"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "티프로스의 활터",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1188,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "전쟁의 메아리",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1254,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "그림자 이정표",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1417,7 @@
                     "allRegions": "모든 지역",
                     "allTypes": "모든 유형"
                 },
-                "title": "Archives",
+                "title": "문서 보관소",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1510,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "업데이트 문구 생성기"
+                },
+                "guideImageGenerator": {
+                    "title": "Tutou 공략 이미지 생성기(가로/세로)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1500,7 +1544,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "프로토콜 패스 임무",
+                    "title": "프로토콜 통행증 임무",
                     "eyebrow": "프로토콜 패스",
                     "summary": "시즌별, 공개 배치별로 패스 미션, 경험치, 레벨 보상을 확인하세요.",
                     "season": "시즌",
@@ -1529,13 +1573,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "연무 집산 임무"
+                    "title": "연무 알고리즘 임무"
                 },
                 "contingencyContractTasks": {
-                    "title": "계약 임무"
+                    "title": "협약 임무"
                 },
                 "racingDungeonTasks": {
-                    "title": "기경 임무"
+                    "title": "미지의 구역 임무"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1607,7 +1651,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "캐릭터 스킬 팝업 생성기",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1682,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "이미지 워터마크 분석기",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1719,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "이동 및 확대/축소",
-                    "title": "配方流程查看器",
+                    "title": "조합 공식 흐름도",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1819,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "전투",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2638,10 +2682,10 @@
                 "testTitle": "숨김 기능 테스트"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "명함 미리 보기"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "모델 미리 보기",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2675,16 +2719,13 @@
             },
             "settings": {
                 "title": "설정",
-                "basicTitle": "기본 설정",
-                "aboutTitle": "소개",
-                "aboutBody": "AKEData 동적 모듈 데모 · 버전 1.0",
-                "aboutTheme": "테마 파일은 theme/ 폴더에 저장되며 자유롭게 확장할 수 있습니다."
+                "basicTitle": "기본 설정"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "캐릭터",
+                "title": "오퍼레이터",
                 "search": "캐릭터 검색(이름/ID)",
                 "element": "속성:",
                 "profession": "직업:",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "지역 건설",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "위기 계약",
+                "title": "위기 협약",
                 "search": "계약 검색(ID/이름)",
                 "loading": "계약 데이터를 불러오는 중...",
                 "select": "계약 시즌 선택",

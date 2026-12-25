@@ -2,6 +2,9 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "replay": "Xem lại hướng dẫn"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,6 +311,7 @@
             "collapseExtraLevels": "Hide extra levels"
         },
         "dashboard": {
+            "settings": "Cài đặt",
             "mascotAction": "Chơi cùng Gilberta"
         },
         "home": {
@@ -324,88 +328,112 @@
             "export": "Export long image"
         },
         "settings": {
-            "title": "Global settings",
-            "heading": "Global Settings",
-            "language": "Language:",
-            "theme": "Theme:",
-            "themes": {
-                "light": "Light",
-                "yellow": "Warm",
-                "dark": "Dark"
+            "moduleMenu": {
+                "title": "Điều hướng mô-đun",
+                "pin": "Ghim vào mục yêu thích",
+                "reset": "Khôi phục bố cục mặc định",
+                "updates": "Nhận thông báo cập nhật mô-đun"
             },
-            "showHidden": "Show hidden modules:",
-            "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "Keep URL synchronized with navigation:",
-            "reset": "Restore defaults",
+            "title": "Cài đặt chung",
+            "language": "Ngôn ngữ:",
+            "theme": "Giao diện:",
+            "themes": {
+                "light": "Sáng (mới)",
+                "classic": "Sáng (cũ)",
+                "yellow": "Tông ấm",
+                "dark": "Tối"
+            },
+            "showHomeMascot": "Hiển thị linh vật trên trang chủ:",
+            "showHidden": "Hiện mô-đun ẩn:",
+            "showExport": "Hiện nút xuất:",
+            "showConfigurationChanges": "Hiện thay đổi trong tệp cấu hình:",
+            "showVersionChanges": "Hiện thay đổi giữa các phiên bản dữ liệu:",
+            "openEntriesInNewTab": "Mở mục trong thẻ mới:",
+            "keepUrlSync": "Cập nhật URL khi điều hướng:",
+            "reset": "Khôi phục mọi cài đặt mặc định",
+            "comparisonBaseline": "Phiên bản dùng để so sánh",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "Hiện nhãn “Mới”",
+                "major": "Theo phiên bản chính",
+                "hotfix": "Theo bản vá",
+                "none": "Ẩn nhãn"
             },
             "dataSource": {
-                "title": "dữ liệu trò chơi",
+                "title": "Dữ liệu trò chơi",
                 "version": "Phiên bản dữ liệu:",
-                "baseUrl": "Yêu cầu tên miền:",
-                "reset": "Khôi phục nguồn dữ liệu sản xuất",
-                "fixedVersions": "phiên bản cố định",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "Bản kê khai phiên bản được tải từ dịch vụ dữ liệu",
-                "fallback": "Hiện đang sử dụng cấu hình phiên bản tương thích",
-                "debugLocal": "Chế độ gỡ lỗi được bật, mới nhất sử dụng dữ liệu máy chủ cục bộ hiện tại",
-                "debugFixed": "Phiên bản cố định trong dịch vụ dữ liệu đang được sử dụng ở chế độ gỡ lỗi"
+                "baseUrl": "Máy chủ dữ liệu:",
+                "reset": "Khôi phục nguồn dữ liệu chính thức",
+                "latest": "Mới nhất",
+                "fixedVersions": "Phiên bản cố định",
+                "cached": "Đang dùng danh sách phiên bản vừa tải",
+                "stale": "Dịch vụ dữ liệu tạm thời không khả dụng. Đang dùng danh sách phiên bản đã lưu",
+                "online": "Đã tải danh sách phiên bản từ dịch vụ dữ liệu",
+                "fallback": "Đang dùng cấu hình tương thích phiên bản",
+                "debugLocal": "Đã bật chế độ gỡ lỗi. Đang dùng dữ liệu cục bộ",
+                "invalidUrl": "Vui lòng nhập địa chỉ HTTP hoặc HTTPS hợp lệ.",
+                "manifestUnavailable": "Không thể tải danh sách phiên bản từ {origin} và không có bản lưu trong bộ nhớ đệm."
+            },
+            "preload": {
+                "start": "Tải trước dữ liệu yêu thích",
+                "stop": "Dừng tải",
+                "retry": "Tải lại",
+                "idle": "Chỉ tải các trang trong mục yêu thích và dữ liệu TableCfg tương ứng. Không bao gồm tệp Json, Prefab và hình ảnh. Có thể tốn nhiều lưu lượng mạng và bộ nhớ.",
+                "preparing": "Đang chuẩn bị mô-đun yêu thích và bảng văn bản…",
+                "running": "Đã xử lý {done}/{total} mục. Lỗi: {failed}",
+                "complete": "Đã tải {pages} trang và {tables} bảng dữ liệu.",
+                "partial": "Không tải được {failed} mục. Bạn vẫn có thể dùng dữ liệu đã tải.",
+                "stopped": "Đã dừng. Đã xử lý {done}/{total} mục.",
+                "empty": "Không có trang nào để tải trong mục yêu thích.",
+                "error": "Không thể chuẩn bị tải dữ liệu. Vui lòng thử lại sau."
             },
             "cache": {
-                "forceRefresh": "Buộc làm mới bộ đệm web",
-                "description": "Do dữ liệu máy chủ bị chậm trễ, nếu trang bạn hiển thị không có dữ liệu mới nhất, bạn có thể nhấp vào nút này để nhận dữ liệu mới nhất.",
-                "refreshing": "Đang dọn dẹp bộ nhớ đệm..."
+                "forceRefresh": "Xóa bộ nhớ đệm và tải lại",
+                "description": "Xóa bộ nhớ đệm của trang web này và tải lại trang hiện tại. Cài đặt và lịch sử duyệt web sẽ được giữ lại.",
+                "refreshing": "Đang xóa bộ nhớ đệm…"
             },
             "levels": {
-                "title": "Default Level Display",
-                "enabled": "Enable:",
-                "hint": "Enter levels to display, separated by commas.",
-                "character": "Character levels:",
-                "weapon": "Weapon levels:",
-                "enemy": "Enemy levels:",
-                "skill": "Character skill levels:",
-                "levelPlaceholder": "e.g. 80 or 10,20,30,80",
-                "skillPlaceholder": "e.g. 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "title": "Cấp hiển thị mặc định",
+                "enabled": "Bật:",
+                "hint": "Nhập các cấp muốn hiển thị, phân cách bằng dấu phẩy.",
+                "character": "Cấp nhân vật:",
+                "weapon": "Cấp vũ khí:",
+                "enemy": "Cấp kẻ địch:",
+                "skill": "Cấp kỹ năng nhân vật:",
+                "levelPlaceholder": "Ví dụ: 80 hoặc 10,20,30,80",
+                "skillPlaceholder": "Ví dụ: 1,9,10,11,12",
+                "reset": "Khôi phục cấp mặc định"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "Thuộc tính quái vật hiển thị mặc định",
+                "enabled": "Bật:",
+                "hint": "Một số thuộc tính đã ngừng sử dụng hoặc chưa được kích hoạt. Hãy kiểm tra kỹ các thuộc tính không được chọn mặc định.",
+                "loading": "Đang tải danh sách thuộc tính…",
+                "loadFailed": "Không thể tải danh sách thuộc tính. Vui lòng thử lại sau.",
+                "reset": "Khôi phục thuộc tính mặc định"
             },
             "tokens": {
-                "title": "Access Tokens",
-                "hint": "Enter tokens to unlock protected modules and content. Separate multiple tokens with commas.",
-                "label": "Token:",
-                "placeholder": "Enter an access token",
-                "submit": "Submit",
-                "clear": "Clear all tokens",
-                "empty": "No tokens entered",
-                "count": "{count} tokens entered",
-                "enterPrompt": "Enter a token",
-                "added": "Added {count} token(s)",
-                "duplicate": "These tokens already exist",
-                "noneSaved": "There are no saved tokens",
-                "cleared": "Cleared {count} token(s)"
+                "title": "Mã truy cập",
+                "hint": "Nhập mã để mở khóa các mô-đun và nội dung được bảo vệ. Nếu có nhiều mã, hãy phân cách bằng dấu phẩy.",
+                "label": "Mã truy cập:",
+                "placeholder": "Nhập mã truy cập",
+                "submit": "Gửi",
+                "clear": "Xóa tất cả mã",
+                "empty": "Chưa nhập mã nào",
+                "count": "Đã nhập {count} mã",
+                "enterPrompt": "Vui lòng nhập mã truy cập",
+                "added": "Đã thêm {count} mã",
+                "duplicate": "Các mã này đã tồn tại",
+                "noneSaved": "Không có mã nào được lưu",
+                "cleared": "Đã xóa {count} mã"
             }
         },
         "version": {
-            "loading": "Đang tải thông tin cập nhật...",
-            "unavailable": "Không có thông tin cập nhật",
-            "appLine": "AKEData · Version {version}",
-            "gameLine": "Game version {version}",
-            "hotfixLine": "Hotfix version {version}",
-            "updatedLine": "Last updated: {updatedAt}{updatedBy}",
+            "loading": "Đang tải thông tin cập nhật…",
+            "unavailable": "Hiện không có thông tin cập nhật",
+            "appLine": "AKEData · Phiên bản {version}",
+            "gameLine": "Phiên bản trò chơi {version}",
+            "hotfixLine": "Bản vá {version}",
+            "updatedLine": "Cập nhật lần cuối: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "Thời gian đến lần cập nhật dữ liệu tiếp theo: {time}",
             "updateReason": "Lý do cập nhật: {desc}"
@@ -415,6 +443,7 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
+            "noEarlier": "Không có bản vá nào trước đó",
             "group": "Sự khác biệt về phiên bản · So với {version}",
             "foresightGroup": "前瞻版本差异",
             "added": "Mới",
@@ -425,7 +454,7 @@
         },
         "errors": {
             "load": "Failed to load: {message}",
-            "startup": "Application startup failed: {message}",
+            "startup": "Không thể khởi động ứng dụng. {message}",
             "notFoundTitle": "Page not found",
             "notFoundDesc": "The requested module or entry does not exist",
             "returnHome": "Return home",
@@ -522,7 +551,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "Trang Viên Yuanyuan",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +587,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "Đấu Trường Du Hí"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +753,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "Tìm kiếm",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +807,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "Đấu bài",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +896,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "Đóng",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1072,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "Cây công nghệ",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1093,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "Dijiang",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1132,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "Bách khoa hướng dẫn"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "Sổ tay khám phá"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "Danh mục cơ sở công nghiệp"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "Trường Bắn Cung Của Typhoeus",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1179,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "Tiếng Vọng Nơi Chiến Trận",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1245,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "Đài Bóng Tối",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1408,7 @@
                     "allRegions": "Tất cả khu vực",
                     "allTypes": "Tất cả loại"
                 },
-                "title": "Archives",
+                "title": "Kho Lưu Trữ",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1501,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "Tạo nội dung cập nhật"
+                },
+                "guideImageGenerator": {
+                    "title": "Tạo ảnh hướng dẫn Tutou (ngang/dọc)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1480,7 +1515,7 @@
                     "durationDays": "{count} 天",
                     "ended": "已结束",
                     "notStarted": "尚未开放",
-                    "title": "Weekly Tasks",
+                    "title": "Nhiệm vụ tuần",
                     "eyebrow": "Nhiệm vụ định kỳ",
                     "summary": "Xem các đợt nhiệm vụ hàng tuần, điểm giao dịch và phần thưởng theo mốc quan trọng.",
                     "weekLabel": "tuần truyền giáo",
@@ -1500,7 +1535,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "Protocol Pass Tasks",
+                    "title": "Nhiệm vụ Thẻ Giao Thức",
                     "eyebrow": "giao thức vượt qua",
                     "summary": "Xem các nhiệm vụ vượt qua, kinh nghiệm và phần thưởng cấp độ theo mùa và đợt mở.",
                     "season": "mùa",
@@ -1529,13 +1564,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "Simulation Training Tasks"
+                    "title": "Nhiệm vụ Thuật Toán Khảo Nghiệm"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Nhiệm Vụ Hợp Đồng"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks"
+                    "title": "Nhiệm Vụ Vùng Đất"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1582,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Nhiệm vụ tiến độ Siêu Đấu Trường",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1564,7 +1599,7 @@
                     "events": "赛事项目"
                 },
                 "characterIconGenerator": {
-                    "title": "Character Icon Generator",
+                    "title": "Tạo biểu tượng Cán Viên",
                     "administratorMale": "Administrator (Male)",
                     "administratorFemale": "Administrator (Female)",
                     "character": "Character",
@@ -1607,7 +1642,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "Tạo cửa sổ kỹ năng Cán Viên",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1673,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "Giải mã thủy vân ảnh",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1710,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "Di chuyển và thu phóng",
-                    "title": "配方流程查看器",
+                    "title": "Sơ đồ quy trình công thức",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1810,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "Chiến Đấu",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2634,14 +2669,14 @@
                 }
             },
             "hidden": {
-                "title": "Hidden Module",
+                "title": "Mô-đun ẩn",
                 "testTitle": "Hidden feature test"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "Xem trước danh thiếp"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "Xem trước mô hình",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2674,17 +2709,14 @@
                 }
             },
             "settings": {
-                "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "title": "Cài đặt",
+                "basicTitle": "Cài đặt cơ bản"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "Characters",
+                "title": "Cán Viên",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -2886,7 +2918,7 @@
             "weapon": {
                 "exchangePeriod": "武库限时兑换",
                 "featuredPeriod": "武库推荐时段",
-                "title": "Weapons",
+                "title": "Vũ Khí",
                 "search": "Search weapons (name/ID)",
                 "loading": "Loading weapon data...",
                 "select": "Select a weapon",
@@ -2972,7 +3004,7 @@
                 }
             },
             "enemy": {
-                "title": "Enemies",
+                "title": "Kẻ Địch",
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
@@ -3060,7 +3092,7 @@
             "equip": {
                 "trialEquipmentReward": "试用活动奖励",
                 "trialEquipmentPreview": "试用奖励装备预览",
-                "title": "Equipment",
+                "title": "Trang Bị",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3139,7 +3171,7 @@
                 "viewBusinessCardPreview": "查看预览",
                 "unownedVisible": "未获得时的展示时段",
                 "giftPopular": "礼物流行时段",
-                "title": "Items",
+                "title": "Vật phẩm",
                 "search": "Search items (name/ID)",
                 "loading": "Loading item data...",
                 "select": "Select an item",
@@ -3211,7 +3243,7 @@
                 }
             },
             "shop": {
-                "title": "Shop",
+                "title": "Tiệm",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
                 "groupList": "Shop group list",
@@ -3326,7 +3358,7 @@
                 "unlockSchedule": "关卡开放",
                 "seriesStart": "随系列开放",
                 "seriesOffset": "系列开放 {hours} 小时后",
-                "title": "Dungeons",
+                "title": "Phó bản",
                 "search": "Search dungeon series (name/ID)",
                 "loading": "Loading dungeon data...",
                 "select": "Select dungeon series",
@@ -3414,6 +3446,15 @@
                     "category": "Type"
                 }
             },
+            "energy_point": {
+                "title": "Năng Lượng Bồi Tích"
+            },
+            "gacha": {
+                "title": "Chiêu Mộ"
+            },
+            "mission": {
+                "title": "Nhiệm Vụ"
+            },
             "activity": {
                 "unnamedActivity": "未命名活动",
                 "stageNumber": "关卡 {index}",
@@ -3432,7 +3473,7 @@
                     "trial": "干员试用",
                     "featured": "武库置顶"
                 },
-                "title": "Events",
+                "title": "Sự Kiện",
                 "search": "Search events (name/ID)",
                 "loading": "Loading event data...",
                 "select": "Select an event",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "Phát Triển Khu Vực",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3629,7 +3670,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "achievement": {
-                "title": "Medals",
+                "title": "Huy chương",
                 "search": "Search medal categories (name/ID)",
                 "loading": "Loading medal data...",
                 "select": "Select a category",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "Contingency Contract",
+                "title": "Hợp Đồng Điều Kiện",
                 "search": "Search contracts (ID/name)",
                 "loading": "Loading contract data...",
                 "select": "Select contract season",
@@ -3834,7 +3875,7 @@
                 }
             },
             "research": {
-                "title": "Research",
+                "title": "Nghiên cứu",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
                 "select": "Select document",
@@ -3858,7 +3899,7 @@
                 }
             },
             "about": {
-                "title": "About",
+                "title": "Giới thiệu",
                 "introduction": {
                     "tagline": "《明日方舟：终末地》非官方数据查询与研究站",
                     "overview": "查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。",

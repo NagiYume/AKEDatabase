@@ -2,6 +2,9 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "replay": "Lihat kembali tutorial"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,6 +311,7 @@
             "collapseExtraLevels": "Hide extra levels"
         },
         "dashboard": {
+            "settings": "Pengaturan",
             "mascotAction": "Bermain bersama Gilberta"
         },
         "home": {
@@ -324,88 +328,112 @@
             "export": "Export long image"
         },
         "settings": {
-            "title": "Global settings",
-            "heading": "Global Settings",
-            "language": "Language:",
-            "theme": "Theme:",
-            "themes": {
-                "light": "Light",
-                "yellow": "Warm",
-                "dark": "Dark"
+            "moduleMenu": {
+                "title": "Navigasi modul",
+                "pin": "Sematkan ke Favorit",
+                "reset": "Pulihkan tata letak awal",
+                "updates": "Terima notifikasi pembaruan modul"
             },
-            "showHidden": "Show hidden modules:",
-            "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "Keep URL synchronized with navigation:",
-            "reset": "Restore defaults",
+            "title": "Pengaturan umum",
+            "language": "Bahasa:",
+            "theme": "Tema:",
+            "themes": {
+                "light": "Terang (baru)",
+                "classic": "Terang (klasik)",
+                "yellow": "Hangat",
+                "dark": "Gelap"
+            },
+            "showHomeMascot": "Tampilkan maskot di beranda:",
+            "showHidden": "Tampilkan modul tersembunyi:",
+            "showExport": "Tampilkan tombol ekspor:",
+            "showConfigurationChanges": "Tampilkan perubahan file konfigurasi:",
+            "showVersionChanges": "Tampilkan perubahan antarversi data:",
+            "openEntriesInNewTab": "Buka entri di tab baru:",
+            "keepUrlSync": "Perbarui URL saat bernavigasi:",
+            "reset": "Pulihkan semua pengaturan bawaan",
+            "comparisonBaseline": "Versi pembanding",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "Tampilkan label “Baru”",
+                "major": "Berdasarkan versi utama",
+                "hotfix": "Berdasarkan versi hotfix",
+                "none": "Sembunyikan label"
             },
             "dataSource": {
-                "title": "data permainan",
+                "title": "Data game",
                 "version": "Versi data:",
-                "baseUrl": "Permintaan nama domain:",
-                "reset": "Memulihkan sumber data produksi",
-                "fixedVersions": "versi tetap",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "Manifes versi dimuat dari layanan data",
-                "fallback": "Saat ini menggunakan konfigurasi versi yang kompatibel",
-                "debugLocal": "Mode debug diaktifkan, terbaru menggunakan data server lokal saat ini",
-                "debugFixed": "Versi tetap dalam layanan data sedang digunakan dalam mode debug"
+                "baseUrl": "Server data:",
+                "reset": "Pulihkan sumber data produksi",
+                "latest": "Terbaru",
+                "fixedVersions": "Versi tetap",
+                "cached": "Menggunakan daftar versi yang baru diunduh",
+                "stale": "Layanan data tidak tersedia. Menggunakan daftar versi yang terakhir disimpan",
+                "online": "Daftar versi dimuat dari layanan data",
+                "fallback": "Menggunakan konfigurasi kompatibilitas versi",
+                "debugLocal": "Mode debug aktif. Menggunakan data lokal",
+                "invalidUrl": "Masukkan alamat HTTP atau HTTPS yang valid.",
+                "manifestUnavailable": "Gagal mengambil daftar versi dari {origin}. Tidak ada salinan dalam cache."
+            },
+            "preload": {
+                "start": "Pramuat data Favorit",
+                "stop": "Hentikan pemuatan",
+                "retry": "Muat ulang",
+                "idle": "Hanya memuat halaman di Favorit dan data TableCfg terkait. File Json, Prefab, dan gambar tidak disertakan. Proses ini dapat menghabiskan banyak kuota dan memori.",
+                "preparing": "Menyiapkan modul favorit dan tabel teks…",
+                "running": "Diproses {done} dari {total}. Gagal: {failed}",
+                "complete": "Berhasil memuat {pages} halaman dan {tables} tabel data.",
+                "partial": "Gagal memuat {failed} item. Data yang sudah dimuat tetap dapat digunakan.",
+                "stopped": "Pemuatan dihentikan. Diproses {done} dari {total} item.",
+                "empty": "Tidak ada halaman yang dapat dimuat di Favorit.",
+                "error": "Gagal menyiapkan data. Coba lagi nanti."
             },
             "cache": {
-                "forceRefresh": "Paksa segarkan cache web",
-                "description": "Karena keterlambatan data server, jika halaman yang Anda tampilkan tidak memiliki data terbaru, Anda dapat mengklik tombol ini untuk mendapatkan data terbaru.",
-                "refreshing": "Membersihkan tembolok..."
+                "forceRefresh": "Hapus cache dan muat ulang",
+                "description": "Hapus cache situs ini dan muat ulang halaman saat ini. Pengaturan dan riwayat penelusuran Anda tetap tersimpan.",
+                "refreshing": "Menghapus cache…"
             },
             "levels": {
-                "title": "Default Level Display",
-                "enabled": "Enable:",
-                "hint": "Enter levels to display, separated by commas.",
-                "character": "Character levels:",
-                "weapon": "Weapon levels:",
-                "enemy": "Enemy levels:",
-                "skill": "Character skill levels:",
-                "levelPlaceholder": "e.g. 80 or 10,20,30,80",
-                "skillPlaceholder": "e.g. 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "title": "Level yang ditampilkan secara bawaan",
+                "enabled": "Aktifkan:",
+                "hint": "Masukkan level yang ingin ditampilkan, pisahkan dengan koma.",
+                "character": "Level operator:",
+                "weapon": "Level senjata:",
+                "enemy": "Level musuh:",
+                "skill": "Level skill operator:",
+                "levelPlaceholder": "Contoh: 80 atau 10,20,30,80",
+                "skillPlaceholder": "Contoh: 1,9,10,11,12",
+                "reset": "Pulihkan level bawaan"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "Atribut monster yang ditampilkan secara bawaan",
+                "enabled": "Aktifkan:",
+                "hint": "Beberapa atribut sudah tidak digunakan atau belum diaktifkan. Periksa dengan cermat atribut yang tidak dicentang secara bawaan.",
+                "loading": "Memuat daftar atribut…",
+                "loadFailed": "Gagal memuat daftar atribut. Coba lagi nanti.",
+                "reset": "Pulihkan atribut bawaan"
             },
             "tokens": {
-                "title": "Access Tokens",
-                "hint": "Enter tokens to unlock protected modules and content. Separate multiple tokens with commas.",
+                "title": "Token akses",
+                "hint": "Masukkan token untuk membuka modul dan konten yang dilindungi. Pisahkan beberapa token dengan koma.",
                 "label": "Token:",
-                "placeholder": "Enter an access token",
-                "submit": "Submit",
-                "clear": "Clear all tokens",
-                "empty": "No tokens entered",
-                "count": "{count} tokens entered",
-                "enterPrompt": "Enter a token",
-                "added": "Added {count} token(s)",
-                "duplicate": "These tokens already exist",
-                "noneSaved": "There are no saved tokens",
-                "cleared": "Cleared {count} token(s)"
+                "placeholder": "Masukkan token akses",
+                "submit": "Kirim",
+                "clear": "Hapus semua token",
+                "empty": "Belum ada token yang dimasukkan",
+                "count": "Jumlah token yang dimasukkan: {count}",
+                "enterPrompt": "Masukkan token",
+                "added": "Jumlah token yang ditambahkan: {count}",
+                "duplicate": "Token ini sudah ada",
+                "noneSaved": "Tidak ada token yang tersimpan",
+                "cleared": "Jumlah token yang dihapus: {count}"
             }
         },
         "version": {
-            "loading": "Memuat informasi pembaruan...",
+            "loading": "Memuat informasi pembaruan…",
             "unavailable": "Informasi pembaruan tidak tersedia",
-            "appLine": "AKEData · Version {version}",
-            "gameLine": "Game version {version}",
-            "hotfixLine": "Hotfix version {version}",
-            "updatedLine": "Last updated: {updatedAt}{updatedBy}",
+            "appLine": "AKEData · Versi {version}",
+            "gameLine": "Versi game {version}",
+            "hotfixLine": "Versi hotfix {version}",
+            "updatedLine": "Terakhir diperbarui: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "Waktu menuju pembaruan data berikutnya: {time}",
             "updateReason": "Alasan pembaruan: {desc}"
@@ -415,6 +443,7 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
+            "noEarlier": "Tidak ada hotfix sebelumnya",
             "group": "Perbedaan versi · dibandingkan {version}",
             "foresightGroup": "前瞻版本差异",
             "added": "Baru",
@@ -425,7 +454,7 @@
         },
         "errors": {
             "load": "Failed to load: {message}",
-            "startup": "Application startup failed: {message}",
+            "startup": "Aplikasi gagal dimulai. {message}",
             "notFoundTitle": "Page not found",
             "notFoundDesc": "The requested module or entry does not exist",
             "returnHome": "Return home",
@@ -522,7 +551,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "Lahan Yuanyuan",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +587,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "Arena of Games"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +753,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "Cari",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +807,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "Permainan kartu",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +896,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "Tutup",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1072,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "Pohon teknologi",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1093,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "Dijiang",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1132,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "Ensiklopedia tutorial"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "Panduan eksplorasi"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "Katalog fasilitas industri"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "Lapangan Panahan Typhoeus",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1179,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "Gema Perang",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1245,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "Monumen Umbra",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1408,7 @@
                     "allRegions": "Semua wilayah",
                     "allTypes": "Semua jenis"
                 },
-                "title": "Archives",
+                "title": "Arsip",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1501,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "Pembuat catatan pembaruan"
+                },
+                "guideImageGenerator": {
+                    "title": "Pembuat gambar panduan Tutou (horizontal/vertikal)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1480,7 +1515,7 @@
                     "durationDays": "{count} 天",
                     "ended": "已结束",
                     "notStarted": "尚未开放",
-                    "title": "Weekly Tasks",
+                    "title": "Misi mingguan",
                     "eyebrow": "Tugas berkala",
                     "summary": "Lihat kumpulan tugas mingguan, poin transaksi, dan hadiah pencapaian.",
                     "weekLabel": "minggu misi",
@@ -1500,7 +1535,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "Protocol Pass Tasks",
+                    "title": "Misi Tiket Akses Protokol",
                     "eyebrow": "izin protokol",
                     "summary": "Lihat misi pass, pengalaman, dan hadiah level berdasarkan musim dan batch terbuka.",
                     "season": "musim",
@@ -1529,13 +1564,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "Simulation Training Tasks"
+                    "title": "Misi Algoritma Uji Coba"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Misi Kontrak"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks"
+                    "title": "Quest Buana"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1582,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Misi progres Megaarena",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1564,7 +1599,7 @@
                     "events": "赛事项目"
                 },
                 "characterIconGenerator": {
-                    "title": "Character Icon Generator",
+                    "title": "Pembuat ikon Operator",
                     "administratorMale": "Administrator (Male)",
                     "administratorFemale": "Administrator (Female)",
                     "character": "Character",
@@ -1607,7 +1642,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "Pembuat pop-up skill Operator",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1673,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "Pembaca tanda air gambar",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1710,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "Geser dan zoom",
-                    "title": "配方流程查看器",
+                    "title": "Diagram alur formula",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1810,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "Pertarungan",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2634,14 +2669,14 @@
                 }
             },
             "hidden": {
-                "title": "Hidden Module",
+                "title": "Modul tersembunyi",
                 "testTitle": "Hidden feature test"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "Pratinjau kartu nama"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "Pratinjau model",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2674,17 +2709,14 @@
                 }
             },
             "settings": {
-                "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "title": "Pengaturan",
+                "basicTitle": "Pengaturan dasar"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "Characters",
+                "title": "Operator",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -2886,7 +2918,7 @@
             "weapon": {
                 "exchangePeriod": "武库限时兑换",
                 "featuredPeriod": "武库推荐时段",
-                "title": "Weapons",
+                "title": "Senjata",
                 "search": "Search weapons (name/ID)",
                 "loading": "Loading weapon data...",
                 "select": "Select a weapon",
@@ -2972,7 +3004,7 @@
                 }
             },
             "enemy": {
-                "title": "Enemies",
+                "title": "Musuh",
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
@@ -3060,7 +3092,7 @@
             "equip": {
                 "trialEquipmentReward": "试用活动奖励",
                 "trialEquipmentPreview": "试用奖励装备预览",
-                "title": "Equipment",
+                "title": "Gear",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3139,7 +3171,7 @@
                 "viewBusinessCardPreview": "查看预览",
                 "unownedVisible": "未获得时的展示时段",
                 "giftPopular": "礼物流行时段",
-                "title": "Items",
+                "title": "Item",
                 "search": "Search items (name/ID)",
                 "loading": "Loading item data...",
                 "select": "Select an item",
@@ -3211,7 +3243,7 @@
                 }
             },
             "shop": {
-                "title": "Shop",
+                "title": "Toko",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
                 "groupList": "Shop group list",
@@ -3326,7 +3358,7 @@
                 "unlockSchedule": "关卡开放",
                 "seriesStart": "随系列开放",
                 "seriesOffset": "系列开放 {hours} 小时后",
-                "title": "Dungeons",
+                "title": "Dungeon",
                 "search": "Search dungeon series (name/ID)",
                 "loading": "Loading dungeon data...",
                 "select": "Select dungeon series",
@@ -3414,6 +3446,15 @@
                     "category": "Type"
                 }
             },
+            "energy_point": {
+                "title": "Aluvium Energi"
+            },
+            "gacha": {
+                "title": "Headhunt"
+            },
+            "mission": {
+                "title": "Misi"
+            },
             "activity": {
                 "unnamedActivity": "未命名活动",
                 "stageNumber": "关卡 {index}",
@@ -3432,7 +3473,7 @@
                     "trial": "干员试用",
                     "featured": "武库置顶"
                 },
-                "title": "Events",
+                "title": "Event",
                 "search": "Search events (name/ID)",
                 "loading": "Loading event data...",
                 "select": "Select an event",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "Pengembangan Regional",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3629,7 +3670,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "achievement": {
-                "title": "Medals",
+                "title": "Medali",
                 "search": "Search medal categories (name/ID)",
                 "loading": "Loading medal data...",
                 "select": "Select a category",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "Contingency Contract",
+                "title": "Kontrak Kontingensi",
                 "search": "Search contracts (ID/name)",
                 "loading": "Loading contract data...",
                 "select": "Select contract season",
@@ -3834,7 +3875,7 @@
                 }
             },
             "research": {
-                "title": "Research",
+                "title": "Penelitian",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
                 "select": "Select document",
@@ -3858,7 +3899,7 @@
                 }
             },
             "about": {
-                "title": "About",
+                "title": "Tentang",
                 "introduction": {
                     "tagline": "《明日方舟：终末地》非官方数据查询与研究站",
                     "overview": "查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。",

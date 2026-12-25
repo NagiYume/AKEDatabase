@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
         <div v-if="navigation.error" class="ake-ui-state" data-state="error" data-density="compact" role="alert">{{ navigation.error }}</div>
         <div class="home-heading">
             <div class="home-title">
-                <HomeWordmark />
+                <HomeWordmark :show-mascot="navigation.showHomeMascot" />
                 <div class="home-title-info">
                     <h1 data-i18n="app.databaseTitle" data-i18n-aria-label="app.title">终末地数据库</h1>
                     <HomeDataStatus :data="data" />

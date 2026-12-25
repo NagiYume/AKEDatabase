@@ -2,6 +2,9 @@
     "language": "JP",
     "tableLanguage": "CN",
     "messages": {
+        "tutorial": {
+            "replay": "チュートリアルをもう一度見る"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,7 +311,8 @@
             "collapseExtraLevels": "余分なレベルを折りたたむ"
         },
         "dashboard": {
-            "mascotAction": "ギルベルタと遊ぶ"
+            "mascotAction": "ギルベルタと遊ぶ",
+            "settings": "設定"
         },
         "home": {
             "precisionNote": "ゲーム内の数値は通常整数ではありませんが、ゲームでは整数部分のみ表示されます。このデータベースでは参照や計算をしやすくするため、ゲーム内表示より1桁高い精度で掲載しています。",
@@ -324,68 +328,92 @@
             "export": "縦長画像を書き出す"
         },
         "settings": {
+            "moduleMenu": {
+                "title": "モジュールメニュー",
+                "pin": "よく使う項目に固定",
+                "reset": "レイアウトを初期状態に戻す",
+                "updates": "モジュールの更新通知を受け取る"
+            },
             "title": "全体設定",
-            "heading": "全体設定",
             "language": "言語/Language：",
             "theme": "テーマ：",
             "themes": {
-                "light": "ライトモード",
+                "light": "ライトモード（新版）",
+                "classic": "ライトモード（旧版）",
                 "yellow": "アイケアモード",
                 "dark": "ダークモード"
             },
+            "showHomeMascot": "ホームにミニキャラを表示：",
             "showHidden": "非表示モジュールを表示：",
             "showExport": "書き出しボタンを表示：",
-            "showVersionChanges": "データバージョン間の変更を表示：",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "URL を完全に保持（アドレスバーをナビゲーションに同期）：",
-            "reset": "既定値に戻す",
+            "showConfigurationChanges": "設定ファイルの変更を表示：",
+            "showVersionChanges": "バージョン間のデータの変更を表示：",
+            "openEntriesInNewTab": "項目を新しいタブで開く：",
+            "keepUrlSync": "ページ移動に合わせて URL を更新：",
+            "reset": "すべての設定を初期値に戻す",
+            "comparisonBaseline": "比較の基準となるバージョン",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "新着ラベルの表示範囲",
+                "major": "メジャーバージョン単位",
+                "hotfix": "ホットフィックス単位",
+                "none": "新着ラベルを表示しない"
             },
             "dataSource": {
                 "title": "ゲームデータ",
-                "version": "データバージョン:",
-                "baseUrl": "リクエストドメイン名:",
-                "reset": "本番データソースの復元",
-                "fixedVersions": "修正版",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "データ サービスからロードされたバージョン マニフェスト",
-                "fallback": "現在互換性のあるバージョン構成を使用しています",
-                "debugLocal": "デバッグ モードが有効になっており、最新では現在のローカル サーバー データが使用されます",
-                "debugFixed": "データ サービスの修正バージョンがデバッグ モードで使用されている"
+                "version": "データバージョン：",
+                "baseUrl": "リクエスト先ドメイン：",
+                "reset": "本番環境のデータソースに戻す",
+                "latest": "最新",
+                "fixedVersions": "固定バージョン",
+                "cached": "最近取得したバージョン一覧を使用しています",
+                "stale": "データサービスを利用できないため、前回のバージョン一覧を使用しています",
+                "online": "データサービスからバージョン一覧を取得しました",
+                "fallback": "互換用のバージョン設定を使用しています",
+                "debugLocal": "デバッグモードでローカルデータを使用しています",
+                "invalidUrl": "有効な HTTP または HTTPS の URL を入力してください。",
+                "manifestUnavailable": "{origin} からバージョン一覧を取得できず、利用可能なキャッシュもありません。"
+            },
+            "preload": {
+                "start": "よく使うデータを先読み",
+                "stop": "読み込みを停止",
+                "retry": "再読み込み",
+                "idle": "「よく使う項目」のページと TableCfg データを先読みします。JSON、Prefab、画像は対象外です。通信量やメモリ使用量が増えることがあります。",
+                "preparing": "よく使うモジュールとテキストの対応表を準備中…",
+                "running": "{done} / {total} 件を処理済み、うち {failed} 件失敗",
+                "complete": "{pages} ページと {tables} 件のデータテーブルを読み込みました",
+                "partial": "{failed} 件の読み込みに失敗しました。読み込み済みのデータは引き続き利用できます。",
+                "stopped": "停止しました（{done} / {total} 件を処理済み）",
+                "empty": "「よく使う項目」に読み込めるページがありません",
+                "error": "先読みの準備に失敗しました。しばらくしてからお試しください。"
             },
             "cache": {
-                "forceRefresh": "Web キャッシュを強制的に更新する",
-                "description": "サーバーデータの遅延により、表示しているページに最新のデータがない場合は、このボタンをクリックして最新のデータを取得できます。",
-                "refreshing": "キャッシュをクリーニング中..."
+                "forceRefresh": "キャッシュを消去して再読み込み",
+                "description": "このサイトのキャッシュを消去し、現在のページを再読み込みします。設定と閲覧履歴は保持されます。",
+                "refreshing": "キャッシュを消去中…"
             },
             "levels": {
-                "title": "デフォルト表示レベル設定",
+                "title": "初期表示するレベル",
                 "enabled": "設定を有効化：",
-                "hint": "表示したいレベルを半角カンマ区切りで入力してください",
+                "hint": "表示するレベルを半角カンマで区切って入力してください。",
                 "character": "キャラクターレベル：",
                 "weapon": "武器レベル：",
                 "enemy": "敵レベル：",
                 "skill": "キャラクタースキルレベル：",
                 "levelPlaceholder": "例：80 または 10,20,30,80",
                 "skillPlaceholder": "例：1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "reset": "レベル設定を初期値に戻す"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "初期表示する敵のステータス",
+                "enabled": "設定を有効化：",
+                "hint": "廃止済みの項目や、まだ使われていない項目があります。初期設定で選択されていない項目の値は、慎重にご確認ください。",
+                "loading": "ステータス一覧を読み込み中…",
+                "loadFailed": "一覧の読み込みに失敗しました。しばらくしてからお試しください。",
+                "reset": "敵のステータス表示を初期設定に戻す"
             },
             "tokens": {
                 "title": "アクセストークン",
-                "hint": "トークンを入力して保護されたモジュールと内容を解放します。複数ある場合は半角カンマ区切りで入力してください",
+                "hint": "トークンを入力すると、保護されたモジュールやコンテンツを利用できます。複数のトークンは半角カンマで区切ってください。",
                 "label": "トークン：",
                 "placeholder": "アクセストークンを入力してください",
                 "submit": "送信",
@@ -402,9 +430,9 @@
         "version": {
             "loading": "更新情報を読み込み中...",
             "unavailable": "更新情報は現在利用できません",
-            "appLine": "AKEData ・ バージョン {version}",
+            "appLine": "AKEData · バージョン {version}",
             "gameLine": "ゲームバージョン {version}",
-            "hotfixLine": "Hotfix バージョン {version}",
+            "hotfixLine": "ホットフィックス {version}",
             "updatedLine": "最終更新：{updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} ・ {game}",
             "countdown": "次回のデータ更新まであと {time}",
@@ -421,7 +449,8 @@
             "modified": "変更",
             "detailTitle": "表示内容の違い・{version}との比較",
             "changeCount": "{count} で変更",
-            "truncated": "違いが多すぎます。最初の 500 行のみが表示されています。"
+            "truncated": "違いが多すぎます。最初の 500 行のみが表示されています。",
+            "noEarlier": "これより前のホットフィックスはありません"
         },
         "errors": {
             "load": "読み込み失敗：{message}",
@@ -440,6 +469,15 @@
             "independentEquipment": "独立装備"
         },
         "modules": {
+            "energy_point": {
+                "title": "超域活性点"
+            },
+            "gacha": {
+                "title": "スカウト"
+            },
+            "mission": {
+                "title": "任務"
+            },
             "missionTimes": {
                 "recommended": "推荐时段",
                 "importance": "重要度调整时段",
@@ -522,7 +560,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "縁縁荘",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -724,7 +762,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "検索",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +816,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "カード対戦",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +905,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "閉じる",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1081,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "技術ツリー",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1103,19 +1141,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "ガイド一覧"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "探索手帳"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "工業施設図鑑"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "ティフォロスの射場",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1188,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "戦争残響",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1254,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "映像の記念碑",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1417,7 @@
                     "allRegions": "すべての地域",
                     "allTypes": "すべての種類"
                 },
-                "title": "Archives",
+                "title": "資料室",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1510,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "更新情報の文章作成"
+                },
+                "guideImageGenerator": {
+                    "title": "Tutou 攻略画像生成（横・縦）"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1500,7 +1544,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "プロトコルパス任務",
+                    "title": "協約通行証の任務",
                     "eyebrow": "プロトコルパス",
                     "summary": "シーズンおよびオープンバッチごとにパスミッション、経験値、レベル報酬を表示します。",
                     "season": "季節",
@@ -1529,13 +1573,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "演武集算任務"
+                    "title": "演武アルゴリズムの任務"
                 },
                 "contingencyContractTasks": {
-                    "title": "契約任務"
+                    "title": "契約クエスト"
                 },
                 "racingDungeonTasks": {
-                    "title": "奇境任務"
+                    "title": "奇景クエスト"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1591,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "競技大会達成度任務",
+                    "title": "アリーナ達成度ミッション",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1607,7 +1651,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "キャラクタースキルのポップアップ生成",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1682,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "画像の透かし解析",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1719,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "移動・ズーム",
-                    "title": "配方流程查看器",
+                    "title": "レシピ工程ビューア",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1819,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "戦闘",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2638,10 +2682,10 @@
                 "testTitle": "非表示機能テスト"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "名刺プレビュー"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "モデルプレビュー",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2675,16 +2719,13 @@
             },
             "settings": {
                 "title": "設定",
-                "basicTitle": "基本設定",
-                "aboutTitle": "このサイトについて",
-                "aboutBody": "AKEData 動的モジュールデモ ・ バージョン 1.0",
-                "aboutTheme": "テーマファイルは theme/ フォルダにあり、自由に拡張できます。"
+                "basicTitle": "基本設定"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "キャラクター",
+                "title": "オペレーター",
                 "search": "キャラクターを検索（名称/ID）",
                 "element": "属性：",
                 "profession": "職業：",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "地域建設",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -4377,7 +4418,7 @@
                         "externalNotice": "External Blackboard keys require runtime source context and are not treated as parse errors."
                     }
                 },
-                "title": "Buff",
+                "title": "バフ",
                 "search": "効果を検索（ID/名称）",
                 "loading": "効果データを読み込み中...",
                 "select": "効果を選択してください",

@@ -211,7 +211,11 @@ export default function initialize(metadataTimestamp) {
                 console.warn(`无法读取 ${url.origin} 的版本清单，使用本地未版本化数据。`, error);
                 return { manifest: fallbackManifest(localFallbackBaseUrl), source: 'fallback', error };
             }
-            throw new Error(`无法读取 ${url.origin} 的版本清单，且没有可用的缓存清单`);
+            // The manifest request starts before the UI language has loaded.
+            await window.akeI18n?.ready;
+            const message = window.akeI18n?.t('settings.dataSource.manifestUnavailable', { origin: url.origin },
+                `无法从 ${url.origin} 获取版本清单，且没有可用缓存。`);
+            throw new Error(message || error.message, { cause: error });
         } finally {
             clearTimeout(timeout);
             refreshSignal?.removeEventListener('abort', abort);

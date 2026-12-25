@@ -193,34 +193,38 @@ const contentDropHint = computed(() => {
                 <div class="app-section">
                     <h4 class="app-section-title">
                         <svg class="app-section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4A2 2 0 0 0 4 9.9l.2.1a2 2 0 0 1 1 1.7v.6a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.6a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
-                        <span data-i18n="modules.settings.basicTitle">Basic settings</span>
+                        <span data-i18n="modules.settings.basicTitle">基础设置</span>
                     </h4>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalLanguageSelect" data-i18n="settings.language">settings.language</label>
-                        <select class="ake-ui-control ake-ui-control--select" id="modalLanguageSelect"></select>
+                        <label class="app-field-label" id="modalLanguageLabel" for="modalLanguageSelect" data-i18n="settings.language">语言/Language：</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalLanguageSelect" aria-labelledby="modalLanguageLabel"></select>
                     </div>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalThemeSelect" data-i18n="settings.theme">settings.theme</label>
-                        <select class="ake-ui-control ake-ui-control--select" id="modalThemeSelect">
+                        <label class="app-field-label" id="modalThemeLabel" for="modalThemeSelect" data-i18n="settings.theme">页面样式：</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalThemeSelect" aria-labelledby="modalThemeLabel">
                             <option v-for="theme in themes" :key="theme" :value="theme" :data-i18n="'settings.themes.' + theme">
                                 {{ tr('settings.themes.' + theme) }}
                             </option>
                         </select>
                     </div>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalShowHiddenCheck" data-i18n="settings.showHidden">settings.showHidden</label>
+                        <label class="app-field-label" for="modalShowHomeMascot" data-i18n="settings.showHomeMascot">显示首页小人：</label>
+                        <input class="ake-ui-switch" type="checkbox" id="modalShowHomeMascot" v-model="navigation.showHomeMascot">
+                    </div>
+                    <div class="app-field app-field--toggle">
+                        <label class="app-field-label" for="modalShowHiddenCheck" data-i18n="settings.showHidden">显示隐藏模块：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowHiddenCheck">
                     </div>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalShowExportCheck" data-i18n="settings.showExport">settings.showExport</label>
+                        <label class="app-field-label" for="modalShowExportCheck" data-i18n="settings.showExport">显示导出按钮：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowExportCheck">
                     </div>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalOpenEntriesInNewTab" data-i18n="settings.openEntriesInNewTab">settings.openEntriesInNewTab</label>
+                        <label class="app-field-label" for="modalOpenEntriesInNewTab" data-i18n="settings.openEntriesInNewTab">在新标签页打开条目：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalOpenEntriesInNewTab">
                     </div>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalKeepUrlSync" data-i18n="settings.keepUrlSync">settings.keepUrlSync</label>
+                        <label class="app-field-label" for="modalKeepUrlSync" data-i18n="settings.keepUrlSync">保持 URL 完整（地址栏随导航更新）：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalKeepUrlSync">
                     </div>
                 </div>
@@ -228,36 +232,37 @@ const contentDropHint = computed(() => {
                 <div class="app-section">
                     <h4 class="app-section-title">
                         <svg class="app-section-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg>
-                        <span data-i18n="settings.dataSource.title">Game data</span>
+                        <span data-i18n="settings.dataSource.title">游戏数据</span>
                     </h4>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalDataVersionSelect" data-i18n="settings.dataSource.version">Data version:</label>
-                        <select class="ake-ui-control ake-ui-control--select" id="modalDataVersionSelect"></select>
+                        <label class="app-field-label" id="modalDataVersionLabel" for="modalDataVersionSelect" data-i18n="settings.dataSource.version">数据版本：</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalDataVersionSelect" aria-labelledby="modalDataVersionLabel"></select>
                     </div>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalShowVersionChanges" data-i18n="settings.showVersionChanges">settings.showVersionChanges</label>
+                        <label class="app-field-label" for="modalShowVersionChanges" data-i18n="settings.showVersionChanges">显示版本间数据改动：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowVersionChanges">
                     </div>
                     <div class="app-field app-field--toggle" id="configurationChangesField" hidden>
-                        <label class="app-field-label" for="modalShowConfigurationChanges" data-i18n="settings.showConfigurationChanges">显示配置文件改动</label>
+                        <label class="app-field-label" for="modalShowConfigurationChanges" data-i18n="settings.showConfigurationChanges">显示配置文件改动：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowConfigurationChanges">
                     </div>
                     <div class="app-field" id="comparisonBaselineField" hidden>
-                        <label class="app-field-label" for="modalComparisonBaseline" data-i18n="settings.comparisonBaseline">用于比较的基准版本</label>
-                        <select class="ake-ui-control ake-ui-control--select" id="modalComparisonBaseline"></select>
+                        <label class="app-field-label" id="modalComparisonBaselineLabel" for="modalComparisonBaseline" data-i18n="settings.comparisonBaseline">用于比较的基准版本</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalComparisonBaseline" aria-labelledby="modalComparisonBaselineLabel"></select>
                     </div>
                     <div class="app-field" id="newTagScopeField">
-                        <label class="app-field-label" for="modalNewTagScope" data-i18n="settings.newTagScope.title">新增标签数据范围</label>
-                        <select class="ake-ui-control ake-ui-control--select" id="modalNewTagScope">
+                        <label class="app-field-label" id="modalNewTagScopeLabel" for="modalNewTagScope" data-i18n="settings.newTagScope.title">新增标签数据范围</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalNewTagScope" aria-labelledby="modalNewTagScopeLabel">
                             <option value="major" data-i18n="settings.newTagScope.major">基于大版本号</option>
                             <option value="hotfix" data-i18n="settings.newTagScope.hotfix">基于热更新版本号</option>
                             <option value="none" data-i18n="settings.newTagScope.none">不显示新增标签</option>
                         </select>
                     </div>
-                    <div class="app-field">
-                        <label class="app-field-label" for="modalDataBaseUrl" data-i18n="settings.dataSource.baseUrl">Request origin:</label>
+                    <div class="app-field app-field--action">
+                        <label class="app-field-label" for="modalDataBaseUrl" data-i18n="settings.dataSource.baseUrl">请求域名：</label>
                         <input class="ake-ui-control" type="url" id="modalDataBaseUrl" placeholder="https://data.akedata.wiki">
-                        <button class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" id="resetDataSourceBtn" type="button" title="Restore production data source" data-i18n-title="settings.dataSource.reset" aria-label="Restore production data source">
+                        <button class="ake-ui-button ake-ui-button--secondary ake-ui-button--icon" id="resetDataSourceBtn" type="button"
+                            title="恢复生产数据源" data-i18n-title="settings.dataSource.reset" aria-label="恢复生产数据源" data-i18n-aria-label="settings.dataSource.reset">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
                         </button>
                     </div>
@@ -268,29 +273,29 @@ const contentDropHint = computed(() => {
                 <div class="app-section">
                     <h4 class="app-section-title">
                         <svg class="app-section-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10h4v10M10 20V4h4v16M15 20v-7h4v7M3 20h18"/></svg>
-                        <span data-i18n="settings.levels.title">settings.levels.title</span>
+                        <span data-i18n="settings.levels.title">默认显示等级设置</span>
                     </h4>
                     <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalLevelsEnabled" data-i18n="settings.levels.enabled">settings.levels.enabled</label>
+                        <label class="app-field-label" for="modalLevelsEnabled" data-i18n="settings.levels.enabled">激活设置：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalLevelsEnabled">
                     </div>
                     <div class="app-field app-field--hint">
-                        <p data-i18n="settings.levels.hint">settings.levels.hint</p>
+                        <p data-i18n="settings.levels.hint">等级筛选：可以将需要显示的等级键入，使用英文逗号分隔</p>
                     </div>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalCharacterLevels" data-i18n="settings.levels.character">settings.levels.character</label>
+                        <label class="app-field-label" for="modalCharacterLevels" data-i18n="settings.levels.character">干员等级：</label>
                         <input class="ake-ui-control" type="text" id="modalCharacterLevels" data-i18n-placeholder="settings.levels.levelPlaceholder">
                     </div>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalWeaponLevels" data-i18n="settings.levels.weapon">settings.levels.weapon</label>
+                        <label class="app-field-label" for="modalWeaponLevels" data-i18n="settings.levels.weapon">武器等级：</label>
                         <input class="ake-ui-control" type="text" id="modalWeaponLevels" data-i18n-placeholder="settings.levels.levelPlaceholder">
                     </div>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalEnemyLevels" data-i18n="settings.levels.enemy">settings.levels.enemy</label>
+                        <label class="app-field-label" for="modalEnemyLevels" data-i18n="settings.levels.enemy">敌人等级：</label>
                         <input class="ake-ui-control" type="text" id="modalEnemyLevels" data-i18n-placeholder="settings.levels.levelPlaceholder">
                     </div>
                     <div class="app-field">
-                        <label class="app-field-label" for="modalSkillLevels" data-i18n="settings.levels.skill">settings.levels.skill</label>
+                        <label class="app-field-label" for="modalSkillLevels" data-i18n="settings.levels.skill">干员技能等级：</label>
                         <input class="ake-ui-control" type="text" id="modalSkillLevels" data-i18n-placeholder="settings.levels.skillPlaceholder">
                     </div>
                 </div>
@@ -316,25 +321,25 @@ const contentDropHint = computed(() => {
 
                 <!-- 恢复默认按钮 -->
                 <div class="app-actions app-actions--section-break">
-                    <button class="ake-ui-button ake-ui-button--secondary" id="resetSettingsBtn" type="button" data-i18n="settings.reset">settings.reset</button>
+                    <button class="ake-ui-button ake-ui-button--secondary" id="resetSettingsBtn" type="button" data-i18n="settings.reset">恢复全部默认设置</button>
                 </div>
 
                 <!-- 访问令牌区域 -->
                 <div class="app-section">
                     <h4 class="app-section-title">
                         <svg class="app-section-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg>
-                        <span data-i18n="settings.tokens.title">settings.tokens.title</span>
+                        <span data-i18n="settings.tokens.title">访问令牌</span>
                     </h4>
                     <div class="app-field app-field--hint">
-                        <p data-i18n="settings.tokens.hint">settings.tokens.hint</p>
+                        <p data-i18n="settings.tokens.hint">输入令牌以解锁受保护的模块及内容，多个令牌使用英文逗号分隔</p>
                     </div>
                     <div class="app-field app-field--action">
-                        <label class="app-field-label" for="modalTokenInput" data-i18n="settings.tokens.label">settings.tokens.label</label>
+                        <label class="app-field-label" for="modalTokenInput" data-i18n="settings.tokens.label">令牌：</label>
                         <input class="ake-ui-control" type="text" id="modalTokenInput" data-i18n-placeholder="settings.tokens.placeholder">
-                        <button class="ake-ui-button ake-ui-button--primary" id="tokenSubmitBtn" type="button" data-i18n="settings.tokens.submit">settings.tokens.submit</button>
+                        <button class="ake-ui-button ake-ui-button--primary" id="tokenSubmitBtn" type="button" data-i18n="settings.tokens.submit">提交</button>
                     </div>
                     <div class="app-actions">
-                        <button class="ake-ui-button ake-ui-button--secondary" id="tokenClearAllBtn" type="button" data-i18n="settings.tokens.clear">settings.tokens.clear</button>
+                        <button class="ake-ui-button ake-ui-button--secondary" id="tokenClearAllBtn" type="button" data-i18n="settings.tokens.clear">清除所有令牌</button>
                     </div>
                     <div class="app-status" id="tokenStatus"></div>
                 </div>
@@ -349,7 +354,7 @@ const contentDropHint = computed(() => {
                     <p data-i18n="version.loading">version.loading</p>
                 </div>
                 <div class="app-actions" id="tutorialSettingsAction" hidden>
-                    <button class="ake-ui-button ake-ui-button--secondary" id="replayTutorialBtn" type="button" data-i18n="tutorial.replay">Reread the tutorial</button>
+                    <button class="ake-ui-button ake-ui-button--secondary" id="replayTutorialBtn" type="button" data-i18n="tutorial.replay">重读新手教程</button>
                 </div>
             </div>
     </MobileDrawer>

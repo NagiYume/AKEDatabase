@@ -199,14 +199,14 @@
 .export-button {
     min-width: 0;
     height: 42px;
-    flex: 1 1 0;
+    flex: 1 1 auto;
     background-color: transparent;
     border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 0 6px;
+    gap: 4px;
+    padding: 0 2px;
     font-size: 1rem;
     cursor: pointer;
     box-shadow: none;
@@ -529,14 +529,18 @@ a.module-item:focus-visible {
     line-height: 1.5;
 }.app-attr-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
     gap: 8px;
     min-width: 0;
 }.app-attr-option {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     min-width: 0;
-    align-items: flex-start;
-    gap: 6px;
+    align-content: start;
+    align-items: start;
+    gap: 2px 6px;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
     padding: 7px 8px;
     border: 1px solid var(--control-border, var(--dialog-border, #cbd5df));
     border-radius: 8px;
@@ -546,28 +550,20 @@ a.module-item:focus-visible {
     border-color: var(--control-border-hover, var(--dialog-border, #9aa8b5));
     background: var(--control-surface-hover, var(--dialog-header, #f2f5f8));
 }.app-attr-option input[type="checkbox"] {
-    flex: 0 0 auto;
     margin: 2px 0 0;
     accent-color: var(--accent-color, #1e6f9f);
-}.app-attr-option__text {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 1px;
 }.app-attr-option__name {
-    overflow: hidden;
     color: var(--control-label, var(--dialog-text, #1e2b3c));
     font-size: .78rem;
     font-weight: 600;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    line-height: 1.4;
+    hyphens: auto;
 }.app-attr-option__id {
-    overflow: hidden;
+    grid-column: 1 / -1;
     color: var(--control-muted, var(--dialog-muted, #68798b));
     font-family: Consolas, "Cascadia Mono", monospace;
     font-size: .66rem;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    line-height: 1.35;
 }.app-attr-status {
     grid-column: 1 / -1;
     color: var(--control-muted, var(--dialog-muted, #68798b));
@@ -941,6 +937,23 @@ a.module-item:focus-visible {
     .ake-ui-select__option {
         transition: background-color var(--ake-ui-motion), color var(--ake-ui-motion);
     }
+}
+:is(#settingsModal, .ake-ui-page[data-ake-module="settings"]) .ake-ui-button:not(.ake-ui-button--icon) {
+    max-width: 100%;
+    padding-block: var(--ake-ui-space-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}
+#settingsModal .ake-ui-select__trigger {
+    height: auto;
+    min-height: 36px;
+    padding-block: var(--ake-ui-space-1);
+}
+#settingsModal .ake-ui-select__value {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
 }
 .app-section--standalone-action .app-help {
     margin-top: 10px;
@@ -8493,6 +8506,10 @@ fieldset.businesscard-editor__fields { border: var(--ake-ui-border); border-radi
 .ake-ui-form-row label { color: var(--desc-color); }
 .ake-ui-form-row select { min-height: 36px; color: var(--text-color); border: var(--ake-shell-settings-border); border-radius: var(--ake-ui-radius-sm); background: var(--input-bg); }
 .ake-ui-form-row input[type="checkbox"] { accent-color: var(--accent-color); }
+@media (max-width: 640px) {
+    .ake-ui-page[data-ake-module="settings"] .ake-ui-form-row { grid-template-columns: minmax(0, 1fr); }
+    .ake-ui-page[data-ake-module="settings"] .ake-ui-form-row:has(> .ake-ui-switch) { grid-template-columns: minmax(0, 1fr) auto; }
+}
 .ake-ui-state { min-width: 0; min-height: 180px; display: grid; place-items: center; align-content: center; gap: var(--ake-ui-space-2); padding: var(--ake-ui-space-5); color: var(--desc-color); text-align: center; box-sizing: border-box; }
 .ake-ui-state[data-layout="page"] { width: 100%; min-height: 100%; }
 .ake-ui-directory__content > .ake-ui-state { min-height: 100%; }
@@ -13215,7 +13232,6 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     #modelViewerModule .model-viewer__stage { min-height: clamp(240px, 48dvh, 400px); }
 }
 
-/* Yuanyuan Villa uses shared directory, card, material and table components. */
 @scope (.ake-ui-directory[data-ake-module="inn"]) {
     :scope { --inn-category-icon-bg: #303743; }
     .inn-directory-group + .inn-directory-group { margin-block-start: var(--ake-ui-space-2); }
@@ -13599,7 +13615,7 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
     border: var(--ake-ui-border);
     border-radius: var(--ake-ui-radius);
 }
-.app-module-menu-option { display: flex; justify-content: space-between; align-items: center; gap: var(--ake-ui-space-2); }
+.app-module-menu-option { display: flex; justify-content: space-between; align-items: center; gap: var(--ake-ui-space-2); overflow-wrap: anywhere; hyphens: auto; }
 .app-module-menu-option input { flex: none; }
 
 .ake-version-value {
