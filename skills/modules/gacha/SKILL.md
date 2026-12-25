@@ -25,6 +25,13 @@ description: 维护独立寻访模块（v3_gacha）的卡池时段、武库配�
 - 跨期武库按关联干员的开始和 `finalIndex → index` 对应末期干员的结束在 `time_weaponbox_*` 内找唯一匹配。首发编号和开放顺序不同。缺末期或配置结束为空时核对横幅期号与起点。置顶期独立展示，不参与配对、排序和时间轴。相同区间优先展示推定寻访期。
 - 以 `run` 为寻访期。按用户约定，存在开始且结束为空时标记 `longTerm`，页面只展示已知起点，条形延伸到画布右端。完全缺时段时保留缺失状态。配对有歧义时不猜测，手动 `AKEV3.auditCoverage(['gacha'])` 返回的 `modules.gacha` 可查时段缺口、缺结束时间、歧义和关联。
 
+## 卡池内容
+
+- `GachaCharPoolContentTable[poolId].list[].charId` 与 `GachaWeaponPoolContentTable[poolId].list[].itemId` 分别指向 `CharacterTable` 和 `ItemTable`。用内容记录的 `starLevel` 保留档位与完整名单；`isHardGuaranteeItem` 是独立的保底标记，不代替主表 `upCharIds` / `upWeaponIds` 判定 UP。名单中每项链接角色或武器详情，搜索索引也按内容表归属到卡池。
+- 卡池明细可展开查看完整内容及星级，UP 状态来自卡池主表数组。内容表缺少对应键时保留原池，不合成名单；干员池缺内容仍按原规则显示可歪核对提示。
+- 保障与赠礼由卡池主表奖励 ID、对应 `GachaCharPoolTypeTable` / `GachaWeaponPoolTypeTable` 阈值以及 `RewardTable.itemBundles → ItemTable` 解析。支持每抽奖励、周期自动奖励、一次性奖励、累计奖励和 `freeTenPullRewardPullCount` 节点；后者显示为免费十连抽数节点，不从奖励表虚构物品。角色池和武库池各用自己的类型表，奖励项名及数量从物品表取得。缺少奖励记录时不展示伪造的内容。
+- 当前开放区按 `focused` 卡池切换完整池详情；未选中时显示全部当前开放角色池，选中武库池时反查其关联角色池并显示该武库。角色和武器全池条目复用 `AKEUI.materialItem` 方形样式及真实星级底色。角色池类型的 `hardGuarantee` 显示硬保底抽数，`testimonialPullCount` 与 `testimonialRewardItemId` 关联显示下期寻访凭证。
+
 ## 寻访日历（C2）
 
 - 按开放时间排列 `time_special_*` 特许寻访。首次 UP 干员仅在后两期特许寻访中核对 `GachaCharPoolContentTable[poolId].list[].charId`，确认在池内且当期未 UP 时才标记可歪和次序。特殊、重构寻访不占期数，不重启可歪计数。缺内容时显示提示，手动诊断可查 `missingPoolContents` 和 `offRate`。

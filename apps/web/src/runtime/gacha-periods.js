@@ -42,6 +42,36 @@ function addToIndex(index, key, value) {
     index.get(key).add(value);
 }
 
+function poolRewards(pool, config, rewards, items) {
+    const result = [];
+    const reward = rewardId => ({ rewardId, items: (rewards[rewardId]?.itemBundles || []).map(bundle => ({
+        id: bundle.id, name: items[bundle.id]?.name?.text, count: bundle.count
+    })) });
+    if (pool.bonusRewardIdEveryPull) result.push({ kind: 'each', ...reward(pool.bonusRewardIdEveryPull) });
+    const intervalIds = pool.intervalAutoRewardIds || [];
+    if (intervalIds.length) result.push({ kind: 'interval', start: config.intervalAutoRewardStartPullCount,
+        every: config.intervalAutoRewardPerPullCount, rewards: intervalIds.map(reward) });
+    for (const pulls of config.freeTenPullRewardPullCount || []) {
+        if (pulls > 0) result.push({ kind: 'freeTenPull', pulls });
+    }
+    if (config.hardGuarantee > 0) result.push({ kind: 'hardGuarantee', pulls: config.hardGuarantee });
+    if (pool.testimonialRewardItemId && config.testimonialPullCount > 0) {
+        const item = items[pool.testimonialRewardItemId];
+        result.push({ kind: 'testimonial', pulls: config.testimonialPullCount, items: [{
+            id: pool.testimonialRewardItemId, name: item?.name?.text, count: 1
+        }] });
+    }
+    for (const [field, threshold] of [['onceRewardId', 'onceRewardIdPullCount'], ['onceRewardId2', 'onceRewardId2PullCount']]) {
+        if (pool[field] && config[threshold] > 0) result.push({ kind: 'once', pulls: config[threshold], ...reward(pool[field]) });
+    }
+    const cumulativeIds = pool.cumulativeRewardIds || [];
+    const cumulativePulls = config.cumulativeRewardsPullCount || [];
+    cumulativeIds.forEach((rewardId, index) => {
+        if (cumulativePulls[index] > 0) result.push({ kind: 'cumulative', pulls: cumulativePulls[index], ...reward(rewardId) });
+    });
+    return result;
+}
+
 // Validate the actual jump target. Artwork can be shared by several banners.
 function bannerSerials(banners, jumps, goods, chars, weapons) {
     const serials = new Map();
@@ -164,14 +194,16 @@ export async function loadGachaRecords(tables, { bannersOnly = false, signal } =
         { name: 'SystemJumpTable', optional: true }, { name: 'ActivityBannerTable', optional: true }
     ];
     if (!bannersOnly) sources.push(
-        { name: 'GachaWeaponPoolTable' }, { name: 'ItemTable' },
+        { name: 'GachaCharPoolTypeTable' }, { name: 'GachaWeaponPoolTable' }, { name: 'GachaWeaponPoolTypeTable' },
+        { name: 'GachaWeaponPoolContentTable', optional: true }, { name: 'ItemTable' }, { name: 'RewardTable' },
         { name: 'ShopGoodsTable', optional: true, hydrate: false },
         { name: 'GachaPoolCharPresetTable', optional: true },
         { name: 'GachaCharPoolContentTable', hydrate: false, optional: true },
         { name: 'CharacterPotentialTable', hydrate: false, optional: true },
         { name: 'ShopGroupTable', hydrate: false, optional: true }, { name: 'ShopTable', hydrate: false, optional: true }
     );
-    const [chars, operators, times, activities, jumps, banners, weapons = {}, items = {}, goods = {},
+    const [chars, operators, times, activities, jumps, banners, charTypes = {}, weapons = {}, weaponTypes = {},
+        weaponContents = {}, items = {}, rewards = {}, goods = {},
         presets, contents = {}, potentials = {}, groups = {}, shops = {}] = await tables(sources,
         bannersOnly ? { strict: true, signal, akeProgress: false, priority: 'prefetch' } : { strict: true });
     if (bannersOnly && (chars.__akeIncompleteText || operators.__akeIncompleteText)) {
@@ -196,9 +228,20 @@ export async function loadGachaRecords(tables, { bannersOnly = false, signal } =
                 return { id, name: names[id]?.name?.text, icon: items[id]?.iconId || id,
                     poster: picture?.replace(/^item_/, '') };
             });
-            const members = contents[poolId]?.list?.map(entry => entry.charId).filter(Boolean);
+            const poolContents = (type === 'character' ? contents : weaponContents)[poolId]?.list || [];
+            const upIds = new Set(up || []);
+            const poolItems = poolContents.map(entry => {
+                const id = type === 'character' ? entry.charId : entry.itemId;
+                if (!id) return null;
+                const source = names[id] || {};
+                return { id, name: source.name?.text, icon: items[id]?.iconId || id,
+                    starLevel: entry.starLevel, rateUp: upIds.has(id) };
+            }).filter(Boolean);
+            const members = type === 'character' ? poolItems.map(entry => entry.id) : undefined;
+            const typeConfig = (type === 'character' ? charTypes : weaponTypes)[String(pool.type)] || {};
             records.push({ type, poolId, entryId: gachaEntryId(type, poolId), name: pool.name?.text, targets, links: [], serial,
-                members, offRate: [], shopEntries: type === 'weapon' ? byPool.get(poolId) || [] : [],
+                members, poolItems, poolRewards: poolRewards(pool, typeConfig, rewards, items),
+                offRate: [], shopEntries: type === 'weapon' ? byPool.get(poolId) || [] : [],
                 index: pool.index, finalIndex: pool.finalIndex, poolVersion: pool.gachaPoolVersion,
                 run, periods: reference ? [reference] : [], ambiguous: ids?.size > 1 });
         }

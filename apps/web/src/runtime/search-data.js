@@ -244,10 +244,12 @@ export default function initialize() {
                 const pools = await once('gacha:' + source, async () => {
                     const index = new Map();
                     const data = await table(character ? 'GachaCharPoolTable' : 'GachaWeaponPoolTable');
+                    const contents = await table(character ? 'GachaCharPoolContentTable' : 'GachaWeaponPoolContentTable');
                     for (const [id, pool] of entries(data)) {
                         const entry = { id: gachaEntryId(character ? 'character' : 'weapon', id), title: title(pool) };
                         const targets = character ? pool.upCharIds : pool.upWeaponIds;
                         for (const target of targets || []) append(index, target, entry);
+                        for (const target of contents[id]?.list || []) append(index, character ? target.charId : target.itemId, entry);
                     }
                     return index;
                 });

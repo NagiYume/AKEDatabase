@@ -27,6 +27,14 @@ const selectedPool = computed(() => {
     return visible.periods.includes(pool) || visible.lanes.some(lane => lane.pools.includes(pool)) ? pool : null
 })
 const current = computed(() => model.banners.filter(pool => contains(pool, now.value)))
+const selectedRecord = computed(() => model.entries.get(focused.value)?.row || null)
+const detailGroups = computed(() => {
+    const selected = selectedRecord.value
+    if (!selected) return current.value.map(pool => ({ pool, weapons: pool.weapons }))
+    if (selected.type === 'character') return [{ pool: selected, weapons: selected.weapons }]
+    const parents = [...new Set(selected.links.map(link => model.entries.get('character:' + link.poolId)?.row).filter(Boolean))]
+    return parents.length ? parents.map(pool => ({ pool, weapons: [selected] })) : [{ pool: null, weapons: [selected] }]
+})
 const asset = '/public/images/assets/beyond/dynamicassets/gameplay/ui/'
 const pad = n => String(n).padStart(2, '0')
 const date = time => formatCnTime(time).slice(0, 10)
@@ -63,6 +71,22 @@ function tickTitle(tick) {
     return tick.events.map(({ pool, kind, time }) =>
         gamePlainText(poolName(pool)) + ' · ' + t('pool.' + kind) + ' ' + formatCnTime(time)).join('\n')
 }
+function poolRewardLabel(reward) {
+    if (reward.kind === 'interval') return reward.start > 0
+        ? tr('rewards.intervalStart', { start: reward.start, every: reward.every })
+        : tr('rewards.interval', { every: reward.every })
+    if (reward.kind === 'freeTenPull') return tr('rewards.freeTenPull', { pulls: reward.pulls })
+    return tr('rewards.' + reward.kind, { pulls: reward.pulls })
+}
+function poolMaterialHtml(target, weapon = false) {
+    const attributes = window.__akeRouter.entryAttributes(weapon ? 'v3_weapon' : 'v3_character', target.id,
+        gamePlainText(name(target)))
+    return window.AKEUI.materialItem({ element: 'a', attributes, variant: 'square',
+        name: gamePlainText(name(target)), icon: image(target), rarity: target.starLevel })?.outerHTML || ''
+}
+function rewardItems(reward) {
+    return reward.kind === 'interval' ? reward.rewards.flatMap(entry => entry.items) : reward.items || []
+}
 function today() {
     query.value = ''
     focusEntry('')
@@ -70,6 +94,7 @@ function today() {
 }
 function poolMatch(pool) {
     return matches(poolName(pool)) || pool.targets.some(target => matches(name(target)))
+        || pool.poolItems?.some(target => matches(name(target)))
 }
 const filteredGroups = computed(() => !query.value.trim() ? model.groups : model.groups.filter(group =>
     poolMatch(group) || group.weapons.some(poolMatch)))
@@ -256,11 +281,12 @@ onBeforeUnmount(stopClock)
       <p v-if="!visibleRows.length" class="ake-ui-state">{{ tr('empty') }}</p>
       <section class="gc-detail" aria-live="polite">
         <header>
-          <strong>{{ tr('lineup', { date: formatCnTime(now) }) }}</strong>
-          <small>{{ tr('limitedOnly') }}</small>
+          <strong>{{ selectedRecord ? tr('selectedBanner', { name: gamePlainText(poolName(selectedRecord)) }) : tr('lineup', { date: formatCnTime(now) }) }}</strong>
+          <small v-if="!selectedRecord">{{ tr('limitedOnly') }}</small>
         </header>
-        <p v-if="!current.length">{{ tr('none') }}</p>
-        <div v-for="pool in current" :key="pool.entryId" class="gc-pool">
+        <p v-if="!detailGroups.length">{{ selectedRecord ? tr('noPoolDetails') : tr('none') }}</p>
+        <div v-for="({ pool, weapons }, groupIndex) in detailGroups" :key="pool?.entryId || weapons[0]?.entryId || groupIndex" class="gc-pool">
+          <template v-if="pool">
           <div class="gc-pool-title">
             <b><a v-bind="poolLink(pool)" v-html="gameTextHtml(poolName(pool))"></a></b>
             <span :class="pool.number ? 'gc-up' : 'gc-extra'">{{ label(pool) }}</span>
@@ -286,6 +312,40 @@ onBeforeUnmount(stopClock)
             </div>
           </div>
           <small v-if="pool.number && !pool.members?.length">{{ tr('missingContent') }}</small>
+          <section v-if="pool.poolItems?.length" class="gc-pool-detail-block">
+            <strong>{{ tr('contents', { n: pool.poolItems.length }) }}</strong>
+            <span class="ake-ui-material__items">
+              <span v-for="target in pool.poolItems" :key="target.id" v-html="poolMaterialHtml(target)"></span>
+            </span>
+          </section>
+          <section v-if="pool.poolRewards?.length" class="gc-pool-detail-block">
+            <strong>{{ tr('rewards.title') }}</strong>
+            <ul><li v-for="(reward, rewardIndex) in pool.poolRewards" :key="reward.kind + ':' + rewardIndex">
+              {{ poolRewardLabel(reward) }}
+              <span v-for="item in rewardItems(reward)" :key="item.id"> · {{ item.name || t('unnamedItem') }} ×{{ item.count }}</span>
+            </li></ul>
+          </section>
+          </template>
+          <template v-for="weapon in weapons" :key="weapon.entryId">
+            <div class="gc-pool-title">
+              <b><a v-bind="poolLink(weapon, weapon.shopEntries[0])" v-html="gameTextHtml(poolName(weapon))"></a></b>
+              <span>{{ t('pool.weapon') }}</span>
+              <small>{{ period(weapon) }}</small>
+            </div>
+            <section v-if="weapon.poolItems?.length" class="gc-pool-detail-block">
+              <strong>{{ tr('contents', { n: weapon.poolItems.length }) }}</strong>
+              <span class="ake-ui-material__items">
+                <span v-for="target in weapon.poolItems" :key="target.id" v-html="poolMaterialHtml(target, true)"></span>
+              </span>
+            </section>
+            <section v-if="weapon.poolRewards?.length" class="gc-pool-detail-block">
+              <strong>{{ tr('rewards.title') }}</strong>
+              <ul><li v-for="(reward, rewardIndex) in weapon.poolRewards" :key="reward.kind + ':' + rewardIndex">
+                {{ poolRewardLabel(reward) }}
+                <span v-for="item in rewardItems(reward)" :key="item.id"> · {{ item.name || t('unnamedItem') }} ×{{ item.count }}</span>
+              </li></ul>
+            </section>
+          </template>
         </div>
       </section>
       <p class="gc-note">{{ tr('rule') }}</p>
@@ -346,6 +406,32 @@ onBeforeUnmount(stopClock)
                   </template>
                   <a v-bind="link(target, row.type === 'weapon')" v-html="gameTextHtml(name(target))"></a>
                 </div>
+                <details v-if="row.poolItems?.length" class="gc-pool-contents">
+                  <summary>{{ tr('contents', { n: row.poolItems.length }) }}</summary>
+                  <ul>
+                    <li v-for="target in row.poolItems" :key="target.id">
+                      <span>{{ tr('rarity', { n: target.starLevel }) }}</span>
+                      <a v-bind="link(target, row.type === 'weapon')" v-html="gameTextHtml(name(target))"></a>
+                      <span v-if="target.rateUp"> · {{ tr('up') }}</span>
+                    </li>
+                  </ul>
+                </details>
+                <details v-if="row.poolRewards?.length" class="gc-pool-contents">
+                  <summary>{{ tr('rewards.title') }}</summary>
+                  <ul>
+                    <li v-for="(reward, rewardIndex) in row.poolRewards" :key="reward.kind + ':' + rewardIndex">
+                      <span>{{ poolRewardLabel(reward) }}</span>
+                      <template v-for="item in reward.items || []" :key="item.id">
+                        · {{ item.name || t('unnamedItem') }} ×{{ item.count }}
+                      </template>
+                      <template v-for="(extra, extraIndex) in reward.rewards || []" :key="extra.rewardId">
+                        <template v-for="item in extra.items" :key="item.id">
+                          · {{ item.name || t('unnamedItem') }} ×{{ item.count }}
+                        </template>
+                      </template>
+                    </li>
+                  </ul>
+                </details>
               </td>
               <td>
                 <span v-if="!row.periods.length">{{ t('periods.unknown') }}</span>

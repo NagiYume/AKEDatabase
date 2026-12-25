@@ -1,5 +1,13 @@
 # 正式站与测试站
 
+- **寻访当前及选中卡池详情（1.5.2-pre6，2026-12-25，`beta` 未提交）**　当前开放区跟随点击选择的卡池显示角色池内容、关联武库池内容及各自赠礼，未选择时显示所有当前开放池。角色和武器通过 `AKEUI.materialItem` 方形物品样式按星级着色。补充 `hardGuarantee` 与 `testimonialPullCount → testimonialRewardItemId`，展示 120 抽硬保底与 60 抽下一期寻访凭证。涉及 GachaCalendar.vue、runtime/gacha-periods.js、寻访模块说明、CH/EN i18n、light.css 与 version.json。按本地表静态核对字段和关联，未运行测试、构建或浏览器。
+
+- **寻访保底与赠礼显示（1.5.2-pre5，2026-12-25，`beta` 未提交）**　按角色/武库池主表与各自 PoolType 表的类型键解析 `bonusRewardIdEveryPull`、`intervalAutoRewardIds`、一次性及累计奖励和免费十连抽数节点；RewardTable 奖励包关联 ItemTable 名称和数量。比如特许角色池类型的免费十连节点为 30 抽，武库池周期奖励配置为从 20 抽起每 80 抽。扩展寻访完整记录用表，卡池详情加入「保底与赠礼」折叠项，中英文文案与维护说明已更新。静态核对所有当前奖励 ID 均能匹配 RewardTable，未运行测试、构建或浏览器。
+
+- **寻访卡池内容字段冲突修正（1.5.2-pre4，2026-12-25，`beta` 未提交）**　修复卡池内容写入 `lineup` 后被 `prepareCalendar` 的当期干员列表覆盖，角色池只剩 UP 干员且星级参数为空的问题。apps/web/src/runtime/gacha-periods.js 改存 `poolItems`，GachaCalendar.vue 用该字段展示并搜索完整名单。根据用户截图定位；静态检查调用字段和差异，未运行测试、构建或浏览器。
+
+- **寻访卡池内容展示（1.5.2-pre3，2026-12-25，`beta` 未提交）**　静态核对当前 `public/TableCfg` 快照的 GachaCharPoolTable / GachaCharPoolContentTable 共 21 对、GachaWeaponPoolTable / GachaWeaponPoolContentTable 共 25 对；内容分别为 444 名单项和 950 武器项，目标均能关联到角色或物品名称。寻访模块现可展开查看全池名单与星级，按主表 UP 数组标识 UP，条目链接角色／武器详情；干员和物品搜索可定位包含该条目的池。涉及 apps/web/src/runtime/gacha-periods.js、search-data.js、search-index.js、GachaCalendar.vue、CH/EN i18n、[寻访说明](modules/gacha/SKILL.md) 与 version.json。只做静态表关联和差异审阅，未运行测试、构建或浏览器，界面效果待实测。
+
 - **首页小人开关与设置多语言（1.5.2-pre2，2026-12-25，`beta` 未提交）**　基于 `f54adcd0`，更新根 version.json 与[全局设置维护说明](modules/settings/SKILL.md)。以下路径相对 apps/web。
   - src 下的 App.vue、pages/SettingsPage.vue、navigation.js、Home.vue 和 runtime/index-app.js 共用「显示首页小人」偏好 `akedata-showHomeMascot`，默认及重置后开启。关闭时桌面互动小人和移动端静态图都隐藏，字标仍可操作。
   - public/public 下 14 份 i18n.json 对齐 93 个设置相关键。public/plugin/manifest.json 共 49 个可翻译标题，另两个入口保留 AKEBluePrint 和 Baker。设置、侧栏和搜索复用模块译名。移除旧演示介绍和废弃键，修正下拉框读屏标签、数据源地址校验及 src/runtime/ake-data-source.js 的清单错误提示。public/theme/light.css 处理长按钮、版本号、模块名、属性和窄屏表单换行。
