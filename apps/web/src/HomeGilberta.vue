@@ -2,9 +2,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createSprite } from './gilberta/sprite.js'
 import { createMotion } from './gilberta/motion.js'
+import { createRest } from './gilberta/rest.js'
 import { createFlightPainter } from './gilberta/flight.js'
 import { createRide } from './gilberta/ride.js'
 import head from './gilberta/head.png'
+import expressions from './gilberta/expressions.png'
 import coat from './gilberta/coat.png'
 import staff from './gilberta/staff.png'
 import tail from './gilberta/tail.png'
@@ -28,11 +30,13 @@ const shy = ref(false)
 const away = ref(false)
 const dragging = ref(false)
 const sequences = { happy: [happy1, happy2, happy3], stars: [stars1, stars2, stars3] }
+const remaining = []
 const cache = new Map()
 let observer, visible = false, listeners
 let context, parts, sprite, motion, lastPose
 let clock = 0, previous = 0, nextDraw = 0, frame, timer
-let pointer, pendingPointer, grip, suppressTap = false
+let pointer, pendingPointer, restBounds, grip, suppressTap = false
+let rest, alerted = false
 let paintFlight, ride
 let action, lastAction
 
@@ -46,21 +50,26 @@ async function loadImage(url) {
 
 function play(event) {
     if (!playing.value || shy.value || event.pointerType === 'touch' || (suppressTap && event.detail)) return
+    alerted = true
+    drawSoon()
     if (ride) {
         ride.release(true)
         return
     }
-    const choices = ['blink', 'ears', 'happy', 'stars'].filter(name => name !== lastAction)
-    const name = choices[Math.floor(Math.random() * choices.length)]
+    // Start with the single-eye smile, then draw without replacement.
+    if (!remaining.length) remaining.push('squint', 'ears', ...Object.keys(sequences))
+    let index = lastAction ? Math.floor(Math.random() * remaining.length) : 0
+    if (remaining[index] === lastAction) index = (index + 1) % remaining.length
+    const [name] = remaining.splice(index, 1)
     lastAction = name
     if (!sequences[name]) {
-        action = { name, start: clock }
+        action = { name }
         return
     }
 
     // A first tap gives immediate feedback while the three original cels load.
     // A later tap, drag or unmount cancels the pending reaction.
-    const pending = { name: 'ears', start: clock }
+    const pending = { name: 'ears' }
     action = pending
     if (!cache.has(name)) {
         cache.set(name, Promise.all(sequences[name].map(loadImage)).catch(() => {
@@ -69,8 +78,17 @@ function play(event) {
         }))
     }
     cache.get(name).then(frames => {
-        if (frames && action === pending && !shy.value) action = { name, frames, start: clock }
+        if (frames && action === pending && !shy.value) action = { name, frames }
     })
+}
+
+// Input interrupts the slow cadence without adding another animation loop.
+function drawSoon() {
+    if (!playing.value || !nextDraw) return
+    clearTimeout(timer)
+    cancelAnimationFrame(frame)
+    nextDraw = 0
+    frame = requestAnimationFrame(tick)
 }
 
 function track(event) {
@@ -84,19 +102,25 @@ function track(event) {
             clearPointer()
             if (!ride) {
                 paintFlight ??= createFlightPainter(parts, sprite.drawHead)
-                ride = createRide(canvas.value, button.value, paintFlight)
+                ride = createRide(canvas.value, button.value, paintFlight, rest)
                 away.value = true
                 ride.tick(clock % 12, 0, true, false)
             }
-            // Wake up immediately, even when the idle loop is sleeping at 15 fps.
-            clearTimeout(timer)
-            cancelAnimationFrame(frame)
             previous = performance.now()
-            nextDraw = 0
-            frame = requestAnimationFrame(tick)
+            drawSoon()
+        } else if (!ride.busy && (event.clientX !== grip.x || event.clientY !== grip.y)) {
+            drawSoon()
         }
         ride.move(event, grip)
-    } else if (!ride) pendingPointer = event
+        return
+    }
+    if (ride) {
+        if (ride.lookAt(event.clientX, event.clientY)) alerted = true
+    } else {
+        pendingPointer = event
+        if (rest.dozing && !alerted) updatePointer()
+    }
+    if (alerted && rest.dozing) drawSoon()
 }
 
 function press(event) {
@@ -108,11 +132,15 @@ function press(event) {
         dx: event.clientX - rect.left - rect.width / 2, dy: event.clientY - rect.top - rect.height / 2
     }
     suppressTap = false
+    alerted = true
+    drawSoon()
     button.value.setPointerCapture(event.pointerId)
     clearPointer()
 }
 
 function clearPointer() {
+    ride?.lookAway()
+    restBounds = null
     pendingPointer = null
     pointer = null
 }
@@ -120,7 +148,10 @@ function clearPointer() {
 function endGrip(cancelled, time) {
     if (!grip) return
     const { id, near, detached } = grip
-    if (dragging.value) ride.release(cancelled ? !detached : near, cancelled ? null : grip, time)
+    if (dragging.value) {
+        ride.release(cancelled ? !detached : near, cancelled ? null : grip, time)
+        drawSoon()
+    }
     grip = null
     dragging.value = false
     if (button.value?.hasPointerCapture(id)) button.value.releasePointerCapture(id)
@@ -141,20 +172,21 @@ function blur() {
     clearPointer()
 }
 
-function target() {
-    // Coalesce pointer events, and don't read layout again while the pointer is still.
-    if (!pendingPointer) return pointer
+function updatePointer() {
+    // During a nap, check proximity immediately against one cached layout read.
+    // Otherwise coalesce pointer events until the next scheduled draw.
+    if (!pendingPointer) return
     const { clientX, clientY, target: element } = pendingPointer
     pendingPointer = null
-    const rect = canvas.value.parentElement.getBoundingClientRect()
-    if (!rect.width || !rect.height) return null
+    const rect = restBounds ?? canvas.value.parentElement.getBoundingClientRect()
+    if (!rect.width || !rect.height) return clearPointer()
+    if (rest.dozing) restBounds = rect
     // Normalize against the face, independently of the responsive wordmark size.
-    pointer = {
-        x: ((clientX - rect.left) * 292 / rect.width - 146) / 61,
-        y: ((clientY - rect.top) * 185 / rect.height - 132) / 57,
-        over: element === button.value
-    }
-    return pointer
+    const x = ((clientX - rect.left) * 292 / rect.width - 146) / 61
+    const y = ((clientY - rect.top) * 185 / rect.height - 132) / 57
+    const over = element === button.value
+    if (over || x * x + y * y < 3.2 ** 2) alerted = true
+    pointer = rest.dozing && !alerted ? null : { x, y, over }
 }
 
 function draw(pose) {
@@ -177,28 +209,35 @@ function tick(stamp) {
         frame = requestAnimationFrame(tick)
         return
     }
-    const dt = previous ? Math.max(0, Math.min((stamp - previous) / 1000, .1)) : 0
+    const elapsed = previous ? Math.max(0, (stamp - previous) / 1000) : 0
     previous = stamp
-    clock += dt
-    let fps = 15
+    clock += elapsed
+    if (!ride) updatePointer()
+    rest.update(elapsed, alerted || Boolean(grip) || ride?.busy)
+    alerted = false
+    if (!rest.dozing) restBounds = null
+    let fps
     if (ride) {
-        if (ride.tick(clock % 12, dt, Boolean(grip), props.inFlight)) {
-            fps = dragging.value || ride.busy ? 60 : 30
+        if (ride.tick(clock % 12, elapsed, Boolean(grip), props.inFlight)) {
+            fps = ride.busy ? 60 : rest.fps(!grip)
         } else {
             ride.dispose()
             ride = null
             away.value = false
             if (!visible) return stop()
             motion = createMotion()
-            action = { name: 'ears', start: clock }
+            action = { name: 'ears' }
         }
     }
     if (!ride) {
-        const pose = motion(clock, dt, target(), action)
+        // A tap can wake a 6 fps sleeper. Start on the first drawable frame.
+        if (action) action.start ??= clock
+        const pose = motion(clock, Math.min(elapsed, .1), pointer, action)
+        rest.apply(pose)
         lastPose = pose
         shy.value = pose.shy
         draw(pose)
-        if (pose.active) fps = 30
+        fps = pose.active && !rest.dozing ? 30 : rest.fps(false)
     }
     // Carry the deadline across fractional refresh intervals, but never try
     // to catch up on a backlog after a stall.
@@ -210,6 +249,7 @@ function tick(stamp) {
 }
 
 function stop() {
+    playing.value = false
     listeners?.abort()
     cancelAnimationFrame(frame)
     clearTimeout(timer)
@@ -218,7 +258,7 @@ function stop() {
     lastPose = null
     previous = nextDraw = 0
     shy.value = false
-    playing.value = false
+    alerted = false
 }
 
 function sync() {
@@ -228,7 +268,10 @@ function sync() {
         if (!parts) prepare()
         return
     }
-    if (!ride) motion = createMotion()
+    if (!ride) {
+        motion = createMotion()
+        rest = createRest()
+    }
     listeners = new AbortController()
     const options = { signal: listeners.signal, passive: true }
     window.addEventListener('pointermove', track, options)
@@ -250,15 +293,15 @@ watch(() => props.inFlight, flying => {
         draw({ ...lastPose, blink: 3, earL: -5, earR: 5 })
     }
     sync()
-    if (!flying && playing.value) action = { name: 'ears', start: clock }
+    if (!flying && playing.value) action = { name: 'ears' }
 })
 
-// Only decode the seven cuts when the header first becomes visible. Keep
+// Only decode the sprite parts when the header first becomes visible. Keep
 // flight-only pixel buffers out of the normal peek path until the first drag.
 async function prepare() {
     parts = {}
     try {
-        const sources = { head, coat, staff, tail, hem, boot, skirt }
+        const sources = { head, expressions, coat, staff, tail, hem, boot, skirt }
         await Promise.all(Object.entries(sources).map(async ([name, url]) => {
             parts[name] = await loadImage(url)
         }))

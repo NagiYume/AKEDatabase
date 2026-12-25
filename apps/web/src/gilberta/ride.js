@@ -1,5 +1,5 @@
 import { createTrail } from './trail.js'
-import { flightPose, pulse, smooth } from './motion.js'
+import { createFlightMotion, pulse, smooth, surprise } from './motion.js'
 import { chooseLanding, watchReading } from './landing.js'
 
 const idleSeconds = 45
@@ -10,13 +10,17 @@ const mix = (from, to, amount) => from + (to - from) * amount
 
 // Use the actual face anchor of the cropped 292 × 185 stage. All drag and
 // docking coordinates stay in client pixels, including after a sidebar resize.
-export function createRide(canvas, button, paint) {
+export function createRide(canvas, button, paint, rest) {
     const anchor = canvas.parentElement
     const viewport = anchor.closest('.main-content')
     const context = canvas.getContext('2d')
     const trail = createTrail(context)
+    const motion = createFlightMotion()
+    // A pickup that wakes her already has a reaction, timed to the eyes opening.
+    const reactToLift = !rest.wakeReaction
+    const pointer = { x: 0, y: 0, weight: 0 }
     let home, bounds, scale, dirty, lastScale
-    let progress = 0, tilt = 0, hold = 0, sway = 0, bob = 0
+    let progress = 0, hold = 0, behind = 0
     let facingRight = false, turn = 0, idle = 0, settling = 0
     let landingDelay = -1
     let x, y, destX, destY, goal = 0
@@ -49,18 +53,44 @@ export function createRide(canvas, button, paint) {
     function invalidate() {
         dirty = true
         landingDelay = .14
+        lookAway()
+    }
+
+    function lookAway() {
+        pointer.weight = behind = 0
+    }
+
+    // Use the stable face anchor, excluding the floating offset. No layout read
+    // and no change to the draggable hit area while her eyes track the pointer.
+    function lookAt(clientX, clientY) {
+        if (goal !== 1 || progress < .95 || !scale) return false
+        const dx = clientX - x, dy = clientY - y
+        const distanceSquared = dx * dx + dy * dy
+        if (distanceSquared >= (220 * scale) ** 2) {
+            lookAway()
+            return false
+        }
+        pointer.x = dx / scale
+        pointer.y = dy / scale
+        pointer.weight = 1 - smooth((Math.sqrt(distanceSquared) / scale - 165) / 55)
+        return true
     }
 
     function move(event, grip) {
         if (dirty) measure()
         const dx = event.clientX - grip.x, dy = event.clientY - grip.y
         if (dx || dy) {
-            // Sample pointer velocity rather than the distance between the
-            // pointer and a delayed animation frame. A stationary up is not a sample.
-            const ms = Math.max(8, event.timeStamp - grip.time)
-            const weight = 1 - Math.exp(-ms / 32)
-            grip.vx = mix(grip.vx, dx * 1000 / ms, weight)
-            grip.vy = mix(grip.vy, dy * 1000 / ms, weight)
+            // Keep drawing through the last bit of follow-through. A stationary
+            // pointer with capture does not need the full drag frame rate.
+            settling = .2
+            // A 32 ms velocity filter, independent of pointer report rate.
+            // Movements sharing a timestamp belong to the same time interval.
+            const ms = Math.max(0, event.timeStamp - grip.time)
+            const weight = -Math.expm1(-ms / 32)
+            if (ms) grip.gain = 1000 * weight / ms
+            const gain = grip.gain ?? 0
+            grip.vx = (1 - weight) * grip.vx + dx * gain
+            grip.vy = (1 - weight) * grip.vy + dy * gain
             grip.x = event.clientX
             grip.y = event.clientY
             grip.time = event.timeStamp
@@ -82,6 +112,7 @@ export function createRide(canvas, button, paint) {
     }
 
     function release(near, grip, time) {
+        lookAway()
         dirty = true
         idle = 0
         goal = near ? 0 : 1
@@ -116,16 +147,27 @@ export function createRide(canvas, button, paint) {
         }
     }
 
-    function tick(t, dt, held, lettersMoving) {
-        if (dirty || !positioned) measure()
+    function tick(t, elapsed, held, lettersMoving) {
+        // Cap the physics step, not the time spent visibly away from Data.
+        const dt = Math.min(elapsed, .1)
+        // The first tick uses the initial measurement. Calibrate after placing the canvas.
+        if (dirty || (!positioned && lastLeft != null)) measure()
         if (held) idle = 0
         else if (goal === 1) {
-            idle += dt
+            idle += elapsed
             if (idle >= idleSeconds) release(true)
         }
 
-        // Complete the turn while seated. The upright staff always comes out
-        // of, and returns to, the original side of the wordmark.
+        // Wait for a deliberate pause beyond the far ear, not a passing cursor.
+        const pastEar = (facingRight ? -pointer.x : pointer.x) > 120
+        behind = !held && !settling && pointer.weight > .45 && pastEar ? behind + dt : 0
+        if (behind >= .34) {
+            facingRight = !facingRight
+            behind = 0
+        }
+
+        // Complete the turn while seated so the upright staff always returns
+        // to the original side of the wordmark.
         const step = dt * (1 + .48 * (1 - progress))
         if (goal || (!lettersMoving && !turn)) progress += clamp(goal - progress, -step, step)
         if (!progress && !held && !lettersMoving && !goal) return false
@@ -140,6 +182,7 @@ export function createRide(canvas, button, paint) {
             landingDelay -= dt
             if (landingDelay <= 0) {
                 const target = chooseLanding(viewport, bounds, scale, destX, destY)
+                if (target.x !== destX || target.y !== destY) settling = .4
                 destX = target.x
                 destY = target.y
                 landingDelay = -1
@@ -150,25 +193,17 @@ export function createRide(canvas, button, paint) {
         hold = mix(hold, Number(held), rate)
         settling = Math.max(0, settling - dt)
         const follow = 1 - Math.exp(-dt * (held ? 36 : 10))
-        const dx = (destX - x) * follow, dy = (destY - y) * follow
-        x = clamp(x + dx, bounds.left, bounds.right)
-        y = clamp(y + dy, bounds.top, bounds.bottom)
-
-        // The torso banks first. The free ends of the hair and tail lag
-        // behind it, then settle as the slide loses speed.
-        const seconds = Math.max(dt, .008)
-        tilt = mix(tilt, clamp(dx / seconds * .009, -6, 6), rate)
-        sway = mix(sway, tilt, 1 - Math.exp(-dt * 7))
-        bob = mix(bob, clamp(dy / seconds * .006, -4, 4), 1 - Math.exp(-dt * 9))
+        const lastX = x, lastY = y
+        x = clamp(mix(x, destX, follow), bounds.left, bounds.right)
+        y = clamp(mix(y, destY, follow), bounds.top, bounds.bottom)
 
         // Rise while still small. The home header has much less clearance
         // above the lowercase letters than a full-size floating character.
-        const pose = flightPose(t)
         const direction = mirrored ? -1 : 1
-        pose.left += sway * direction * .92 - bob * .5
-        pose.right += sway * direction * .86 + bob * .5
-        pose.tail += (.78 * sway - tilt) * direction + bob
-        pose.tip += (sway * 1.6 - tilt) * direction + bob * .8
+        const perSecond = dt && goal ? 1 / dt : 0
+        const pose = motion(t, dt, (x - lastX) * perSecond, (y - lastY) * perSecond, direction, pointer)
+        rest.apply(pose, true)
+        if (reactToLift && goal === 1 && progress < .5) pose.mouth = surprise(progress)
         if (yaw > .74) pose.blink = 3
         const lift = smooth(progress / .3)
         const free = smooth((progress - .24) / .43)
@@ -182,7 +217,7 @@ export function createRide(canvas, button, paint) {
         place(canvas, left, top, canvas.width * z, canvas.height * z, z !== lastScale)
         place(button, cx - 117 * z, cy - 102 * z, 234 * z, 212 * z, z !== lastScale)
         lastScale = z
-        trail.position(left, top, z, dt, progress <= .55 || yaw >= .75)
+        trail.position(left, top, z, dt, progress <= .55 || yaw >= .75 || pose.sleep === 1)
 
         context.clearRect(0, 0, canvas.width, canvas.height)
         context.save()
@@ -196,7 +231,7 @@ export function createRide(canvas, button, paint) {
             context.translate(canvas.width, 0)
             context.scale(-1, 1)
         }
-        paint(context, pose, progress, tilt * direction, yaw, trail)
+        paint(context, pose, progress, yaw, trail)
         context.restore()
         return true
     }
@@ -222,7 +257,7 @@ export function createRide(canvas, button, paint) {
     observer.observe(anchor)
     viewport.addEventListener('scroll', invalidate, { passive: true })
     return {
-        move, release, tick, dispose,
+        move, release, tick, dispose, lookAt, lookAway,
         get busy() { return progress !== goal || (turn > 0 && turn < 1) || settling > 0 }
     }
 }
