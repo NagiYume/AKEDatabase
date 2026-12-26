@@ -9,7 +9,7 @@ description: 维护独立寻访模块（v3_gacha）的卡池时段、武库配�
 
 - [模块清单](../../../apps/web/public/plugin/manifest.json) 注册 `/?plugin=v3_gacha`，归入「玩法与任务」，默认可见。页面 [GachaPage.vue](../../../apps/web/src/pages/GachaPage.vue) 使用公共页面布局，通过 `AKEV3.tables` 加载当前版本的卡池。导航、加载、空态及日历文案位于中英文 `modules.gacha`。
 - [gacha-periods.js](../../../apps/web/src/runtime/gacha-periods.js) 的 `loadGachaRecords` 生成记录，[gacha-calendar.js](../../../apps/web/src/runtime/gacha-calendar.js) 的 `prepareCalendar` 为当前组件实例建立条目与分组索引。[GachaCalendar.vue](../../../apps/web/src/GachaCalendar.vue) 负责日历和完整记录。索引随页面数据重建，不跨数据版本或语言持久化。
-- `gachaEntryId` 拼接 `character:<角色池键>` 或 `weapon:<武库池键>`，保留各表原始键。[search-index.js](../../../apps/web/src/runtime/search-index.js) 登记用表，[search-data.js](../../../apps/web/src/runtime/search-data.js) 按池名或干员、物品名称和对应 UP 外键生成入口。同一查询只建一次各类 UP 反向索引。寻访站内定位、首次进入和复用页面的条目切换都使用相同的 ID。
+- `gachaEntryId` 拼接 `character:<角色池键>` 或 `weapon:<武库池键>`，保留各表原始键。[search-index.js](../../../apps/web/src/runtime/search-index.js) 登记用表，[search-data.js](../../../apps/web/src/runtime/search-data.js) 按池名、UP、全池成员和 `gachaGifts` 实际赠礼建反向索引，同一查询按来源表复用，保留跨池归属。加急招募的示意图不产生物品命中。
 - `selectEntry` 将已开角色池移入视野，高亮对应干员或专武所在行。站内直链和模块内搜索只移动视野，「当前开放」始终按当前时间计算。未开放、缺时段、无关联武库或无阵容的条目在全部记录中定位，未知键走站内未找到流程。窄屏将类型放到池名下方，时段独立一列。活动总览和活动详情由[活动](../activity/SKILL.md)单独维护。
 - `arsenalShopIndex` 沿 `ShopGroupTable.shopIds → ShopTable.shopGoodsIds → ShopGoodsTable.weaponGachaPoolId` 建立商品与武库池的双向索引。时间轴、当前开放和完整记录直接用武库申领名称链接至 `goods:<商品键>`，定位[商店](../shop/SKILL.md)分店和对应商品。申领名称只在鼠标悬停时显示下划线。武器名称仍打开武器详情，不另加「商店」链接。常驻武库也按同一关系处理。未匹配商品时保留原记录，收录诊断的 `missingShopGoods` 列出对应武库键。
 
@@ -30,7 +30,10 @@ description: 维护独立寻访模块（v3_gacha）的卡池时段、武库配�
 - `GachaCharPoolContentTable[poolId].list[].charId` 与 `GachaWeaponPoolContentTable[poolId].list[].itemId` 分别指向 `CharacterTable` 和 `ItemTable`。用内容记录的 `starLevel` 保留档位与完整名单；`isHardGuaranteeItem` 是独立的保底标记，不代替主表 `upCharIds` / `upWeaponIds` 判定 UP。名单中每项链接角色或武器详情，搜索索引也按内容表归属到卡池。
 - 卡池明细可展开查看完整内容及星级，UP 状态来自卡池主表数组。内容表缺少对应键时保留原池，不合成名单；干员池缺内容仍按原规则显示可歪核对提示。
 - 保障与赠礼由卡池主表奖励 ID、对应 `GachaCharPoolTypeTable` / `GachaWeaponPoolTypeTable` 阈值以及 `RewardTable.itemBundles → ItemTable` 解析。支持每抽奖励、周期自动奖励、一次性奖励、累计奖励和 `freeTenPullRewardPullCount` 节点；后者显示为免费十连抽数节点，不从奖励表虚构物品。角色池和武库池各用自己的类型表，奖励项名及数量从物品表取得。缺少奖励记录时不展示伪造的内容。
-- 当前开放区按 `focused` 卡池切换完整池详情；未选中时显示全部当前开放角色池，选中武库池时反查其关联角色池并显示该武库。角色和武器全池条目复用 `AKEUI.materialItem` 方形样式及真实星级底色。角色池类型的 `hardGuarantee` 显示硬保底抽数，`testimonialPullCount` 与 `testimonialRewardItemId` 关联显示下期寻访凭证。
+- 当前开放区按 `focused` 卡池切换完整池详情。未选中时显示全部当前开放角色池，选中武库池时反查其关联角色池并显示该武库。干员头像统一用 `AKEV3.icon('character', id)` 的 charroundicon，封面仍优先用海报。完整名单 `poolItems` 与日历阵容 `lineup` 分开。
+- [GachaRewards.vue](../../../apps/web/src/GachaRewards.vue) 共用于详情和全部记录，按累计次数排列图标，窄屏按节点换行。用 `AKEUI.materialItem` 显示星级底色。加急招募借用 `CharGachaConst.gachaTicketSpecialSingleItemId` 的图标，硬保底用 `hardGuarantee` 和内容表 `isHardGuaranteeItem`，缺项见手动诊断 `incompleteRewards`。
+- 对照本地类型表、TextTable 及用户提供的冬猎、辉光庆典、绚丽异彩公告。角色类型 0 的 30 次为加急招募，60 次由 `testimonialPullCount → testimonialRewardItemId` 给情报书。类型 3 的 60、120 次各沿一次性奖励字段读取。类型 4 的加急招募为 30、60、90 次，无情报书。全部按配置正值读取，不跨类型补节点。信物及信物补给的首档和后续间隔均来自 `intervalAutoRewardPerPullCount`，当前为 240。未知类型保留结构化奖励，不套用已知类型说明。
+- 武库类型 0、1 的计数单位按 `TextTable.ui_gacha_weapon_pool_tenweapons` 及点绘申领公告换算，每次申领 10 件。40、80 分别对应 4、8 次申领保底。多项周期奖励依 `intervalAutoRewardIds` 列出交替顺序和间隔。仅凭 `intervalAutoRewardStartPullCount = 20` 无法确认首次赠礼申领次数。重构类型的历史记录提示见 `LUA_GACHA_RERUN_VERSION_INHERIT_*` 和 `LUA_GACHA_WEAPON_RERUN_VERSION_INHERIT_*`，不推算个人进度和各计数的跨期状态。
 
 ## 寻访日历（C2）
 

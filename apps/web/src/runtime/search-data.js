@@ -1,6 +1,6 @@
 import { waitForShared as wait } from './shared-request.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
-import { arsenalShopIndex, gachaEntryId } from './gacha-periods.js';
+import { arsenalShopIndex, gachaEntryId, gachaGifts } from './gacha-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
@@ -243,13 +243,28 @@ export default function initialize() {
                 const character = source === 'CharacterTable';
                 const pools = await once('gacha:' + source, async () => {
                     const index = new Map();
-                    const data = await table(character ? 'GachaCharPoolTable' : 'GachaWeaponPoolTable');
-                    const contents = await table(character ? 'GachaCharPoolContentTable' : 'GachaWeaponPoolContentTable');
-                    for (const [id, pool] of entries(data)) {
-                        const entry = { id: gachaEntryId(character ? 'character' : 'weapon', id), title: title(pool) };
-                        const targets = character ? pool.upCharIds : pool.upWeaponIds;
-                        for (const target of targets || []) append(index, target, entry);
-                        for (const target of contents[id]?.list || []) append(index, character ? target.charId : target.itemId, entry);
+                    const rewards = character ? null : await table('RewardTable');
+                    for (const type of character ? ['character'] : ['weapon', 'character']) {
+                        const prefix = type === 'character' ? 'GachaCharPool' : 'GachaWeaponPool';
+                        const members = character === (type === 'character');
+                        const [data, contents, types] = await Promise.all([
+                            table(prefix + 'Table'), members && table(prefix + 'ContentTable', true),
+                            !character && table(prefix + 'TypeTable')
+                        ]);
+                        for (const [id, pool] of entries(data)) {
+                            const entry = { id: gachaEntryId(type, id), title: title(pool) };
+                            const targets = new Set();
+                            if (members) {
+                                for (const target of (character ? pool.upCharIds : pool.upWeaponIds) || []) targets.add(target);
+                                for (const item of contents[id]?.list || []) targets.add(character ? item.charId : item.itemId);
+                            }
+                            if (!character) {
+                                for (const gift of gachaGifts(pool, types[pool.type] || {}, rewards)) {
+                                    for (const item of gift.items) targets.add(item.id);
+                                }
+                            }
+                            for (const target of targets) if (target) append(index, target, entry);
+                        }
                     }
                     return index;
                 });

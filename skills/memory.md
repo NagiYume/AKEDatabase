@@ -1,5 +1,9 @@
 # 正式站与测试站
 
+- **寻访卡池标题（1.5.2-pre9，2026-12-27，`beta` 未提交）**　apps/web/public/public 下 CH、EN 的 i18n.json 将寻访详情和全部记录共用的标题简化为「卡池内容」和「Pool contents」，保留数量。同步 version.json，静态核对三个引用位置，未运行测试、构建或浏览器。
+
+- **寻访头像和赠礼节点（1.5.2-pre8，2026-12-27，`beta` 未提交）**　apps/web/src/GachaCalendar.vue、GachaRewards.vue 与 runtime/gacha-periods.js 统一圆头像、按次数排列赠礼图标，区分特许、特殊、重构及武库申领。同步 runtime/search-data.js、search-index.js、table-data.js、light.css、中英文 i18n、[寻访说明](modules/gacha/SKILL.md) 和 version.json。按本地 21 角色池和 25 武库池、TextTable、用户提供的三份公告及图标文件静态核对。重构保留 90 次加急招募，每 240 次给信物。武库每次 10 件，保底为 4 和 8 次申领，首个周期赠礼的确切申领次数未确认。已审阅差异，未跑测试、构建或浏览器，窄屏换行待实测。
+
 - **寻访当前及选中卡池详情（1.5.2-pre6，2026-12-25，`beta` 未提交）**　当前开放区跟随点击选择的卡池显示角色池内容、关联武库池内容及各自赠礼，未选择时显示所有当前开放池。角色和武器通过 `AKEUI.materialItem` 方形物品样式按星级着色。补充 `hardGuarantee` 与 `testimonialPullCount → testimonialRewardItemId`，展示 120 抽硬保底与 60 抽下一期寻访凭证。涉及 GachaCalendar.vue、runtime/gacha-periods.js、寻访模块说明、CH/EN i18n、light.css 与 version.json。按本地表静态核对字段和关联，未运行测试、构建或浏览器。
 
 - **寻访保底与赠礼显示（1.5.2-pre5，2026-12-25，`beta` 未提交）**　按角色/武库池主表与各自 PoolType 表的类型键解析 `bonusRewardIdEveryPull`、`intervalAutoRewardIds`、一次性及累计奖励和免费十连抽数节点；RewardTable 奖励包关联 ItemTable 名称和数量。比如特许角色池类型的免费十连节点为 30 抽，武库池周期奖励配置为从 20 抽起每 80 抽。扩展寻访完整记录用表，卡池详情加入「保底与赠礼」折叠项，中英文文案与维护说明已更新。静态核对所有当前奖励 ID 均能匹配 RewardTable，未运行测试、构建或浏览器。

@@ -763,6 +763,7 @@ window.AKESearchIndex = {
     "tables": [
       "ActivityBannerTable",
       "ActivityTable",
+      "CharGachaConst",
       "CharacterPotentialTable",
       "CharacterTable",
       "GachaCharPoolContentTable",
@@ -785,6 +786,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/gacha-calendar.js",
       "apps/web/src/runtime/gacha-scroll.js",
       "apps/web/src/GachaCalendar.vue",
+      "apps/web/src/GachaRewards.vue",
       "apps/web/src/pages/GachaPage.vue"
     ]
   },
