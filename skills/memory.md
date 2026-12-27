@@ -1,5 +1,10 @@
 # 正式站与测试站
 
+- **任务剧情顺序与阅读页（1.5.2-pre10，2026-12-27，`beta`）**　合并此前 pre7 阶段与后续逐条定位工作。为解决同名任务、交错副本和并行步骤错排，保留资产索引驱动的「全部任务」，另设剧情目录、跨分 P 接读、步骤与原片跳转、手机抽屉和逐处搜索。按真实前置与主路径保留分支，补实例、跟踪实体、NPC 和脚本事件关联。P9 窗边对白定位到专注模式，P27 日记按面板、旁白和翻页选项穿插，P87 聊天按唯一后继识别选择。修改 `MissionPage.vue`、`runtime/mission*.js`、`mission-video.json`、`mission-transcript.json`、搜索、主题、中英文文案、`e2e/mission*.spec.js` 和版本。维护入口见[任务 skill](modules/mission/SKILL.md)。
+  - **来源限制**　[项目开发规则](akedatabase-development/SKILL.md)及[数据规则](akedatabase-development/references/table-data.md)明确，只有任务模块的剧情阅读顺序允许硬编码对照、与 [B 站录像](https://www.bilibili.com/video/BV1shzFBzESw/) 交叉核对及 URL 跳转。其余解析只用根 `public/` 和同源索引。移除录像昵称和 P65 00:38 无表键的手录正文，该处只留时间与缺失提示。
+  - **快照与遗留**　94 个分 P、251 段、3,711 个连续片段、24,714 个时间点（含 779 条聊天节点或选项、142 次打开文件）。250 段可定位，含 10 段共用和 1 段推定。P13 的 `e9m7` 只有前后参照，同室接取先后、P14 嵌套场景边界、P87 取件位置仍待确认。普通多选菜单最终焦点、短暂或被遮挡的字幕未核完，不能据此宣称逐帧一致。
+  - **验证范围**　前序会话在授权下核对 591 个任务、5,314 步和 4,472 条前置，浏览器逐项核对了 94 个分 P、251 个详情及当时的 24,706 条记录。更早的构建和 3 项任务回归通过，全站 16 项中 15 项通过，`navigation.spec.js` 仍引用旧的 `#sidebarSearchInput`。本轮只审阅源码、本地数据与 Git 差异。新增时间点、跨 P 搜索接续、缺键展示及最新回归用例仍待整体验证，未发布。
+
 - **寻访卡池标题（1.5.2-pre9，2026-12-27，`beta` 未提交）**　apps/web/public/public 下 CH、EN 的 i18n.json 将寻访详情和全部记录共用的标题简化为「卡池内容」和「Pool contents」，保留数量。同步 version.json，静态核对三个引用位置，未运行测试、构建或浏览器。
 
 - **寻访头像和赠礼节点（1.5.2-pre8，2026-12-27，`beta` 未提交）**　apps/web/src/GachaCalendar.vue、GachaRewards.vue 与 runtime/gacha-periods.js 统一圆头像、按次数排列赠礼图标，区分特许、特殊、重构及武库申领。同步 runtime/search-data.js、search-index.js、table-data.js、light.css、中英文 i18n、[寻访说明](modules/gacha/SKILL.md) 和 version.json。按本地 21 角色池和 25 武库池、TextTable、用户提供的三份公告及图标文件静态核对。重构保留 90 次加急招募，每 240 次给信物。武库每次 10 件，保底为 4 和 8 次申领，首个周期赠礼的确切申领次数未确认。已审阅差异，未跑测试、构建或浏览器，窄屏换行待实测。

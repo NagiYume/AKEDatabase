@@ -6366,6 +6366,8 @@ a.module-item:focus-visible {
 .mission-dialog-line.has-avatar .mission-dialog-line__id {grid-column:1/-1}}
 @media(max-width:520px){.mission-dialog-choice__button {width:100%}}
 #missionPanel .mission-quest-list { margin-top: 0; gap: 8px; }
+#missionPanel, #missionPanel .ake-ui-section { min-width: 0; }
+#missionPanel .ake-ui-table-wrap { max-width: 100%; overflow-x: auto; }
 #missionPanel .mission-quest { border-radius: var(--ake-ui-radius, 8px); }
 #missionPanel .mission-quest__desc { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
 #missionPanel .mission-objective__index { width: auto; min-width: 30px; padding: 0 6px; border-radius: 6px; flex-shrink: 0; }
@@ -6398,6 +6400,330 @@ a.module-item:focus-visible {
 @media(max-width: 600px) {
     #missionPanel .mission-flow-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
     #missionPanel .mission-flow-link { min-height: 44px; }
+}
+/* Recording order, task navigation and dialogue reader */
+#missionSidebar .ake-ui-filter__group[hidden] { display: none; }
+.mission-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    margin: 10px 12px;
+    padding: 3px;
+    background: var(--ake-ui-surface);
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius);
+}
+.mission-modes button, .mission-text-action {
+    border: 0;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: var(--ake-ui-radius-sm);
+    background: transparent;
+    color: var(--desc-color);
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+}
+.mission-modes button:hover, .mission-text-action:hover { background: var(--ake-ui-surface-hover); color: var(--accent-color); }
+.mission-modes button[aria-pressed="true"] { color: var(--accent-color); background: var(--active-bg); font-weight: 700; }
+.mission-directory-part > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 5px 3px;
+    cursor: pointer;
+    list-style: none;
+    font-size: .8rem;
+    line-height: 1.45;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.mission-directory-part > summary::-webkit-details-marker { display: none; }
+.mission-directory-part > summary .ake-ui-icon { width: 14px; color: var(--desc-color); }
+.mission-directory-part[open] > summary .ake-ui-icon { transform: rotate(90deg); }
+.mission-directory-part > summary:hover, .mission-directory-part:has([aria-current]) > summary { color: var(--accent-color); }
+#missionList .mission-directory-part .ake-ui-directory__item {
+    min-height: 48px;
+    height: auto;
+    grid-template-columns: 19px minmax(0, 1fr);
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 5px 7px;
+    margin-bottom: 1px;
+}
+#missionList .mission-directory-part .ake-ui-directory__item::before { display: none; }
+#missionList .mission-directory-part .ake-ui-directory__item:hover { background: var(--ake-ui-surface-hover); }
+#missionList .mission-directory-part .ake-ui-directory__item.is-active {
+    background: var(--active-bg);
+    box-shadow: inset 3px 0 var(--accent-color);
+    color: var(--accent-color);
+}
+#missionList .mission-directory-part .ake-ui-directory__item-supporting { justify-content: flex-start; gap: 6px; }
+#missionList .mission-directory-part .ake-ui-directory__item-title { white-space: normal; overflow-wrap: anywhere; }
+#missionList .mission-directory-part .ake-ui-directory__item-copy:has(.ake-ui-directory__item-subtitle, .ake-ui-directory__item-id) { gap: 2px; }
+#missionList .mission-directory-part .ake-ui-directory__item-copy:not(:has(.ake-ui-directory__item-id, .ake-ui-directory__item-subtitle)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+#missionList .mission-directory-part .ake-ui-directory__item-meta { gap: 4px; max-width: none; }
+#missionList .mission-directory-part .ake-ui-directory__item-meta [data-kind="mission-type"] { display: none; }
+#missionList .mission-directory-part .ake-ui-directory__item-subtitle { flex: 1; font-size: .73rem; }
+.mission-directory-part + .mission-directory-part { border-top: var(--ake-ui-border); margin-top: 5px; }
+.mission-number, .mission-position, .mission-segment span, .mission-video { font-variant-numeric: tabular-nums; }
+.mission-number { font-size: .8rem; font-weight: 750; color: var(--accent-color); }
+.mission-position, .mission-segment > span:first-child { font-size: .72rem; color: var(--desc-color); }
+#missionDetail > .ake-ui-detail { max-width: 1180px; margin-inline: auto; overflow-wrap: anywhere; }
+.mission-overview__head, .mission-reading__bar, .mission-part__heading, .mission-chapter > header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 12px;
+}
+.mission-overview__head h2 { margin: 0 0 5px; color: var(--text-color); font-size: 1.6rem; line-height: 1.3; }
+.mission-overview__head > div, .mission-cues > p { color: var(--desc-color); font-size: .84rem; }
+.mission-jumps, .mission-sequence, .mission-step-tools, .mission-reading__bar > div, .mission-part__heading > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.mission-jumps { margin-block: 20px 24px; }
+.mission-jumps button { flex: 1 0 auto; }
+.mission-chapter { margin-bottom: 26px; }
+.mission-chapter > header {
+    position: relative;
+    isolation: isolate;
+    min-height: 52px;
+    border-radius: var(--ake-ui-radius);
+    background: var(--ake-ui-surface-muted);
+    padding: 8px 16px;
+    overflow: hidden;
+}
+.mission-chapter > header:has(img) {
+    background: linear-gradient(to right, var(--ake-ui-surface-muted) 10%, color-mix(in srgb, var(--text-color) 35%, var(--ake-ui-surface)) 72%, var(--ake-ui-surface-muted) 95%);
+}
+.mission-chapter > header img {
+    position: absolute;
+    inset: 0 0 0 auto;
+    height: 100%;
+    width: 95%;
+    z-index: -1;
+    object-fit: cover;
+    object-position: right center;
+    opacity: .78;
+    mask-image: linear-gradient(to right, transparent, black 55%, black 80%, transparent);
+}
+.mission-chapter > header h3 { margin: 0; padding-left: 10px; border-left: 4px solid var(--accent-color); font-size: 1.1rem; line-height: 1.2; scroll-margin-top: 22px; }
+.mission-chapter > header span { font-size: .8rem; color: var(--desc-color); }
+.mission-part {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    border-bottom: var(--ake-ui-border);
+    padding: 13px 10px 16px;
+}
+.mission-part > .mission-number {
+    border: 1px solid color-mix(in srgb, var(--accent-color) 25%, var(--border-color));
+    border-radius: var(--ake-ui-radius-sm);
+    text-align: center;
+    line-height: 24px;
+    margin-top: 3px;
+    background: var(--active-bg);
+}
+.mission-part__heading > strong { font-size: 1rem; line-height: 1.5; }
+.mission-part__heading .mission-number { margin-right: 6px; }
+.mission-text-action, .mission-video, .mission-segment {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    min-height: 32px;
+}
+.mission-video { font-size: .8rem; color: var(--desc-color); white-space: nowrap; }
+.mission-video svg, .mission-text-action svg { width: 14px; height: 14px; }
+.mission-video:hover, .mission-text-action[aria-expanded="true"] { color: var(--accent-color); }
+.mission-sequence { margin-top: 7px; }
+.mission-order-note { margin: 8px 0 0; font-size: .82rem; color: var(--desc-color); line-height: 1.6; }
+.mission-markers, .mission-markers > span { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; }
+.mission-markers > span { gap: 6px; }
+.mission-segment small { display: block; color: var(--desc-color); font-size: .75rem; margin-top: 2px; }
+#missionDetail .mission-segment > span:last-child { min-width: 0; }
+.mission-overview__head + .mission-chapter { margin-top: 20px; }
+.mission-segment {
+    max-width: 100%;
+    font-size: .86rem;
+    color: var(--text-color);
+    padding: 4px 10px;
+    border-radius: var(--ake-ui-radius);
+    border: var(--ake-ui-border);
+    line-height: 1.45;
+}
+#missionDetail .mission-segment:is(:hover, [aria-current]), .mission-segment[aria-current] > span:first-child {
+    color: var(--accent-color);
+    background: var(--active-bg);
+    border-color: currentColor;
+}
+.mission-reading { margin-bottom: 20px; border-bottom: var(--ake-ui-border); padding-bottom: 16px; }
+.mission-reading__bar { margin-bottom: 14px; }
+.mission-reading__bar .mission-text-action { padding-inline-start: 0; }
+.mission-cues { margin-top: 12px; border-top: var(--ake-ui-border); }
+.mission-cues > p { margin-block: 12px; line-height: 1.6; }
+.mission-cue-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 12px;
+    color: var(--desc-color);
+    font-size: .82rem;
+}
+.mission-cue-tools > input { flex: 1 1 16rem; min-width: 0; }
+.mission-cue-footer { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: var(--ake-ui-border); }
+.mission-cue-footer button { padding-inline: 0; }
+@media(min-width:1000px) {
+    .mission-cue-tools { position: sticky; top: 0; background: var(--module-bg); z-index: 2; padding-block: 8px; }
+    .mission-cue { scroll-margin-top: 70px; }
+}
+.mission-cue-tools > button { padding-inline: 0; }
+.mission-visit > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--desc-color); font-size: .83rem; padding: 6px 0; }
+.mission-visit:not([hidden]) + .mission-visit { margin-top: 12px; }
+.mission-visit > header .mission-text-action { font-weight: 650; font-size: .93rem; padding-inline: 0; }
+.mission-visit > header span { overflow-wrap: anywhere; }
+.mission-cue { display: grid; grid-template-columns: 94px minmax(0, 1fr); align-items: start; gap: 8px; padding-block: 5px; border-top: var(--ake-ui-border); scroll-margin-top: 10px; }
+.mission-cue[hidden], .mission-cue-tools > [hidden], .mission-visit[hidden], .mission-cue details[open] .mission-cue__preview,
+.mission-cue details:not([open]) .mission-cue__title { display: none; }
+.mission-cue .mission-video { color: var(--accent-color); }
+.mission-cue summary { font-size: .87rem; line-height: 1.6; padding-block: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.mission-cue summary b { margin-right: 6px; }
+.mission-cue summary small, .mission-line-time small, .mission-dialog-option small {
+    display: inline-block;
+    margin-inline-end: 8px;
+    color: var(--desc-color);
+    font-weight: 500;
+    font-size: .75rem;
+}
+.mission-cue details[open] > summary { color: var(--accent-color); }
+.mission-cue details[open] > .mission-cue__body { margin-inline-start: -102px; }
+.mission-timed-line {
+    display: grid;
+    grid-template-columns: 94px minmax(0, 1fr);
+    gap: 8px;
+    border-top: var(--ake-ui-border);
+    scroll-margin-block: 20px;
+}
+#missionDetail .mission-timed-line.is-match { box-shadow: inset 3px 0 var(--accent-color); background: var(--active-bg); }
+.mission-line-time { padding: 7px 0 6px 6px; line-height: 1.2; }
+.mission-line-time small { display: block; }
+#missionDetail .mission-timed-line .mission-dialog-line { border-top: 0; }
+#missionDetail .mission-timed-line .mission-video { color: var(--accent-color); font-size: .77rem; gap: 2px; }
+#missionDetail .mission-dialog-option { margin-inline-start: 0; line-height: 1.6; }
+#missionDetail [data-recorded-choice] { border-color: var(--accent-color); background: var(--active-bg); }
+#missionDetail [data-recorded-choice] small { font-weight: 700; color: var(--accent-color); }
+#missionDetail .mission-sns-picture { display: block; width: min(100%, 330px); margin-top: 6px; border-radius: 8px; }
+#missionDetail .mission-sns-emoji { width: 2em; vertical-align: middle; }
+#missionDetail .mission-document { margin: 6px 0; }
+#missionDetail .mission-document > summary {
+    display: list-item;
+    list-style: revert;
+    padding: 4px 0;
+    cursor: pointer;
+    font-size: .84rem;
+    color: var(--accent-color);
+}
+#missionDetail .mission-document > summary::before { content: none; }
+#missionDetail .mission-document > summary::-webkit-details-marker { display: inline; }
+#missionDetail .mission-document > div { margin: 10px 0; line-height: 1.85; }
+#missionDetail .mission-dialog-line__text img { max-width: 100%; height: auto; }
+#missionDetail .mission-dialog-line__id { min-width: 0; overflow-wrap: anywhere; }
+#missionDetail .mission-dialog-option code { display: block; color: var(--desc-color); font-size: .75rem; }
+#missionDetail .mission-unplaced > summary { display: list-item; list-style: revert; color: var(--desc-color); font-size: .82rem; padding: 8px 0; cursor: pointer; }
+#missionDetail .mission-unplaced > summary::before { content: none; }
+#missionDetail .mission-unplaced > summary::-webkit-details-marker { display: inline; }
+#missionDetail .mission-unplaced[open] > summary { color: var(--accent-color); }
+.mission-unplaced > .mission-dialog-group, .mission-unplaced > .mission-description { opacity: .94; }
+.mission-cue details > div { margin-block: 10px; }
+#missionPanel .mission-step-tools { min-width: 0; flex-wrap: nowrap; }
+#missionPanel .mission-step-tools .ake-ui-select { width: clamp(118px, 18vw, 220px); }
+#missionPanel .mission-step-tools [data-mission-toggle] { flex: none; }
+#missionPanel .mission-recorded { border-left: 2px solid var(--accent-color); padding-inline-start: 14px; }
+#missionPanel .mission-recorded > small { margin-right: 8px; font-size: .8rem; color: var(--desc-color); }
+#missionPanel .mission-dialog-group__title { margin: 0 0 6px; }
+#missionPanel .mission-dialog-group:has(+ .mission-transitions) { margin-bottom: 4px; }
+#missionPanel .mission-transitions { margin: 4px 0 16px; line-height: 1.6; }
+#missionPanel .mission-transitions code { margin-inline-end: 6px; }
+#missionPanel .mission-dialog-group .mission-description { margin-bottom: 6px; padding: 10px 12px; font-size: .9rem; background: var(--ake-ui-surface-muted); }
+#missionPanel .mission-step-tools :is(.ake-ui-select,select) { max-width: min(240px, 100%); min-width: 0; }
+#missionPanel .ake-ui-section__header { flex-wrap: wrap; gap: 8px; }
+#missionPanel .mission-quest { scroll-margin-top: 10px; }
+#missionPanel .mission-quest > summary { color: var(--text-color); font-weight: 600; }
+#missionPanel .mission-quest__desc { color: inherit; }
+#missionPanel .mission-quest[open] > summary { background: var(--ake-ui-surface-muted); }
+#missionPanel .mission-conditions > summary { padding: 6px 0; font-size: .8rem; color: var(--desc-color); }
+#missionPanel .mission-conditions:not([open]) > summary::before { transform: none; }
+#missionPanel .mission-objective__index { background: var(--active-bg); color: var(--accent-color); }
+#missionPanel .mission-dialog-group { margin: 10px 0; }
+#missionDetail .mission-dialog-line {
+    grid-template-columns: 120px minmax(0, 1fr);
+    padding: 10px 0;
+    margin: 0;
+    gap: 4px 12px;
+    border: none;
+    border-top: var(--ake-ui-border);
+    border-radius: 0;
+    background: transparent;
+    font-size: .91rem;
+}
+#missionDetail .mission-dialog-line.has-avatar { grid-template-columns: 36px 110px minmax(0, 1fr); }
+@media(min-width: 1000px) {
+    #missionDetail .mission-dialog-line:not(.has-avatar) { grid-template-columns: 158px minmax(0, 1fr); }
+}
+#missionDetail .mission-dialog-line__avatar { width: 36px; height: 36px; }
+#missionDetail .mission-dialog-line__speaker { line-height: 1.75; }
+#missionPanel .mission-dialog-group__title { flex-wrap: wrap; overflow-wrap: anywhere; }
+#missionPanel .mission-dialog-group__title code { min-width: 0; }
+@media(max-width:999px) {
+    #missionDetail > .ake-ui-detail { padding: var(--ake-ui-space-2); }
+    #missionModule :is(.mission-modes button, .mission-text-action, .mission-segment, .mission-video, .mission-directory-part > summary, .mission-reading button, .mission-jumps button, .mission-step-tools button, .mission-cue summary) { min-height: 44px; }
+    #missionDetail .mission-dialog-line { grid-template-columns: minmax(0, 1fr); }
+    #missionDetail .mission-dialog-line.has-avatar { grid-template-columns: 36px minmax(0, 1fr); }
+    #missionDetail .mission-dialog-line.has-avatar .mission-dialog-line__speaker { align-self: center; }
+    #missionDetail .mission-dialog-line.has-avatar .mission-dialog-line__text { grid-column: 2; }
+}
+@media(max-width:600px) {
+    .mission-part { grid-template-columns: 39px minmax(0, 1fr); gap: 9px; padding-inline: 0; }
+    .mission-part__heading > strong { width: 100%; }
+    .mission-part__heading > div { width: 100%; justify-content: space-between; }
+    .mission-part__heading .mission-text-action { padding-left: 0; }
+    .mission-overview__head h2 { font-size: 1.35rem; }
+    .mission-jumps { margin-block: 14px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .mission-jumps button { grid-column: span 2; padding-inline: 4px; }
+    .mission-jumps button:nth-last-child(-n+2) { grid-column: span 3; }
+    #missionModule .mission-overview__head > a { min-height: 44px; }
+    #missionDetail .mission-step-tools .ake-ui-select { width: auto; }
+    .mission-sequence { margin-top: 2px; }
+    .mission-cue { display: block; }
+    .mission-cue summary { padding-top: 0; }
+    .mission-cue details[open] > .mission-cue__body { margin-inline-start: 0; }
+    .mission-cue-tools > input { flex-basis: 100%; }
+    .mission-cue-tools { justify-content: space-between; }
+    .mission-timed-line { display: block; }
+    .mission-line-time { display: flex; align-items: center; padding: 0 6px; }
+    #missionDetail .mission-timed-line .mission-dialog-line { padding: 0 6px 10px; }
+    #missionDetail .mission-timed-line .mission-dialog-option { margin-top: 0; }
+    .mission-step-tools { width: 100%; }
+    #missionPanel .mission-step-tools :is(.ake-ui-select,select) { flex: 1; }
+    #missionPanel .ake-ui-table-wrap :is(table, tbody, tr, td) { display: block; width: auto; white-space: normal; }
+    #missionPanel .ake-ui-table-wrap thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    #missionPanel .ake-ui-table-wrap tr { padding-block: 8px; border-bottom: var(--ake-ui-border); }
+    #missionPanel .ake-ui-table-wrap td { padding: 3px 0; text-align: left; border: none; }
+    #missionPanel .ake-ui-table-wrap td:last-child { color: var(--desc-color); font-size: .8rem; }
+    #missionPanel .mission-quest > summary { padding: 10px; }
+    #missionPanel .mission-quest__body { padding: 0 10px 10px; }
 }
 }/* ==================== AKEUI template library ==================== */
 :root {

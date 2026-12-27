@@ -696,6 +696,7 @@ window.AKESearchIndex = {
   "v3_mission": {
     "tables": [
       "CharacterTable",
+      "Dialog2DTextTable",
       "DialogOptionTable",
       "DialogSummaryTable",
       "DialogTextTable",
@@ -703,10 +704,15 @@ window.AKESearchIndex = {
       "ItemTable",
       "LevelDescTable",
       "MissionExtraInfoTable",
+      "MissionChapterSelectTable",
       "MissionTypeInfoTable",
       "NpcTable",
+      "PrtsRecord",
       "RadioTable",
+      "ReadingPopUpTable",
+      "RemoteCommonTable",
       "RewardTable",
+      "RichContentTable",
       "SNSChatTable",
       "SNSDialogOptionTable",
       "SNSDialogTable",
@@ -719,11 +725,19 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/mission.js",
       "apps/web/src/runtime/mission-flow.js",
+      "apps/web/src/runtime/mission-actions.js",
       "apps/web/src/runtime/mission-details.js",
-      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/mission-story.js",
+      "apps/web/src/runtime/mission-tracking.js",
+      "apps/web/src/runtime/mission-video.json",
+      "apps/web/src/runtime/mission-transcript.json",
+      "apps/web/src/runtime/mission-recording.js",
+      "apps/web/src/runtime/mission-messages.js",
+      "apps/web/src/runtime/mission-search.js",
+      "apps/web/src/runtime/mission-instances.js",
       "apps/web/src/pages/MissionPage.vue"
     ],
-    "coverage": "MissionRuntimeAsset defines mission membership and quest dependencies. MissionAreaTable, NPC proxies and level scripts supply trigger context. Dialogue and SNS tables provide linked text."
+    "coverage": "MissionRuntimeAsset defines membership and dependencies. MissionChapterSelectTable normalizes chapter keys. MissionAreaTable, NPC proxies and scripts supply trigger context. Recording keys link observed dialogue, options, SNS, reading panels, documents, radio, remote calls and title cards to missions. A video-only subtitle has no table search key."
   },
   "v3_activity": {
     "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable", "InstructionBook", "RewardTable"],

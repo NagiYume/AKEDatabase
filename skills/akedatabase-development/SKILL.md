@@ -7,6 +7,8 @@ description: 按任务定位 AKEDatabase 审阅、开发和发版所需的项目
 
 遵循根 [AGENTS.md](../../AGENTS.md)。根据用户的问题、模块名或文件路径选读下表；任务涉及多个领域时补读对应项。新会话本身不触发批量读取。同一会话复用已读内容，任务范围或规则变化时再补读。
 
+**游戏数据来源**　后续所有模块的游戏内容只允许基于仓库根 `public/` 内的数据及其派生索引解析。唯一例外是[任务模块的剧情阅读顺序](../modules/mission/SKILL.md#顺序对照的唯一例外)，只有该顺序可以硬编码对照、与 B 站视频交叉核对，并用 URL 超链接跳转到对应分 P 和时间点。任务模块其余内容及其他模块均不得使用录像、外部资料或按实体预写的结果补全数据。缺失或不确定时保留可识别信息和诊断。
+
 | 任务线索 | 读取入口 |
 | --- | --- |
 | AKE Data Tool 解包、AKE Server Tool、VFS 准备或解析缓存 | 读[VFS 与解析缓存](references/vfs-hotfix-updates.md)。桌面端另读[工具约定](../../tools/ake-data-tool/AGENTS.md)，服务端另读[运维说明](../../tools/ake-server-tool/OPERATIONS.md)。 |

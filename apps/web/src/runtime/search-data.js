@@ -33,7 +33,7 @@ export default function initialize() {
         return data;
     }
 
-    function pathParts(path) {
+    function pathParts(path, table) {
         if (typeof path !== 'string' || path[0] !== '$') return null;
         const parts = [];
         let offset = 1;
@@ -55,7 +55,8 @@ export default function initialize() {
             if (['__proto__', 'prototype', 'constructor'].includes(key) || key === '*') return null;
             parts.push(key); offset += length;
         }
-        return parts.length >= 2 ? parts : null;
+        // TextTable rows are themselves text references, including at $.key.
+        return parts.length >= (table === 'TextTable' ? 1 : 2) ? parts : null;
     }
 
     function atPath(value, parts) {
@@ -640,22 +641,21 @@ export default function initialize() {
             }
         }
         if (source === 'SNSDialogTable' && has('baker')) add('baker', row.dialogId || key, title((await table('SNSChatTable'))[row.chatId]));
-        if (has('v3_mission') && window.akeAssetIndex &&
-            ((source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
-             (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc'))) {
-            const ids = source === 'MissionExtraInfoTable' ? [key] :
-                [row.relatedMissionId, ...Object.values(row.dialogContentData || {}).map(node => node.linkMissionId)].filter(Boolean);
-            if (ids.length) {
-                const missions = await once('missionEntries', async () => new Map(
-                    (await wait(window.akeAssetIndex.listJsonFiles('MissionRuntimeAsset'), signal))
-                        .filter(entry => entry.missionName?.key).map(entry => [entry.id, entry.missionName.key])
-                ));
-                const texts = await table('TextTable');
-                for (const id of new Set(ids)) {
-                    const name = texts[missions.get(id)];
-                    if (name?.text) add('v3_mission', id, name);
-                }
-            }
+        if (has('v3_mission') && window.akeAssetIndex && (
+            source === 'TextTable' || (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc') ||
+            (source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
+            (source === 'RadioTable' && field === 'radioSingleDataList' && ['actorName', 'radioText'].includes(parts[3])) ||
+            (source === 'RemoteCommonTable' && field === 'remoteCommSingleDataList' && ['actorName', 'remoteCommText'].includes(parts[3])) ||
+            (source === 'DialogTextTable' && ['actorName', 'dialogText', 'hint'].includes(field)) ||
+            (source === 'Dialog2DTextTable' && ['dialog2dTitle', 'dialog2dText'].includes(field)) ||
+            (source === 'DialogOptionTable' && field === 'optionText') ||
+            (source === 'SNSDialogOptionTable' && field === 'optionDesc') ||
+            (source === 'ReadingPopUpTable' && field === 'title') ||
+            (source === 'PrtsRecord' && field === 'name') ||
+            (source === 'RichContentTable' && (field === 'title' || (field === 'contentList' && parts[3] === 'content')))
+        )) {
+            const { missionSearchTargets } = await import('./mission-search.js');
+            await missionSearchTargets(source, row, parts, { table, signal, once }, { add, append, entries, wait });
         }
         if (source === 'SNSChatTable' && has('baker')) {
             const dialogs = entries(await table('SNSDialogTable')).filter(([, dialog]) => dialog.chatId === key);
@@ -785,7 +785,7 @@ export default function initialize() {
                     return definition?.tables.includes(hit.Table)
                         ? [{ module, entryId: definition.entryId, reason: definition.coverage }] : [];
                 });
-                const parts = pathParts(hit.Path);
+                const parts = pathParts(hit.Path, hit.Table);
                 try {
                     if (!parts) result.status = 'unsupportedPath';
                     else {
