@@ -6666,7 +6666,7 @@ a.module-item:focus-visible {
 #missionDetail .mission-timed-line .mission-video { color: var(--accent-color); font-size: .77rem; gap: 2px; }
 #missionDetail .mission-dialog-option { margin-inline-start: 0; line-height: 1.6; }
 #missionDetail [data-recorded-choice] { border-color: var(--accent-color); background: var(--active-bg); }
-#missionDetail [data-recorded-choice] small { font-weight: 700; color: var(--accent-color); }
+#missionDetail :is([data-recorded-choice], [data-recorded-focus]) small { font-weight: 700; color: var(--accent-color); }
 #missionDetail .mission-sns-picture { display: block; width: min(100%, 330px); margin-top: 6px; border-radius: 8px; }
 #missionDetail .mission-sns-emoji { width: 2em; vertical-align: middle; }
 #missionDetail .mission-document { margin: 6px 0; }
@@ -6710,6 +6710,33 @@ a.module-item:focus-visible {
 #missionPanel .mission-conditions:not([open]) > summary::before { transform: none; }
 #missionPanel .mission-objective__index { background: var(--active-bg); color: var(--accent-color); }
 #missionPanel .mission-dialog-group { margin: 10px 0; }
+.mission-voice-tools:empty { display: none; }
+.mission-voice-tools:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-block: 12px;
+    color: var(--desc-color);
+    font-size: .84rem;
+    container-type: inline-size;
+}
+#missionDetail .mission-voice-tools .ake-ui-tabs {
+    width: 15rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--ake-ui-radius);
+}
+#missionDetail .mission-voice-tools [data-ake-voice-language-control] {
+    width: 21rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#missionDetail .mission-voice-tools .ake-ui-tabs__button {
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+}
+@container (max-width: 18rem) {
+    #missionDetail .mission-voice-tools [data-ake-voice-language-control] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 #missionDetail .mission-dialog-line {
     grid-template-columns: 120px minmax(0, 1fr);
     padding: 10px 0;
@@ -6722,8 +6749,16 @@ a.module-item:focus-visible {
     font-size: .91rem;
 }
 #missionDetail .mission-dialog-line.has-avatar { grid-template-columns: 36px 110px minmax(0, 1fr); }
+#missionDetail .mission-dialog-line > [data-ake-voice-id] { grid-column: -2; grid-row: 1; }
+#missionDetail .mission-dialog-line > [data-ake-voice-id][aria-pressed="true"] {
+    color: var(--accent-color);
+    border-color: currentColor;
+    background: var(--active-bg);
+}
 @media(min-width: 1000px) {
     #missionDetail .mission-dialog-line:not(.has-avatar) { grid-template-columns: 158px minmax(0, 1fr); }
+    #missionDetail .mission-dialog-line:not(.has-avatar):has(> [data-ake-voice-id]) { grid-template-columns: 158px minmax(0, 1fr) auto; }
+    #missionDetail .mission-dialog-line.has-avatar:has(> [data-ake-voice-id]) { grid-template-columns: 36px 110px minmax(0, 1fr) auto; }
 }
 #missionDetail .mission-dialog-line__avatar { width: 36px; height: 36px; }
 #missionDetail .mission-dialog-line__speaker { line-height: 1.75; }
@@ -6736,6 +6771,13 @@ a.module-item:focus-visible {
     #missionDetail .mission-dialog-line.has-avatar { grid-template-columns: 36px minmax(0, 1fr); }
     #missionDetail .mission-dialog-line.has-avatar .mission-dialog-line__speaker { align-self: center; }
     #missionDetail .mission-dialog-line.has-avatar .mission-dialog-line__text { grid-column: 2; }
+    #missionDetail .mission-dialog-line:has(> [data-ake-voice-id]) { grid-template-columns: minmax(0, 1fr) auto; }
+    #missionDetail .mission-dialog-line.has-avatar:has(> [data-ake-voice-id]) { grid-template-columns: 36px minmax(0, 1fr) auto; }
+    #missionDetail .mission-dialog-line:has(> [data-ake-voice-id]) .mission-dialog-line__speaker { align-self: center; }
+    #missionDetail .mission-dialog-line:has(> [data-ake-voice-id]) .mission-dialog-line__text { grid-column: 1 / -1; }
+    #missionDetail .mission-dialog-line.has-avatar:has(> [data-ake-voice-id]) .mission-dialog-line__text { grid-column: 2 / -1; }
+    #missionDetail .mission-dialog-line > [data-ake-voice-id] { width: 44px; height: 44px; }
+    #missionDetail .mission-voice-tools .ake-ui-tabs__button { min-height: 44px; }
 }
 @media(max-width:600px) {
     .mission-part { grid-template-columns: 39px minmax(0, 1fr); gap: 9px; padding-inline: 0; }

@@ -42,22 +42,42 @@ export function comparePlayback(a, b) {
     return recordingTime(a.cue) - recordingTime(b.cue) || (a.cue.index ?? 0) - (b.cue.index ?? 0);
 }
 
+export function timelineCaption(label) {
+    return label.length > 90 ? label.slice(0, 90) + '…' : label;
+}
+
 // Keep script bindings intact. A half index is a reading position between
 // two steps, never a claim that the game triggers a line in either step.
-export function cuePositions(groups, stepCount) {
+export function cuePositions(groups, stepCount, steps) {
     const placed = new Map();
     const ordered = groups.filter(group => group.cue && !group.acquisition)
         .sort(comparePlayback);
+    // A reading hint must not push the next script-bound dialogue out of its step.
+    let next = Infinity;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+        const group = ordered[i];
+        if (Number.isFinite(group.stepOrder)) {
+            next = group.stepOrder;
+            continue;
+        }
+        if (i === 0 && group.focusOpening) {
+            placed.set(group.key ?? group.id, -0.5);
+            continue;
+        }
+        const hint = steps?.get(group.cue.readingQuest || group.scriptQuest);
+        if (hint && !hint.unresolved && hint.index <= next) placed.set(group.key ?? group.id, hint.index);
+    }
     let previous = -1;
     const pending = [];
     for (const group of ordered) {
-        if (!Number.isFinite(group.stepOrder) || group.stepOrder < previous) {
+        const order = placed.get(group.key ?? group.id) ?? group.stepOrder;
+        if (!Number.isFinite(order) || order < previous) {
             pending.push(group);
             continue;
         }
-        const before = group.stepOrder === previous ? previous : group.stepOrder - 0.5;
+        const before = order === previous ? previous : order - 0.5;
         for (const earlier of pending.splice(0)) placed.set(earlier.key ?? earlier.id, before);
-        previous = group.stepOrder;
+        previous = order;
     }
     for (const group of pending) placed.set(group.key ?? group.id, previous < 0 ? -0.5 : Math.min(previous + 0.5, stepCount - 0.5));
     return placed;
@@ -126,7 +146,9 @@ export function storyView({ state, t, escapeHtml: esc }) {
         // A dungeon may use a dialogue ID from its parent mission.
         // Link the matching scene without changing the owner of its text.
         const marker = sceneMarker(part, row.id);
-        const location = [[marker.label, marker.seconds], ['beforeGap', marker.before], ['afterGap', marker.after]]
+        const earlierReading = marker.label === 'inferredScene' && pos.runs.find(run =>
+            run.page === part.page && run.seconds < marker.seconds && run.insert && recordingKind(run.id) === 'reading');
+        const location = [['reading', earlierReading?.seconds], [marker.label, marker.seconds], ['beforeGap', marker.before], ['afterGap', marker.after]]
             .filter(([key, seconds]) => key === marker.label || Number.isFinite(seconds))
             .map(([key, seconds]) => `<span>${esc(t(key))} ${Number.isFinite(seconds) ? videoLink(part, seconds) : ''}</span>`).join('');
         const linked = new Map();
@@ -174,10 +196,10 @@ export function storyView({ state, t, escapeHtml: esc }) {
             const speaker = first?.options ? t('choice') : first?.line?.speaker;
             const kind = recordingKind(run.id);
             const title = kind === 'dialog' ? t('dialogTitle') : t(kind);
-            const caption = label.length > 90 ? label.slice(0, 90) + '…' : label;
+            const caption = timelineCaption(label);
             const context = run.insert ? ' · ' + t('insert') : '';
             return `<div class="mission-cue" data-cue-id="${esc(run.id)}">${videoLink(part, run.seconds)}
-                <details><summary><span class="mission-cue__preview">${kind === 'dialog' ? '' : `<small>${esc(title)}</small>`}${speaker && speaker !== title ? `<b>${esc(speaker)}</b>` : ''}${esc(caption)}</span>
+                <details><summary><span class="mission-cue__preview">${kind === 'dialog' ? '' : `<small>${esc(title)}</small>`}${speaker && speaker !== title ? `<b>${esc(speaker)}</b>` : ''}<span data-cue-caption>${esc(caption)}</span></span>
                 <span class="mission-cue__title">${esc(title + context)} · ${t('sceneLines', { count: ordered.length })}${state.showHidden ? ` <code>${esc(run.id)}</code>` : ''}</span></summary>
                 <div class="mission-cue__body">${renderBody(group, [run], true, optionTable, ordered)}</div></details></div>`;
         }
@@ -202,6 +224,7 @@ export function storyView({ state, t, escapeHtml: esc }) {
                 ${delta < 0 ? icon('chevron-left') : ''} ${title} · P${next.page} ${delta > 0 ? icon('chevron-right') : ''}</button>`;
         }
         return `<div class="mission-cues" data-cue-page="${part.page}"><p>${t('sampled')}</p>
+            <div class="mission-voice-tools"></div>
             <div class="mission-cue-tools">
                 <input class="ake-ui-input" type="search" data-cue-filter aria-label="${esc(t('filterLines'))}"
                     placeholder="${esc(t('filterLines'))}">
@@ -219,12 +242,13 @@ export function storyView({ state, t, escapeHtml: esc }) {
     function bindTimeline(target) {
         const input = target.querySelector('[data-cue-filter]');
         const count = target.querySelector('[data-cue-results]');
+        const searchableText = node => (node.textContent + ' ' + node.dataset.recordingId).toLowerCase();
         const entries = [...target.querySelectorAll('[data-cue-id]')].map(block => ({
             block,
             details: block.querySelector('details'),
             rows: [...block.querySelectorAll('[data-recording-time]')].map(node => ({
                 node, time: Number(node.dataset.recordingTime),
-                text: (node.textContent + ' ' + node.dataset.recordingId).toLowerCase()
+                text: node.querySelector('[data-voice-text]') ? null : searchableText(node)
             }))
         }));
         const expand = target.querySelector('[data-cue-expand]');
@@ -266,7 +290,7 @@ export function storyView({ state, t, escapeHtml: esc }) {
                 for (const row of entry.rows) {
                     const match = Boolean(query) && (isTime
                         ? (Number.isInteger(seconds) ? Math.floor(row.time) === seconds : row.time === seconds)
-                        : row.text.includes(query));
+                        : (row.text ?? searchableText(row.node)).includes(query));
                     row.node.classList.toggle('is-match', match);
                     if (match) matches.push([entry, row.node]);
                     hit ||= match;

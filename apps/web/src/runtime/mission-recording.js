@@ -1,8 +1,13 @@
 // The source records events by CID. Multiple appearances of the same choice
 // and returns to a previous conversation are separate playback events.
-function recordingEvent(id, [seconds, ref]) {
+function recordingEvent(id, [seconds, ref, focus]) {
     if (Array.isArray(ref)) {
-        return { seconds, options: ref.map(key => key.startsWith('option_') ? key : 'option_' + id + '_' + key) };
+        const optionId = key => key.startsWith('option_') ? key : 'option_' + id + '_' + key;
+        const options = ref.map(optionId);
+        const event = { seconds, options };
+        // A visible cursor describes this visit only. A choice needs separate evidence.
+        if (typeof focus === 'string' && options.includes(optionId(focus))) event.focusedId = optionId(focus);
+        return event;
     }
     // A missing table key keeps its time link without supplying external text.
     if (ref === null) return { seconds, gap: true };
@@ -69,6 +74,9 @@ export function indexRecording(parts, positions, source, player) {
                 run.owner = inserts.get(run.id);
                 run.insert = true;
             }
+            // Scope a verified HUD position to this occurrence, even on a return visit.
+            const quest = part.questCues?.[run.id]?.[run.seconds];
+            if (quest) run.readingQuest = quest;
             if (!byGroup.has(run.id)) byGroup.set(run.id, []);
             byGroup.get(run.id).push(run);
             positions.get(run.owner)?.runs.push(run);
@@ -122,7 +130,10 @@ function recordedLine(line, player) {
     if (!line) return line;
     const text = recordingText(line.text, player);
     const speaker = recordingText(line.speaker, player);
-    return text === line.text && speaker === line.speaker ? line : { ...line, text, speaker };
+    if (text === line.text && speaker === line.speaker) return line;
+    const recorded = { ...line, text, speaker };
+    if (line.audio && text !== line.text) recorded.sourceText = line.text;
+    return recorded;
 }
 
 // Resolve full keys at render time. When the selected data version lacks an
@@ -145,6 +156,10 @@ export function dialogueSequence(group, runs, optionTable) {
                     const option = options.get(id) || { id, text: source?.optionText?.text, missing: !source };
                     return recordedLine(option, run.player);
                 });
+                if (group.kind !== 'sns' && event.focusedId &&
+                    row.options.some(option => option.id === event.focusedId && !option.missing)) {
+                    row.focusedId = event.focusedId;
+                }
             } else {
                 row.id = event.id;
                 const line = lines.get(event.id);

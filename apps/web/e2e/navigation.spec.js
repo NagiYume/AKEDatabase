@@ -93,6 +93,7 @@ test('reveals the active category and switches groups without leaving the page',
   const play = menu.locator('[data-menu-category="play"]')
   await expect(menu.locator('[aria-current="page"]')).toHaveAttribute('data-id', 'weekly_tasks')
   await expect(play).toHaveAttribute('aria-expanded', 'true')
+  await expect(menu.locator('#sidebar-category-play [data-id]').first()).toHaveAttribute('data-id', 'v3_mission')
   await expect(menu.locator('.module-favorites [data-id]')).toHaveCount(6)
   await expect(menu.locator('.module-category')).toHaveCount(6)
   await menu.locator('[data-menu-category="industry"]').click()
@@ -160,21 +161,37 @@ test('drops modules in the content area to toggle Favorites', async ({page}) => 
   await expect(page).toHaveURL(/plugin=about/)
 })
 
-test('looks up a module from the keyboard and respects visibility', async ({page}) => {
+test('finds public Missions from the keyboard in the mobile menu and keeps private pages hidden', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844})
+  await page.route('**/asset-sync-index.json*', route => route.fulfill({json: {
+    schemaVersion: 2, revision: 'test', datasets: {json: {root: 'public/Json', files: {
+      'MissionRuntimeAsset/e1m2.json': {size: 1, md5: '0'.repeat(32), meta: {
+        missionName: {key:'mission'}, missionType: 0, missionImportance: 1, questCount: 1, objectiveCount: 1
+      }}
+    }}}
+  }}))
   await page.goto('/?plugin=about')
-  const input = page.locator('#sidebarSearchInput')
+  await expect(page.locator('#sponsorGrid')).toBeVisible()
+  await page.locator('#mobileMenuBtn').click()
+  const menu = page.locator('#mobileMenuList')
+  await expect(menu.locator('[data-menu-category="more"]')).toHaveAttribute('aria-expanded', 'true')
+  await expect(menu.locator('[data-id="hidden-example"]')).toHaveCount(0)
+  await menu.locator('[data-menu-category="play"]').click()
+  const first = menu.locator('#mobile-category-play [data-id]').first()
+  await expect(first).toHaveAttribute('data-id', 'v3_mission')
+  const label = await first.locator('.module-name').innerText()
+  const input = page.locator('#mobileModuleDialog .module-search input')
   await expect(input).toBeVisible()
   await page.keyboard.press('Control+k')
   await expect(input).toBeFocused()
-  const menu = page.locator('#moduleListContainer')
-  const label = await menu.locator('[data-id="akegf"] .module-name').innerText()
   await input.fill(label)
-  const hits = page.locator('#specialModulesTop .module-matches')
-  await expect(hits.locator('a[href="?plugin=akegf"]')).toBeVisible()
+  const hit = page.locator('#mobileModuleDialog .module-matches a[href="?plugin=v3_mission"]')
+  await expect(hit).toBeVisible()
   await input.press('ArrowDown')
+  await expect(hit).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/plugin=akegf/)
-  await expect(menu.locator('[data-id="hidden-example"]')).toHaveCount(0)
+  await expect(page).toHaveURL(/plugin=v3_mission/)
+  await expect(page.locator('#missionDetail [data-video-page="3"] .mission-segment')).toBeVisible()
 })
 
 test('keeps explicit legacy pin choices and favorite ordering', async ({page}) => {

@@ -47,7 +47,7 @@
 | [活动](activity/SKILL.md) | `v3_activity` | 常用 |
 | [寻访](gacha/SKILL.md) | `v3_gacha` | 玩法与任务 |
 | [档案库](archive/SKILL.md) | `v3_archive` | 档案与世界观 |
-| [任务](mission/SKILL.md) | `v3_mission` | 隐藏 |
+| [任务](mission/SKILL.md) | `v3_mission` | 玩法与任务 |
 | [Baker 通讯](baker/SKILL.md) | `baker` | 档案与世界观 |
 | [地区建设](region/SKILL.md) | `region` | 工业与建设 |
 | [探索手册](adventure/SKILL.md) | `adventure` | 隐藏 |

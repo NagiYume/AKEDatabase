@@ -9,7 +9,7 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_mission`，需在设置中开启「显示隐藏模块」，从「玩法与任务」进入。页面在[MissionPage.vue](../../../apps/web/src/pages/MissionPage.vue)。
+- 注册入口 `/?plugin=v3_mission`，自 1.5.3 起默认显示在「玩法与任务」首位。[模块清单](../../../apps/web/public/plugin/manifest.json) 使用 `category: "play"`、`priority: 10.5`，沿用用户的固定与排序偏好。全站搜索默认可跳转，技术标识仍需开启「显示隐藏模块」后在任务目录内勾选。页面在[MissionPage.vue](../../../apps/web/src/pages/MissionPage.vue)。
 - 相关脚本包括 [mission-story.js](../../../apps/web/src/runtime/mission-story.js)、[mission.js](../../../apps/web/src/runtime/mission.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)。
 
 ## 源码定位
@@ -21,10 +21,11 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 | 步骤前置、场景和条件关联 | [mission-flow.js](../../../apps/web/src/runtime/mission-flow.js) · `questFlow`、`branchTimes`、`loadMissionLocations` |
 | 接取、步骤与失败条件 | [mission-details.js](../../../apps/web/src/runtime/mission-details.js) · `missionDetails` |
 | 实例、脚本及目标追踪 | [mission-instances.js](../../../apps/web/src/runtime/mission-instances.js) · `missionInstances`、`instanceScriptIds`， [mission-tracking.js](../../../apps/web/src/runtime/mission-tracking.js) · `trackedDialogueBindings`、`npcDialogueBindings` |
-| 事件及对白衔接 | [mission-actions.js](../../../apps/web/src/runtime/mission-actions.js) · `missionClientEvents`、`missionScriptEvents`、`levelScriptDialogFlow`、`inheritScriptStages` |
+| 事件及对白衔接 | [mission-actions.js](../../../apps/web/src/runtime/mission-actions.js) · `missionClientEvents`、`missionScriptEvents`、`levelScriptDialogFlow`、`inheritScriptStages`、`scriptRadioQuests` |
 | 剧情目录、导航和时间轴 | [mission-story.js](../../../apps/web/src/runtime/mission-story.js) · `storyIndex`、`storyView`、`cuePositions`、`videoUrl` |
 | 分 P 与逐条顺序 | [mission-video.json](../../../apps/web/src/runtime/mission-video.json)、[mission-transcript.json](../../../apps/web/src/runtime/mission-transcript.json) → [mission-recording.js](../../../apps/web/src/runtime/mission-recording.js) · `indexRecording`、`sceneMarker`、`dialogueSequence`、`dialogueFragments` |
 | 聊天、文件和过场 | [mission-messages.js](../../../apps/web/src/runtime/mission-messages.js) · `snsGroup`、`snsAttachment`、`documentGroups` |
+| 逐句语音 | [mission-voice.js](../../../apps/web/src/runtime/mission-voice.js) · `missionVoiceIndex`、`resolveMissionVoice`、`missionVoices`，共用 [ake-voice-player.js](../../../apps/web/src/runtime/ake-voice-player.js) |
 | 精确搜索 | [mission-search.js](../../../apps/web/src/runtime/mission-search.js) · `missionSearchTargets`，同步维护 `search-data.js`、`search-index.js` |
 | 回归用例 | [mission.spec.js](../../../apps/web/e2e/mission.spec.js)、[mission-branches.spec.js](../../../apps/web/e2e/mission-branches.spec.js) |
 
@@ -34,7 +35,7 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 其余部分只允许从根 `public/` 的表、Json、资源和同源索引解析，包括本模块的收录、名称、任务条件、步骤依赖、脚本归属、奖励、正文、分支和其他所有模块。外部字幕、录制者昵称和攻略不得写进游戏数据或检索正文。找不到对应文字键时保留时间和缺失提示，不猜键、不抄写字幕。不得把录像出现时间当作接取、解锁或触发时间。其他模块不能沿用此例外。
 
-## 已实现的目录与阅读行为（1.5.2-pre10）
+## 已实现的目录与阅读行为（1.5.3）
 
 - 「全部任务」按 `MissionRuntimeAsset` 索引自动收录，支持内部任务、技术标识、类型与章节筛选。章节按 `MissionChapterSelectTable.selectChapter → missionChapter` 对应清单枚举，保留未知值。深链用任务 ID，未编入剧情的任务转到完整目录。新任务无需等待录像收录。
 - 「剧情顺序」按首次出现列出每个任务 ID，同名任务用 `objectives` 里的目标键回查 `TextTable` 区分。概览、左右目录、手机抽屉及前后段导航共用索引。分 P 可折叠，搜索 `P32` 或 `P032` 均定位该集。P32 的顺序为 `sm1l1m7 → sm1l1m9 → sm1l1m8 → sm1l1m10`。缺失 ID 保留提示。
@@ -44,19 +45,33 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 - 聊天按 `SNSDialogTable.dialogContentData → SNSDialogOptionTable.optionNextContentId` 解析。仅下一节点唯一对应某选项时标记选择，例如 P87 开场。配置视图可试选。图片查 `contentParam`，档案附件查 `contentParams.id → PrtsRecord`。全站搜索复用当前任务索引和实际展示的文字、选项、文件及附件键，保留一对多结果与隐藏开关。
 - 实例由 `SubGameInstanceDataTable.dungeonMissionId` 或 `FocusModeInstanceTable.missionId` 关联，再核对 `subDataParentId`、`LevelBasicInfoTable.idNum`、`bindScriptId` 和实际加载的脚本。追踪实体须同时匹配场景、脚本及槽位。追踪 NPC 只采纳唯一匹配的对话，歧义保留待定。
 
+## 任务语音
+
+- 任务详情与分 P 时间轴都从 `renderDialogueLine` 取得语音键。对白查 `DialogTextTable.audioOverride`，广播查 `RadioTable.radioSingleDataList[].audioOverride`，通讯查 `RemoteCommonTable.remoteCommSingleDataList[].voiceId`，聊天语音消息查 `SNSDialogTable.dialogContentData` 中 `contentType === 5` 的 `contentParam[0]`。音效事件、背景音乐和缺失字幕不推算语音键。
+- 按用户要求，只要当前数据版本的 `AudioDialog` 中有匹配记录就提供播放，不根据时长或远端资源状态筛选。取 `path` 末段去除可选的 `.wem`，忽略大小写匹配并保留文件名原样。先匹配原名，再查实际存在的 `_m` 和 `_f`。双版本默认跟随剧情的男管理员视角，切换时只更新双版本行的录音、管理员头像、对应的 `{M}` 与 `{F}` 文本和时间轴摘要。其他角色也可能有两种录音。
+- `MissionPage.vue` 初始化角色模块共用的 `AKEVoicePlayer`。语言选择、暂停、互斥和 fffdan 备用源由该播放器维护。用户点击时才请求录音，站点缺文件时保留播放键。关闭时间轴、重绘正文和离开任务时用 `stopWithin` 限定停止范围。
+- 只有详情或时间轴渲染了候选行才通过 `AKEV3.table` 读取语音表。按同一表对象复用反向索引，异步加载完成前检查原行是否仍在。读表失败可以原地重试，保留正文。依赖登记在 `search-index.js`，任务列表全文搜索不加载语音表，文件名不作游戏正文索引。
+
+## 阶段定位与选项
+
+- 先看 `dialogueData` 中的目标、脚本及追踪关联。剧情模式下无直接归属时，`indexRecording` 按本分 P 的 `questCues[组键][片段起始秒]` 取录像画面确认的 Quest ID，`cuePositions` 在当前任务的 `flow.byId` 中定位。步骤不存在、前置未解开或与前后定位冲突时，保留时间顺序与未确认提示。禁止将分 P 时间写入触发条件或跨次复用同组位置。
+- P3「谷地重启」中 `radio_e1m2_2` 的 1174、1178、1184、1192 秒在 `e1m2_q#12`「前往预定部署区域」。`map01_lv001/2100060023` 的进区监听只要求 `e1m2_q#1` 已完成，不能据此推断当前步骤。早先整批插到下一段有归属的对白前，落在并行的战斗步骤之后。
+- `scriptRadioQuests` 只提供阅读位置。递归取目标 `CheckLevelScriptStageReachMax.levelId + scriptId.constValue.scriptId`，与事件的场景及脚本号核对，同脚本对白也须由该目标唯一引用。脚本共用、归属冲突、动态值不采用。P3 的 `2100060024/25/26` 分别关联 `radio_e1m2_3/4/6` 与三处救援对白，目标为 `e1m2_q#3`。专注模式的首段若由 `EnterFocusModeFadeOut` 直接引出且无步骤绑定，排在第一步前，例如 P14 的 `dlg_e10m2_2`。
+- 普通多选事件可写 `[秒数, 选项键数组, 焦点键]`，第三项沿用数组中的键或后缀。仅在看清菜单关闭前光标时标「画面焦点」。同一菜单再开须分次记录，不能用第一个选项或上次焦点补齐。P75 的 122 秒为跨组「返回」，123.5 秒重开 `dlg_a1m10_2`。当前版本缺少相应键时取消标注。`focusedId` 与聊天根据唯一后继得出的 `selectedId` 分开。
+
 ## 未完成与复核入口
 
-当前快照共 94 个分 P、251 个任务段、3,711 个连续片段、24,714 个时间点。250 段有定位，其中 10 段共用场景、1 段为推定。计数仅用于交接对照，不能作为收录上限。
+当前快照共 94 个分 P、251 个任务段、3,712 个连续片段、24,715 个时间点。250 段有定位，其中 10 段共用场景、1 段为推定。计数仅用于交接对照，不能作为收录上限。
 
-- P13 的 `e9m7`「返回办公室」只保留 `dlg_e9m2_20` 与 `radio_e9m3_15` 前后参照。同室任务接取先后、P14 嵌套副本边界、P87 的 `gm02m27d4`（608 秒）仍需独立证据。
-- P65 的 00:38 尚无配置键。P9 沙盘菜单关闭前光标变化已观察到，普通多选菜单的最终焦点尚未系统核完。继续排查短时、遮挡或同屏字幕，不能把选项排列当成实际选择，也不能宣称全片逐帧一致。
+- P13 的 `e9m7` 检查 `dlg_e9m2_13` 结束标记 0，未见独立录像片段。保留 `dlg_e9m2_20` 与 `radio_e9m3_15` 前后参照。同室接取先后仍未知。P14 两段副本和两段专注模式已按脚本与任务目标复核阅读区间，不能据此认定准确的进出帧。P87 `gm02m27d4` 将 599 秒打开文件和 608 秒推定取件分开，后者仍缺物品名或任务标题。
+- P65 的 00:38 只有 `AudioDialog[174775403]` 音频路径线索，当前 `DialogTextTable` 无对应正文，保留 `null`。1,181 次普通对白及阅读面板多选中，1,166 次标有画面焦点。缺少菜单结束画面或操作指示的有 P9、10、22、27、28、62、89 共 10 次，另有 P16、92 的 5 次阅读面板待核。短时、遮挡或同屏字幕也未全部核实。
 - 前次浏览器对照的是 24,706 条的较早快照。取得验证授权后，用两个回归文件复查全量依赖、时间边界、版本缺键、搜索路由和跨 P 续接，重点看 P1 广播、P9、P13、P27、P65、P87 及窄屏目录。区分页面与索引一致、索引与原片一致两种结论。
 
 ## 修改与排查
 
 任务正文由 `mission-details.js` 和 `mission.js` 分别展示。目标逐条读取 `objectiveList[].description.key → TextTable`，启用 `overrideMissionDesc` 时展示 `descriptionOverride`，示例为 `a1m10_q#3`。步骤与接取对话默认展开，保留一键展开和收起。
 
-对白先按任务文件和已加载的对话表显示，场景脚本就绪后再补事件和步骤归属。场景读取、条件解析或单张对话表失败时应保留已有正文。多步共用的对白默认在首个关联步骤展示一次全文，后续步骤保留跳转。接取对话独立展示。视频可定位但脚本无可靠归属的对白按相邻时间插入，标注「视频中的位置」，保留实际脚本关联。场景与对白表按版本和数据源复用共享请求，失败或不完整时允许重试。切换 SNS 选择只更新剧情容器，避免清空步骤和场景信息。可从 `e2m8d5_q#3` 的 `dlg_e2m8d5_1` 核对普通台词。
+对白先按任务文件和已加载的对话表显示，场景脚本就绪后再补事件和步骤归属。场景读取、条件解析或单张对话表失败时应保留已有正文。多步共用的对白默认在首个关联步骤展示一次全文，后续步骤保留跳转。接取对话独立展示。仅按相邻时间插入的对白标注「具体步骤未确认」，保留实际脚本关联。场景与对白表按版本和数据源复用共享请求，失败或不完整时允许重试。切换 SNS 选择只更新剧情容器，避免清空步骤和场景信息。可从 `e2m8d5_q#3` 的 `dlg_e2m8d5_1` 核对普通台词。
 
 `questDic` 中的每个 Quest 保留独立目标、奖励及 `failedCondition`。`questFlow` 用 `prevQuestIdList` 作前置约束，沿 `mainPathQuests` 保留分支内连续路径，遇到分叉、合流或未满足的依赖停止延伸。其余按 `flowIndex` 和 ID 自然排序。保留并行字母标记，录像起点 `firstQuest` 只能在无前置的根中调整首项，例如 P87 的 `gm02m27d6_q#5`。重点检查 `e12m2`、`sm2l10m2` 的分支和合流。缺少前置或出现环时保留未定位步骤。可用 `e2m8d5` 核对主路径之前的前置及可选分支。
 

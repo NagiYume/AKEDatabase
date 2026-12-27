@@ -3,9 +3,25 @@ import { strict as assert } from 'node:assert'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { recordingRuns } from '../src/runtime/mission-recording.js'
 import { questFlow } from '../src/runtime/mission-flow.js'
+import { scriptRadioQuests } from '../src/runtime/mission-actions.js'
 
 const ids = flow => flow.ordered.map(step => step.id)
 const after = (...prevQuestIdList) => ({prevQuestIdList})
+
+test('radio placement requires a unique script objective and a matching dialogue in the same scene', () => {
+  const condition = {$type:'CheckLevelScriptStageReachMax', levelId:{constValue:'scene'}, scriptId:{constValue:{scriptId:45}}}
+  const rescue = {id:'rescue', objectives:[{condition:{subConditions:[condition]}}]}
+  const radio = {kind:'radio', id:'help', sceneId:'scene', scriptId:'45'}
+  const dialog = {...radio, kind:'dialog', id:'talk'}
+  const direct = new Map([['talk',new Set(['rescue'])]])
+  const locate = (steps, events) => scriptRadioQuests(steps, events, direct).get('help')
+  expect(locate([rescue],[radio,dialog])).toBe('rescue')
+  expect(locate([rescue],[radio,{...dialog, sceneId:'other'}])).toBeFalsy()
+  expect(locate([rescue],[radio,dialog,{...radio, scriptId:'46'}])).toBeFalsy()
+  expect(locate([rescue,{...rescue,id:'other'}],[radio,dialog])).toBeFalsy()
+  condition.scriptId.m_variableBind = true
+  expect(locate([rescue],[radio,dialog])).toBeFalsy()
+})
 
 test('P87 keeps each hidden opening with its own visible follow-up', () => {
   const mission = {

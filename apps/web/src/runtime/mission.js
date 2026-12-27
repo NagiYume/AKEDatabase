@@ -3,9 +3,10 @@ import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
 import { npcDialogueBindings } from './mission-tracking.js';
 import { actionDialogId, DIALOGUE_KINDS, levelScriptDialogFlow, inheritScriptStages, orderScriptEntries,
-    missionScriptEvents, missionClientEvents } from './mission-actions.js';
-import { storyIndex, storyView, cuePositions, comparePlayback } from './mission-story.js';
+    missionScriptEvents, missionClientEvents, scriptRadioQuests } from './mission-actions.js';
+import { storyIndex, storyView, cuePositions, comparePlayback, timelineCaption } from './mission-story.js';
 import { dialogueRefs, snsGroup, snsMedia, documentGroups, snsAttachment } from './mission-messages.js';
+import { missionVoices } from './mission-voice.js';
 import { dialogueSequence, dialogueFragments, recordingText, speakerName } from './mission-recording.js';
 import { missionInstances, instanceScriptIds } from './mission-instances.js';
 import { questEntries, questFlow, constant, conditionType, objectiveTrackers, tracksNpc, loadGameplayTable, loadMissionLocations } from './mission-flow.js';
@@ -86,7 +87,11 @@ export default function initialize() {
         renderToken: 0
     };
 
+    const player = { variant: 'M', name: t('endmin') };
+    const avatarRoot = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/charremoteicon/';
+    const playerAvatars = { M: avatarRoot + 'icon_chr_0002_endminm.png', F: avatarRoot + 'icon_chr_0003_endminf.png' };
     const story = storyView({ state, t, escapeHtml });
+    const voices = missionVoices(root, t, player.variant, updateVoiceLine);
     const elements = {
         search: document.getElementById('missionSearchInput'),
         filterPanel: document.getElementById('missionFilterBar'),
@@ -186,7 +191,7 @@ export default function initialize() {
             || naturalCompare(a.id, b.id)
         );
         state.rowsById = new Map(state.rows.map(row => [row.id, row]));
-        state.story = storyIndex(state.rowsById, { variant: 'M', name: t('endmin') });
+        state.story = storyIndex(state.rowsById, player);
         for (const [id, { part }] of state.story.positions) {
             const row = state.rowsById.get(id);
             row.storyHint = state.textTable[part.objectives?.[id]]?.text || '';
@@ -551,7 +556,12 @@ export default function initialize() {
         elements.summary.textContent = inStory ? t('counts', { parts: parts.size, count: rows.length }) : t('total', { count: rows.length });
         elements.list.replaceChildren(output);
         if (!rows.length) elements.list.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${t('empty')}</div>`;
-        if (!state.selectedId && inStory) elements.detail.innerHTML = story.overview(rows);
+        if (!state.selectedId && inStory) replaceDetail(story.overview(rows));
+    }
+
+    function replaceDetail(html) {
+        voices.stopWithin(elements.detail);
+        elements.detail.innerHTML = html;
     }
 
     function renderOverview(restore = false) {
@@ -577,12 +587,12 @@ export default function initialize() {
                 <b class="ake-ui-card__title">${escapeHtml(definition.name)}</b><strong>${rows.length}</strong><small class="ake-ui-card__subtitle">${objectives} 个目标 · ${definition.visible ? '列表可见' : '内部类型'}</small>
             </button>`;
         }).join('');
-        elements.detail.innerHTML = `<div class="ake-ui-page" data-ake-view="overview">
+        replaceDetail(`<div class="ake-ui-page" data-ake-view="overview">
             <header class="ake-ui-page__header"><div><div class="ake-ui-page__eyebrow">Mission Runtime Database</div><h2>任务总览</h2><p class="ake-ui-page__summary">${t('configOrder')}</p></div><div class="ake-ui-page__status">${escapeHtml(version)}</div></header>
             <div class="ake-ui-card-grid" data-size="compact"><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.missionCount}</b><span>任务</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.questCount}</b><span>Quest 步骤</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.objectiveCount}</b><span>任务目标</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.metaCount}</b><span>Meta 配置</span></div></div>
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">全部任务数据</h2></header><div class="ake-ui-card-grid" data-size="narrow">${typeCards}</div></section>
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">数据范围</h2></header><div class="mission-description">打开任务后加载任务流程、相关剧情与奖励。无法确认触发步骤的剧情单独列出。</div></section>
-        </div>`;
+        </div>`);
         elements.detail.querySelectorAll('[data-overview-type]').forEach(button => button.addEventListener('click', () => {
             state.type = button.dataset.overviewType;
             if (!typeDefinition(state.type).visible) state.showInternal = elements.hidden.checked = true;
@@ -629,7 +639,7 @@ export default function initialize() {
         elements.detail.scrollTop = 0;
         closeDirectoryDrawer(root);
         window.__akeRouter?.updateUrl('v3_mission', id);
-        elements.detail.innerHTML = '<div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div>';
+        replaceDetail('<div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div>');
         try {
             await loadMission(row);
         } catch (error) {
@@ -669,7 +679,7 @@ export default function initialize() {
     }
 
     function renderSelectedMission(row) {
-        elements.detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}${renderHero(row)}<section id="missionPanel"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section></article>`;
+        replaceDetail(`<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}${renderHero(row)}<section id="missionPanel"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section></article>`);
         renderActivePanel(row);
     }
 
@@ -825,7 +835,8 @@ export default function initialize() {
         const view = missionDetails({ row, flow, state, auxiliary, t: flowText, storyText: t, escapeHtml, missionPeriod });
         const current = () => token === state.renderToken && state.selectedId === row.id && panel.isConnected;
         panel.innerHTML = `<details class="ake-ui-details mission-facts"><summary>${t('technical')}</summary>
-                <div class="ake-ui-details__body">${renderInfoGrid(row, auxiliary)}</div></details>${state.mode === 'all' ? `<p class="mission-order-note">${t('configOrder')}</p>` : ''}${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
+                <div class="ake-ui-details__body">${renderInfoGrid(row, auxiliary)}</div></details>${state.mode === 'all' ? `<p class="mission-order-note">${t('configOrder')}</p>` : ''}
+            <div class="mission-voice-tools"></div>${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('steps')}</h2>
                 ${steps.length ? `<div class="mission-step-tools"><select class="ake-ui-control ake-ui-control--select" data-step-picker aria-label="${t('target')}">
                     <option value="">${t('target')}</option>${steps.map(step => `<option value="${step.index}">${step.marker} · ${escapeHtml(gamePlainText(view.stepTitle(step)))}</option>`).join('')}
@@ -954,7 +965,7 @@ export default function initialize() {
         const other = [];
         const append = (html, index) => (lines[index] || other).push(html);
         const unplaced = [];
-        const moved = cuePositions(fragments, sections.length);
+        const moved = cuePositions(fragments, sections.length, data.steps);
         const between = new Map();
         const entries = [];
         for (const event of data.events) {
@@ -991,7 +1002,11 @@ export default function initialize() {
                 append(html, index);
                 continue;
             }
-            const placed = `<div class="mission-recorded"><small>${t('related')}</small> ${html}</div>`;
+            const hint = data.steps.get(group.cue.readingQuest || group.scriptQuest);
+            const label = hint && !hint.unresolved && hint.index === index
+                ? (group.cue.readingQuest ? 'related' : 'scriptPosition') : 'unknownStep';
+            const placed = group.focusOpening && index === -0.5 ? html
+                : `<div class="mission-recorded"><small>${t(label)}</small> ${html}</div>`;
             if (Number.isInteger(index)) append(placed, index);
             else {
                 if (!between.has(index)) between.set(index, []);
@@ -1009,6 +1024,7 @@ export default function initialize() {
                 if (group.unplaced || group.acquisition || moved.has(group.id) || index !== group.stepOrder) append(link, index);
             }
         }
+        voices.stopWithin(panel);
         const introTarget = panel.querySelector('[data-mission-accept-dialog]');
         const open = introTarget.querySelector('details')?.open ?? true;
         introTarget.innerHTML = intro.length ? `<details class="ake-ui-details" data-mission-intro${open ? ' open' : ''}>
@@ -1028,6 +1044,7 @@ export default function initialize() {
             <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('dialogueOther')}</h2></header>
             ${other.join('')}</section>` : '';
         bindDialogueActions(panel, data, refresh);
+        voices.bind(panel);
     }
 
     function visitDialogueRefs(value, add) {
@@ -1067,11 +1084,8 @@ export default function initialize() {
         const cacheKey = (variant || '') + '/' + raw;
         if (state.avatarCache.has(cacheKey)) return state.avatarCache.get(cacheKey);
         const alias = raw.replace(/^sns_(?:npc|chr)_/, '').replace(/^chr_\d+_/, '');
-        const overrides = {
-            endmin: variant === 'M' ? 'icon_chr_0002_endminm' : 'icon_chr_0003_endminf',
-            fiona: 'icon_chr_0102_fiona'
-        };
-        let iconId = overrides[alias] || '';
+        if (alias === 'endmin') return playerAvatars[variant || 'F'];
+        let iconId = alias === 'fiona' ? 'icon_chr_0102_fiona' : '';
         if (!iconId) {
             const characterId = Object.keys(tables.CharacterTable || {}).find(id => id === raw || id.endsWith(`_${alias}`));
             if (characterId) iconId = `icon_${characterId}`;
@@ -1083,7 +1097,7 @@ export default function initialize() {
             );
             if (npc?.headIcon && npc.headIcon !== 'icon_default') iconId = npc.headIcon;
         }
-        const path = iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/charremoteicon/${iconId}.png` : '';
+        const path = iconId ? avatarRoot + iconId + '.png' : '';
         state.avatarCache.set(cacheKey, path);
         return path;
     }
@@ -1205,6 +1219,9 @@ export default function initialize() {
         for (const step of flow.ordered) {
             questDialogueIds(step.quest).forEach(id => link(id, step.id));
         }
+        // Confirm the script against the objective itself, before combining
+        // events with the same dialogue ID from potentially different scenes.
+        const radioQuests = position && scriptRadioQuests(flow.ordered, events, stages);
         // Keep every binding even when several branches lead to the same dialogue.
         const grouped = new Map();
         const distinct = [];
@@ -1258,6 +1275,10 @@ export default function initialize() {
                 group.recordedWith = [...new Set(occurrences.map(run => run.owner).filter(id => id && id !== row.id))];
                 group.runs = runs;
                 group.cue = runs[0];
+                // Only the first recorded visit can open this instance. Its
+                // event already carries the localized Focus Mode timing.
+                group.focusOpening = runs.length > 0 && runs[0] === position.runs[0] && grouped.get(group.id)?.phase === 'focus';
+                if (!linked.length) group.scriptQuest = radioQuests.get(group.id);
                 group.recordingOptionTable = group.kind === 'sns' ? null : tables.DialogOptionTable;
                 group.unplaced = !runs.length;
             }
@@ -1276,21 +1297,45 @@ export default function initialize() {
                 })
             }));
         }
-        return { groups, events: distinct };
+        return { groups, events: distinct, steps: flow.byId };
+    }
+
+    function updateVoiceLine(row, variant) {
+        // A variant may only change how another speaker refers to the player.
+        const avatar = row.querySelector('[data-player-avatar]');
+        if (avatar && avatar.dataset.playerAvatar !== variant) {
+            avatar.dataset.playerAvatar = variant;
+            avatar.src = playerAvatars[variant];
+        }
+        const content = row.querySelector('[data-voice-text]');
+        if (!content) return;
+        const text = recordingText(content.dataset.voiceText, { ...player, variant });
+        content.innerHTML = richText(text);
+        const first = row.closest('.mission-timed-line:first-child');
+        const caption = first?.closest('.mission-cue')?.querySelector('[data-cue-caption]');
+        if (caption) caption.textContent = timelineCaption(gamePlainText(text));
     }
 
     function renderDialogueLine(line) {
+        const variant = line.avatar === playerAvatars.M ? 'M' : line.avatar === playerAvatars.F ? 'F' : '';
+        const playerIcon = variant ? ` data-player-avatar="${variant}"` : '';
         const avatar = line.avatar
-            ? `<img class="mission-dialog-line__avatar" src="${escapeHtml(line.avatar)}" alt="" loading="lazy">` : '';
+            ? `<img class="mission-dialog-line__avatar"${playerIcon} src="${escapeHtml(line.avatar)}" alt="" loading="lazy">` : '';
         const extra = line.hint ? `<div class="mission-objective__meta">${richText(line.hint)}</div>` : '';
         const document = line.paragraphs?.length
             ? `<details class="mission-document"><summary>${t('document')}</summary>
                 ${line.paragraphs.map(paragraph => `<div>${richText(paragraph)}</div>`).join('')}</details>` : '';
         const technical = state.showHidden ? `<div class="mission-dialog-line__id">${escapeHtml(line.id)}${line.audio
             ? ' · ' + escapeHtml(line.audio) : ''}</div>` : '';
-        return `<div class="mission-dialog-line${avatar ? ' has-avatar' : ''}">${avatar}
+        const audio = String(line.audio || '').trim();
+        const voice = audio && audio !== '0' ? ` data-mission-audio="${escapeHtml(audio)}"` : '';
+        const source = line.sourceText || line.text;
+        const text = line.text ? richText(line.text) : t('emptyLine');
+        const content = voice && source?.includes('{M}') && source.includes('{F}')
+            ? `<span data-voice-text="${escapeHtml(source)}">${text}</span>` : text;
+        return `<div class="mission-dialog-line${avatar ? ' has-avatar' : ''}"${voice}>${avatar}
             <div class="mission-dialog-line__speaker">${escapeHtml(line.speaker)}</div>
-            <div class="mission-dialog-line__text">${line.text ? richText(line.text) : t('emptyLine')}${snsMedia(line, escapeHtml)}${extra}${document}</div>
+            <div class="mission-dialog-line__text">${content}${snsMedia(line, escapeHtml)}${extra}${document}</div>
             ${technical}</div>`;
     }
 
@@ -1349,11 +1394,18 @@ export default function initialize() {
 
     function renderDialogueBody(group, runs, timeline = false, optionTable, rows) {
         const { ordered, other } = rows ? { ordered: rows, other: [] } : group.prepared || dialogueSequence(group, runs, optionTable);
-        const render = ({ line, options, id, page, seconds, selectedId, gap }) => {
+        const renderOption = (option, selectedId, focusedId) => {
+            const selected = selectedId === option.id;
+            const focused = focusedId === option.id;
+            const marker = selected ? ' data-recorded-choice' : focused ? ' data-recorded-focus' : '';
+            const label = selected ? 'recordedChoice' : focused ? 'recordedFocus' : 'choice';
+            return `<div class="mission-dialog-option" data-option-id="${escapeHtml(option.id)}"${marker}>
+                <small>${t(label)}</small> ${richText(option.text || t(option.missing ? 'missing' : 'unnamedChoice'))}
+                ${snsMedia(option, escapeHtml)}${state.showHidden ? `<code>${escapeHtml(option.id)}</code>` : ''}</div>`;
+        };
+        const render = ({ line, options, id, page, seconds, selectedId, focusedId, gap }) => {
             const content = options
-                ? options.map(option => `<div class="mission-dialog-option" data-option-id="${escapeHtml(option.id)}"${selectedId === option.id ? ' data-recorded-choice' : ''}>
-                    <small>${t(selectedId === option.id ? 'recordedChoice' : 'choice')}</small> ${richText(option.text || t(option.missing ? 'missing' : 'unnamedChoice'))}
-                    ${snsMedia(option, escapeHtml)}${state.showHidden ? `<code>${escapeHtml(option.id)}</code>` : ''}</div>`).join('')
+                ? options.map(option => renderOption(option, selectedId, focusedId)).join('')
                 : line ? renderDialogueLine(line) : `<span class="ake-ui-muted">${t(gap ? 'missingSubtitle' : 'missing')}${state.showHidden && id ? ' · ' + escapeHtml(id) : ''}</span>`;
             if (!page) return content;
             const key = id || options?.map(option => option.id).join(' ') || '';
@@ -1499,7 +1551,6 @@ export default function initialize() {
                 for (const owner of owners) {
                     if (!rowById.has(owner)) continue;
                     if (!standardByMission.has(owner)) standardByMission.set(owner, []);
-                    const player = state.story.player;
                     for (const raw of content) {
                         if (!raw) continue;
                         standardByMission.get(owner).push(raw);
@@ -1555,7 +1606,10 @@ export default function initialize() {
         const heading = button.closest('.mission-part__heading');
         const existing = heading.parentElement.querySelector('[data-timeline]');
         button.setAttribute('aria-expanded', String(!existing));
-        if (existing) return existing.remove();
+        if (existing) {
+            voices.stopWithin(existing);
+            return existing.remove();
+        }
         const target = window.AKEUI.element('div', 'mission-timeline', flowText('dialogueLoading'));
         target.dataset.timeline = '';
         heading.parentElement.append(target);
@@ -1568,6 +1622,7 @@ export default function initialize() {
             target.innerHTML = (tables.incomplete ? `<p role="status">${flowText('dialoguePartial')}</p>` : '') +
                 story.timeline(part, groups, renderDialogueBody, tables.DialogOptionTable);
             story.bindTimeline(target);
+            voices.bind(target);
         } catch (error) {
             console.warn('Mission timeline unavailable', error);
             target.textContent = t('failed');
@@ -1688,6 +1743,7 @@ export default function initialize() {
         id => state.rowsById?.has(id) ? selectMission(id) : false, initialize());
     return () => {
         disposed = true;
+        voices.stopWithin(root);
         ++state.renderToken;
         if (window.__akeMission?.state === state) delete window.__akeMission;
     };

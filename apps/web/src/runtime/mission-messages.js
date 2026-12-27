@@ -7,6 +7,9 @@ export function snsAttachment(node, tables, t) {
         // Some captions describe a different photo. The game uses contentParam.
         return { pictures: node.contentParam || [], text: t('picture') };
     }
+    if (node.contentType === 5) {
+        return { audio: node.contentParam?.[0], text: node.content?.text || t('voiceMessage') };
+    }
     if (node.contentType === 10 && node.contentParams) {
         try {
             const { id } = JSON.parse(node.contentParams);

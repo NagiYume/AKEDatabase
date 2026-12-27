@@ -2,11 +2,15 @@
 import { onMounted, onBeforeUnmount } from 'vue'
 import AkeIcon from '../AkeIcon.vue'
 import DirectoryDrawer from '../DirectoryDrawer.vue'
+import initAkeVoicePlayer from '../runtime/ake-voice-player.js'
 import initMission from '../runtime/mission.js'
 
 const t = window.akeI18n.scope('modules.missionStory')
 let dispose
-onMounted(() => { dispose = initMission() })
+onMounted(() => {
+  initAkeVoicePlayer()
+  dispose = initMission()
+})
 onBeforeUnmount(() => dispose?.())
 </script>
 

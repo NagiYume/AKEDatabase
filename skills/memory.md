@@ -1,16 +1,23 @@
 # 正式站与测试站
 
+- **AKEData 1.5.3 发版准备（2026-12-27，`beta` 未提交）**　以 `main` 的 1.5.2（`2496475c`）为基线，核对至 `b07dfa1a` 及工作区的任务剧情与语音。修改 `apps/web/public/plugin/manifest.json`，将 [任务](modules/mission/SKILL.md) 设为默认可见，优先级从 102 调为 10.5，在「玩法与任务」中排在活动和寻访之前。保留已有固定及自定义顺序，技术标识仍按隐藏开关控制。同步[模块索引](modules/index.md)和[导航说明](modules/misc/SKILL.md)。
+  - 更新 `version.json`、`README.md` 和 `apps/web/public/public` 的 CH、EN 两份 `tip.md`。介绍任务、战斗、寻访、首页互动和多语言调整，保留两份「特别说明」。`apps/web/src/about/history.json` 补入寻访卡池详情、战斗分支试算和 1.5.3 任务与战斗开放，配图分别为莱万汀头像、陈千语战技和「谷地重启」首句广播的陈千语通讯头像。
+  - 静态核对菜单、搜索、版本记录、配图和 Git 差异。`apps/web/e2e/mission.spec.js` 补充默认可见与搜索归属用例。`navigation.spec.js` 改用现有移动菜单搜索框，覆盖键盘进入任务和桌面、移动分栏首位，替换之前失效的 `#sidebarSearchInput`。未运行测试、构建或浏览器，未提交、推送、打标签或部署。发版提交需包含此前新增的 `apps/web/src/runtime/mission-voice.js`。
+
+- **任务剧情顺序、阅读与语音（1.5.2-pre13，2026-12-27，`beta` 未提交）**　此前目录、跨分 P 接读、并行步骤、实例关联、聊天及逐条定位已在 `0d123d1d` 提交。此次修正 P3「谷地重启」阶段错位。脚本 `2100060023` 只检查激活传送点已完成，旧逻辑将未定位广播一并插在救援对白前。按用户画面把 19:34 至 19:52 的四句定位到 `e1m2_q#12`。三处救援广播按目标所需的场景脚本与同脚本对白交叉定位。专注模式开场与未确认步骤分开显示。修改 `runtime/mission.js`、`mission-actions.js`、`mission-story.js`、`mission-recording.js`、两份剧情 JSON、中英文文案、light 主题、`e2e/mission*.spec.js`、[任务 skill](modules/mission/SKILL.md)和版本。合并战斗分支后版本文件仍留分支标识，按 `57043d6e` 的 pre11 续为 pre12。
+  - **逐句语音（pre13）**　`MissionPage.vue`、`runtime/mission-voice.js`、`mission-messages.js`、`mission.js`、`mission-story.js`、`mission-recording.js` 接入角色共用的 `ake-voice-player.js`。剧情、全部任务和分 P 时间轴共用中日英韩切换与 fffdan 音源。详情和时间轴分开停止播放。按用户要求，按钮只取决于本地 `AudioDialog.path` 能否匹配，不按时长过滤，不预查语音站。双版本默认男管理员，切换时同步对应台词、管理员头像及时间轴预览。补充 `search-index.js` 依赖、中英界面、light 主题、`mission.spec.js` 和[任务说明](modules/mission/SKILL.md#任务语音)。
+  - **语音数据**　当前普通对白、广播、通讯三表共 20,349 条原名匹配、1,410 条男女双版本。按 94 个分 P 的引用计，含重复出场的 18,408 次台词能匹配，其中 1,277 次有双版本。P3 的四句广播均有原名记录。另支持聊天语音节点的首个资源键，界面音效不冒充台词。
+  - **来源限制**　[项目开发规则](akedatabase-development/SKILL.md)及[数据规则](akedatabase-development/references/table-data.md)明确，只有任务模块的剧情阅读顺序允许硬编码对照、与 [B 站录像](https://www.bilibili.com/video/BV1shzFBzESw/) 交叉核对及 URL 跳转。其余解析只用根 `public/` 和同源索引。移除录像昵称和 P65 00:38 无表键的手录正文，该处只留时间与缺失提示。
+  - **顺序核对**　从前次保存的 86 个分 P 的菜单画面分析关闭前光标，复看换行、跨菜单和淡出等样本。P75 在 02:02 返回后，02:03.5 重新打开上层菜单。对照 Git 原记录，增加一次折返，保留原有时间和引用。94 个分 P、251 段、3,712 个连续片段、24,715 个时间点。其中 1,166 次普通多选焦点均有匹配的选项表键，436 次焦点在非首项。焦点不等于实际选择。另有 15 次未标，短暂和被遮挡字幕待复核。
+  - **证据边界**　250 段有定位，含 10 段共用和 1 段推定。P13 办公室接取先后及 `e9m7` 独立画面未确认。P14 复核两段副本和两段专注模式，保留场景阅读区间。P65 的 00:38 找到音频条目，缺对白文本。P87 将 09:59 阅读文件与 10:08 推定取件分开。
+  - **验证范围**　前序授权下曾核对 591 个任务、5,314 步和 4,472 条前置，浏览器对照到 24,706 条的早期快照。更早的构建和 3 项任务回归通过，全站 16 项中 15 项通过，`navigation.spec.js` 仍引用旧的 `#sidebarSearchInput`。阶段修复审阅源码、现有画面、本地数据和 Git 差异。语音按本地表和剧情引用核对，用户明确只依本地记录前曾查看首句广播的 fffdan 响应头，未试听。新增回归用例未执行，未运行 Node、构建或浏览器，未发布。
+
 - **战斗目录与干员直达（1.5.2-combact-pre3，2026-12-27，`combact` 未提交）**　上一轮 `pre2` 已单独提交为 `efd7c7c6`。[战斗目录](modules/combact/SKILL.md)通过 `CombactDirectory.vue`、`runtime/combact.js` 和 CatalogList 按对象分组，干员按星级降序、同星级按原序排列，竖线取 CharacterTable 或 CharGrowthTable 的稀有度。怪物仅预留标题，搜索时隐藏空组。联动示例仍按原序。`runtime/character.js` 在技能标题栏的全等级开关左侧加「查看战斗机制」，与全站搜索、目录共用 `combat-entries.js` 的收录判断，沿用原 Skill 可见性规则。同步 `combat-sources.js`、搜索索引、中英文文案、主题、[干员](modules/character/SKILL.md)及[导航说明](modules/misc/SKILL.md)和版本。
   - `plugin/manifest.json` 将战斗排在「战斗与挑战」首位，危机合约后依次为 Skill、Buff，不改常用设置。静态核对清单升序、本地角色和成长表、路由及 Git 差异。未跑测试、构建或浏览器，窄栏、手机抽屉及跨页选中效果待实测。
 
 - **战斗玩法速览、技能与状态解析（1.5.2-combact-pre2，2026-12-27，`combact` 本地提交）**　先将 `beta` 的 `1.5.2-pre10`（`0d123d1d`）合入 `combact`（`fc2be5c9`），再迁入 E 盘独立副本基于 `89bea3bd` 的 `1.4.5-combact-pre2` 改动。保留新网站基线和战斗分支的 pre2 标识。为解决动作分散、触发条件难读和跨状态传参丢失的问题，按真实表关联和启用的动作还原连携条件、教学、技能配合、主控收益、养成变化与可调试算。详见[战斗](modules/combact/SKILL.md)、[Skill](modules/skill/SKILL.md)、[Buff](modules/buff/SKILL.md)。主要改动在 `apps/web/src/Combact*.vue`、SkillPage 和 BuffPage、`runtime/combact*.js`、`combat-*.js`、`skill*.js`、`buff*.js`、搜索依赖、公共主题、中英文文案和 `apps/web/tests/combat.test.mjs`。12 级陈千语普攻面板 317%、逐击 318%，两者并列。小刻战技 0 至 3 层全中为 300% 至 600%，潜能 3 满层为 660%。赛希战技意志 400 时单次治疗 628。
   - 以下结果来自迁移前的独立副本。56 项合成测试、10 项原有浏览器测试、构建及中英文键核对通过。两个语言各检查 37 条干员记录、148 组技能的全部 1,776 个等级组合和 2,448 次试算，改写 7,816 个标识后的对照及去文案检查通过。实测三主题、窄屏、切级、重试、节点跳转、来源重放和离线导入。12 级仍有 63 组含局部静态未知项，8 条天赋说明缺参数，未实测游戏内最终伤害。离线预览及复验材料仅在副本的 `analysis/交付`，不随网站构建发布。
   - 合并时将战斗入口接入「战斗与挑战」分类，保留 Skill、Buff 的目录链接和来源参数，全局搜索同时支持 TextTable 与 CharBattleTagTable 的行级文本。副本 46 个文件与交付补丁逐个核对，合并后只审阅本地数据和 Git 差异，未复跑测试、构建或浏览器，未发布。仍缺完整实战伤害与循环模拟、最优连招和配队推导，缺失引用及未知分支保留诊断。
-
-- **任务剧情顺序与阅读页（1.5.2-pre10，2026-12-27，`beta`）**　合并此前 pre7 阶段与后续逐条定位工作。为解决同名任务、交错副本和并行步骤错排，保留资产索引驱动的「全部任务」，另设剧情目录、跨分 P 接读、步骤与原片跳转、手机抽屉和逐处搜索。按真实前置与主路径保留分支，补实例、跟踪实体、NPC 和脚本事件关联。P9 窗边对白定位到专注模式，P27 日记按面板、旁白和翻页选项穿插，P87 聊天按唯一后继识别选择。修改 `MissionPage.vue`、`runtime/mission*.js`、`mission-video.json`、`mission-transcript.json`、搜索、主题、中英文文案、`e2e/mission*.spec.js` 和版本。维护入口见[任务 skill](modules/mission/SKILL.md)。
-  - **来源限制**　[项目开发规则](akedatabase-development/SKILL.md)及[数据规则](akedatabase-development/references/table-data.md)明确，只有任务模块的剧情阅读顺序允许硬编码对照、与 [B 站录像](https://www.bilibili.com/video/BV1shzFBzESw/) 交叉核对及 URL 跳转。其余解析只用根 `public/` 和同源索引。移除录像昵称和 P65 00:38 无表键的手录正文，该处只留时间与缺失提示。
-  - **快照与遗留**　94 个分 P、251 段、3,711 个连续片段、24,714 个时间点（含 779 条聊天节点或选项、142 次打开文件）。250 段可定位，含 10 段共用和 1 段推定。P13 的 `e9m7` 只有前后参照，同室接取先后、P14 嵌套场景边界、P87 取件位置仍待确认。普通多选菜单最终焦点、短暂或被遮挡的字幕未核完，不能据此宣称逐帧一致。
-  - **验证范围**　前序会话在授权下核对 591 个任务、5,314 步和 4,472 条前置，浏览器逐项核对了 94 个分 P、251 个详情及当时的 24,706 条记录。更早的构建和 3 项任务回归通过，全站 16 项中 15 项通过，`navigation.spec.js` 仍引用旧的 `#sidebarSearchInput`。本轮只审阅源码、本地数据与 Git 差异。新增时间点、跨 P 搜索接续、缺键展示及最新回归用例仍待整体验证，未发布。
 
 - **寻访卡池标题（1.5.2-pre9，2026-12-27，`beta` 未提交）**　apps/web/public/public 下 CH、EN 的 i18n.json 将寻访详情和全部记录共用的标题简化为「卡池内容」和「Pool contents」，保留数量。同步 version.json，静态核对三个引用位置，未运行测试、构建或浏览器。
 

@@ -25,7 +25,7 @@ index-app.js 并行请求模块清单和语言包。直链按清单、权限和�
 
 在 [统一模块清单](../../../apps/web/public/plugin/manifest.json) 注册业务模块。声明稳定的模块 ID、`page` 或 `externalUrl`、`category`、`priority`（分类内升序）。只有默认常用模块填写数字 `favoriteOrder`。分类键为 `combat`、`industry`、`play`、`archive`、`tools`、`more`，缺失或未知时归入「更多」。分类名称维护在中英文 `nav.categories`，顺序与代表图标来自 index-app.js 的 `categoryIcons`。旧的 `?plugin=misc` 路由进入站内 404。
 
-桌面侧栏与移动抽屉共用常用和分类列表。固定的模块只在常用出现，取消固定后回到原分类。「战斗与挑战」中[战斗](../combact/SKILL.md)的分类优先级最高，危机合约之后依次为 Skill、Buff。一次展开一组，`akedata-expandedCategory` 记录选择，进入分类模块时自动展开对应组。空分类隐藏。手机端常用区为三列网格。快捷方式保留在常用区，模块仍可在所属分类中出现。
+桌面侧栏与移动抽屉共用常用和分类列表。固定的模块只在常用出现，取消固定后回到原分类。「玩法与任务」默认以[任务](../mission/SKILL.md)开头。「战斗与挑战」中[战斗](../combact/SKILL.md)的分类优先级最高，危机合约之后依次为 Skill、Buff。一次展开一组，`akedata-expandedCategory` 记录选择，进入分类模块时自动展开对应组。空分类隐藏。手机端常用区为三列网格。快捷方式保留在常用区，模块仍可在所属分类中出现。
 
 站内入口使用 `?plugin=<模块ID>`，条目使用 `?plugin=<模块ID>&id=<条目ID>`。例如名片主题直接带主题 ID。独立页面根节点使用 `data-ake-module="<模块ID>"`；控制器从 `context.root` 访问自己的页面。搜索按可见的模块和数据关联归属，菜单位置由用户设置。
 

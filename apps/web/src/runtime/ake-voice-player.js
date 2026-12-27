@@ -200,6 +200,9 @@ export default function initialize() {
         getLanguage: audioLanguage,
         setLanguage,
         stop: releaseActive,
+        stopWithin(container) {
+            if (activeButton && container.contains(activeButton)) releaseActive();
+        },
         toggle
     };
 }

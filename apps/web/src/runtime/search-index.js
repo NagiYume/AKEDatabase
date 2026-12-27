@@ -797,6 +797,7 @@ window.AKESearchIndex = {
   },
   "v3_mission": {
     "tables": [
+      "AudioDialog",
       "CharacterTable",
       "Dialog2DTextTable",
       "DialogOptionTable",
@@ -825,6 +826,8 @@ window.AKESearchIndex = {
       "TimeRangeTable"
     ],
     "sources": [
+      "apps/web/src/runtime/ake-voice-player.js",
+      "apps/web/src/runtime/mission-voice.js",
       "apps/web/src/runtime/mission.js",
       "apps/web/src/runtime/mission-flow.js",
       "apps/web/src/runtime/mission-actions.js",
@@ -839,7 +842,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/mission-instances.js",
       "apps/web/src/pages/MissionPage.vue"
     ],
-    "coverage": "MissionRuntimeAsset defines membership and dependencies. MissionChapterSelectTable normalizes chapter keys. MissionAreaTable, NPC proxies and scripts supply trigger context. Recording keys link observed dialogue, options, SNS, reading panels, documents, radio, remote calls and title cards to missions. A video-only subtitle has no table search key."
+    "coverage": "MissionRuntimeAsset defines membership and dependencies. MissionChapterSelectTable normalizes chapter keys. MissionAreaTable, NPC proxies and scripts supply trigger context. Recording keys link observed dialogue, options, SNS, reading panels, documents, radio, remote calls and title cards to missions. AudioDialog paths resolve playback only. A video-only subtitle has no table search key."
   },
   "v3_activity": {
     "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable", "InstructionBook", "RewardTable"],

@@ -4,10 +4,11 @@ AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。
 
 **在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.5.2 更新
+## 1.5.3 更新
 
-- 「关于」新增「开发时间轴」。从最新版本向左翻，可以一路回到 AKEData 最早的武器图鉴。点击底部年份或月份可以快速跳转。
-- 首页换上新版 AKEData 字标。桌面端可以用鼠标点按从字标后探头的洁尔佩塔，或把她拖出来，看她坐上法杖悬浮。
+- [任务](https://www.akedata.wiki/?plugin=v3_mission)默认排在「玩法与任务」首位。按剧情顺序阅读 94 个分 P 的对白，逐句播放中、日、英、韩语音，或切换到「全部任务」查看前置条件、步骤和奖励。
+- [战斗](https://www.akedata.wiki/?plugin=combact)按干员整理连携条件和技能配合。可切换技能等级、调整参数试算，并追溯效果来源。
+- 在[寻访](https://www.akedata.wiki/?plugin=v3_gacha)日历中选择卡池，即可查看干员、关联武器、保底与赠礼。
 
 [完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 
@@ -20,7 +21,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-页面组件位于 `apps/web/src/pages/`，主导航与杂项入口由 `apps/web/public/plugin/` 下的两份清单注册。运行 `pnpm build` 会生成静态站点 `apps/web/dist/`。推送到 `main` 或 `beta` 后，Cloudflare 分别构建正式站和测试站，EdgeOne 提供加速。[部署说明](./skills/akedatabase-development/references/vue-deploy.md)
+页面组件位于 `apps/web/src/pages/`，导航入口由 [模块清单](./apps/web/public/plugin/manifest.json) 注册。运行 `pnpm build` 会生成静态站点 `apps/web/dist/`。推送到 `main` 或 `beta` 后，Cloudflare 分别构建正式站和测试站，EdgeOne 提供加速。[部署说明](./skills/akedatabase-development/references/vue-deploy.md)
 
 ## 个人开发者数据调用
 

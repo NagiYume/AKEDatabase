@@ -1,4 +1,4 @@
-import { constant, conditionType, processingActions, objectiveTrackers } from './mission-flow.js';
+import { constant, conditionType, conditions, processingActions, objectiveTrackers } from './mission-flow.js';
 import { trackedDialogueBindings } from './mission-tracking.js';
 import { instanceScriptIds } from './mission-instances.js';
 
@@ -145,6 +145,46 @@ export function inheritScriptStages(flow, stages, acquisition) {
         const quests = origin(id, new Set());
         if (quests?.size === 1) stages.set(id, new Set(quests));
     }
+}
+
+// A stage objective identifies a script, not a playback trigger. Only use it
+// for reading order when a dialogue in that same script confirms the quest.
+export function scriptRadioQuests(steps, events, stages) {
+    const scripts = new Map();
+    for (const step of steps) {
+        if (step.unresolved) continue;
+        for (const objective of step.objectives) {
+            for (const check of conditions(objective.condition)) {
+                if (conditionType(check) !== 'CheckLevelScriptStageReachMax') continue;
+                const level = constant(check.levelId);
+                const id = constant(check.scriptId)?.scriptId;
+                if (!level || !Number.isSafeInteger(id) || id <= 0) continue;
+                const key = level + '/' + id;
+                if (!scripts.has(key)) scripts.set(key, new Set());
+                scripts.get(key).add(step.id);
+            }
+        }
+    }
+    const radios = new Map();
+    if (!scripts.size) return radios;
+    const confirmed = new Map();
+    for (const event of events) {
+        if (event.kind !== 'dialog') continue;
+        const key = event.sceneId + '/' + event.scriptId;
+        const quests = scripts.get(key);
+        const direct = stages.get(event.id);
+        if (quests?.size !== 1 || !direct?.size) continue;
+        const [quest] = quests;
+        if (direct.size !== 1 || !direct.has(quest)) confirmed.set(key, null);
+        else if (!confirmed.has(key)) confirmed.set(key, quest);
+    }
+    for (const event of events) {
+        if (event.kind !== 'radio') continue;
+        const quest = confirmed.get(event.sceneId + '/' + event.scriptId);
+        if (!radios.has(event.id)) radios.set(event.id, quest);
+        else if (radios.get(event.id) !== quest) radios.set(event.id, null);
+    }
+    return radios;
 }
 
 // In the configuration view, re-order only the original slots occupied by
