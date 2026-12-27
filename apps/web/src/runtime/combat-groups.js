@@ -25,10 +25,21 @@ export function skillActionName(id, patches = [], raw) {
     return names.size === 1 ? names.values().next().value : skillIdLabel(id);
 }
 
+// Number unnamed members by their actual group order. The group's name
+// stays an ownership label and never becomes a fabricated action name.
+export function actionCaption(group, id, actionName = skillIdLabel(id)) {
+    const ids = list(group?.skillIdList);
+    const index = ids.indexOf(id);
+    if (index < 0 || actionName !== skillIdLabel(id) || window.akeData?.getConfig?.()?.showHidden) return actionName;
+    return window.akeI18n.t('modules.combat.overview.' + (ids.length > 1 ? 'member' : 'primary'), { n: index + 1 });
+}
+
 export function skillReference(group, id, actionName = skillIdLabel(id)) {
     const title = gamePlainText(text(group?.name)).trim();
-    return title && title !== actionName && list(group?.skillIdList).includes(id)
-        ? `${title} · ${actionName}` : actionName;
+    if (!title || !list(group?.skillIdList).includes(id)) return actionName;
+    if (group.skillIdList.length === 1 && actionName === skillIdLabel(id) && !window.akeData?.getConfig?.()?.showHidden) return title;
+    const caption = actionCaption(group, id, actionName);
+    return title === caption ? title : `${title} · ${caption}`;
 }
 
 function levelPatches(group, patches, level) {
@@ -57,21 +68,47 @@ function descriptionValues(entries) {
     return values;
 }
 
+// The tables use one signed scalar or a two-term expression, sometimes
+// with a dataList,blackboard position. Never execute untrusted expressions.
+function operand(expression, values) {
+    const match = /^([+-]?)(\d+,\d+|[\w.]+)(?:([+\-*/])(\d+,\d+|[\w.]+))?$/.exec(expression.trim());
+    if (!match) return null;
+    const read = field => /^\d+(?:\.\d+)?$/.test(field) ? Number(field) : values.get(field.toLowerCase());
+    const left = read(match[2]);
+    if (!Number.isFinite(left)) return null;
+    const a = match[1] === '-' ? -left : left;
+    if (!match[3]) return a;
+    const b = read(match[4]);
+    if (!Number.isFinite(b)) return null;
+    switch (match[3]) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return b === 0 ? null : a / b;
+    }
+}
+
 export function interpolate(ref, values, unresolved = new Set()) {
     return text(ref)
         // Character stats in parenthesized floor hints are unavailable here.
         .replace(/[（(][^（）()]*\{floor:[^{}]+\}[^（）()]*[）)]/gi, '')
         .replace(/\{([^{}]+)\}/g, (_, expression) => {
-            const match = expression.trim().match(/^(1-)?([\w.]+)(?::0(?:\.(0{1,10}))?(%)?)?$/);
-            let value = match && values.get(match[2].toLowerCase());
+            const match = /^([^:]+)(?::0(?:\.(0{0,10})(#{0,10}))?(%)?)?$/.exec(expression.trim());
+            const value = match && operand(match[1], values);
             if (!Number.isFinite(value)) {
                 unresolved.add(expression);
                 return '—';
             }
-            if (match[1]) value = 1 - value;
-            if (!expression.includes(':')) return String(value);
+            if (!expression.includes(':')) return String(Number(value.toFixed(6)));
             const scaled = match[4] ? value * 100 : value;
-            return scaled.toFixed(match[3]?.length || 0) + (match[4] || '');
+            if (!Number.isFinite(scaled)) {
+                unresolved.add(expression);
+                return '—';
+            }
+            const places = (match[2]?.length || 0) + (match[3]?.length || 0);
+            let display = scaled.toFixed(places);
+            for (let i = 0; i < (match[3]?.length || 0) && display.endsWith('0'); i++) display = display.slice(0, -1);
+            return display.replace(/\.$/, '') + (match[4] || '');
         });
 }
 
@@ -105,6 +142,13 @@ function groupRows(entries, unresolved) {
     return result;
 }
 
+// Keep adjacent display fields in their original order. A conditional
+// entry must never be paired with an unconditional one in a worked example.
+export function patchPanel(skillId, patch) {
+    return patch && (!patch.skillId || patch.skillId === skillId)
+        ? groupRows([{ skillId, patch }], new Set()) : [];
+}
+
 function linkedTerms(sources, hyperlinks) {
     const terms = new Map();
     for (const source of sources) {
@@ -119,13 +163,22 @@ function linkedTerms(sources, hyperlinks) {
     return Array.from(terms.values());
 }
 
-export function getCombatGroup(group, patches, level, hyperlinks) {
+// A confirmed Final Strike can only qualify the marked Stagger field
+// in its own sentence. Do not change the value of any other placeholder.
+function finalStrikeDescription(ref, values, strike) {
+    const source = text(ref);
+    if (!strike?.key || !Number.isFinite(strike.value) || values.get(strike.key.toLowerCase()) !== null) return source;
+    return source.replace(/(<#ba\.lastcombo>[^<>]+<\/>[^。！？.?!\n{}]*?<@ba\.poise>)(\{(\w+)(?::[^{}]+)?\})(?=<\/>)/gi,
+        (whole, prefix, field, key) => key === strike.key ? prefix + interpolate(field, new Map([[key.toLowerCase(), strike.value]])) : whole);
+}
+
+export function getCombatGroup(group, patches, level, hyperlinks, strike) {
     const source = group || {};
     const entries = levelPatches(source, patches, level);
     const values = descriptionValues(entries);
     const unresolved = new Set();
     const describe = ref => interpolate(ref, values, unresolved);
-    const description = describe(source.desc);
+    const description = describe(finalStrikeDescription(source.desc, values, strike));
     const variants = [];
     // Condition slots are numbered in CharGrowthTable. Their descriptions can
     // supplement the base text or supply the entire description for a form.

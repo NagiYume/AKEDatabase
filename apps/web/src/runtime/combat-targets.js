@@ -60,7 +60,20 @@ function activeSearches(timeline, index, groups, context) {
     }
 }
 
+function auraTarget(action, context) {
+    const filter = action.targetFilter
+    const faction = action.filterFactionSource?.targetSource
+    const allies = filter?.autoSetTargetFaction && (faction === 'MainCharacter'
+        || faction === 'Source' && context.character && !context.isBuff)
+    if (allies && filter.factionTarget === 'Anti') return label(action.auraType === 'GlobalAura' ? 'enemies' : 'areaEnemies')
+    if (allies && filter.factionTarget === 'Ally' && action.targetObjectType === 'Character') {
+        return label(action.auraType === 'GlobalAura' ? 'member' : 'allyInRange')
+    }
+    return label('affected')
+}
+
 export function combatTarget(action, event, data, context = {}) {
+    if (type(action) === 'AuraAction' && action.targetFilter) return auraTarget(action, context)
     const settings = [action?.targetSettings, action?.target, action?.buffOwner, action?.checkTarget,
         action?.dispelTargets, action?.defender, action?.hpOwner,
         action?.effectTargets?.length === 1 && action.effectTargets[0],
@@ -75,7 +88,10 @@ export function combatTarget(action, event, data, context = {}) {
             case 'MainCharacter': return label('main')
             case 'Target': return target
             case 'InstantSearch': return label(selectedTarget(field, groups, context))
-            case 'Context': return label(groups.get(field.targetGroupKey) || 'selected')
+            case 'Context': {
+                const key = groups.get(field.targetGroupKey)
+                return key?.position ? window.akeI18n.t('modules.combat.targets.squadSlot', { n: key.position }) : label(key || 'selected')
+            }
             default: return ''
         }
     }
@@ -93,7 +109,10 @@ export function combatTarget(action, event, data, context = {}) {
                     const previous = node[i]
                     const key = previous?.targetGroupKey
                     if (!key || previous.isEnable === false) continue
+                    const slot = previous.slotIndex
                     if (isFinder(previous)) groups.set(key, selectedTarget(previous, groups, context))
+                    else if (type(previous) === 'GetCharBySquadSlot' && !slot?.useBlackboardKey && !slot?.useCustomValue
+                        && Number.isInteger(slot?.value) && slot.value >= 0) groups.set(key, { position: slot.value + 1 })
                     else groups.delete(key)
                 }
             }
@@ -108,6 +127,7 @@ export function combatTarget(action, event, data, context = {}) {
                     if (field?.targetSource === 'Target') target = label('enemies')
                 }
             }
+            if (segment === 'actionInAura' && type(node) === 'AuraAction') target = auraTarget(node, context)
             if (segment === 'actionOnTick' && type(node) === 'ChannelingAction') {
                 target = resolve(node.targetSettings) || label('selected')
             }

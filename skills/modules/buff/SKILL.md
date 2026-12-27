@@ -36,7 +36,9 @@ description: 维护 AKEDatabase 的Buff模块（v3_buff）。目录按资产索�
 
 目标用 [combat-targets.js](../../../apps/web/src/runtime/combat-targets.js) 追溯。区分受影响的对象和给出状态的角色，只有来源可验证时才沿用 Skill 页的对象。持续时间与叠加等参数若只有静态正值可用，在概览中明确标为默认值。属性展示按本地化 maps.json 中的属性和计算项编号匹配 AttributeShowConfigTable。缺少显示规则时可列明 Addition 的加算参数，减免、未知公式和战斗中会改变的输入不直接转成加减百分比。来源技能的倍率与潜能解析见 [Skill](../skill/SKILL.md)。
 
-战斗链接用 `fromSkill`、`fromLevel`、`fromPath`、`fromIndex` 标识施加位置。按资产索引、等级补丁和完整调用路径复查目标 Buff，再读取参数。链接不传数值。反查只按所选干员的 skillIdList 查询直接施加记录，目录前缀不证明实际来源。修改链接参数时同步检查 index-app.js 的入口参数保留规则。
+战斗链接用 `fromSkill`、`fromLevel`、`fromPath`、`fromIndex` 标识施加位置。按资产索引、等级补丁和完整调用路径复查目标 Buff，再读取参数。链接不传数值。反查以所选干员 skillIdList 为入口，沿已启用的投射物、召唤物和施加动作继续查找。childSource 记录至多三层父状态及精确的 create 或 aura 路径。检查、结束和动态目标不能证明已施加。切换等级及刷新后重新核对每层传参，清除来源时一并清除派生值。修改链接参数时同步检查 index-app.js 的入口参数保留规则。
+
+[combact-buffs.js](../../../apps/web/src/runtime/combact-buffs.js) 的 buffTiming、applicationPreview 和 describeBuff 分别负责持续与叠加、后续效果和完整说明。区分动作窗口、独立持续、周期、单次治疗与总量。状态施加参数、触发条件、对象和潜能变化按实例传递，父级提前结束时保留时限说明。Buff 页面复用 CombactScale.vue 试算单次治疗。缺少上下文时保留默认值标记和技术信息。
 
 窄屏用公共页面目录、双列核心配置和贴边吸顶的四分区 TAB。事件与时间轴分组复用公共折叠栏，表现动作使用公共开关。切换分区只更新当前面板，开关表现动作时保留已展开的分组；选择新 Buff 后从详情顶部开始。
 

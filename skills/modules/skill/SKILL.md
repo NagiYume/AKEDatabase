@@ -7,7 +7,7 @@ description: 维护 AKEDatabase 的 Skill 模块（v3_skill）。由索引中的
 
 原战斗模块更名为 Skill，保持 v3_skill 和 modules.combat 文案键。按干员的完整技能组查机制使用[战斗](../combact/SKILL.md)。两个模块共用 combat-effects.js 和 combat-overview.js 的效果说明与归并，新模块按需启用独立状态检查，时间轴保留各帧。
 
-combat-effects.js 对明确的 DefiniteValueCalculation 失衡值按 applyScale 和 valueScale 计算，区分生命与失衡记录。combat-range.js 共享尺寸、位置、优先级与牵引目的地的说明。各段全中、按层示例等解释只在战斗模块生成。
+combat-effects.js 对明确的 DefiniteValueCalculation 失衡值按 applyScale 和 valueScale 计算，区分生命与失衡记录。combat-range.js 共享尺寸、位置、优先级与牵引目的地的说明。整套连段合计在战斗模块生成。单动作页通过 combact-model.js 的 inspectorGuide 复用当前分析、施加实例、治疗与叠层试算。按实际引用读取后续状态，点击流程可定位到节点图。
 
 由索引中的 SkillData 构建技能目录，结合角色成长、技能补丁及敌人表确认归属。skill-data.js 处理技能参数、时间轴与指标，ake-action-graph.js 建图，图的显示由独立视图负责。
 
@@ -40,9 +40,11 @@ combat-effects.js 对明确的 DefiniteValueCalculation 失衡值按 applyScale 
 
 动作名由 [combat-groups.js](../../../apps/web/src/runtime/combat-groups.js) 的 `skillActionName` 读取同一动作在 SkillPatch 和 SkillData 的 `skillName`。缺名或名称冲突时，`skillIdLabel` 仅移除角色 ID 前缀，完整保留动作部分。搜索匹配、关联和跳转仍用完整 ID。组名只作为归属信息，`subDescDataList.name` 只用于数值说明。搜索和 Buff 来源通过 `skillReference` 并列显示已确认的组名和动作。
 
-效果按启用的动作与实际调用位置提取，区分发起帧与子动作局部帧。递归限制为 8 层、64 次调用、512 条结果。切换技能或等级后丢弃过期结果。状态预览只缓存 Buff 配置，每个施加位置分别读取传参。进入节点图分区时才布局和挂载视图。
+效果按启用的动作与实际调用位置提取，区分发起帧与子动作局部帧。[combat-effects.js](../../../apps/web/src/runtime/combat-effects.js) 限制回调深度 8 层、4,096 次调用、96 组子动作传参和 8,192 条效果。调用位置与相同配置的复用分开计数。切换技能或等级后丢弃过期结果。状态预览只缓存 Buff 配置，每个施加位置分别读取传参。进入节点图分区时才布局和挂载视图。
 
-效果、范围与 Buff 共用 `conditionSequence`。数量、生命、距离、状态层数直接写出比较符和数值。失败分支对每项取反并交换“且”和“或”。范围条件按 controllerScope 和 controllerEventIndex 找到原动作。概览合并条件时保留可读项，原始判断留在节点详情。无法确认的备选条件不能推成必需条件。
+[combat-values.js](../../../apps/web/src/runtime/combat-values.js) 处理潜能、天赋、局部写入及操作数传递。[combat-links.js](../../../apps/web/src/runtime/combat-links.js) 区分投射物各回调槽位及只有场景物体判定的空伤害。skill-data.js 只在单次分析内缓存分支结构，生成物按实际继承开关和显式赋值独立解析。不要跨施放、等级或分支沿用运算结果。
+
+效果、范围与 Buff 共用 `conditionSequence`。[combat-prose.js](../../../apps/web/src/runtime/combat-prose.js) 将数量、生命、距离和状态层数的比较转为玩家可读的条件。只对同轨、初始为零且只有一次明确写入的标记说明首次触发。失败分支对每项取反并交换“且”和“或”。范围条件按 controllerScope 和 controllerEventIndex 找到原动作。概览合并条件时保留可读项，原始判断留在节点详情。无法确认的备选条件不能推成必需条件。
 
 天赋通过 CharGrowthTable.talentNodeMap 的 passiveSkillNodeInfo.talentEffectId 关联 PotentialTalentEffectTable。只在同一天赋各等级均直接赋值、没有其他写入且从首级起判断结果一致翻转时标明解锁条件。该天赋控制的治疗按各等级的常量和倍率分别列出。
 

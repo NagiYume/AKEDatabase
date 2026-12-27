@@ -8,10 +8,22 @@ export async function prepare() {
 
 <script setup>
 import DirectoryDrawer from '../DirectoryDrawer.vue'
-import { onMounted } from 'vue'
+import { h, onMounted, render } from 'vue'
+import CombactBenefits from '../CombactBenefits.vue'
+import CombactScale from '../CombactScale.vue'
+
+function mountGuide(host, guide) {
+  if (!guide.scaling.length && !guide.benefits.length) return
+  render(h('div', { class: 'combact combact-guide' }, [
+    ...guide.scaling.map((scale, i) => h(CombactScale, { scale, key: i })),
+    h(CombactBenefits, { rows: guide.benefits, withTitle: true })
+  ]), host)
+  return () => render(null, host)
+}
 
 import initAkeActionGraph from '../runtime/ake-action-graph.js'
 import initV3SkillData from '../runtime/skill-data.js'
+import initV3BuffData from '../runtime/buff-data.js'
 import initModuleOverview from '../runtime/module-overview.js'
 import initAkeActionGraphView from '../runtime/ake-action-graph-view.js'
 import initV3Skill from '../runtime/skill.js'
@@ -19,9 +31,10 @@ import initV3Skill from '../runtime/skill.js'
 onMounted(() => {
   initAkeActionGraph()
   initV3SkillData()
+  initV3BuffData()
   initModuleOverview()
   initAkeActionGraphView()
-  initV3Skill()
+  initV3Skill(mountGuide)
 })
 </script>
 

@@ -2,6 +2,7 @@ import {
     bindings, collectCombatEffects, conditionNames,
     conditionsFor, isCombatCallback, labels
 } from './combat-effects.js'
+import { createBuffReader } from './combat-links.js'
 import { combatTarget } from './combat-targets.js'
 import { potentialChanges, talentChanges } from './combat-values.js'
 import { gamePlainText } from './game-text.js'
@@ -56,9 +57,29 @@ function collectRelations(action, context) {
     }
 }
 
+// Keep callback arguments for calculation only. Repeated launches with
+// different arguments are separate examples, including in the Skill page.
+export function captureFormulas(action) {
+    action.formulaScopes = []
+    const instances = new Map()
+    return scope => {
+        if (!instances.has(scope.analysis)) {
+            const canScale = scope.analysis.events?.some(e => e.enabled && !e.presentation
+                && (e.type.startsWith('SaveBuffStackNum') || e.type === 'StoreAttributeValue'))
+            instances.set(scope.analysis, canScale ? new Set() : null)
+        }
+        const seen = instances.get(scope.analysis)
+        if (!seen) return
+        const key = JSON.stringify([scope.supplied, scope.chain.map(c => c.relation)])
+        if (seen.has(key)) return
+        seen.add(key)
+        action.formulaScopes.push(scope)
+    }
+}
+
 // One selection owns its raw files and cancellation signal. The shared
 // collector analyses each callback with the parameters of its own caller.
-export async function analyzeGroup({ characterId, group, level, tables, skills, isCurrent = () => true, signal }) {
+export async function analyzeGroup({ characterId, group, level, tables, skills, buffs, loadBuff, isCurrent = () => true, signal }) {
     const current = () => !signal?.aborted && isCurrent()
     function assertCurrent() {
         if (!current()) throw new DOMException('The operation was aborted.', 'AbortError')
@@ -85,6 +106,8 @@ export async function analyzeGroup({ characterId, group, level, tables, skills, 
     }
     const context = {
         names, patches, level, character: true, isCurrent: current, includeChecks: true,
+        loadBuff: loadBuff || (buffs ? createBuffReader(buffs, signal) : null),
+        rootSkills: new Set(Object.values(growth?.skillGroupMap || {}).flatMap(item => list(item.skillIdList))),
         potentials: potentialChanges(ranks, effects), talents: talentChanges(owners, effects),
         analyzeSkill: window.AKEV3SkillData.analyzeSkill
     }
@@ -146,7 +169,8 @@ export async function analyzeGroup({ characterId, group, level, tables, skills, 
                     warnings.push({ code: warning.code, skillId: warning.skillId || id, path: warning.path })
                 }
                 collectRelations(action, context)
-                const result = await collectCombatEffects({ ...context, skillId: id, raw, analysis, loadSkill })
+                const result = await collectCombatEffects({ ...context, skillId: id, raw, analysis, loadSkill,
+                    onScope: captureFormulas(action) })
                 assertCurrent()
                 action.effects = result.effects
                 warnings.push(...result.warnings)

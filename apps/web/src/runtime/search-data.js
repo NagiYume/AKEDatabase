@@ -1,4 +1,5 @@
 import { waitForShared as wait } from './shared-request.js';
+import { trainingFor, trainingTables } from './combat-training.js';
 import { visibleCombatSkill } from './combat-sources.js';
 import { skillReference } from './combat-groups.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
@@ -57,8 +58,9 @@ export default function initialize() {
             if (['__proto__', 'prototype', 'constructor'].includes(key) || key === '*') return null;
             parts.push(key); offset += length;
         }
-        // TextTable rows are themselves text references, including at $.key.
-        return parts.length >= (table === 'TextTable' ? 1 : 2) ? parts : null;
+        // Both tables store text references directly at the row key.
+        const rowReference = table === 'TextTable' || table === 'CharBattleTagTable';
+        return parts.length >= (rowReference ? 1 : 2) ? parts : null;
     }
 
     function atPath(value, parts) {
@@ -186,7 +188,10 @@ export default function initialize() {
             && member === 'subDescDataList' && path.length === 6 && ['name', 'desc'].includes(parts[5]);
         const byEffect = source === 'PotentialTalentEffectTable' && field === 'desc' && path.length === 2;
         const characterName = field === 'name' && path.length === 2;
-        if (!(bySkill || byEffect || (source === 'CharacterTable' && characterName)
+        const byTag = source === 'CharBattleTagTable' && path.length === 1;
+        const byIntro = source === 'DungeonTable' && field === 'dungeonDesc' && path.length === 2;
+        const byStep = source === 'DungeonCharTutorialStepTable' && ['iconDesc', 'stepDesc'].includes(field) && path.length === 2;
+        if (!(bySkill || byEffect || byTag || byIntro || byStep || (source === 'CharacterTable' && characterName)
             || (source === 'CharGrowthTable' && (groupText || talentName || characterName))
             || (source === 'CharacterPotentialTable' && field === 'potentialUnlockBundle' && member === 'name'
                 && path.length === 4 && row.potentialUnlockBundle?.[slot]?.potentialEffectId))) return;
@@ -199,10 +204,28 @@ export default function initialize() {
             for (const [id, info] of entries(growth)) {
                 if (!visibleCombatSkill({ id }, hidden) || !Object.keys(info.skillGroupMap || {}).length) continue;
                 const primary = plain(characters[id]?.name);
-                index.set(id, { info, name: primary || plain(info.name), nameSource: primary ? 'CharacterTable' : 'CharGrowthTable' });
+                index.set(id, { info, character: characters[id], name: primary || plain(info.name), nameSource: primary ? 'CharacterTable' : 'CharGrowthTable' });
             }
             return index;
         });
+        if (byTag || byIntro || byStep) {
+            const refs = await once('combactTraining', async () => {
+                const tables = Object.fromEntries(await Promise.all(trainingTables.map(async name => [name, await table(name, true)])));
+                tables.CharacterTable = Object.fromEntries([...owners].map(([id, owner]) => [id, owner.character]));
+                const index = new Map();
+                for (const [id] of owners) {
+                    const data = trainingFor(id, tables);
+                    for (const tag of data.tags) append(index, 'tag/' + tag.key, id);
+                    if (data.intro) append(index, 'intro/' + data.dungeon, id);
+                    for (const stage of data.stages) for (const step of stage.steps) {
+                        if (!step.missing) for (const ref of step.refs) append(index, 'step/' + ref, id);
+                    }
+                }
+                return index;
+            });
+            for (const id of refs.get((byTag ? 'tag/' : byIntro ? 'intro/' : 'step/') + key) || []) add('combact', id, owners.get(id).name);
+            return;
+        }
         if (!bySkill && !byEffect) {
             const owner = owners.get(key);
             if (owner && (!characterName || owner.nameSource === source)) add('combact', key, owner.name);

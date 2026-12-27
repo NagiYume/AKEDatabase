@@ -1,13 +1,17 @@
 import { analyzeGroup } from './combact-data.js'
-import { describeBuff, formatNumber } from './combact-buffs.js'
+import { groupSummary, stackConnections, statusConnections } from './combat-summary.js'
+import { conditioned, phraseList } from './combat-prose.js'
+import { applicationPreview, describeBuff, formatNumber } from './combact-buffs.js'
 import { getCombatGroup, interpolate, skillActionName, skillIdLabel } from './combat-groups.js'
-import { buildGuide } from './combact-guide.js'
-import { effectLabel, groupEffects } from './combat-overview.js'
+import { buildGuide, statusOutcomes } from './combact-guide.js'
+import { choiceGuides, scalingGuide } from './combact-scaling.js'
+import { combatValues } from './combat-values.js'
+import { effectLabel, groupEffects, inactiveEffect } from './combat-overview.js'
 import { labels } from './combat-effects.js'
-import { visibleCombatSkill, visibleCombatBuff } from './combat-sources.js'
-import { prepareBuffAttributes } from './buff-title.js'
+import { visibleCombatSkill, visibleCombatBuff, sourcePath, childSource } from './combat-sources.js'
+import { buffAttributeKey, prepareBuffAttributes } from './buff-title.js'
 import { gamePlainText } from './game-text.js'
-import { sharedLoad } from './shared-request.js'
+import { createBuffReader } from './combat-links.js'
 
 export const t = (key, params) => window.akeI18n.t('modules.combact.' + key, params)
 const combat = (key, params, fallback) => window.akeI18n.t('modules.combat.' + key, params, fallback)
@@ -27,8 +31,8 @@ export function levelsFor(group, patches) {
     return [...new Set(available)].sort((a, b) => a - b)
 }
 
-export function groupDescription(group, patches, level) {
-    const model = getCombatGroup(group, patches, level, window.hyperlinkConfig)
+export function groupDescription(group, patches, level, strike) {
+    const model = getCombatGroup(group, patches, level, window.hyperlinkConfig, strike)
     const byId = new Map(model.variants.map(entry => [entry.id, entry]))
     for (const row of model.rows) {
         if (row.conditionId && !byId.has(row.conditionId)) byId.set(row.conditionId, { id: row.conditionId })
@@ -52,48 +56,56 @@ export async function loadIndexes(hidden) {
 // Only an actual application can supply duration or other instance parameters.
 function statusResolver(options, names) {
     const { buffs, signal, issue } = options
-    const files = new Map()
+    const loadBuff = options.loadBuff || createBuffReader(buffs, signal)
     const rawBuffs = new Map()
     const instances = new Map()
     const statuses = new Map()
     const queue = []
     let incomplete = options.missingBuffs
     function use(id, source, role, application, parent = null) {
-        if (!id) return null
+        if (!id || typeof id !== 'string') return null
         if (!statuses.has(id)) statuses.set(id, { id, n: statuses.size + 1, uses: new Set(), variants: [] })
         const status = statuses.get(id)
         const usage = [source, role].filter(Boolean).join(' · ')
         status.uses.add(usage)
-        const { target, assignments } = application || {}
-        const key = JSON.stringify([id, target, assignments])
+        const { target, assignments, actionBound, windowSeconds } = application || {}
+        const key = JSON.stringify([id, target, assignments, !!actionBound, windowSeconds])
         if (!instances.has(key)) {
-            const entry = { id, n: status.n, rows: [], links: [], unclassified: [], uses: new Set(), depth: parent ? parent.depth + 1 : 0 }
+            const entry = { id, n: status.n, rows: [], effects: [], timing: [], links: [], unclassified: [],
+                uses: new Set(), depth: parent ? parent.depth + 1 : 0 }
             instances.set(key, entry)
             status.variants.push(entry)
-            queue.push({ entry, status, target, assignments })
+            queue.push({ entry, status, target, assignments, actionBound, windowSeconds })
         }
         const instance = instances.get(key)
+        if (!instance.origin && application?.kind === 'buff' && !application.dynamicId && application.skillId) {
+            instance.origin = { skill: application.chain[0]?.skillId || application.skillId, level: options.level,
+                path: sourcePath(application), index: application.buffIndex }
+        }
         instance.uses.add(usage)
         return instance
     }
-    async function read({ entry, status, assignments, target }) {
+    async function read({ entry, status, assignments, target, actionBound, windowSeconds }) {
         const id = entry.id
         if (signal.aborted) throw signal.reason
         try {
-            const url = buffs.get(id)?.contentFile
-            if (!url) throw new Error('MISSING_BUFF')
-            const raw = await sharedLoad(files, id, async () => {
-                const response = await (window.akeFetch || fetch)(url, { signal })
-                if (!response.ok) throw new Error('BUFF_HTTP_' + response.status)
-                const value = await response.json()
-                if (!value || typeof value !== 'object' || Array.isArray(value) || value.id && value.id !== id) throw new Error('INVALID_BUFF')
-                return value
-            }, signal)
+            const raw = await loadBuff(id)
             if (signal.aborted) throw signal.reason
             rawBuffs.set(id, raw)
-            const model = describeBuff(raw, { assignments, target, character: true, names })
+            const model = describeBuff(raw, { assignments, target, actionBound, windowSeconds, expandApplications: true,
+                character: options.character ?? true,
+                characterData: options.tables.CharacterTable?.[options.row.id], names })
             entry.title = status.title = model.title
             entry.rows = model.rows
+            entry.target = target
+            entry.highlights = model.highlights
+            entry.effects = model.effects
+            entry.metrics = model.metrics
+            entry.timing = model.timing
+            entry.example = model.example
+            entry.briefTiming = model.briefTiming
+            entry.stackLimit = model.stackLimit
+            entry.addsStacks = model.addsStacks
             entry.unclassified = model.unclassified
             entry.partial = !!(model.warnings.length || model.unclassified.length)
             if (entry.partial) incomplete = true
@@ -112,12 +124,17 @@ function statusResolver(options, names) {
             await Promise.all(batch.map(read))
             for (const { entry } of batch) {
                 for (const link of entry.links) {
+                    if (options.applicationsOnly && !['create', 'aura'].includes(link.relation)) continue
                     if (entry.depth >= 3 || queue.length >= 160) {
                         entry.partial = incomplete = true
                         continue
                     }
                     const source = [t('buff', { n: entry.n }), entry.title, link.trigger, ...link.conditions, link.target].filter(Boolean).join(' · ')
-                    const child = use(link.id, source, link.label, link.relation === 'create' ? link : null, entry)
+                    const child = use(link.id, source, link.label, ['create', 'aura'].includes(link.relation) ? link : null, entry)
+                    if (child && !child.origin && entry.origin) {
+                        const path = childSource(entry.origin.path, entry.id, link)
+                        if (path) child.origin = { ...entry.origin, path }
+                    }
                     link.number = child?.n
                     link.variant = child ? statuses.get(link.id).variants.indexOf(child) : -1
                 }
@@ -127,6 +144,16 @@ function statusResolver(options, names) {
         }
         for (const { entry } of queue) {
             for (const link of entry.links) link.title = statuses.get(link.id)?.title
+            if (entry.failed) continue
+            entry.effects = entry.effects.map(([when, lines]) => [when, lines.map(line => {
+                if (typeof line === 'string') return line
+                const { link, fallback } = line
+                const child = statuses.get(link.id)?.variants[link.variant]
+                const preview = child && child !== entry && applicationPreview(link, child)
+                link.inline = !!preview
+                return preview || fallback
+            })])
+            entry.rows = [...entry.effects, ...entry.metrics]
         }
         return { statuses: [...statuses.values()], incomplete, rawBuffs, failed: queue.some(item => item.entry.failed) }
     }
@@ -172,8 +199,8 @@ function actionLabels(actions, group) {
 }
 
 function formatEffect(row) {
-    if (row.kind === 'buff' && row.buffId) return t('apply')
-    if (row.kind === 'check') return [t('check'), ...row.test].join(' · ')
+    if (row.kind === 'buff' && row.buffId) return row.target ? t('applyTarget', { target: row.target }) : t('apply')
+    if (row.kind === 'check') return t('checkWhen', { condition: conditioned(row.test, '') })
     return effectLabel(row, {
         number: formatNumber, damage: type => combat('enums.attackAttributes.' + type.toLowerCase(), null, type),
         cost: type => {
@@ -199,21 +226,30 @@ function actionFlow(item, name, resolver, names) {
         const chain = row.chain.map((step, i) => {
             const id = row.chain[i + 1]?.skillId || row.skillId
             referenced.add(step.path)
-            return { id, label: via(step.relation), relation: step.relation, frame: step.frame }
+            return { id, label: via(step.relation), relation: step.relation, frame: step.frame, statusId: step.statusId, delay: step.delay }
         })
-        const source = [name, row.frame == null ? '' : t('frame', { n: row.frame }),
-            ...chain.map(call => call.label), ...row.conditions, row.target].filter(Boolean).join(' · ')
+        const source = phraseList([name, row.frame == null ? '' : t('frame', { n: row.frame }),
+            ...chain.map(call => call.label), ...row.conditions])
         const status = resolver.use(row.buffId, source, title, row.kind === 'buff' ? row : null)
         const references = unique(row.checkBuffIds).filter(id => id !== row.buffId)
             .map(id => resolver.use(id, name, t('check')))
         const variants = unique((row.ratios || []).flatMap(ratio => (ratio.variants || []).map(variant =>
-            combat('overview.potential', { level: variant.level, value: formatNumber(variant.value * 100) }))))
+            combat('overview.potential', { level: variant.level, value: formatNumber(+(variant.value * 100).toFixed(3)) }))))
         const key = JSON.stringify([row.frame, chain, row.localFrame, row.path, row.kind, row.target,
             title, variants, row.conditions, row.checkBuffIds, row.buffId, row.assignments, row.ratios, row.poise])
         if (!steps.has(key)) steps.set(key, {
             title, frame: row.frame, local: row.localFrame, chain, target: row.target,
             actionType: row.actionType, path: row.path, amount: row.amount, order: row.originEventIndex, hpCount: row.hpCount,
-            conditions: row.conditions, kind: row.kind, variants, status, references, sources: []
+            groupIndex: row.groupIndex,
+            required: [...(row.required || []), ...row.branches.flatMap(b => b.prerequisites || [])],
+            appliedTo: row.kind === 'buff' ? row.raw.targetSettings?.targetSource : null,
+            conditions: row.conditions, kind: row.kind, variants, status, references, sources: [], inactive: inactiveEffect(row),
+            sentence: conditioned(row.conditions, title), mechanic: row.mechanic, statusKind: row.statusKind,
+            localConditions: row.localConditions, inheritedConditions: row.inheritedConditions,
+            hasPoise: row.poise?.some(value => value !== 0), value: row.value, costType: row.costType,
+            initial: row.ratios?.some(v => v.initial != null), unresolved: row.unresolved,
+            coefficient: row.coefficient, method: row.method, percent: row.percent, stat: row.stat,
+            count: row.count, finishAll: row.finishAll, layers: row.layers,
         })
         const step = steps.get(key)
         for (const node of row.nodes || [row]) {
@@ -221,15 +257,42 @@ function actionFlow(item, name, resolver, names) {
         }
     }
     const calls = item.links.map(link => ({
-        ...link, label: via(link.relation), noEffect: !referenced.has(link.path)
+        ...link, label: via(link.relation), move: link.relation === 'castSkill' && names.skills.get(link.id),
+        noEffect: !referenced.has(link.path) && !names.skills.has(link.id)
     }))
     return { steps: [...steps.values()], calls }
 }
 
+// The standalone inspector already has an analysis and a graph. Reuse
+// these and the current request's Buff reader. No second pass over the
+// skill files or the operator's other moves is necessary.
+export async function inspectorGuide(item, options, names) {
+    const resolver = statusResolver({ ...options, applicationsOnly: true }, names)
+    const instances = new Map()
+    const steps = []
+    for (const row of item.effects) {
+        if (row.kind === 'check' && row.actionType.startsWith('SaveBuffStackNum')) {
+            resolver.use(row.buffId, '', '')
+        }
+        if (row.kind !== 'buff' || !row.buffId) continue
+        const status = resolver.use(row.buffId, '', '', row)
+        instances.set(row, status)
+        steps.push({ kind: 'buff', status, inactive: inactiveEffect(row), conditions: row.conditions,
+            chain: row.chain.map(call => ({ label: via(call.relation) })) })
+    }
+    const { rawBuffs, statuses, failed } = await resolver.resolve()
+    const benefits = statusOutcomes({ steps }, statuses, labels(names))
+    const healing = [...item.effects, ...benefits].filter(e => e.stat)
+    const lookup = choiceGuides(item, combatValues(item.analysis, null, item.raw))
+    const scales = scalingGuide({ ...options, actions: [item], rawBuffs, healing })
+    return { instances, failed, benefits, scaling: [...lookup.guides, ...scales] }
+}
+
 export async function analyzeSelection(options, includeGuide = true) {
     const { group, row, tables, level, signal, issue } = options
-    const result = await analyzeGroup({ ...options, characterId: row.id, isCurrent: () => !signal.aborted })
-    const resolver = statusResolver(options, result.names)
+    const loadBuff = options.loadBuff || createBuffReader(options.buffs, signal)
+    const result = await analyzeGroup({ ...options, loadBuff, characterId: row.id, isCurrent: () => !signal.aborted })
+    const resolver = statusResolver({ ...options, loadBuff }, result.names)
     const titles = actionLabels(result.actions, group)
     const actions = result.actions.map(item => {
         const name = titles.get(item.id)
@@ -258,7 +321,7 @@ export async function analyzeSelection(options, includeGuide = true) {
     let guide
     if (includeGuide) {
         try {
-            guide = buildGuide({ options, actions, result, rawBuffs: related.rawBuffs, upgrades: upgradeRows(options) })
+            guide = buildGuide({ options, actions, result, rawBuffs: related.rawBuffs, statuses: related.statuses, upgrades: upgradeRows(options) })
         } catch (error) {
             // The action timeline and status details can still be read independently.
             issue('guide-unavailable', 'CharGrowthTable', group.key, error.message)
@@ -277,27 +340,34 @@ function upgradeDescription(effect, data) {
         key = key.toLowerCase()
         values.set(key, values.has(key) && values.get(key) !== value ? null : value)
     }
-    for (const entry of data) {
-        for (const field of [...list(entry.attachBuff?.blackboard), ...list(entry.attachSkill?.blackboard)]) {
-            set(field.key, field.valueDouble ?? field.value)
+    for (const [index, entry] of data.entries()) {
+        for (const source of [entry.attachBuff, entry.attachSkill]) {
+            for (const [position, field] of list(source?.blackboard).entries()) {
+                const value = field.valueStr || (field.valueDouble ?? field.value)
+                set(field.key, value)
+                set(index + ',' + position, value)
+            }
         }
         const bb = entry.skillBbModifier
         const param = entry.skillParamModifier
+        const attr = entry.attrModifier
+        if (attr?.attrType) set(buffAttributeKey(attr.attrType), attr.attrValue)
         set(bb?.bbKey, bb?.floatValue)
         set(parameters[param?.paramType], param?.paramValue)
     }
     return interpolate(window.AKEV3.text(effect?.desc, ''), values)
 }
 
-function upgradeRows({ tables, row }) {
+export function upgradeRows({ tables, row }) {
     const upgrades = []
     const growth = tables.CharGrowthTable[row.id]
-    function add(id, name, rank, potential) {
+    function add(id, name, rank, potential, talent) {
         if (!id) return
         const effect = tables.PotentialTalentEffectTable?.[id]
         const data = list(effect?.dataList)
         upgrades.push({
             id, name: [rank, plain(name)].filter(Boolean).join(' · '), description: upgradeDescription(effect, data),
+            label: plain(name), talent,
             potential, modifiers: data.filter(item => !item.activeCondition?.length)
                 .map(item => item.skillParamModifier).filter(param => param?.skillId),
             missing: !effect,
@@ -307,7 +377,7 @@ function upgradeRows({ tables, row }) {
     }
     const talents = Object.values(growth.talentNodeMap || {}).map(node => node.passiveSkillNodeInfo)
         .filter(info => info?.talentEffectId).sort((a, b) => a.index - b.index || a.level - b.level)
-    for (const info of talents) add(info.talentEffectId, info.name, t('talent', { level: info.level }))
+    for (const info of talents) add(info.talentEffectId, info.name, t('talent', { level: info.level }), null, { index: info.index, level: info.level })
     const potentials = list(tables.CharacterPotentialTable?.[row.id]?.potentialUnlockBundle)
     const offset = potentials.some(item => item.level === 0) ? 1 : 0
     for (const item of potentials) {
@@ -315,6 +385,32 @@ function upgradeRows({ tables, row }) {
         add(item.potentialEffectId, item.name, t('potential', { level }), level)
     }
     return upgrades
+}
+
+// Resolve one group at a time and retain only short facts. Raw status files
+// can be reused within the same level, inputs and derived results cannot.
+export async function actionSummary(options) {
+    const { row, signal, tables, level } = options
+    const loadBuff = createBuffReader(options.buffs, signal)
+    const entries = []
+    for (const group of row.groups) {
+        signal.throwIfAborted()
+        const levels = levelsFor(group, tables.SkillPatchTable)
+        if (levels.length && !levels.includes(level)) {
+            entries.push({ group, otherLevel: true, facts: [] })
+            continue
+        }
+        const data = await analyzeSelection({ ...options, group, loadBuff })
+        signal.throwIfAborted()
+        entries.push({ group, data, facts: groupSummary(data) })
+    }
+    const stacks = stackConnections(entries)
+    const links = statusConnections(entries, stacks)
+    return {
+        stacks, links, items: entries.map(({ group, facts, otherLevel }) => ({ group, facts, otherLevel })),
+        retryable: entries.some(e => e.data?.retryable),
+        incomplete: entries.some(e => e.data && (e.data.incomplete || !e.data.guide))
+    }
 }
 
 export async function analyzeCharacter(options, current) {

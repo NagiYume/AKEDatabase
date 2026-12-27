@@ -1,8 +1,11 @@
 import { formatNumber } from './combact-buffs.js'
 import { guideRange } from './combact-range.js'
-import { scalingGuide } from './combact-scaling.js'
+import { basicPanel } from './combat-panel.js'
+import { choiceGuides, scalingGuide } from './combact-scaling.js'
 import { combatValues } from './combat-values.js'
-import { labels } from './combat-effects.js'
+import { bindings, conditionsFor, labels } from './combat-effects.js'
+import { conditioned, damageEffect, phraseList, triggerRoutes } from './combat-prose.js'
+import { tagNames } from './buff-title.js'
 import { gamePlainText } from './game-text.js'
 
 const t = (key, params) => window.akeI18n.t('modules.combact.guideText.' + key, params)
@@ -25,6 +28,27 @@ function series(numbers) {
     return groups.map(({ value, count }) => percent(value) + (count > 1 ? ' × ' + count : '')).join(' + ')
 }
 
+function hitVariants(ratios) {
+    const levels = unique(ratios.flatMap(r => r.variants.map(v => v.level))).sort((a, b) => a - b)
+    return levels.map(level => {
+        const hits = ratios.map(r => r.variants.findLast(v => v.level <= level)?.value ?? r.value)
+        return { level, value: sum(hits), formula: series(hits) }
+    })
+}
+
+// A single per-target iteration or a channel explicitly limited to one
+// hit per target is eligible only under the same conditions as a direct hit.
+function oncePerTarget(item, row, words) {
+    if (row.chain.length || row.conditions.length !== 1 || !row.target) return false
+    const event = item.analysis.events[row.eventIndex]
+    const parent = item.analysis.events[event?.parentEventIndex]
+    if (!parent || !direct(parent.path)) return false
+    const allowed = parent.type === 'ForEachAction' && row.conditions[0] === words.relation('eachTarget')
+        || parent.type === 'ChannelingAction' && parent.raw.maxCountPerTarget === 1 && row.conditions[0] === words.rule('onceEach')
+    const group = parent.raw.action || parent.raw.actionOnTick
+    return allowed && group?.actionData?.find(a => a?.isEnable !== false) === event.raw
+}
+
 // One top-level damage action, or one immediate damage action per explicit
 // launch. A callback file can be reused, so identity is the launch site.
 // Exclude conditional paths even when display rows merged their conditions.
@@ -32,26 +56,32 @@ function hitSequence(item, words) {
     const rows = item.effects.filter(row => row.kind === 'damage' && row.hpCount).sort((a, b) => a.frame - b.frame)
     if (!rows.length || item.warnings.some(w => !w.code.startsWith('SPATIAL_') && w.code !== 'UNKNOWN_ACTION')) return null
     if (item.effects.some(row => row.kind === 'unknown' && (row.raw.damageUnits || /Damage/.test(row.actionType)))) return null
-    if (item.analysis.events.some(event => event.enabled && !event.presentation && event.type === 'JumpToAction')) return null
+    if (item.analysis.events.some(event => event.enabled && !event.presentation && event.type === 'JumpToAction'
+        && (!Number.isFinite(event.raw.destFrame) || event.raw.destFrame <= event.startFrame
+            || rows.some(row => row.frame >= event.startFrame && row.frame < event.raw.destFrame)))) return null
     const frames = new Set()
     for (const row of rows) {
-        if (!Number.isFinite(row.frame) || frames.has(row.frame) || row.conditions.length || row.checkBuffIds.length
+        const each = oncePerTarget(item, row, words)
+        if (!Number.isFinite(row.frame) || frames.has(row.frame) || row.checkBuffIds.length
             || row.branches.length || row.hpCount !== 1 || row.ratios.length !== 1 || row.damageTypes.length !== 1
-            || !Number.isFinite(row.ratios[0].value) || !direct(row.path) || !direct(row.originPath)) return null
+            || !Number.isFinite(row.ratios[0].value) || row.ratios[0].value <= 0 || !each && (row.conditions.length || !direct(row.path) || !direct(row.originPath))) return null
         const hp = row.raw.damageUnits.find(unit => unit.damageAttributeType === 'Hp')
-        if (!hp?.simpleCalculation || hp.damageProcessors?.length || hp.reduceDamageForGuard) return null
-        const source = item.analysis.events[row.originEventIndex]
+        if (!hp || !hp.simpleCalculation && type(hp.atkCalculation) !== 'AtkScaleCalculation'
+            || hp.damageProcessors?.length || hp.reduceDamageForGuard) return null
+        const origin = item.analysis.events[row.originEventIndex]
+        const source = each ? item.analysis.events[origin.parentEventIndex] : origin
         if (row.chain.length && (row.chain.length !== 1 || row.via !== 'projectileHit' || row.localFrame !== 0
             || !row.path.endsWith('.actionData[0]')
             || source?.type !== 'LaunchProjectile' || source.raw.alsoLaunchToHittableTarget)) return null
         const sequence = item.raw.actionGroupData?.timelineActions?.[source?.groupIndex]?._sequenceActionData
         if (!sequence || !sequence.actionData.includes(source.raw) || sequence.actionData.slice(0, sequence.actionData.indexOf(source.raw))
-            .some(a => a?.isEnable !== false && /^(Check|IfElse|Random|Loop|ForEach)/.test(type(a)))) return null
+            .some(a => a?.isEnable !== false && (/^(Check|Probablity|Random|Loop|OrCondition|Compare)/.test(type(a))
+                || type(a) === 'IfElseAction' && !a.alwaysNext))) return null
         frames.add(row.frame)
     }
     if (unique(rows.map(row => row.damageTypes[0])).length !== 1 || unique(rows.map(row => row.target)).length > 1) return null
     const values = rows.map(row => row.ratios[0].value)
-    const variants = rows.length === 1 ? rows[0].ratios[0].variants : []
+    const variants = hitVariants(rows.map(r => r.ratios[0]))
     return {
         variants,
         count: values.length, total: sum(values), formula: series(values),
@@ -61,19 +91,55 @@ function hitSequence(item, words) {
     }
 }
 
-function comboTotal(items, source) {
+// The last hit of an unbranched Attack chain can resolve a group-wide
+// placeholder reused by earlier moves. It must be an actual main-only
+// stagger calculation at this level, not a spare key in the last patch.
+function finalStrike(actions, group, words) {
+    if (group.skillGroupType !== 0 || actions.some(a => !a.analysis)) return
+    const normal = actions.filter(a => a.raw.skillSpecification === 'CharacterNormalAttack')
+    if (normal.length < 2) return
+    for (const [index, action] of normal.entries()) {
+        const next = unique(action.windows.filter(w => w.relation === 'comboCache' && w.command === 'Attack').map(w => w.id))
+        if (next.length !== 1 || next[0] !== normal[(index + 1) % normal.length].id) return
+    }
+    const end = normal.at(-1)
+    const poise = end.effects.filter(e => e.poiseCount)
+    if (poise.length !== 1) return
+    const [row] = poise
+    if (row.chain.length || !direct(row.path) || row.branches.length || row.poiseCount !== 1
+        || row.conditions.length !== 1 || row.conditions[0] !== words.main || !Number.isFinite(row.poise[0])) return
+    const unit = row.raw.damageUnits.find(u => u.damageAttributeType === 'Poise')
+    const calc = unit?.poiseCalculation
+    if (!unit?.onlyEnableForMainChar || !calc?.value?.useBlackboardKey || calc.applyScale) return
+    const key = calc.value.blackboardKey
+    const fields = list(end.patch?.blackboard).filter(field => field.key === key)
+    if (!key || fields.length !== 1 || fields[0].valueStr || (fields[0].valueDouble ?? fields[0].value) !== row.poise[0]) return
+    return { key, value: row.poise[0] }
+}
+
+function attackChain(items) {
     const normal = items.filter(item => item.normal)
-    if (normal.length < 2 || normal.some(item => !item.hit) || source.some(item => !item.analysis)) return null
-    if (unique(normal.map(item => item.hit.damage)).length !== 1) return null
+    if (normal.length < 2 || items.some(item => item.failed) || unique(normal.map(a => a.id)).length !== normal.length) return []
     for (const [i, item] of normal.entries()) {
         const next = unique(item.attackTargets)
         if (i < normal.length - 1 ? next.length !== 1 || next[0] !== normal[i + 1].id
-            : next.some(id => id !== normal[0].id)) return null
+            : next.some(id => id !== normal[0].id)) return []
     }
+    return normal
+}
+
+function comboTotal(normal) {
+    if (!normal.length || normal.some(item => !item.hit) || unique(normal.map(item => item.hit.damage)).length !== 1) return null
     return {
         count: sum(normal.map(item => item.hit.count)), total: sum(normal.map(item => item.hit.total)),
-        damage: normal[0].hit.damage, segments: normal.length
+        damage: normal[0].hit.damage, segments: normal.length,
+        variants: hitVariants(normal.map(item => ({ value: item.hit.total, variants: item.hit.variants })))
     }
+}
+
+function mainHit(items) {
+    const core = items.filter(item => !item.auxiliary)
+    return core.length === 1 && !items.some(item => item.failed || item.auxiliary && item.hasDamage) ? core[0].hit : null
 }
 
 function reading(items, combo) {
@@ -82,7 +148,7 @@ function reading(items, combo) {
         const sequence = normal.map(item => item.hit.count).join(' / ')
         return t(normal.every(item => item.hit.projectile) ? 'shots' : 'chainHits', { sequence, n: combo.count })
     }
-    const hit = items.length === 1 && items[0].hit
+    const hit = mainHit(items)
     if (!hit || hit.projectile) return ''
     const { values, frames, damage } = hit
     if (hit.count === 1) return t('once', { time: seconds(frames[0]), damage, value: percent(hit.total) })
@@ -91,6 +157,48 @@ function reading(items, combo) {
         return t('finish', { n: hit.count - 1, value: percent(first), time: seconds(frames.at(-1)), final: percent(values.at(-1)) })
     }
     return t('repeat', { a: seconds(frames[0]), b: seconds(frames.at(-1)), n: hit.count, damage })
+}
+
+// A normal attack often contributes both Stagger and SP. Report them
+// together only if the same direct frame or the same verified launch
+// carries both effects. A per-target hit cap and a single SP payment
+// have different meanings, particularly against a crowd.
+function controlBenefits(item, hit, words) {
+    const poise = item.effects.filter(r => r.poiseCount && r.poise.some(n => n > 0))
+    const gains = item.effects.filter(r => r.kind === 'resource' && r.costType === 'Atb' && r.amount > 0)
+    if (!poise.length || poise.length !== gains.length) return ''
+    const each = words.rule('onceEach')
+    const first = [words.relation('once'), words.rule('firstTrigger')]
+    const selected = words.rule('hasTarget')
+    const hitOnly = words.rule('skillHit')
+    const many = poise.length > 1
+    if (many && (!hit?.projectile || hit.count !== poise.length)) return ''
+    const launch = row => row.chain.length === 1 && row.via === 'projectileHit' && !row.chain[0].statusId && row.localFrame === 0
+    const plain = row => row.frame != null && !row.checkBuffIds.length && (launch(row) || !many && !row.chain.length)
+        && row.conditions.includes(words.main)
+    if (!poise.every(r => plain(r) && !r.unresolved && r.poiseCount === 1 && r.poise.length === 1
+        && r.conditions.every(c => c === words.main || c === hitOnly || !many && c === each))) return ''
+    const self = window.akeI18n.t('modules.combat.targets.self')
+    if (!gains.every(r => plain(r) && r.target === self && !r.percent && r.method === 'Gain' && !r.variants?.length
+        && Number.isFinite(r.coefficient) && r.coefficient > 0
+        && r.conditions.every(c => c === words.main || c === hitOnly || c === selected || !many && (first.includes(c) || c === each)))) return ''
+    if (new Set(poise.map(r => r.frame)).size !== poise.length || new Set(gains.map(r => r.frame)).size !== gains.length) return ''
+    for (const r of poise) {
+        const gain = gains.find(g => g.frame === r.frame)
+        if (!gain || launch(gain) !== launch(r) || launch(r) && gain.originEventIndex !== r.originEventIndex
+            || many && !hit.frames.includes(r.frame)) return ''
+    }
+    const stagger = num(sum(poise.map(r => r.poise[0])))
+    const sp = formatNumber(Number(sum(gains.map(r => r.amount * r.coefficient)).toFixed(2)))
+    if (many) return t('allControlled', { n: poise.length, stagger, sp })
+    const cap = poise[0].conditions.includes(each)
+    const checks = gains[0].conditions
+    const once = checks.some(c => first.includes(c))
+    const scope = checks.includes(selected) ? 'selectedSP' : launch(gains[0]) || checks.includes(hitOnly) ? 'hitSP' : 'gainSP'
+    const restore = t(scope, { sp })
+    const limit = once ? t('singleSP') : checks.includes(each) ? t('perTargetSP') : ''
+    if (!cap && scope === 'hitSP') return t('hitControlled', { stagger, sp, limit })
+    return t(cap ? 'controlledEach' : 'controlled', { stagger, restore, limit })
 }
 
 function protection(item, rawBuffs, board) {
@@ -113,6 +221,10 @@ function protection(item, rawBuffs, board) {
         if (event.type !== 'CreateBuffAction' || !raw.autoFinishByAction || raw.targetSettings?.targetSource !== 'Owner') continue
         for (const application of item.effects.filter(r => !r.chain.length && r.eventIndex === event.index && !r.conditions.length)) {
             const buff = rawBuffs.get(application.buffId)
+            const tags = tagNames(buff?.applyTags)
+            if (tags.length) lines.push(t('tagWindow', {
+                start: seconds(event.startFrame), end: seconds(event.endFrame), tags: phraseList(tags)
+            }))
             for (const trigger of list(buff?.buffEventAction)) {
                 if (trigger.buffEvent !== 'DuringBuffEnable' || trigger.isEnable === false) continue
                 for (const sequence of list(trigger.actions)) {
@@ -133,14 +245,20 @@ function plainEvent(item, event) {
     return sequence && !sequence.onlyExecuteWhenSourceIsMainChar && !sequence.onlyExecuteWhenSourceIsGuard
 }
 
-function timeline(item, action, board, words, hit) {
+function timeline(item, action, board, words, hit, covered, scaledHits, control) {
+    // A jump can skip or revisit part of the animation. Its original frame
+    // numbers still locate an effect, but no longer measure elapsed time.
+    const jumps = item.analysis.events.filter(e => e.enabled && !e.presentation && e.type === 'JumpToAction')
+    const firstJump = jumps.reduce((at, e) => Math.min(at, e.startFrame ?? 0, e.raw.destFrame ?? 0), Infinity)
+    const timeAt = frame => frame >= firstJump ? t('position', { n: frame }) : stamp(frame)
     const moments = new Map()
-    function note(frame, text, launch = false, order = 0) {
+    function note(frame, text, launch = false, order = 0, route = null) {
         const key = [frame, launch].join('/')
         if (!moments.has(key)) moments.set(key, { frame, launch, lines: new Map() })
         const { lines } = moments.get(key)
-        if (!lines.has(text)) lines.set(text, order)
+        if (!lines.has(text)) lines.set(text, { order, route })
     }
+    let conditionsBoard
     for (const event of item.analysis.events) {
         if (!plainEvent(item, event)) continue
         const raw = event.raw
@@ -157,7 +275,11 @@ function timeline(item, action, board, words, hit) {
             pieces.push(duration > 0 ? t('lasts', { n: num(duration) }) : t('spawn'))
         } else continue
         if (raw.immobilizedTime > 0) pieces.push(t('lock', { n: num(raw.immobilizedTime) }))
-        note(event.startFrame, pieces.join(' · '), false, event.index)
+        conditionsBoard ??= bindings(item.analysis, null, item.raw)
+        conditionsBoard.at(event)
+        const checks = conditionsFor(event, item.raw, conditionsBoard, words)
+        if (event.type === 'AirborneAction' && checks.length) continue
+        note(event.startFrame, conditioned(checks, phraseList(pieces)), false, event.index)
     }
     const breaking = []
     for (const row of item.effects) {
@@ -174,45 +296,64 @@ function timeline(item, action, board, words, hit) {
         && Math.abs(sum(breaking.map(b => b.share)) - 1) < 0.00001
         && breaking.length === item.effects.filter(row => row.hpCount).length
         && item.raw.skillSpecification === 'CharacterPowerAttack'
-    const healing = new Map()
+    const callbacks = new Map()
     for (const step of action.steps) {
-        if (!['damage', 'heal', 'status', 'resource'].includes(step.kind) || !Number.isFinite(step.frame)) continue
-        const launch = step.chain.length === 1 && step.chain[0].relation === 'projectileHit' && step.local === 0
-        if (step.chain.length && !launch || step.kind === 'damage' && split && step.hpCount) continue
+        if (!['damage', 'heal', 'status', 'resource', 'mechanic'].includes(step.kind)) continue
+        if (step.kind === 'damage' && (split && step.hpCount || !step.hpCount && !step.hasPoise && !step.unresolved)) continue
+        if (step.inactive || ['finish', 'extend'].includes(step.statusKind) || step.actionType === 'SetSuperArmorAction') continue
         if (step.actionType === 'AirborneAction' && !step.conditions.length && !step.chain.length && direct(step.path)) continue
-        if (step.kind === 'resource' && step.amount === 0) continue
-        if (step.kind === 'heal' && step.conditions.length && step.target && !launch) {
-            const key = JSON.stringify([step.frame, step.title])
-            if (!healing.has(key)) healing.set(key, [])
-            healing.get(key).push(step)
+        if (step.kind === 'resource' && (covered.has(step.order) || (step.amount === 0 || step.coefficient === 0) && !step.variants.length)) continue
+        if (step.frame == null && !step.conditions.length) continue
+        const launch = step.chain.length === 1 && step.chain[0].relation === 'projectileHit'
+            && !step.chain[0].statusId && step.local === 0
+        let payoff = step.title
+        if (step.kind === 'damage' && step.hpCount && !step.chain.length && step.unresolved) {
+            const hit = item.effects.find(e => e.hpCount && !e.chain.length && e.path === step.path)
+            const basis = hit && scaledHits.get(hit.raw)
+            if (basis) payoff = damageEffect({ ...hit, basis }, words)
+        }
+        if (step.frame != null && (!step.chain.length || launch)) {
+            const factors = step.conditions.filter(c => !launch || c !== words.rule('skillHit'))
+            const effect = phraseList([payoff, ...step.variants])
+            const label = conditioned(factors, effect)
+            // Different gates can produce the same hit at the same time.
+            // Keep the conditions in full, but quote its payoff just once.
+            const route = factors.length ? { factors, effect, brief: factors.length <= 2 && label.length <= 88 } : null
+            note(step.frame, label, launch, step.order, route)
             continue
         }
-        const title = [step.target, step.title, ...step.variants].filter(Boolean).join(' · ')
-        const label = step.conditions.length ? t('when', { condition: step.conditions.join(' · '), effect: title }) : title
-        note(step.frame, label, launch, step.order)
+        // The moment a status is applied is not its impact time. Preserve
+        // alternate launch sites as contexts, never as an extra hit count.
+        const chain = unique(step.chain.map(call => call.label))
+        const local = step.local > 0 ? t('afterStart', { n: seconds(step.local) }) : ''
+        const when = [...chain, local].filter(Boolean).join(' → ') || words.rule('event')
+        const localChecks = step.localConditions.filter(c => c !== words.rule('skillHit') || !step.chain.some(a => a.relation === 'projectileHit'))
+        const effect = phraseList([step.title, ...step.variants])
+        const key = JSON.stringify([when, effect])
+        if (!callbacks.has(key)) callbacks.set(key, { when, effect, requirements: new Map() })
+        const requirements = [...step.inheritedConditions, ...localChecks]
+        callbacks.get(key).requirements.set(JSON.stringify(requirements), [requirements])
     }
-    for (const entries of healing.values()) {
-        const first = entries[0]
-        const shared = first.conditions.filter(c => entries.every(step => step.conditions.includes(c)))
-        note(first.frame, [...shared, first.title].join(' · '), false, first.order)
-        for (const step of entries) {
-            const extra = step.conditions.filter(c => !shared.includes(c))
-            note(step.frame, extra.length ? t('when', { condition: extra.join(' · '), effect: step.target })
-                : step.target, false, step.order)
-        }
+    const triggered = []
+    for (const entry of callbacks.values()) {
+        const info = triggerRoutes(entry.requirements, words)
+        const prior = triggered.find(x => x.when === entry.when && x.lead === info.lead
+            && JSON.stringify(x.conditions) === JSON.stringify(info.conditions))
+        if (prior) prior.lines.push(entry.effect)
+        else triggered.push({ when: entry.when, ...info, lines: [entry.effect] })
     }
     const totals = []
     if (split) {
         breaking.sort((a, b) => a.frame - b.frame)
         totals.push(t('split', { shares: series(breaking.map(b => b.share)), values: series(breaking.map(b => b.share * b.base)) }))
     }
-    if (hit) {
+    if (hit && !control) {
         const gains = item.effects.filter(row => row.kind === 'resource' && row.amount > 0)
         if (gains.length > 1 && gains.length === hit.count && new Set(gains.map(r => r.frame)).size === hit.count
             && gains.every(row => row.costType === 'Atb' && row.method === 'Gain' && !row.percent
                 && row.via === 'projectileHit' && row.chain.length === 1 && row.localFrame === 0
                 && Number.isFinite(row.coefficient) && row.conditions.includes(words.main)
-                && row.conditions.every(c => c === words.main || c === words.rule('hasTarget')))) {
+                && !row.variants?.length && row.conditions.every(c => c === words.main || c === words.rule('hasTarget') || c === words.rule('skillHit')))) {
             totals.push(t('gain', { n: formatNumber(Number(sum(gains.map(r => r.amount * r.coefficient)).toFixed(2))) }))
         }
         const poise = item.effects.filter(row => row.poiseCount)
@@ -226,16 +367,73 @@ function timeline(item, action, board, words, hit) {
     // into a hit count, and keep launch and direct frames separate.
     const groups = []
     for (const moment of [...moments.values()].sort((a, b) => a.frame - b.frame)) {
-        const lines = [...moment.lines].sort((a, b) => a[1] - b[1]).map(([text]) => text)
+        const ordered = [...moment.lines].sort((a, b) => a[1].order - b[1].order)
+        const lines = ordered.map(([text]) => text)
         const prev = groups.at(-1)
         if (prev && prev.launch === moment.launch && JSON.stringify(lines) === JSON.stringify(prev.lines)) prev.frames.push(moment.frame)
-        else groups.push({ launch: moment.launch, frames: [moment.frame], lines })
+        else {
+            const points = []
+            const grouped = new Map()
+            for (const [line, { route }] of ordered) {
+                if (!route) { points.push({ line }); continue }
+                const { effect, factors } = route
+                if (!grouped.has(effect)) {
+                    const item = { line: effect, brief: route.brief && line, paths: new Map() }
+                    grouped.set(effect, item)
+                    points.push(item)
+                }
+                grouped.get(effect).paths.set(JSON.stringify(factors), [factors])
+            }
+            const summary = points.map(({ line, paths, brief }) => {
+                if (!paths) return { line }
+                if (brief && paths.size === 1) return { line: brief }
+                return { line, route: triggerRoutes(paths, words) }
+            })
+            groups.push({ launch: moment.launch, frames: [moment.frame], lines, summary })
+        }
     }
     for (const group of groups) {
-        const time = group.frames.map(stamp).join(' / ')
+        const time = group.frames.map(timeAt).join(' / ')
         group.time = group.launch ? t('launch', { time }) : time
     }
-    return { groups, totals }
+    return { groups, totals, triggered }
+}
+
+// Traverse only application edges. A check, removal, or bare reference does
+// not grant a benefit. A later visit can carry a different set of gates.
+export function statusOutcomes(action, statuses, words) {
+    const facts = new Map()
+    const seen = new Map()
+    function visit(entry, path, parents) {
+        if (!entry || parents.length > 3 || parents.includes(entry)) return
+        if (!seen.has(entry)) seen.set(entry, new Set())
+        const key = JSON.stringify(path)
+        if (seen.get(entry).has(key)) return
+        seen.get(entry).add(key)
+        for (const row of entry.highlights || []) {
+            const { line, trigger, kind, stat } = row
+            if (!line || kind === 'ObtainCostAction' && !row.measurable) continue
+            const timing = ['attributes', 'damage', 'shields'].includes(kind) ? entry.briefTiming : ''
+            const id = JSON.stringify([entry.n, trigger, line, timing, entry.example])
+            if (!facts.has(id)) facts.set(id, { line, trigger, kind, stat, n: entry.n, timing, example: entry.example,
+                loss: row.loss, measurable: row.measurable,
+                paths: new Map() })
+            facts.get(id).paths.set(key, path)
+        }
+        for (const link of entry.links) {
+            if (!link.number || !['create', 'aura'].includes(link.relation)) continue
+            const child = statuses?.[link.number - 1]?.variants[link.variant]
+            const next = [link.trigger, ...link.conditions].filter(Boolean)
+            visit(child, [...path, next], [...parents, entry])
+        }
+    }
+    for (const step of action.steps) {
+        if (step.kind !== 'buff' || !step.status || step.inactive) continue
+        const path = step.chain.map(link => [link.label])
+        if (step.conditions.length) path.push(step.conditions)
+        visit(step.status, path, [])
+    }
+    return [...facts.values()].map(({ paths, ...rest }) => ({ ...rest, ...triggerRoutes(paths, words) }))
 }
 
 function changesFor(upgrades, items, source) {
@@ -269,46 +467,63 @@ function changesFor(upgrades, items, source) {
     })
 }
 
-export function buildGuide({ result, actions, rawBuffs, options, upgrades }) {
+export function buildGuide({ result, actions, rawBuffs, statuses, options, upgrades }) {
     const { row, tables, group, level } = options
     const words = labels(result.names)
     const members = new Set(actions.flatMap(action => action.members))
+    const lookups = []
+    const timelines = []
     const items = result.actions.map((item, index) => {
         const action = actions[index]
         const panel = action.values.map(v => [gamePlainText(v.name), gamePlainText(v.value)].filter(Boolean).join(' '))
         const single = actions.length === 1
         const name = single ? group.title : action.name
-        const base = { id: item.id, name, panel }
+        const base = { id: item.id, name, panel, failed: false }
         if (!item.analysis) return { ...base, failed: true }
         const board = combatValues(item.analysis, null, item.raw)
         const hit = hitSequence(item, words)
         const range = guideRange(item, tables.CharacterTable?.[row.id])
         const armor = protection(item, rawBuffs, board)
-        const { groups, totals } = timeline(item, action, board, words, hit)
+        const { covered, guides } = choiceGuides(item, board, single ? '' : name)
+        lookups.push(...guides)
+        timelines.push({ index, item, action, board, hit, covered })
         const patch = item.patch
         const costs = []
         if (patch?.costValue > 0) costs.push(t(({ 0: 'energy', 1: 'atb' })[patch.costType] || 'cost', { n: num(patch.costValue) }))
-        if (patch?.coolDown > 0 || single && patch?.coolDown === 0) costs.push(t('cooldown', { n: num(patch.coolDown) }))
+        if (patch?.coolDown > 0) costs.push(t('cooldown', { n: num(patch.coolDown) }))
         const normal = group.skillGroupType === 0 && item.raw.skillSpecification === 'CharacterNormalAttack'
         const attackTargets = item.windows.filter(w => w.relation === 'comboCache' && w.command === 'Attack').map(w => w.id)
         const states = new Map()
         for (const step of action.steps) {
-            if (step.kind !== 'buff' || !step.status) continue
+            if (step.kind !== 'buff' || !step.status || step.inactive) continue
             if (!states.has(step.status)) states.set(step.status, new Set())
-            states.get(step.status).add([...step.chain.map(call => call.label), ...step.conditions, step.target].filter(Boolean).join(' · '))
+            states.get(step.status).add(conditioned([...step.chain.map(call => call.label), ...step.conditions], step.target || ''))
         }
         return {
-            ...base, normal, hit, groups, totals, range, armor, costs, attackTargets,
+            ...base, normal, hit, range, armor, costs, attackTargets,
+            control: normal && controlBenefits(item, hit, words),
+            auxiliary: item.raw.skillSpecification === 'Default' && !patch?.costValue,
+            benefits: statusOutcomes(action, statuses, words),
+            alternate: item.analysis.events.some(e => e.enabled && !e.presentation && e.type === 'JumpToAction'),
             hasDamage: item.effects.some(row => row.hpCount),
             states: [...states].map(([entry, contexts]) => ({ entry, context: [...contexts].filter(Boolean).join(' / ') }))
         }
     })
-    const combo = comboTotal(items, result.actions)
+    const normal = attackChain(items)
+    const combo = comboTotal(normal)
+    const basic = basicPanel(normal.map(item => actions.find(action => action.id === item.id)))
+    if (basic) normal.forEach((item, i) => { item.through = basic.figures[i].through })
     const linked = upgrades.filter(entry => entry.skills.some(id => members.has(id)))
         .sort((a, b) => (a.potential || 0) - (b.potential || 0))
+    const scaledHits = new WeakMap()
+    const scaling = scalingGuide({ rawBuffs, actions: result.actions, tables, row, group, names: actions.map(a => a.name),
+        scaledHits, complete: !!mainHit(items), healing: [...actions.flatMap(a => a.steps), ...items.flatMap(item => item.benefits || [])].filter(step => step.stat) })
+    for (const { index, item, action, board, hit, covered } of timelines) {
+        Object.assign(items[index], timeline(item, action, board, words, hit, covered, scaledHits, items[index].control))
+    }
     return {
-        items, combo, reading: reading(items, combo), headline: combo || (items.length === 1 && items[0].hit),
-        upgrades: changesFor(linked, items, result.actions),
-        scaling: scalingGuide({ rawBuffs, actions: result.actions, tables, row, level, group })
+        items, combo, basic, reading: reading(items, combo), headline: combo || mainHit(items),
+        finalStrike: finalStrike(result.actions, group, words),
+        upgrades: changesFor(linked, items, result.actions), scaling: [...lookups, ...scaling]
     }
 }

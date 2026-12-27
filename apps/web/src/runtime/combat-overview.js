@@ -1,3 +1,4 @@
+import { damageEffect, healEffect, resourceEffect, phraseList, prose, triggerRoutes } from './combat-prose.js'
 import { gameTextHtml } from './game-text.js'
 import { getCombatGroup, skillIdLabel } from './combat-groups.js'
 import { compactConditions, labels as conditionWords } from './combat-effects.js'
@@ -7,7 +8,7 @@ const t = (key, params) => window.akeI18n.t('modules.combat.overview.' + key, pa
 const text = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[ch])
-const prose = value => value ? `<div class="combatv3-prose">${gameTextHtml(value)}</div>` : ''
+const gameCopy = value => value ? `<div class="combatv3-prose">${gameTextHtml(value)}</div>` : ''
 const note = value => `<p class="combatv3-overview-note">${text(value)}</p>`
 const section = (title, html, meta = '') => html ? `<section class="ake-ui-section">
     <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${text(title)}</h2>
@@ -50,10 +51,10 @@ export function combatOverview({ group, skillId, level, levels, patches, metrics
     }
     const variantsHtml = [...variants.values()].map((variant, index) =>
         `<article class="combatv3-variant"><h3>${gameTextHtml(variant.name || t('variant', { n: index + 1 }))}</h3>
-        ${prose(variant.condition)}${prose(variant.description)}
+        ${gameCopy(variant.condition)}${gameCopy(variant.description)}
         ${grid(model.rows.filter(row => row.conditionId === variant.id))}</article>`).join('')
-    const terms = model.terms.map(term => disclosure(term.name, prose(term.description))).join('')
-    const info = prose(model.description) + (model.unresolvedCount ? note(t('missingValues')) : '')
+    const terms = model.terms.map(term => disclosure(term.name, gameCopy(term.description))).join('')
+    const info = gameCopy(model.description) + (model.unresolvedCount ? note(t('missingValues')) : '')
     const common = grid(model.rows.filter(row => !row.conditionId))
     const costs = window.AKEUI.metaGrid(metrics, { layout: 'auto' })?.outerHTML || ''
     const siblings = primary && owner.skillIdList.length > 1
@@ -73,56 +74,42 @@ export function combatOverview({ group, skillId, level, levels, patches, metrics
     </div>`
 }
 
+// Keep zero-scale checks in the inspection flow without advertising
+// them as hits or cooldown benefits in the player summary.
+export function inactiveEffect(row) {
+    if (row.mechanic?.inactive || row.actionType === 'CreateBuffAction' && row.count === 0) return true
+    if (row.kind !== 'damage' || row.hpCount !== 1 || row.ratios.length !== 1
+        || row.unresolved || row.poise.some(n => n !== 0)) return false
+    const hp = row.raw.damageUnits.find(unit => unit.damageAttributeType === 'Hp')
+    return hp?.simpleCalculation && !hp.damageProcessors?.length && !hp.reduceDamageForGuard
+        && row.ratios[0].value === 0 && !row.ratios[0].variants.length
+}
+
 export function effectLabel(row, labels, buffNumbers) {
-    const { number, damage, cost, action, hidden } = labels
-    const join = values => values.filter(Boolean).join(' · ')
-    if (row.kind === 'damage') {
-        const types = row.damageTypes.map(damage).filter(Boolean).join(' / ')
-        const percent = n => number(n * 100) + '%'
-        const scales = row.ratios.map(ratio => {
-            if (Number.isFinite(ratio.value)) return percent(ratio.value)
-            return Number.isFinite(ratio.initial) ? t('baseScale', { value: percent(ratio.initial) }) : ''
-        }).filter(Boolean).join(' / ')
-        const hasInitial = row.ratios.some(item => item.value == null && Number.isFinite(item.initial))
-        const summary = row.times?.length > 1 && scales ? t('each', { value: scales, n: row.times.length }) : scales
-        return join([types || (scales ? t('damage') : ''), summary,
-            row.poise.length ? t('poise', { value: row.poise.map(number).join(' / ') }) : '',
-            hasInitial ? t('adjusted') : row.unresolved || (!scales && !row.poise.length) ? t('damageVaries') : ''])
-    }
+    const { cost, action, hidden } = labels
+    if (row.kind === 'environment') return prose('environment')
+    if (row.kind === 'damage') return damageEffect(row, labels)
     if (row.kind === 'buff') {
         if (!row.buffId) return t('dynamicBuff')
         if (!buffNumbers.has(row.buffId)) buffNumbers.set(row.buffId, buffNumbers.size + 1)
-        return hidden ? row.buffId : t('apply', { n: buffNumbers.get(row.buffId) })
+        const name = hidden ? row.buffId : t('numbered', { n: buffNumbers.get(row.buffId) })
+        return prose(row.target ? 'to' : 'applies', { name, target: row.target })
     }
-    if (row.kind === 'heal') return join([t('heal'), row.formula || (row.value == null ? '' : number(row.value))])
-    if (row.kind === 'resource') {
-        if (row.method === 'breaking') return join([t('breaking'), row.factor == null ? '' : '× ' + number(row.factor)])
-        const configured = row.value ?? (row.amount != null && row.coefficient != null
-            ? number(row.amount) + ' × ' + number(row.coefficient) : null)
-        return join([t(row.method === 'Return' ? 'refund' : 'resource'), cost(row.costType), configured == null ? ''
-            : row.percent && typeof configured === 'number' ? number(configured * 100) + '%' : number(configured)])
-    }
+    if (row.kind === 'heal') return healEffect(row)
+    if (row.kind === 'resource') return resourceEffect(row, row.costType ? cost(row.costType) : '')
+    if (row.mechanic) return row.mechanic.text
     if (row.kind === 'status') {
+        if (row.statusKind === 'finish') {
+            if (row.finishAll) return prose('endAll')
+            if (row.layers > 0) return prose('endCount', { n: row.layers })
+            return row.target ? prose('endOn', { target: row.target }) : prose('endBuff')
+        }
         const key = row.statusKind === 'ignite' ? 'modules.buff.v3.overview.triggers.' : 'modules.combat.overview.status.'
-        const value = row.status && window.akeI18n.t(key + row.status, null, row.status)
-        return join([t('operations.' + row.statusKind), value])
+        const value = row.status && window.akeI18n.t(key + row.status, null, hidden ? row.status : '')
+        const effect = phraseList([t('operations.' + row.statusKind), value])
+        return row.target ? prose('withTarget', { target: row.target, effect }) : effect
     }
     return action(row.actionType)
-}
-
-// Cache only Buff configuration. Each occurrence can carry different inputs,
-// including two calls to the same Buff on a single skill timeline.
-export function buffPreview(preview, row, number) {
-    const parts = [preview.name]
-    if (row?.kind === 'buff' && !row.dynamicId && preview.lifeType === 'Limited') {
-        const field = preview.duration
-        const input = field?.useBlackboardKey ? row.assignments[field.blackboardKey] : null
-        const duration = field?.useBlackboardKey
-            ? input?.resolved && !input.dynamic ? input.value : null
-            : field?.value ?? field
-        if (Number.isFinite(duration) && duration >= 0) parts.push(t('duration', { value: number(duration) }))
-    }
-    return parts.filter(Boolean).map(part => ' · ' + part).join('')
 }
 
 // Compare the underlying attack, not rounded text. Two mutually exclusive
@@ -130,7 +117,7 @@ export function buffPreview(preview, row, number) {
 export function groupEffects(rows, words, mergeTimes = true) {
     const cosmetic = new Set(['effectData', 'playHitSound', 'hitSoundData', 'serverActionIndex'])
     const actionKey = row => JSON.stringify([row.skillId, row.target, row.raw, row.common, row.checks,
-        row.ratios, row.poise, row.status, row.buffId], (key, value) => cosmetic.has(key) ? undefined : value)
+        row.ratios, row.instant, row.fixed, row.poise, row.status, row.buffId], (key, value) => cosmetic.has(key) ? undefined : value)
     const pending = new Map()
     const merged = []
     for (const row of rows) {
@@ -182,11 +169,52 @@ export function groupEffects(rows, words, mergeTimes = true) {
     return groups
 }
 
+// Give each distinct payoff one readable line. The full list below keeps
+// every launch slot, condition, time and link to the action graph.
+function visibleConditions(row, words) {
+    if (!row.chain.some(call => call.relation === 'projectileHit')) return row.conditions
+    return row.conditions.filter(condition => condition !== words.rule('skillHit'))
+}
+
+function importantEffects(rows, labels, words, locate) {
+    const facts = new Map()
+    for (const row of rows) {
+        if (!['damage', 'resource', 'heal', 'status', 'mechanic'].includes(row.kind)
+            || inactiveEffect(row) || row.actionType === 'SetSuperArmorAction' || ['finish', 'extend'].includes(row.statusKind)
+            || row.kind === 'resource' && (row.amount === 0 || row.coefficient === 0) && !row.variants?.length
+            || row.kind === 'damage' && !row.hpCount && !row.poise?.some(Boolean)) continue
+        const effect = effectLabel(row, labels)
+        const via = row.chain.map(call => t('via.' + call.relation))
+        const variants = row.ratios?.length === 1 ? row.ratios[0].variants.map(v =>
+            t('potential', { level: v.level, value: labels.number(+(v.value * 100).toFixed(3)) })) : []
+        const key = JSON.stringify([row.kind, effect, via, variants, row.localFrame, row.target, row.times?.length])
+        if (!facts.has(key)) facts.set(key, { effect, via, variants, routes: new Map(), first: row, count: 0 })
+        const fact = facts.get(key)
+        const conditions = visibleConditions(row, words)
+        fact.routes.set(JSON.stringify(conditions), [conditions])
+        fact.count++
+    }
+    const main = [...facts.values()]
+    if (!main.length) return ''
+    const lines = main.slice(0, 6).map(({ first, effect, via, variants, routes }) => {
+        const { lead, conditions } = triggerRoutes(routes, words)
+        const context = via.length ? via.join(' → ') : first.frame == null ? t('event')
+            : t('seconds', { value: labels.number(+(first.frame / 30).toFixed(2)) })
+        const flags = [context, lead, conditions.length && !lead && !via.length ? t('conditional') : ''].filter(Boolean)
+        return `<div><dt>${text(phraseList(flags))}</dt>
+            <dd>${text(phraseList([effect, ...variants]))} ${locate(first)}</dd></div>`
+    })
+    const extra = Math.max(0, main.length - lines.length)
+    const repeated = main.some(fact => fact.count > 1)
+    return `<dl class="combatv3-payoffs">${lines.join('')}</dl>` + (repeated ? note(t('sameResults')) : '')
+        + (extra ? note(t('otherCosts', { n: extra })) : '')
+}
+
 export function combatEffectList(result, labels) {
     const { level, number, hidden, buffs, skills } = labels
     const buffNumbers = new Map()
     const unknown = new Map()
-    const words = conditionWords()
+    const words = conditionWords(labels.names)
     const effects = groupEffects(result.effects.filter(row => {
         if (row.kind !== 'unknown') return true
         if (!unknown.has(row.actionType)) unknown.set(row.actionType, row)
@@ -200,19 +228,37 @@ export function combatEffectList(result, labels) {
     function preview(id, row) {
         return `<span data-buff-preview="${text(id)}"${row ? ` data-effect="${indices.get(row)}"` : ''}></span>`
     }
-    const entries = effects.map(row => {
+    // Many launch slots can resolve to an identical callback. Preserve
+    // all graph locations and separate parameter sets without creating
+    // hundreds of indistinguishable rows or asserting a hit count.
+    const slots = new Map()
+    const visible = []
+    for (const row of effects) {
+        if (!row.chain.length) {
+            visible.push({ row })
+            continue
+        }
+        const key = JSON.stringify([row.skillId, row.path, row.frame, row.kind, row.hpCount, row.poiseCount, row.target,
+            row.chain.map(call => [call.skillId, call.relation, call.frame, call.statusId]), row.conditions, row.checkBuffIds,
+            row.ratios, row.instant, row.fixed, row.poise, row.buffId, row.buffIndex, row.assignments, row.amount, row.coefficient, row.mechanic, row.formula, row.value])
+        if (!slots.has(key)) {
+            const slot = { row, locations: [] }
+            slots.set(key, slot)
+            visible.push(slot)
+        }
+        slots.get(key).locations.push(row)
+    }
+    const entries = visible.map(({ row, locations }) => {
         const seconds = frame => number(Math.round(frame * 100 / 30) / 100)
         const repeated = row.times?.length > 1
         const time = row.frame == null ? t('event') : t('seconds', { value: repeated
             ? seconds(row.frame) + '–' + seconds(row.times.at(-1).frame) : seconds(row.frame) })
-        const flags = compactConditions([...row.chain.map(step => t('via.' + step.relation)), ...row.conditions], words)
+        const flags = compactConditions([...row.chain.map(step => t('via.' + step.relation)), ...visibleConditions(row, words)], words)
         const effect = effectLabel(row, labels, buffNumbers)
-        const phrase = row.kind === 'damage' ? 'damageTo' : row.kind === 'heal' ? 'healFor'
-            : ['buff', 'status'].includes(row.kind) ? 'effectOn' : 'affects'
-        let heading = text(row.target ? t(phrase, { target: row.target, effect }) : effect)
+        let heading = text(effect)
         const variants = row.ratios?.length === 1 ? row.ratios[0].variants.map(item =>
-            `<small>${text(t(repeated ? 'potentialEach' : 'potential', { level: item.level, value: number(item.value * 100) }))}</small>`).join('') : ''
-        const nodes = (row.times || [row]).flatMap(item => item.nodes || [item])
+            `<small>${text(t(repeated ? 'potentialEach' : 'potential', { level: item.level, value: number(+(item.value * 100).toFixed(3)) }))}</small>`).join('') : ''
+        const nodes = (locations || row.times || [row]).flatMap(item => item.nodes || [item])
         const more = nodes.length > 1 ? disclosure(t('details', { n: nodes.length }),
             `<div class="combatv3-node-list">${nodes.map((item, index) => locate(item,
                 t('nodeAt', { n: index + 1, frame: item.frame }))).join('')}</div>`) : ''
@@ -248,5 +294,8 @@ export function combatEffectList(result, labels) {
         (pending ? disclosure(t('unknown', { n: unknown.size }), pending) : '') : ''
     const tip = effects.some(row => row.ratios?.some(item => Number.isFinite(item.value) || Number.isFinite(item.initial)))
         ? note(t('multiplierTip')) : ''
-    return (entries ? tip + `<ol class="combatv3-steps">${entries}</ol>` : note(t('noEffects'))) + diagnostics
+    if (!entries) return note(t('noEffects')) + diagnostics
+    const list = `<ol class="combatv3-steps">${entries}</ol>`
+    const highlights = visible.length > 5 && importantEffects(effects, labels, words, locate)
+    return (highlights ? highlights + tip + disclosure(t('evidence', { n: visible.length }), list) : tip + list) + diagnostics
 }

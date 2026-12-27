@@ -1,12 +1,17 @@
-import { getBuffTitle, buffAttributeName, buffAttributeChange, buffStatusLabel } from './buff-title.js'
+import { mechanicEffect, healEffect, resourceEffect, conditioned, lower, phraseList, prose } from './combat-prose.js'
+import { getBuffTitle, buffAttributeName, buffAttributeChange, buffStatusLabel, tagNames } from './buff-title.js'
+import { evaluateSequence, linearParts } from './combat-formulas.js'
+import { combatValues, writtenKeys } from './combat-values.js'
+import { actionWindow } from './combat-links.js'
 import { combatTarget } from './combat-targets.js'
-import { labels, conditionsFor, conditionSequence, compactConditions, healDetails } from './combat-effects.js'
+import { labels, conditionsFor, conditionSequence, compactConditions, definiteDamage, healDetails, poiseAmount } from './combat-effects.js'
 
 // Shared by the standalone Buff inspector and one occurrence in a skill group.
 // Keep all inputs local to the call. Neither viewer needs to mount the other.
 const buffT = (key, params, fallback) => window.akeI18n?.t?.(`modules.buff.${key}`, params, fallback) ?? fallback ?? key;
 const combatT = (key, params, fallback) => window.akeI18n?.t?.(`modules.combat.${key}`, params, fallback) ?? fallback ?? key;
 const t = (key, params, fallback) => buffT(`v3.${key}`, params, fallback);
+const reading = (key, params, fallback) => t('reading.' + key, params, fallback);
 const overview = (key, params, fallback) => t(`overview.${key}`, params, fallback);
 const EFFECT_GROUPS = Object.freeze([
     ['attributes', 'sections.attributes', '属性修改'],
@@ -74,6 +79,11 @@ function numberValue(value) {
     return Number.isFinite(number) ? number : null;
 }
 
+function timeNumber(value) {
+    const number = Number(value);
+    return formatNumber(Number.isFinite(number) ? Number(number.toFixed(2)) || number : value);
+}
+
 function currentLocale() {
     return window.akeI18n?.getLanguageInfo?.().htmlLang || 'zh-CN';
 }
@@ -129,7 +139,7 @@ function formatFieldValue(key, value, enumGroup) {
     if (typeof scalar !== 'string') return formatValue(value, enumGroup);
     const field = String(key || '').toLowerCase();
     const token = scalar.toLowerCase();
-    const attackAttributes = new Set(['physical', 'real', 'fire', 'pulse', 'cryst', 'crystal', 'lifedrain', 'natural', 'ether']);
+    const attackAttributes = new Set(['physical', 'real', 'fixed', 'fire', 'pulse', 'cryst', 'crystal', 'lifedrain', 'natural', 'ether']);
     if (attackAttributes.has(token) && (field.includes('damage') || field.includes('attack'))
         && (field.includes('attribute') || field === 'damagetype')) {
         return combatT(`enums.attackAttributes.${token}`, null, splitIdentifier(scalar, false));
@@ -236,25 +246,29 @@ function coreMetrics(state) {
     const limited = String(lifeType || '').toLowerCase() !== 'infinity';
     const main = [];
     const metrics = [];
-    if (isPresent(lifeType)) (limited ? metrics : main).push(limited
+    const bound = state.source?.actionBound;
+    const seconds = state.source?.windowSeconds;
+    const triggers = state.analysis.eventGroups.some(group => group.eventName === 'OnBuffTrigger' && group.actionIndices?.length);
+    if (bound) main.push(metric(t('metrics.duration'), seconds > 0 ? reading('actionWindow', { n: formatNumber(seconds) }) : reading('immediate')));
+    else if (isPresent(lifeType)) (limited ? metrics : main).push(limited
         ? metric(t('metrics.lifeType'), localizedEnum('lifeTypes', lifeType))
         : metric(t('metrics.duration'), overview('untilRemoved')));
 
     const duration = numberValue(core.duration);
-    if (limited && (core.duration?.resolved === false || duration !== null && duration >= 0)) main.push(sourcedMetric(state, t('metrics.duration', null, '持续时间'),
+    if (!bound && limited && (core.duration?.resolved === false || duration !== null && duration >= 0)) main.push(sourcedMetric(state, t('metrics.duration', null, '持续时间'),
         formatNumber(duration), t('units.secondsLabel', null, '秒'), core.duration));
 
     const interval = numberValue(core.triggerInterval);
-    if (core.triggerInterval?.resolved === false || interval !== null && interval >= 0) main.push(sourcedMetric(state, t('metrics.triggerInterval', null, '触发间隔'),
+    if (triggers && (core.triggerInterval?.resolved === false || interval > 0)) main.push(sourcedMetric(state, t('metrics.triggerInterval', null, '触发间隔'),
         formatNumber(interval), t('units.secondsLabel', null, '秒'), core.triggerInterval));
-    if (core.waitFirstTriggerInterval === true) {
+    if (triggers && core.waitFirstTriggerInterval === true) {
         if (interval > 0 && overviewValue(core.triggerInterval) !== null) main.push(metric(
             t('metrics.firstTriggerDelay'), formatNumber(interval), t('units.secondsLabel')));
         else metrics.push(metric(t('metrics.firstTriggerDelay'), t('values.yes')));
     }
 
     const maximumTriggers = numberValue(core.maxTriggerCnt);
-    if (maximumTriggers !== null || core.maxTriggerCnt?.resolved === false) (maximumTriggers > 0 ? main : metrics).push(sourcedMetric(state,
+    if (maximumTriggers !== null || core.maxTriggerCnt?.resolved === false) (triggers && maximumTriggers > 0 ? main : metrics).push(sourcedMetric(state,
         t('metrics.maxTriggerCount', null, '最大触发次数'),
         maximumTriggers < 0 ? buffT('unlimited') : formatNumber(maximumTriggers),
         maximumTriggers < 0 ? '' : t('units.timesLabel', null, '次'), core.maxTriggerCnt));
@@ -326,65 +340,158 @@ const isCheck = type => /^(Check|Compare|Probablity|OrConditionAction|NotNextChe
 
 function checkedEffect(effect, checks, words) {
     const parts = compactConditions(checks, words);
-    return parts.length ? overview('checked', { checks: parts.join(' · '), effect }) : effect;
+    return conditioned(parts, effect);
 }
 
 function eventContext(state, event, board, words, previous) {
+    const matchesOwner = previous?.some((test, index) => test.$type?.split(/[+,]/)[0].endsWith('.CheckMainCharacterCondition')
+        && test.checkTarget?.targetSource === 'Owner' && !previous[index - 1]?.$type?.includes('NotNextCheckAction'));
     const target = combatTarget(event.raw, event, state.currentRaw, {
-        isBuff: true, character: state.source?.character, ownerTarget: state.source?.target
+        isBuff: true, character: state.source?.character,
+        ownerTarget: matchesOwner ? combatT('targets.main') : state.source?.target
     });
     const qualifiers = conditionsFor(event, state.currentRaw, board, words);
     if (previous?.length) qualifiers.push(...conditionSequence(previous, board, words));
     return { target, conditions: compactConditions(qualifiers, words) };
 }
 
+// These actions track a later input or cooldown. They can explain why
+// an effect cannot repeat, but are not an extra hit, heal or application.
+function secondaryEffect(event, board) {
+    const { type, raw } = event;
+    if (type === 'AddGlobalCDTimer') {
+        const n = board.value(raw.cdTime);
+        return n > 0 ? reading(n >= 3600 ? 'longCooldown' : 'startsCooldown', { n: timeNumber(n) }) : reading('cooldown');
+    }
+    if (type === 'SetBuffDurationAction') {
+        const n = board.value(raw.value);
+        const key = { Assign: 'assignTime', Add: 'extendTime', Subtract: 'shortenTime' }[raw.operationType];
+        return key && n > 0 && !raw.isFinishedEarly ? reading(key, { n: timeNumber(n) }) : reading('statusTime');
+    }
+    if (type === 'CreateTimedMarker') {
+        if (raw.autoFinishByAction) return reading('markAction');
+        const n = board.value(raw.duration);
+        return n > 0 ? reading('markDuration', { n: timeNumber(n) }) : reading('temporaryMark');
+    }
+    if (type === 'AddTagAction') {
+        const tags = !raw.useBlackboard && tagNames(raw.tags);
+        if (tags.length && tags.length === raw.tags.length) return reading('markFor', { name: phraseList(tags) });
+        return reading('tagMark');
+    }
+    if (type === 'OverrideMultiDashLimit') {
+        const n = board.value(raw.dashCount);
+        return Number.isInteger(n) && n > 0 ? reading('dashCount', { n }) : reading('dashLimit');
+    }
+    if (type === 'SwitchModeAction') return reading(raw.resetOnEnd ? 'modeUntilEnd' : 'changeMode');
+    const key = {
+        ComboCacheAction: 'combo', TagQueryListenerAction: 'tagWatch', AttackClickListenerAction: 'attackWatch',
+        ApplySkillAffixAction: 'skillAffix', SkillAffixAction: 'skillAffix', RecoverLockOnEndIfNoLockAction: 'restoreLock',
+        RefreshBuffAttrModifierValue: 'updateStats', ModifyCollectedBuffBbValue: 'changeStatus',
+        FinishGlobalBuffAction: 'removeGlobal', PreventBuffConsumeAction: 'preventSpend',
+        TerminateAddingBuff: 'noApplication', ReversePlayerMoveInputAction: 'reverseDirection',
+        OverrideRawAttributeAction: 'overrideStat', MoveTickAction: 'moveTick',
+        SendBattleSignalToLevel: 'levelSignal', RaiseTrainLevelEvent: 'trainEvent'
+    }[type];
+    return key && reading(key);
+}
+
 function overviewAction(event, board, words, { target, conditions }) {
     const details = event.details || {};
     let text = buffStatusLabel(event.type, event.raw) || actionLabel(event);
     let phrase = '';
+    if (details.environmentOnly) return checkedEffect(prose('environment'), conditions, words);
     if (event.category === 'damage' && details.units?.length) {
         text = details.units.map(unit => {
-            const scale = overviewValue(unit.atkScale);
+            const scale = board.read(unit.atkScale);
+            const withMain = line => unit.onlyEnableForMainChar ? conditioned([words.main], line) : line;
             if (unit.damageAttributeType === 'Poise') {
-                const poise = overviewValue(unit.poiseValue);
-                return poise === null ? overview('poise') : `${overview('poise')} ${formatNumber(poise)}`;
+                const poise = poiseAmount(event.raw.damageUnits?.[unit.index], board);
+                if (poise === 0 && details.units.length > 1) return '';
+                return withMain(poise === null ? prose('variesPoise') : poise === 0 ? prose('noPoise') : prose('poise', { n: formatNumber(poise) }));
             }
             if (unit.damageAttributeType !== 'Hp') return fieldLabel(unit.damageAttributeType || 'damage');
             const type = formatFieldValue('damageType', unit.damageType) || text;
-            return scale !== null && (unit.simpleCalculation || unit.atkCalculationType === 'AtkScaleCalculation')
-                ? `${type} · ${overview('scale', { value: formatNumber(scale * 100) })}` : type;
-        }).join(' / ');
-        if (target) phrase = overview('damageTarget', { target, damage: text });
+            const fixed = definiteDamage(event.raw.damageUnits?.[unit.index], board);
+            const value = scale !== null && (unit.simpleCalculation || unit.atkCalculationType === 'AtkScaleCalculation')
+                ? prose('ratio', { n: formatNumber(+(scale * 100).toFixed(3)) + '%' })
+                : fixed !== null ? prose('points', { n: formatNumber(fixed) }) : '';
+            return withMain(prose(target ? 'damageTo' : 'damage', { target: lower(target), damage: type, value }));
+        }).filter(Boolean).join(prose('comma'));
+    } else if (event.type === 'LaunchProjectile') {
+        phrase = reading('projectile');
+    } else if (event.type === 'CastSkill') {
+        phrase = reading('cast');
+    } else if (event.type === 'SpawnAbilityEntity') {
+        const duration = event.raw.overrideDuration && board.value(event.raw.duration);
+        phrase = duration > 0 ? reading('spawnTime', { n: timeNumber(duration) }) : reading('summon');
     } else if (event.type === 'HealAction') {
-        const { value, formula } = healDetails(event.raw.healCalculation, board, words);
-        phrase = target ? overview('healTarget', { target }) : overview('heal');
-        if (formula || value !== null) phrase += ' · ' + overview('healAmount', { value: formula || formatNumber(value) });
+        const details = healDetails(event.raw.healCalculation, board, words);
+        if (details.stat) board.healing.set(event.raw, details.stat);
+        const stat = board.healing?.get(event.raw);
+        if (stat && !details.formula && details.value == null) {
+            details.formula = prose(stat.base ? 'healStat' : 'healStatOnly', {
+                n: formatNumber(stat.base), stat: stat.attribute, k: formatNumber(stat.scale)
+            });
+        }
+        phrase = healEffect({ ...details, target });
     } else if (event.type === 'ObtainCostAction') {
         const amount = board.value(event.raw.costValue);
         const coefficient = event.raw.coefficient == null ? 1 : board.value(event.raw.coefficient);
         const resource = formatFieldValue('costType', event.raw.costType) || fieldLabel('costValue');
-        const value = amount === null || coefficient !== 1 ? '' : event.raw.isPercentValue
-            ? formatNumber(amount * 100) + '%' : formatNumber(amount);
-        const gain = event.raw.atbGainMethod === 'Return' ? combatT('overview.refund') + ' ' + resource : overview('gain', { resource });
-        text = [gain, value, event.raw.atbOnlyMainChar ? words.main : ''].filter(Boolean).join(' · ');
-    } else if (event.type === 'CreateBuffAction' || event.type === 'AddBuffAction') {
+        phrase = resourceEffect({ amount, coefficient, percent: !!event.raw.isPercentValue, target, method: event.raw.atbGainMethod }, resource);
+        if (event.raw.atbOnlyMainChar) conditions = [...conditions, words.main];
+    } else if (['CreateBuffAction', 'AddBuffAction', 'CreateBuffAttachingSkill'].includes(event.type)) {
         text = overview('apply');
         if (target) phrase = overview('applyTarget', { target });
     }
-    return checkedEffect(phrase || [target, text].filter(Boolean).join(' · '), conditions, words);
+    return checkedEffect(phrase || text, conditions, words);
+}
+
+// Sum only explicitly additive entries for the same named attribute.
+// Two identical rows can be intentional. De-duplicating the text first
+// would silently discard the second contribution.
+function attributeLines(modifiers, board) {
+    const values = new Map();
+    const other = [];
+    for (const item of collection(modifiers.attributes)) {
+        const amount = board.read(item.value);
+        const name = buffAttributeName(item.attributeType);
+        if (modifiers.isConvertedAttribute || item.modifyAttributeType !== 'Specific'
+            || !['Addition', 'BaseAddition', 'FinalAddition'].includes(item.formulaItem)
+            || !name || !buffAttributeChange(item, amount, formatNumber)) {
+            other.push(item);
+            continue;
+        }
+        const key = JSON.stringify([item.attributeType, item.formulaItem]);
+        if (!values.has(key)) values.set(key, { item, name, total: 0 });
+        values.get(key).total += amount;
+    }
+    const groups = new Map();
+    for (const { item, name, total } of values.values()) {
+        const value = buffAttributeChange(item, total, formatNumber);
+        const key = JSON.stringify([item.formulaItem, total, value]);
+        if (!groups.has(key)) groups.set(key, { names: [], value, total });
+        groups.get(key).names.push(name);
+    }
+    const lines = [...groups.values()].map(({ names, value, total }) => ({
+        line: names.length === 1 ? names[0] + ' ' + value
+            : reading('eachChange', { names: names.join(prose('list')), value }),
+        measurable: total !== 0
+    }));
+    return { lines, other };
 }
 
 function overviewModifier(key, item, byIndex, board, words) {
     const generic = overview(`modifiers.${key}`);
     if (key === 'attributes') {
         const name = buffAttributeName(item.attributeType) || splitIdentifier(item.attributeType || '');
-        const value = overviewValue(item.value);
+        const value = board.read(item.value);
         const amount = buffAttributeChange(item, value, formatNumber);
         if (name && amount) return [name, amount].join(' ');
         // Some attributes (e.g. NormalAttackRange) have a named enum but no
         // display rule. Show the explicit operand, without inventing a unit.
         if (name && item.formulaItem === 'Addition' && Number.isFinite(value)) {
-            return window.akeI18n.t('modules.combact.addition', {
+            return reading('numericChange', {
                 name, value: (value > 0 ? '+' : '') + formatNumber(value)
             });
         }
@@ -395,9 +502,12 @@ function overviewModifier(key, item, byIndex, board, words) {
         return name ? overview('changes', { name }) : generic;
     }
     if (key === 'shields') {
-        const amount = !item.infinityValue && item.calculation.type === 'DefiniteValueCalculation'
-            && !item.calculation.applyScale ? overviewValue(item.value) : null;
-        return amount === null ? generic : overview('shieldValue', { value: formatNumber(amount) });
+        const base = item.calculation.type === 'DefiniteValueCalculation' ? board.read(item.value) : null;
+        const factor = item.calculation.applyScale ? board.read(item.calculation.valueScale) : 1;
+        const n = !item.infinityValue && Number.isFinite(base) && Number.isFinite(factor) ? base * factor : null;
+        const limit = board.read(item.absorbCnt);
+        return phraseList([n === null ? generic : prose('shieldAmount', { n: formatNumber(n) }),
+            limit > 0 && prose('absorb', { n: formatNumber(limit) }), item.removeBuffWhenConsume && prose('shieldBreak')]);
     }
     const checks = [];
     if (item.condition?.onlyExecuteWhenSourceIsMainChar) checks.push(words.main);
@@ -416,31 +526,135 @@ function overviewModifier(key, item, byIndex, board, words) {
         const name = buffAttributeName(processor.attributeType);
         if (name) names.add(name);
     }
-    const effect = [side, ...names].join(' · ');
+    const [processor] = item.processors || [];
+    if (key === 'damage' && item.processors.length === 1 && processor.type === 'DamageScaleProcessor'
+        && processor.zoneName === 'NormalCalcZone' && processor.valueField === 'addition'
+        && ['Attacker', 'Defender'].includes(item.enableSide) && (!processor.side || processor.side === item.enableSide)) {
+        const amount = board.read(processor.value);
+        if (Number.isFinite(amount) && amount !== 0) {
+            return checkedEffect(reading(amount > 0 ? 'scaleBy' : 'reduceBy', {
+                side: reading(item.enableSide === 'Defender' ? 'incoming' : 'outgoing'), n: formatNumber(Math.abs(amount) * 100) + '%'
+            }), checks, words);
+        }
+    }
+    const effect = phraseList([side, ...names]);
     return checkedEffect(effect, checks, words);
 }
 
-function overviewRows(state, includeLinks = false) {
-    const { modifiers, eventGroups, timelineGroups, events, tags } = state.analysis;
-    const rows = [];
-    const unclassified = new Set();
-    const words = labels(state.conditionNames);
-    const board = {
+// When a talent replaces a serialized skill default, that default may
+// never be active in a fight. Show a labelled example at the last actual
+// rank. Keep the original operands for source checks and technical views.
+export function buffExample(assignments) {
+    const titles = new Set();
+    const inputs = Object.assign(Object.create(null), assignments);
+    for (const [key, supplied] of Object.entries(inputs)) {
+        const meta = supplied?.parameter;
+        const last = meta?.talent?.assignments.at(-1);
+        if (!last || !supplied.resolved || supplied.dynamic || meta.value !== supplied.value) continue;
+        const rank = last.info;
+        const name = window.AKEV3.text(rank.name, '');
+        if (!name || !Number.isFinite(last.value)) continue;
+        inputs[key] = { ...supplied, value: last.value };
+        titles.add(reading('rankExample', { name, n: rank.level }));
+    }
+    return { inputs: assignments == null ? undefined : inputs, example: phraseList([...titles]) };
+}
+
+// Local defaults and externally supplied values are separate. A key
+// modified by an event may no longer hold its initial value at the read.
+function buffBoard(state) {
+    const writes = new Set();
+    for (const event of state.analysis.events) {
+        if (!event.enabled || event.presentation || !event.raw) continue;
+        for (const key of writtenKeys(event.type, event.raw)) writes.add(key);
+    }
+    const read = ref => ref?.usesBlackboard && writes.has(ref.blackboardKey) ? null : overviewValue(ref);
+    const byKey = Object.create(null);
+    const supplied = Object.create(null);
+    for (const [key, entry] of Object.entries(state.analysis.blackboard.skillInputs || {})) {
+        if (!entry?.resolved || entry.dynamic || writes.has(key)) continue;
+        byKey[key] = { value: entry.value, source: 'inherited' };
+        if (entry.parameter) supplied[key] = entry.parameter;
+    }
+    const gates = combatValues({ blackboard: { byKey } }, null, null, null, supplied);
+    return {
+        read,
+        isBuff: true,
+        parentDuration: overviewValue(state.analysis.core?.duration),
+        actionBound: !!state.source?.actionBound,
+        parameter: key => supplied[key],
+        potential: action => gates.potentialGate(action),
+        talent: gates.talentGate,
         id(field) {
             const ref = window.AKEV3BuffData.resolveValue(field, state.analysis.blackboard);
-            return ref.resolved && !ref.dynamic && (!ref.usesBlackboard || ref.status === 'skill-input') ? ref.value : null;
+            return ref.resolved && !ref.dynamic && (!ref.usesBlackboard || ref.status === 'skill-input' && !writes.has(ref.blackboardKey))
+                ? ref.value : null;
         },
         subject: field => combatTarget({ target: field }, null, state.currentRaw, {
             isBuff: true, character: state.source?.character, ownerTarget: state.source?.target
         }),
-        value: field => overviewValue(window.AKEV3BuffData.resolveValue(field, state.analysis.blackboard))
+        value: field => read(window.AKEV3BuffData.resolveValue(field, state.analysis.blackboard))
     };
+}
+
+function healingFormulas(state) {
+    const result = new Map();
+    const events = state.analysis.events.filter(event => event.enabled && !event.presentation && event.raw);
+    if (!events.some(e => e.type === 'HealAction') || !events.some(e => e.type === 'StoreAttributeValue')) return result;
+    const supplied = state.analysis.blackboard.skillInputs;
+    const values = new Map();
+    for (const [key, field] of Object.entries(supplied || {})) {
+        if (field.resolved && !field.dynamic && Number.isFinite(field.value)) values.set(key, field.value);
+    }
+    const sequences = new Set();
+    for (const event of events) {
+        if (event.type !== 'HealAction') continue;
+        let container = state.currentRaw;
+        const path = event.path.replace(/\.actionData\[\d+\]$/, '');
+        for (const field of path.match(/[^.[\]]+/g) || []) container = container?.[field];
+        if (!container?.actionData || sequences.has(container)) continue;
+        sequences.add(container);
+        const rows = evaluateSequence({ group: container, values, inBuff: true, character: state.characterData });
+        for (const row of rows) {
+            const stat = linearParts(row.value);
+            if (!stat || row.kind !== 'heal') continue;
+            for (const raw of row.origins || []) result.set(raw, stat);
+        }
+    }
+    return result;
+}
+
+function overviewRows(state, includeLinks = false, expandApplications = false) {
+    const { modifiers, eventGroups, timelineGroups, events, tags } = state.analysis;
+    const rows = [];
+    const unclassified = new Set();
+    const words = labels(state.conditionNames);
+    const board = buffBoard(state);
+    board.healing = healingFormulas(state);
+    const highlights = [];
     const byIndex = new Map(events.map(event => [event.index, event]));
     const passive = new Set();
-    for (const [key] of EFFECT_GROUPS) {
-        for (const item of collection(modifiers[key])) passive.add(overviewModifier(key, item, byIndex, board, words));
+    const attrs = attributeLines(modifiers, board);
+    const numbers = attrs.lines.filter(row => row.measurable).map(row => row.line);
+    const owner = state.source?.target;
+    for (const { line } of attrs.lines) passive.add(line);
+    if (numbers.length) {
+        const info = phraseList(numbers);
+        const line = owner ? reading('forUnit', { target: owner, changes: info }) : info;
+        highlights.push({ kind: 'attributes', line, trigger: overview('active'), immediate: true, target: owner, measurable: true });
     }
-    if (tags.apply?.length) passive.add(overview('tags'));
+    for (const [key] of EFFECT_GROUPS) {
+        for (const item of key === 'attributes' ? attrs.other : collection(modifiers[key])) {
+            const line = overviewModifier(key, item, byIndex, board, words);
+            passive.add(line);
+            const processor = item.processors?.[0];
+            const measurable = key === 'attributes' && Number.isFinite(board.read(item.value)) && board.read(item.value) !== 0
+                || key === 'shields' && !item.infinityValue && board.read(item.value) > 0
+                || key === 'damage' && processor?.type === 'DamageScaleProcessor' && board.read(processor.value) != null;
+            if (measurable && /\d/.test(line)) highlights.push({ kind: key, line, trigger: overview('active'), immediate: true, measurable });
+        }
+    }
+    for (const label of tagNames(tags.apply)) passive.add(label);
     if (passive.size) rows.push([overview('active'), [...passive]]);
     const links = [];
     const references = new Map();
@@ -450,14 +664,15 @@ function overviewRows(state, includeLinks = false) {
             const event = byIndex.get(link.eventIndex);
             if (!event?.enabled || event.presentation || !event.raw) continue;
             if (!link.id || link.dynamic || link.resolvedId?.usesBlackboard && link.resolvedId.status !== 'skill-input') {
-                unclassified.add([actionLabel(event), overview('unresolved')].join(' · '));
+                const hint = isCheck(event.type) ? 'dynamicCheck' : 'dynamicApplication';
+                unclassified.add(reading(hint));
                 continue;
             }
             // Modifier checks have no ordinary event group. Preserve the
             // reference without presenting the check as an applied status.
             if (event.source === 'modifier-condition') {
                 const context = eventContext(state, event, board, words);
-                const item = relatedStatus(link, event, context, eventGroupTitle(event));
+                const item = relatedStatus(link, event, context, eventGroupTitle(event), board);
                 if (item) links.push(item);
                 continue;
             }
@@ -468,7 +683,11 @@ function overviewRows(state, includeLinks = false) {
     for (const group of [...eventGroups, ...timelineGroups]) {
         const interval = overviewValue(state.analysis.core?.triggerInterval);
         let label = eventGroupTitle(group);
-        if (group.eventName === 'OnBuffTrigger' && interval > 0) label = overview('every', { seconds: formatNumber(interval) });
+        if (group.eventName === 'OnBuffTrigger' && interval > 0) {
+            const once = overviewValue(state.analysis.core?.maxTriggerCnt) === 1;
+            if (!once) label = overview('every', { seconds: timeNumber(interval) });
+            else if (state.analysis.core.waitFirstTriggerInterval) label = reading('after', { n: timeNumber(interval) });
+        }
         else if (group.kind === 'ignite') label = overview('triggered', { trigger: localizedEnum('overview.triggers', group.igniteType) });
         else if (group.startFrame != null) label = overview('frame', { frame: group.startFrame });
         const lines = [];
@@ -480,11 +699,15 @@ function overviewRows(state, includeLinks = false) {
             // conditions come from their controller via conditionsFor.
             const sequence = event.path.replace(/\[\d+\]$/, '');
             let context;
+            const applications = [];
             if (references.has(index)) {
                 context = eventContext(state, event, board, words, checks.get(sequence));
                 for (const link of references.get(index)) {
-                    const item = relatedStatus(link, event, context, label);
-                    if (item) links.push(item);
+                    const item = relatedStatus(link, event, context, label, board);
+                    if (item) {
+                        links.push(item);
+                        if (item.relation === 'create' || item.relation === 'aura') applications.push(item);
+                    }
                 }
             }
             if (isCheck(event.type)) {
@@ -493,66 +716,168 @@ function overviewRows(state, includeLinks = false) {
                 checks.set(sequence, list);
                 continue;
             }
-            if (event.category === 'other' && !buffStatusLabel(event.type, event.raw)) {
+            if (['HitStopAction', 'TimeDilationAction', 'NotifyCharPassiveUIAction', 'AddDynamicCcsAction',
+                'PlayBuffTriggerTextAction', 'PlayBuffTriggerText', 'ShowBuffTriggerTextAction', 'TemporaryUnlockAction', 'SelfRotateAction', 'ChangeMoveAction'].includes(event.type)) continue;
+            const statusLabel = buffStatusLabel(event.type, event.raw);
+            if (!statusLabel && (/^(Get|Save|Store|Record|Check)/.test(event.type)
+                || ['SimpleCalcBBAction', 'ReadSkillSettingData', 'ModifyDynamicBlackboard', 'CurveEvaluateFloat',
+                    'ExecuteDelayTriggerBuffActions', 'ExecuteIntervalAction', 'SwitchAction', 'TogglableAction',
+                    'TickIntervalAction', 'TickIntervalActionV2', 'ChannelingAction', 'ChannelingActionV2'].includes(event.type))) continue;
+            const secondary = !statusLabel && secondaryEffect(event, board);
+            if (!statusLabel && !secondary && event.category === 'other') {
                 unclassified.add(actionLabel(event));
                 continue;
             }
-            if (['logic', 'targeting'].includes(event.category)
-                || /^(Get|Save|Store|Record)/.test(event.type)) continue;
+            if (!statusLabel && !secondary && ['logic', 'targeting'].includes(event.category)) continue;
             context ??= eventContext(state, event, board, words, checks.get(sequence));
-            lines.push(overviewAction(event, board, words, context));
+            if (event.type === 'OnSpellAbnormalStartFinish' && (event.raw.abnormalType === 'Burst'
+                || event.raw.isStart === false && statusLabel)) continue;
+            if (event.type === 'OnSpellAbnormalStartFinish' && !statusLabel) {
+                unclassified.add(actionLabel(event));
+                continue;
+            }
+            const detail = mechanicEffect(event.type, event.raw, board, context.target, words.names);
+            if (detail?.inactive) continue;
+            if (event.type === 'ObtainCostAction' && (board.value(event.raw.costValue) === 0
+                || board.value(event.raw.coefficient) === 0)) continue;
+            const line = secondary || detail ? checkedEffect(secondary || detail.text, context.conditions, words)
+                : overviewAction(event, board, words, context);
+            // Interactive views can ask for addressable slots to fill
+            // in after resolving each child's actual input parameters.
+            const slots = event.details?.buffs?.length;
+            if (expandApplications && applications.length && applications.length === slots
+                && ['CreateBuffAction', 'AddBuffAction', 'CreateBuffAttachingSkill'].includes(event.type)) {
+                for (const link of applications) lines.push({ link, fallback: line });
+            } else lines.push(line);
+            const important = detail?.polarity || ['ChangeSkillAction', 'SetSkillCdAtOnce',
+                'TriggerComboSkillAction', 'TriggerSpellBurstEventAction', 'SetHpFloor', 'RecoverDashEnergy'].includes(event.type);
+            if (important || ['HealAction', 'ObtainCostAction'].includes(event.type)
+                || event.category === 'damage' && event.details?.units?.length) {
+                highlights.push({ kind: event.type, line, trigger: label, target: context.target,
+                    immediate: ['DuringBuffEnable', 'OnBuffStart', 'OnBuffEnable'].includes(group.eventName),
+                    conditions: context.conditions, detail, stat: board.healing.get(event.raw),
+                    loss: event.type === 'ObtainCostAction' && board.value(event.raw.costValue) < 0,
+                    measurable: detail?.amount != null || board.healing.has(event.raw)
+                        || event.type === 'ObtainCostAction' && board.value(event.raw.costValue) != null
+                        || event.details?.units?.some(unit => unit.damageAttributeType === 'Hp'
+                            && ((unit.simpleCalculation || unit.atkCalculationType === 'AtkScaleCalculation') && board.read(unit.atkScale) != null
+                                || definiteDamage(event.raw.damageUnits?.[unit.index], board) != null)) });
+            }
         }
         if (group.finishAfterIgnited) lines.push(overview('finish'));
         if (!lines.length) continue;
         rows.push([label, [...new Set(lines)]]);
     }
-    return { rows, unclassified, links };
+    return { rows, unclassified, links, highlights };
 }
 
 // Associate a link with the exact creation slot, even when two slots refer to
 // one Buff ID. A tag selector or an unresolved key cannot identify a Buff.
-function relatedStatus(link, event, context, trigger) {
+function relatedStatus(link, event, context, trigger, board) {
     const { id, path, relation, resolvedId } = link;
     const settings = event.raw.buffSettings;
     if (path.startsWith(event.path + '.buffSettings.') && (settings?.readIdFromBlackboard || settings?.useBlackboardKey
         || settings?.checkType && settings.checkType !== 'Id')) return null;
     if (path.startsWith(event.path + '.buffIdList') && event.raw.checkType && event.raw.checkType !== 'Id') return null;
-    const slot = /\.buffs\[(\d+)\]\.buffId$/.exec(path);
+    const slot = /\.(buffs|buffInput)\[(\d+)\]\.buffId$/.exec(path);
     const assignments = Object.create(null);
     if (slot) {
-        const index = Number(slot[1]);
-        const config = event.raw.buffs?.[index];
-        const entry = event.details?.buffs?.[index];
+        const index = Number(slot[2]);
+        const config = event.raw[slot[1]]?.[index];
+        const offset = slot[1] === 'buffInput' ? event.raw.buffs?.length || 0 : 0;
+        const entry = event.details?.buffs?.[index + offset];
         if (config?.readIdFromBlackboard && !resolvedId?.usesBlackboard) return null;
         if (entry?.assignBlackboard) {
             for (const { key, value } of entry.assignments) {
                 if (!key) continue;
-                const resolved = value.resolved && (!value.usesBlackboard || value.status === 'skill-input');
+                const resolved = value.resolved && (!value.usesBlackboard || value.status === 'skill-input' && !value.dynamic
+                    && (typeof value.value !== 'number' || board.read(value) !== null));
                 assignments[key] = { value: resolved ? value.value : null, resolved,
-                    dynamic: value.dynamic, blackboardKey: value.blackboardKey };
+                    dynamic: value.dynamic, blackboardKey: value.blackboardKey,
+                    parameter: resolved && value.usesBlackboard ? board.parameter(value.blackboardKey) : null };
             }
         }
     }
     return {
-        id, path, relation, trigger, assignments, ...context,
+        id, path, relation, trigger, assignments, ...context, ...actionWindow(event),
         label: localizedEnum('relations', relation)
     };
 }
 
-export function describeBuff(raw, { assignments, target, character, names } = {}) {
-    const result = window.AKEV3BuffData.analyzeBuff(raw, { skillInputs: assignments });
+export function buffTiming(state) {
+    const { core, stacking, eventGroups, dispel } = state.analysis;
+    const seconds = state.source?.windowSeconds;
+    const sentences = [];
+    const add = (key, n) => sentences.push(reading(key, { n: n == null ? '' : timeNumber(n) }));
+    const duration = overviewValue(core.duration);
+    if (state.source?.actionBound) add(seconds > 0 ? 'automatic' : 'untilAction', seconds);
+    else if (core.lifeType === 'Infinity') add('endless');
+    else if (core.lifeType === 'Limited') {
+        if (duration > 0) add('life', duration);
+        else if (duration == null) add('timeDepends');
+    }
+    if (eventGroups.some(group => group.eventName === 'OnBuffTrigger' && group.actionIndices?.length)) {
+        const interval = overviewValue(core.triggerInterval);
+        const max = overviewValue(core.maxTriggerCnt);
+        if (interval > 0 && core.waitFirstTriggerInterval && max === 1) add('onceAfter', interval);
+        else {
+            if (interval > 0) add(core.waitFirstTriggerInterval ? 'wait' : 'tick', interval);
+            if (max > 0) add('limited', max);
+        }
+    }
+    const cooldown = overviewValue(core.addingCooldown);
+    if (core.hasAddingCooldown && cooldown > 0 && !core.ignoreCooldownWhenAdding) add('adding', cooldown);
+    const policy = stacking.stackingType;
+    const repeat = overview('repeat.' + policy, null, '');
+    if (policy === 'Unique') add('single');
+    else if (policy === 'Unlimited') add('coexist');
+    else if (policy === 'Stack' && overviewValue(stacking.maxStackCnt) === 1) add('single');
+    else if (repeat) sentences.push(reading('whenAgain', { text: repeat }));
+    const max = overviewValue(stacking.maxStackCnt);
+    if (max > 1 && ['Stack', 'Enhance', 'EnhanceAndRefresh', 'EnhanceAndOverwriteDuration', 'HighPriorityWithMaxStack'].includes(policy)) add('cap', max);
+    if (dispel?.canBeDispelled) add('dispel');
+    return sentences;
+}
+
+// A later tick, removal or event effect must not be promised at creation.
+// Only summarize the child instance linked to this exact application.
+export function applicationPreview(link, child) {
+    if (!child?.highlights || !['create', 'aura'].includes(link.relation)) return ''
+    const effects = child.highlights.filter(row => row.immediate)
+    const first = effects.find(row => row.measurable) || effects[0]
+    const timing = first && ['attributes', 'damage', 'shields'].includes(first.kind) ? child.briefTiming : ''
+    const title = child.title && link.target ? reading('receives', { target: link.target, effect: child.title }) : child.title
+    const outcome = first ? phraseList([first.line, timing]) : title
+    if (!outcome) return ''
+    return phraseList([conditioned(link.conditions, outcome), first && child.example,
+        effects.length > 1 && reading('otherGains', { n: effects.length - 1 })])
+}
+
+export function describeBuff(raw, { assignments, target, character, names, actionBound, windowSeconds, characterData,
+    expandApplications = false } = {}) {
+    const { inputs, example } = buffExample(assignments);
+    const result = window.AKEV3BuffData.analyzeBuff(raw, { skillInputs: inputs });
     const analysis = normalizeAnalysis(result, raw);
     const state = {
-        currentRaw: raw, analysis, conditionNames: names,
-        source: { character, target }, hasApplication: assignments != null
+        currentRaw: raw, analysis, conditionNames: names, characterData,
+        source: { character, target, actionBound, windowSeconds }, hasApplication: assignments != null
     };
-    const { rows, unclassified, links } = overviewRows(state, true);
+    const { rows, unclassified, links, highlights } = overviewRows(state, true, expandApplications);
     const { main } = coreMetrics(state);
+    const timing = buffTiming(state);
+    const duration = !actionBound && analysis.core.lifeType === 'Limited' && overviewValue(analysis.core.duration);
+    const max = ['Stack', 'Enhance', 'EnhanceAndRefresh', 'EnhanceAndOverwriteDuration', 'HighPriorityWithMaxStack']
+        .includes(analysis.stacking.stackingType) && overviewValue(analysis.stacking.maxStackCnt);
+    const briefTiming = phraseList([duration > 0 && reading('shortDuration', { n: timeNumber(duration) }),
+        max > 1 && reading('shortLimit', { n: timeNumber(max) })]);
     const metrics = main.map(({ label, value, note }) => [label, [[value, note].filter(Boolean).join(' · ')]]);
     return {
         title: names?.statuses?.get(raw.id) || getBuffTitle(raw),
-        rows: [...rows, ...metrics], unclassified: [...unclassified],
-        links, warnings: analysis.warnings
+        rows: [...rows, ...metrics], effects: rows, metrics, unclassified: [...unclassified],
+        timing, example, briefTiming, links, highlights, warnings: analysis.warnings, analysis,
+        addsStacks: analysis.stacking.stackingType === 'Stack',
+        stackLimit: ['Stack', 'Enhance', 'EnhanceAndRefresh', 'EnhanceAndOverwriteDuration'].includes(analysis.stacking.stackingType)
+            && !raw.stackingSettings?.useMaxStackCntKey && Number.isInteger(max) && max > 1 ? max : null
     };
 }
 

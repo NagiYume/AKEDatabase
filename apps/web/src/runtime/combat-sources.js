@@ -1,3 +1,6 @@
+import { sharedLoad } from './shared-request.js'
+import { describeBuff } from './combact-buffs.js'
+import { createBuffReader } from './combat-links.js'
 import { gamePlainText } from './game-text.js'
 import { skillActionName, skillReference } from './combat-groups.js'
 import { collectCombatEffects, compactConditions, conditionNames, labels } from './combat-effects.js'
@@ -29,6 +32,26 @@ export function sourcePath(effect) {
     return JSON.stringify([...calls, effect.path]);
 }
 
+// Parent IDs and exact creation slots are addresses, never trusted
+// operands. The resolver below replays the path against the current data.
+function splitSource(path) {
+    if (typeof path !== 'string' || path.length > 16384) return null;
+    if (!path.startsWith('{')) return { root: path, via: [] };
+    try {
+        const { root, via } = JSON.parse(path);
+        if (typeof root !== 'string' || !root || !Array.isArray(via) || via.length > 3
+            || !via.every(edge => Array.isArray(edge) && edge.length === 2
+                && edge.every(field => typeof field === 'string' && field))) return null;
+        return { root, via };
+    } catch { return null; }
+}
+
+export function childSource(path, parent, link) {
+    const parts = splitSource(path);
+    if (!parts || !parent || parts.via.length >= 3 || !link?.path || !['create', 'aura'].includes(link.relation)) return '';
+    return JSON.stringify({ root: parts.root, via: [...parts.via, [parent, link.path]] });
+}
+
 export function visibleCombatSkill(item, hidden) {
     return !!item?.id && (hidden || !item.hidden) && !/^(?:chr_9000_endmin|eny_0057_dog)(?:_|$)/i.test(item.id);
 }
@@ -39,12 +62,14 @@ export function visibleCombatBuff(item, hidden) {
 
 async function sourceTables() {
     const hidden = window.akeData?.getConfig?.().showHidden === true;
-    const [files, growth, patches, characters, unlocks, talents] = await Promise.all([
+    const [files, statusFiles, growth, patches, characters, unlocks, talents] = await Promise.all([
         window.akeAssetIndex.listJsonFiles('SkillData', { hidden }),
+        window.akeAssetIndex.listJsonFiles('BuffData', { hidden }).catch(() => []),
         ...['CharGrowthTable', 'SkillPatchTable', 'CharacterTable'].map(key => window.AKEV3.table(key)),
         ...['CharacterPotentialTable', 'PotentialTalentEffectTable'].map(key => window.AKEV3.table(key).catch(() => null))
     ]);
     const skills = new Map(files.filter(item => visibleCombatSkill(item, hidden)).map(item => [item.id, item]));
+    const buffs = new Map(statusFiles.filter(item => visibleCombatBuff(item, hidden)).map(item => [item.id, item]));
     const groups = new Map();
     for (const [characterId, character] of Object.entries(growth)) {
         if (!visibleCombatSkill({ id: characterId }, hidden)) continue;
@@ -56,20 +81,30 @@ async function sourceTables() {
             }
         }
     }
-    return { skills, patches, groups, potentials: potentialChanges(unlocks, talents), talents: talentChanges(growth, talents),
+    return { skills, buffs, patches, groups, characters, potentials: potentialChanges(unlocks, talents), talents: talentChanges(growth, talents),
         names: conditionNames(growth, unlocks, talents) };
 }
 
 async function sourcesForSkill(tables, skillId, buffId, requested, signal, path = '') {
-    const steps = path.startsWith('[') ? JSON.parse(path) : [];
-    if (!Array.isArray(steps) || steps.length > 9) return [];
-    async function loadSkill(id) {
+    const address = splitSource(path);
+    if (!address) return [];
+    const { root, via } = address;
+    let steps = [];
+    if (root.startsWith('[')) {
+        try { steps = JSON.parse(root); } catch { return []; }
+        if (!Array.isArray(steps) || steps.length > 9) return [];
+    }
+    const loadBuff = tables.readBuff || createBuffReader(tables.buffs, signal);
+    const files = tables.files || new Map();
+    const loadSkill = id => sharedLoad(files, id, async () => {
         const file = tables.skills.get(id);
         if (!file) return null;
         const response = await (window.akeFetch || fetch)(file.contentFile, { signal });
         if (!response.ok) throw new Error('SkillData HTTP ' + response.status);
-        return response.json();
-    }
+        const data = await response.json();
+        if (!data || typeof data !== 'object' || Array.isArray(data) || data.skillId && data.skillId !== id) return null;
+        return data;
+    }, signal);
     const raw = await loadSkill(skillId);
     if (!raw) return [];
     const bundle = tables.patches[skillId]?.SkillPatchDataBundle || [];
@@ -81,8 +116,12 @@ async function sourcesForSkill(tables, skillId, buffId, requested, signal, path 
     const character = tables.groups.has(skillId);
     const { effects, warnings } = await collectCombatEffects({
         skillId, analysis, level, raw, loadSkill, patches: tables.patches, potentials: tables.potentials, talents: tables.talents, character,
+        loadBuff: !path || steps.some(step => typeof step?.[0] === 'string' && step[0].includes('.status['))
+            ? loadBuff : undefined,
+        rootSkills: !path ? tables.rootSkills : undefined,
         names: tables.names, analyzeSkill: window.AKEV3SkillData.analyzeSkill, isCurrent: () => !signal?.aborted,
         follow(depth, eventPath, relation, child) {
+            if (!path) return true;
             const step = steps[depth];
             return Array.isArray(step) && step[0] === eventPath && step[1] === relation && step[2] === child;
         }
@@ -92,20 +131,65 @@ async function sourcesForSkill(tables, skillId, buffId, requested, signal, path 
         [characterName, skillReference(group, skillId, actionName)].filter(Boolean).join(' · '));
     const name = [...new Set(names)].join(' / ') || actionName;
     const rows = [];
-    rows.incomplete = warnings.some(warning => ['ACTION_DEPTH_LIMIT', 'ACTION_NODE_LIMIT', 'EFFECT_LIMIT',
-        'MISSING_ANALYSIS', 'TRAVERSAL_LIMIT'].includes(warning.code));
-    const words = labels();
+    rows.incomplete = warnings.some(warning => ['ACTION_DEPTH_LIMIT', 'ACTION_NODE_LIMIT', 'EFFECT_LIMIT', 'LOAD_FAILED',
+        'MISSING_ANALYSIS', 'TRAVERSAL_LIMIT', 'MISSING_SKILL', 'BUFF_LOAD_FAILED', 'DYNAMIC_BUFF', 'DYNAMIC_SKILL'].includes(warning.code));
+    const words = labels(tables.names);
+    const owners = tables.groups.get(skillId) || [];
+    const characterData = owners.length === 1 ? tables.characters[owners[0].characterId] : undefined;
+    const seen = new Set();
+    const children = new Map();
+    let budget = 4000;
+    async function visit(index, record, origin, depth, conditions, parents) {
+        signal?.throwIfAborted();
+        if (--budget < 0) { rows.incomplete = true; return; }
+        const id = record.buffId || record.id;
+        const { assignments, target, actionBound, windowSeconds } = record;
+        if (!id || parents.includes(id)) return;
+        const key = JSON.stringify([id, target, assignments, actionBound, windowSeconds]);
+        if (id === buffId && (!path || path === origin.path)) {
+            // Several indistinguishable launch slots can prove the same
+            // application. Retain the first verifiable address of each case.
+            const identity = JSON.stringify([key, origin.frame, conditions]);
+            if (!path && seen.has(identity)) return;
+            seen.add(identity);
+            rows.push({
+                skillId, level, levels, name, index, ...origin, assignments, target, character, characterData,
+                actionBound, windowSeconds, conditions, href: combatUrl('v3_skill', skillId, { level }),
+                buffHref: buffUrl(buffId, skillId, level, origin.path, index)
+            });
+            return;
+        }
+        if (depth >= 3 || path && via[depth]?.[0] !== id) return;
+        if (!children.has(key)) {
+            if (children.size >= 160) { rows.incomplete = true; return; }
+            try {
+                const raw = await loadBuff(id);
+                signal?.throwIfAborted();
+                const result = describeBuff(raw, { assignments, target, character, characterData,
+                    names: tables.names, actionBound, windowSeconds });
+                children.set(key, result.links.filter(link => ['create', 'aura'].includes(link.relation)));
+            } catch (error) {
+                if (signal?.aborted || error.name === 'AbortError') throw error;
+                rows.incomplete = true;
+                children.set(key, []);
+            }
+        }
+        for (const link of children.get(key)) {
+            if (path && via[depth]?.[1] !== link.path) continue;
+            const next = childSource(origin.path, id, link);
+            if (!next) continue;
+            await visit(index, link, { path: next, frame: origin.frame, indirect: true }, depth + 1,
+                compactConditions([...conditions, link.trigger, ...link.conditions], words), [...parents, id]);
+        }
+    }
     for (const effect of effects) {
-        if (effect.kind !== 'buff' || effect.buffId !== buffId || effect.dynamicId) continue;
+        if (effect.kind !== 'buff' || effect.dynamicId) continue;
         const fromPath = sourcePath(effect);
-        rows.push({
-            skillId, level, levels, name, index: effect.buffIndex, path: fromPath,
-            assignments: effect.assignments, frame: effect.frame, target: effect.target, character,
-            conditions: compactConditions([...effect.chain.map(step =>
-                window.akeI18n.t('modules.combat.overview.via.' + step.relation)), ...effect.conditions], words),
-            href: combatUrl('v3_skill', skillId, { level }),
-            buffHref: buffUrl(buffId, skillId, level, fromPath, effect.buffIndex)
-        });
+        if (path && root !== fromPath) continue;
+        const origin = { frame: effect.frame, path: fromPath, indirect: !!effect.chain.length };
+        const conditions = compactConditions([...effect.chain.map(step =>
+            window.akeI18n.t('modules.combat.overview.via.' + step.relation)), ...effect.conditions], words);
+        await visit(effect.buffIndex, effect, origin, 0, conditions, []);
     }
     return rows;
 }
@@ -115,20 +199,24 @@ export async function getBuffSource(buffId, params) {
     const path = params.get('fromPath');
     const index = Number(params.get('fromIndex'));
     const level = Number(params.get('fromLevel'));
-    if (!skill || !path || !params.has('fromIndex') || !params.has('fromLevel') ||
+    if (!skill || !path || !/^\d+$/.test(params.get('fromIndex') || '') || !/^\d+$/.test(params.get('fromLevel') || '') ||
         !Number.isSafeInteger(index) || index < 0 || !Number.isSafeInteger(level)) return null;
     const tables = await sourceTables();
     const rows = await sourcesForSkill(tables, skill, buffId, level, undefined, path);
     return rows.find(row => row.path === path && row.index === index) || null;
 }
 
-// Only load the chosen character's direct skill files on request. Neither
-// prefixes nor incidental string references establish a source relationship.
+// A user-initiated search starts from the selected group members and
+// follows actual enabled callbacks and applications. Share reads only
+// for this search, including its cancellation signal.
 export async function findBuffSources(buffId, { characterId, signal, onProgress } = {}) {
     if (!characterId) return [];
     const tables = await sourceTables();
     const candidates = [...tables.groups].filter(([, owners]) => owners.some(owner => owner.characterId === characterId));
     const ids = candidates.map(([id]) => id).filter(id => tables.skills.has(id));
+    tables.files = new Map();
+    tables.readBuff = createBuffReader(tables.buffs, signal);
+    tables.rootSkills = new Set(ids);
     let cursor = 0;
     let done = 0;
     let incomplete = candidates.length !== ids.length;

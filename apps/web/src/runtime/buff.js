@@ -1,14 +1,17 @@
+import { healingGuide } from './combact-scaling.js'
+import { sharedLoad } from './shared-request.js'
+import { conditioned, phraseList } from './combat-prose.js'
 import { closeDirectoryDrawer } from './directory-drawer.js'
-import { findBuffSources, getBuffSource, visibleCombatBuff, visibleCombatSkill } from './combat-sources.js'
-import { getBuffTitle, prepareBuffAttributes } from './buff-title.js'
+import { buffUrl, childSource, combatUrl, findBuffSources, getBuffSource, visibleCombatBuff, visibleCombatSkill } from './combat-sources.js'
+import { getBuffTitle, prepareBuffAttributes, tagNames } from './buff-title.js'
 import { conditionNames } from './combat-effects.js'
 import {
     buffT, combatT, t, overview, EFFECT_GROUPS, isObject, collection, isPresent, splitIdentifier,
     enumKey, localizedEnum, unwrapped, numberValue, currentLocale, formatNumber, formatValue,
     formatCompactValue, formatFieldValue, resolvedUnit, showHidden, normalizeAnalysis, coreMetrics,
-    fieldLabel, actionLabel, eventGroupTitle, overviewRows
+    fieldLabel, actionLabel, eventGroupTitle, overviewRows, buffTiming, buffExample, describeBuff, applicationPreview
 } from './combact-buffs.js'
-export default function initialize() {
+export default function initialize(mountScale) {
     'use strict';
 
     const MODULE_ID = 'v3_buff';
@@ -54,11 +57,18 @@ export default function initialize() {
         activeTab: 'events',
         showPerformance: false,
         buffCache: new Map(),
+        skillIds: null,
         detailToken: 0,
         disposed: false,
         pendingDeepId
     };
     let actionDisclosureSequence = 0;
+    let previewObserver = null;
+    let releaseScale;
+    function clearScale() {
+        releaseScale?.();
+        releaseScale = undefined;
+    }
 
     const CATEGORY_DEFINITIONS = Object.freeze({
         weapons: { order: 20, key: 'groups.weapons', fallback: '武器', icon: '·' },
@@ -226,7 +236,7 @@ export default function initialize() {
                 owner = otherEntities.get(key);
             }
 
-            item.displayName = shortBuffName(item, owner);
+            item.displayName = state.conditionNames?.statuses?.get(item.id) || shortBuffName(item, owner);
             item.searchText = [item.id, item.name, item.displayName, owner.id, owner.name, owner.secondaryName]
                 .filter(Boolean).join(' ').toLowerCase();
             owner.items.push(item);
@@ -236,6 +246,7 @@ export default function initialize() {
         directory.forEach(owner => {
             owner.items.sort((a, b) => Number(a.priority ?? 999999) - Number(b.priority ?? 999999)
                 || String(a.id).localeCompare(String(b.id), 'en'));
+            owner.items.forEach((item, i) => { item.ordinal = t('reading.entry', { n: i + 1 }); });
             owner.searchText = [owner.id, owner.name, owner.secondaryName, owner.sectionName].filter(Boolean).join(' ').toLowerCase();
         });
         directory.sort((a, b) => a.sectionOrder - b.sectionOrder
@@ -261,7 +272,47 @@ export default function initialize() {
         }).filter(owner => owner.items.length);
     }
 
+    // Fetch descriptions for visible entries only, with a small shared
+    // queue. Directory search retains both the original key and the summary.
+    const pendingLabels = new Map();
+    let waiting = 0;
+    const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
+        for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) pendingLabels.delete(target);
+            else pendingLabels.set(target, target.dataset.buffId);
+        }
+        pumpLabels();
+    });
+    function pumpLabels() {
+        while (!state.disposed && waiting < 2 && pendingLabels.size) {
+            const [node, id] = pendingLabels.entries().next().value;
+            pendingLabels.delete(node);
+            observer.unobserve(node);
+            const item = state.buffIndex.get(id)?.item;
+            if (!node.isConnected || !item) continue;
+            waiting++;
+            fetchBuff(item).then(raw => {
+                if (!state.disposed && node.isConnected) applyTitle(item, raw, node);
+            }).catch(() => {
+                // Keep the directory label. Opening this entry will retry.
+            }).finally(() => { waiting--; pumpLabels(); });
+        }
+    }
+    function applyTitle(item, raw, node) {
+        const label = state.conditionNames?.statuses?.get(item.id) || getBuffTitle(raw);
+        if (!item.reading && label) {
+            item.reading = label;
+            item.searchText += ' ' + label.toLowerCase();
+        }
+        if (!node || !item.reading) return;
+        node.title = showHidden() ? item.id : item.reading;
+        node.querySelector('.ake-ui-tree__item-title').textContent = item.reading;
+        node.querySelector('.ake-ui-tree__item-subtitle').textContent = showHidden() ? item.displayName : item.ordinal;
+    }
+
     function renderDirectoryNode(target, directory) {
+        pendingLabels.clear();
+        observer?.disconnect();
         if (!target) return;
         if (!directory.length) {
             target.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noMatches', null, '没有匹配的 Buff'))}</div>`;
@@ -284,9 +335,9 @@ export default function initialize() {
                     class="ake-ui-tree__item${item.id === state.activeBuffId ? ' is-active' : ''}"
                     data-buffv3-action="select-buff" data-buff-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
-                    aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
-                    <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
-                    <span class="ake-ui-tree__item-subtitle">BuffData</span>
+                    aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(showHidden() ? item.id : item.reading || item.displayName)}">
+                    <span class="ake-ui-tree__item-title">${escapeHtml(item.reading || item.displayName)}</span>
+                    <span class="ake-ui-tree__item-subtitle">${escapeHtml(showHidden() && item.reading ? item.displayName : item.ordinal)}</span>
                 </a>`).join('') : '';
             const icon = owner.icon
                 ? `<img class="ake-ui-tree__group-icon" src="${escapeHtml(owner.icon)}" alt="">`
@@ -305,6 +356,10 @@ export default function initialize() {
     function renderDirectories() {
         const directory = filteredDirectory();
         renderDirectoryNode(elements.directory, directory);
+        for (const node of elements.directory?.querySelectorAll('[data-buff-id]') || []) {
+            const { item } = state.buffIndex.get(node.dataset.buffId) || {};
+            if (item && !item.reading && node.dataset.buffId !== state.activeBuffId) observer?.observe(node);
+        }
         const buffCount = directory.reduce((sum, owner) => sum + owner.items.length, 0);
         if (elements.meta) elements.meta.textContent = t('list.summary', { count: buffCount }, `${buffCount} 条 BuffData`);
     }
@@ -318,18 +373,14 @@ export default function initialize() {
     }
 
     async function fetchBuff(item) {
-        if (state.buffCache.has(item.id)) return state.buffCache.get(item.id);
-        const promise = (async () => {
+        return sharedLoad(state.buffCache, item.id, async () => {
             const path = item.contentFile || `/public/Json/BuffData/${encodeURIComponent(item.id)}.json`;
             const response = await (window.akeFetch || fetch)(path);
             if (!response.ok) throw new Error(t('common.readFailed', { id: item.id }, `无法读取 ${item.id}`));
-            return response.json();
-        })().catch(error => {
-            state.buffCache.delete(item.id);
-            throw error;
-        });
-        state.buffCache.set(item.id, promise);
-        return promise;
+            const raw = await response.json();
+            if (!isObject(raw) || raw.id && raw.id !== item.id) throw new Error(t('common.readFailed', { id: item.id }));
+            return raw;
+        }, undefined, () => true);
     }
 
     async function analyzeCurrent(token) {
@@ -339,8 +390,10 @@ export default function initialize() {
             result = { warnings: [{ code: 'ANALYZER_UNAVAILABLE' }] };
         } else {
             try {
+                const { inputs, example } = buffExample(state.source?.assignments);
+                state.example = example;
                 result = await analyzer(state.currentRaw, {
-                    manifestItem: state.currentItem, owner: state.activeOwner, skillInputs: state.source?.assignments
+                    manifestItem: state.currentItem, owner: state.activeOwner, skillInputs: inputs
                 });
             } catch (error) {
                 result = { warnings: [{ code: 'ANALYSIS_FAILED', message: error.message || error }] };
@@ -348,6 +401,13 @@ export default function initialize() {
         }
         if (state.disposed || token !== state.detailToken) return;
         state.analysis = normalizeAnalysis(result, state.currentRaw);
+        state.characterData = state.source?.characterData;
+        if (!state.skillIds && state.analysis.links.some(link => link.kind === 'skill')) {
+            const files = await window.akeAssetIndex.listJsonFiles('SkillData', { hidden: showHidden() }).catch(() => null);
+            if (state.disposed || token !== state.detailToken) return;
+            if (files) state.skillIds = new Set(files.filter(item => visibleCombatSkill(item, showHidden())).map(item => item.id));
+        }
+        applyTitle(state.currentItem, state.currentRaw, elements.directory?.querySelector('[data-buff-id][aria-current="true"]'));
         renderDetail();
     }
 
@@ -356,6 +416,7 @@ export default function initialize() {
         const settings = options || {};
         const record = state.buffIndex.get(buffId);
         if (!record) return false;
+        previewObserver?.disconnect();
         state.activeBuffId = buffId;
         state.activeOwner = record.owner;
         state.currentItem = record.item;
@@ -372,11 +433,15 @@ export default function initialize() {
         state.expandedOwners.add(record.owner.id);
         renderDirectories();
         closeDirectoryDrawer(root, { restoreFocus: false });
+        clearScale();
         elements.detail.innerHTML = loadingHtml(record.item.displayName, t('common.loadingDetail', null, '正在解析 BuffData'));
         elements.detail.scrollTop = 0;
         if (settings.focusDetail !== false) elements.detail.focus({ preventScroll: true });
         const token = ++state.detailToken;
-        if (settings.updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, buffId, { resetCombatContext: true });
+        if (settings.updateUrl !== false) {
+            window.__akeRouter?.updateUrl?.(MODULE_ID, buffId, { resetCombatContext: true });
+            if (state.sourceParams) reflectSource(state.sourceParams);
+        }
         try {
             const [raw, source] = await Promise.all([
                 fetchBuff(record.item), resolveSource(buffId, state.sourceParams)
@@ -420,18 +485,21 @@ export default function initialize() {
         state.source = source;
         state.sourceParams = params;
         state.sourceError = !!params && !source;
-        const url = new URL(window.location.href);
-        if (url.searchParams.get('plugin') === MODULE_ID && url.searchParams.get('id') === state.activeBuffId) {
-            for (const key of ['fromSkill', 'fromLevel', 'fromPath', 'fromIndex']) {
-                if (params?.has(key)) url.searchParams.set(key, params.get(key));
-                else url.searchParams.delete(key);
-            }
-            history.replaceState(history.state, '', url);
-        }
+        reflectSource(params);
         await analyzeCurrent(token);
         if (token !== state.detailToken) return;
         const selector = `[data-buffv3-action="${focusAction}"]`;
         elements.detail.querySelector(selector)?.focus({ preventScroll: true });
+    }
+
+    function reflectSource(params) {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('plugin') !== MODULE_ID || url.searchParams.get('id') !== state.activeBuffId) return;
+        for (const key of ['fromSkill', 'fromLevel', 'fromPath', 'fromIndex']) {
+            if (params?.has(key)) url.searchParams.set(key, params.get(key));
+            else url.searchParams.delete(key);
+        }
+        history.replaceState(history.state, '', url);
     }
 
     function sourceButton(action, label, attributes = '') {
@@ -439,18 +507,30 @@ export default function initialize() {
     }
 
     function sourceContext(row) {
-        return [row.target ? overview('appliedTo', { target: row.target }) : '',
-            row.frame != null ? overview('frame', { frame: row.frame }) : combatT('overview.event'),
-            ...(row.conditions || [])].filter(Boolean).join(' · ');
+        const time = row.frame != null && !row.indirect ? t('reading.atTime', { n: formatNumber(+(row.frame / 30).toFixed(2)) }) : '';
+        const effect = row.target ? overview('appliedTo', { target: row.target }) : overview('apply');
+        return phraseList([time, effect]);
     }
 
     function sourceResultsHtml() {
         const rows = state.sourceResults;
         if (!rows) return '';
         const notice = rows.incomplete ? overview('partial') : rows.length ? '' : overview('noSource');
-        const buttons = rows.map((row, index) => sourceButton('use-source',
-            [overview('result', { index: index + 1, name: row.name, level: row.level }), sourceContext(row)].join(' · '),
-            `data-index="${index}"`));
+        const groups = new Map();
+        for (const [index, row] of rows.entries()) {
+            const key = JSON.stringify([row.skillId, row.level, row.target, row.assignments, row.actionBound, row.windowSeconds]);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push({ index, row });
+        }
+        const buttons = [...groups.values()].map((group, i) => {
+            const { index, row } = group[0];
+            const title = overview('result', { index: i + 1, name: row.name, level: row.level });
+            if (group.length === 1) return sourceButton('use-source', phraseList([title, sourceContext(row)]), `data-index="${index}"`);
+            const choices = group.map(({ row, index }, j) => sourceButton('use-source',
+                t('reading.way', { n: j + 1, text: conditioned(row.conditions, sourceContext(row)) }), `data-index="${index}"`));
+            return `<details class="ake-ui-details"><summary>${escapeHtml(t('reading.paths', { name: title, n: group.length }))}
+                ${window.AKEUI.icon('disclosure').outerHTML}</summary><div class="ake-ui-details__body buffv3-source-bar">${choices.join('')}</div></details>`;
+        });
         return `${notice ? `<p class="buffv3-overview-note">${escapeHtml(notice)}</p>` : ''}
             ${buttons.length ? `<div class="buffv3-source-bar">${buttons.join('')}</div>` : ''}`;
     }
@@ -495,7 +575,9 @@ export default function initialize() {
                 ${levels.map(level => `<option value="${escapeHtml(level)}"${level === source.level ? ' selected' : ''}>${escapeHtml(overview('levelN', { level }))}</option>`).join('')}
             </select>
             ${sourceButton('clear-source', overview('clear'))}
-        </div>` : state.sourceError ? `<div class="buffv3-source-bar" role="status">
+        </div>${source.conditions.length ? `<details class="ake-ui-details"><summary>
+            ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(t('reading.sourceOf'))}</summary>
+            <div class="ake-ui-details__body">${escapeHtml(source.conditions.join(' → '))}</div></details>` : ''}` : state.sourceError ? `<div class="buffv3-source-bar" role="status">
             <span>${escapeHtml(overview('missing'))}</span>${sourceButton('retry-source', overview('retry'))}
             ${sourceButton('clear-source', overview('clear'))}
         </div>` : '';
@@ -641,6 +723,10 @@ export default function initialize() {
 
     function renderTags() {
         const tags = state.analysis.tags || {};
+        if (!showHidden()) {
+            const words = tagNames(tags.extendAfterTrigger);
+            return words.length ? `<p>${escapeHtml(t('fields.extendTags'))} · ${escapeHtml(phraseList(words))}</p>` : '';
+        }
         const groups = [
             [collection(tags.apply), t('fields.applyTags', null, '应用标签')],
             [collection(tags.extendAfterTrigger), t('fields.extendTags', null, '触发延长标签')]
@@ -659,6 +745,7 @@ export default function initialize() {
                 converted: key === 'attributes' && modifiers.isConvertedAttribute === true
             })).join('') + renderTags();
         const body = conversionNotice + content;
+        if (!body && !showHidden()) return '';
         return `<section class="ake-ui-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">BuffData</span><h2 class="ake-ui-section__title">${escapeHtml(t('sections.effects', null, '战斗效果'))}</h2></div></header>${body || `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noEffects', null, '没有可展示的战斗效果'))}</div>`}</section>`;
     }
 
@@ -868,9 +955,12 @@ export default function initialize() {
     function normalizedLinks() {
         const seen = new Set();
         return state.analysis.links.filter(link => {
-            if (link?.kind && link.kind !== 'buff') return false;
+            if (link?.kind && !['buff', 'skill'].includes(link.kind)) return false;
+            const event = state.analysis.events[link.eventIndex];
+            if (event && (!event.enabled || event.presentation)) return false;
             const id = linkId(link);
-            const key = `${id}|${link?.resolvedId?.blackboardKey || ''}|${link?.relation || ''}`;
+            const path = link.relation === 'create' || link.relation === 'aura' ? link.path : '';
+            const key = JSON.stringify([link.kind, id, link?.resolvedId?.blackboardKey, link.relation, path]);
             if (!id || seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -890,14 +980,22 @@ export default function initialize() {
         if (!links.length) return `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noLinks', null, '当前 Buff 未直接引用其他 Buff'))}</div>`;
         return `<div class="buffv3-link-note">${escapeHtml(t('header.linksScope', null, '仅展示当前 BuffData 内可确认的直接关联'))}</div><div class="buffv3-link-list">${links.map(link => {
             const id = linkId(link);
-            const dynamic = link.dynamic === true;
-            const target = !dynamic && /^buff_/i.test(id) ? state.buffIndex.get(id) : null;
+            const dynamic = link.dynamic === true || link.resolvedId?.usesBlackboard && link.resolvedId.status !== 'skill-input';
+            if (link.kind === 'skill') {
+                const label = combatT('overview.via.' + link.relation, null, t('reading.skillLink'));
+                if (dynamic || !visibleCombatSkill({ id }, showHidden())) return `<span>${escapeHtml(label)} · ${escapeHtml(t('values.dynamic'))}</span>`;
+                if (!state.skillIds?.has(id)) return `<span>${escapeHtml(label)} · ${escapeHtml(t('reading.missingSkill'))}</span>`;
+                const href = combatUrl('v3_skill', id, { level: state.source?.level });
+                return `<a class="ake-ui-button ake-ui-button--secondary" href="${escapeHtml(href)}">${escapeHtml(label)} · ${escapeHtml(showHidden() ? id : t('reading.skillLink'))}</a>`;
+            }
+            const target = !dynamic ? state.buffIndex.get(id) : null;
             const relation = link.relation ? t(`relations.${enumKey(link.relation)}`, null, splitIdentifier(link.relation, false)) : t('values.directReference', null, '直接引用');
             const blackboardKey = String(link.resolvedId?.blackboardKey || '');
             const technicalId = dynamic && blackboardKey
                 ? `@${blackboardKey}${id && !id.startsWith('@') ? ` -> ${id}` : ''}`
                 : id;
-            const label = showHidden() ? (target?.item.displayName || id) : t('header.buffData', null, 'BuffData 条目');
+            const label = state.conditionNames?.statuses?.get(id) || target?.item.reading || (showHidden() ? (target?.item.displayName || id) : t('header.buffData', null, 'BuffData 条目'));
+            const application = state.applications.findIndex(item => item.id === id && item.path === link.path);
             const card = window.AKEUI.card({
                 density: 'compact', interactive: Boolean(target),
                 header: {
@@ -908,7 +1006,7 @@ export default function initialize() {
                         dynamic ? { label: t('values.dynamic', null, '动态值'), tone: 'muted' } : null
                     ].filter(Boolean)
                 },
-                attributes: target ? { 'data-buffv3-action': 'select-link', 'data-buff-id': id,
+                attributes: target ? { 'data-buffv3-action': 'select-link', 'data-buff-id': id, 'data-index': application,
                     'aria-label': `${t('buttons.openLinkedBuff', null, '打开关联 Buff')}：${label}` } : {}
             });
             return card.outerHTML;
@@ -1015,19 +1113,85 @@ export default function initialize() {
         return `<section class="ake-ui-section buffv3-logic-section"><header class="ake-ui-section__header"><div><span class="ake-ui-detail-eyebrow">ActionData</span><h2 class="ake-ui-section__title">${escapeHtml(logicTitle)}</h2></div></header>${tabBar.outerHTML}<div class="ake-ui-tabs__panel" id="buffv3TabPanel" role="tabpanel" aria-labelledby="buffv3Tab-${state.activeTab}">${renderActiveTab()}</div></section>`;
     }
 
-    function renderOverview(metrics) {
-        const { rows, unclassified } = overviewRows(state);
+    function applicationLine(row) {
+        if (typeof row === 'string') return escapeHtml(row);
+        const { link, fallback } = row;
+        const index = state.applications.indexOf(link);
+        if (index < 0 || !state.buffIndex.has(link.id)) return escapeHtml(fallback);
+        const button = sourceButton('select-link', t('reading.read'),
+            `data-buff-id="${escapeHtml(link.id)}" data-index="${index}"`);
+        return `<span class="buffv3-application"><span data-application="${index}">${escapeHtml(fallback)}</span> ${button}</span>`;
+    }
+
+    // Resolve one real application slot at a time, only when it can be
+    // seen. A check/removal can lead to the same ID but supplies no inputs.
+    function loadApplicationPreviews() {
+        previewObserver?.disconnect();
+        const nodes = [...elements.detail.querySelectorAll('[data-application]')];
+        if (!nodes.length) return;
+        const token = state.detailToken;
+        const pending = new Set();
+        let active = 0;
+        const current = node => !state.disposed && token === state.detailToken && node.isConnected;
+        async function resolve(node) {
+            const link = state.applications[Number(node.dataset.application)];
+            const item = state.buffIndex.get(link.id)?.item;
+            if (!item || !current(node)) return;
+            const raw = item.id === state.activeBuffId ? state.currentRaw : await fetchBuff(item);
+            if (!current(node)) return;
+            const child = describeBuff(raw, { ...link, names: state.conditionNames,
+                character: state.source?.character, characterData: state.characterData });
+            const line = applicationPreview(link, child);
+            if (line) node.textContent = line;
+        }
+        function pump() {
+            while (pending.size && active < 2) {
+                const node = pending.values().next().value;
+                pending.delete(node);
+                if (!current(node)) continue;
+                previewObserver?.unobserve(node);
+                active++;
+                resolve(node).catch(() => {
+                    // Preserve the original application text and link. A
+                    // later click can retry independently of this preview.
+                }).finally(() => { active--; pump(); });
+            }
+        }
+        if (!window.IntersectionObserver) {
+            nodes.slice(0, 5).forEach(node => pending.add(node));
+            pump();
+            return;
+        }
+        previewObserver = new IntersectionObserver(entries => {
+            for (const { isIntersecting, target } of entries) {
+                if (isIntersecting) pending.add(target);
+                else pending.delete(target);
+            }
+            pump();
+        });
+        for (const node of nodes) previewObserver.observe(node);
+    }
+
+    function renderOverview(metrics, { rows, unclassified, links }, scale) {
+        state.applications = links.filter(link => link.relation === 'create' || link.relation === 'aura');
+        const timing = buffTiming(state);
+        const summary = timing.length ? `<p class="buffv3-summary">${timing.map(escapeHtml).join(combatT('prose.sentenceSpace'))}</p>` : '';
         const renderRows = items => `<dl class="buffv3-flow">${items.map(([label, lines]) =>
-            `<div><dt>${escapeHtml(label)}</dt><dd>${lines.map(escapeHtml).join('<br>')}</dd></div>`
+            `<div><dt>${escapeHtml(label)}</dt><dd>${lines.map(applicationLine).join('<br>')}</dd></div>`
         ).join('')}</dl>`;
         const extra = rows.length > 5 ? `<details class="ake-ui-details"><summary>
             ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(overview('more', { count: rows.length - 5 }))}
             </summary><div class="ake-ui-details__body">${renderRows(rows.slice(5))}</div></details>` : '';
         return `<section class="ake-ui-section buffv3-overview buffv3-core">
             <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(overview('title'))}</h2></header>
-            ${renderSourceControls()}
-            ${window.AKEUI.metaGrid(metrics, { layout: 'auto' })?.outerHTML || ''}
+            ${state.example ? `<p class="buffv3-overview-note">${escapeHtml(state.example)}</p>` : ''}
+            ${summary}
             ${rows.length ? renderRows(rows.slice(0, 5)) + extra : ''}
+            ${renderSourceControls()}
+            ${scale ? '<div data-buff-scale></div>' : ''}
+            ${metrics.length ? `<details class="ake-ui-details"><summary>
+                ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(t('reading.parameters'))}</summary>
+                <div class="ake-ui-details__body">${window.AKEUI.metaGrid(metrics, { layout: 'auto' })?.outerHTML || ''}</div></details>` : ''}
             ${unclassified.size ? `<details class="ake-ui-details"><summary>
                 ${window.AKEUI.icon('disclosure').outerHTML}${escapeHtml(combatT('overview.unknown', { n: unclassified.size }))}</summary>
                 <div class="ake-ui-details__body">${[...unclassified].map(escapeHtml).join(' · ')}</div></details>` : ''}
@@ -1036,6 +1200,7 @@ export default function initialize() {
     }
 
     function renderDetail() {
+        clearScale();
         if (!state.currentItem || !state.activeOwner) {
             elements.detail.innerHTML = `<div class="ake-ui-state" data-state="empty" role="status"><div><h2>${escapeHtml(buffT('title', null, 'Buff'))}</h2><p>${escapeHtml(t('empty.select', null, '请选择 Buff'))}</p></div></div>`;
             return;
@@ -1056,18 +1221,23 @@ export default function initialize() {
             layout: 'showcase',
             icon: buffIcon ? { src: buffIcon } : null,
             beforeTitle: window.AKEUI.fragment(`<div class="ake-ui-detail-meta">${ownerChip}<span>BuffData</span></div>`),
-            title: getBuffTitle(state.currentRaw) || item.displayName,
-            id: item.id,
-            after: window.AKEUI.fragment(`<aside class="ake-ui-detail-aside"><strong class="ake-ui-detail-aside__title">${escapeHtml(t('header.ownerHint', null, '归属提示'))}</strong><span class="ake-ui-detail-aside__body">${escapeHtml(t('header.prefixNotice', null, '目录归属由 ID 前缀推断，不代表运行时来源。'))}</span></aside>`)
+            title: state.conditionNames?.statuses?.get(item.id) || getBuffTitle(state.currentRaw) || item.displayName,
+            id: showHidden() ? item.id : '',
+            after: showHidden() ? window.AKEUI.fragment(`<aside class="ake-ui-detail-aside"><strong class="ake-ui-detail-aside__title">${escapeHtml(t('header.ownerHint', null, '归属提示'))}</strong><span class="ake-ui-detail-aside__body">${escapeHtml(t('header.prefixNotice', null, '目录归属由 ID 前缀推断，不代表运行时来源。'))}</span></aside>`) : null
         });
+        const facts = overviewRows(state, true, true);
+        const scale = healingGuide(facts.highlights);
         elements.detail.innerHTML = `<div class="ake-ui-detail" data-detail-kind="buff">
             ${detailHeader?.outerHTML || ''}
-            ${renderOverview(main)}
-            ${metrics ? `<section class="ake-ui-section buffv3-core"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('sections.core', null, '核心指标'))}</h2></header>${metrics.outerHTML}</section>` : ''}
+            ${renderOverview(main, facts, scale)}
+            ${metrics ? `<details class="ake-ui-details buffv3-core"><summary>${window.AKEUI.icon('disclosure').outerHTML}
+                ${escapeHtml(t('reading.statusDetails'))}</summary><div class="ake-ui-details__body">${metrics.outerHTML}</div></details>` : ''}
             ${renderEffectsPanel()}
             ${renderTabs()}
         </div>`;
         elements.detail.querySelectorAll('.buffv3-source-bar select').forEach(control => window.AKEUI.refreshSelect(control));
+        if (scale) releaseScale = mountScale?.(elements.detail.querySelector('[data-buff-scale]'), scale);
+        loadApplicationPreviews();
     }
 
     function onDirectoryClick(event) {
@@ -1135,7 +1305,11 @@ export default function initialize() {
             panel.hidden = !expanded;
             window.AKEUI.setDisclosureButtonExpanded(control, expanded);
         } else if (action === 'select-link') {
-            selectBuff(control.dataset.buffId);
+            const link = state.applications[Number(control.dataset.index)];
+            const source = state.source;
+            const path = source && link && childSource(source.path, state.activeBuffId, link);
+            const params = path ? new URL(buffUrl(link.id, source.skillId, source.level, path, source.index)).searchParams : null;
+            selectBuff(control.dataset.buffId, { params });
         } else if (action === 'retry' && state.currentItem) {
             state.buffCache.delete(state.currentItem.id);
             selectBuff(state.currentItem.id, { params: state.sourceParams, updateUrl: false });
@@ -1208,8 +1382,8 @@ export default function initialize() {
             if (state.disposed) return;
             state.rawManifest = collection(manifest);
             state.manifest = state.rawManifest.filter(item => visibleCombatBuff(item, showHidden()));
-            state.directory = buildDirectory(state.manifest, characters, growth, enemyDisplay, enemies);
             state.conditionNames = conditionNames(growth, unlocks, effects);
+            state.directory = buildDirectory(state.manifest, characters, growth, enemyDisplay, enemies);
             state.sourceOptions = Object.entries(growth || {})
                 .filter(([id, row]) => visibleCombatSkill({ id }, showHidden()) && Object.keys(row?.skillGroupMap || {}).length)
                 .map(([id, row]) => ({ id, name: gameText(characters?.[id]?.name, gameText(row.name, row.engName)) }))
@@ -1249,6 +1423,11 @@ export default function initialize() {
     window.__akeV3BuffController = {
         destroy() {
             state.disposed = true;
+            clearScale();
+            observer?.disconnect();
+            previewObserver?.disconnect();
+            pendingLabels.clear();
+            state.buffCache.clear();
             cancelSourceSearch();
             state.detailToken += 1;
             elements.directory.removeEventListener('click', onDirectoryClick);

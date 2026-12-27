@@ -25,7 +25,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 范围 | 工作入口 |
 | --- | --- |
 | 角色、武器、装备、物品、商店、养成 | 从模块清单进入详情，追踪主表、材料、获取途径与关联对象。涉及收录、配方或枚举例外时查[数据契约](akedatabase-development/references/data-contracts.md)。 |
-| 战斗机制、技能动作与状态 | [战斗](modules/combact/SKILL.md) 按干员技能组归纳连段、回调、状态和跨组联动。[Skill](modules/skill/SKILL.md) 保留单动作与节点图，[Buff](modules/buff/SKILL.md) 保留独立状态和来源查询。 |
+| 战斗机制、技能动作与状态 | [战斗](modules/combact/SKILL.md) 先展示玩法速览、触发示例和养成变化，再按技能组解释连段、试算、状态与跨组联动。[Skill](modules/skill/SKILL.md) 保留单动作与节点图，[Buff](modules/buff/SKILL.md) 支持独立状态、逐层施加来源和按等级复查。 |
 | 商店、危机合约和缘缘庄的商品售价 | [shopGoodsPrice](../apps/web/src/runtime/shop-price.js) 统一计算 ShopGoodsTable 商品的原价、折后价和折扣标签，规则见[商店](modules/shop/SKILL.md)。 |
 | 敌人、副本、危机合约、战争回响、影拓丰碑 | 先区分玩法提供的场景、变种和 Buff，再看[公共属性计算](../apps/web/src/runtime/ake-stats.js)与[怪物渲染器](../apps/web/src/runtime/ake-enemy-renderer.js)。技能与 Buff 逻辑图由[动作图](../apps/web/src/runtime/ake-action-graph.js)组织。 |
 | [寻访](modules/gacha/SKILL.md) | 独立模块 `v3_gacha` 展示角色与武库寻访时段、可歪阵容和未复刻统计。按角色池或武库池键定位，武库池与[商店](modules/shop/SKILL.md)的对应商品双向跳转。 |

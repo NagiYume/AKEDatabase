@@ -1,14 +1,17 @@
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { gamePlainText } from './game-text.js'
-import { combatOverview, combatEffectList, buffPreview } from './combat-overview.js'
-import { skillActionName, skillIdLabel } from './combat-groups.js'
+import { combatOverview, combatEffectList } from './combat-overview.js'
+import { actionCaption, skillActionName, skillIdLabel } from './combat-groups.js'
 import { bindings, collectCombatEffects, compactConditions, conditionNames, conditionSequence,
-    isCombatCallback, labels as conditionWords } from './combat-effects.js'
+    definiteDamage, poiseAmount, isCombatCallback, labels as conditionWords } from './combat-effects.js'
 import { buffUrl, visibleCombatSkill, visibleCombatBuff } from './combat-sources.js'
 import { getBuffTitle, prepareBuffAttributes } from './buff-title.js'
+import { captureFormulas } from './combact-data.js'
+import { inspectorGuide } from './combact-model.js'
+import { createBuffReader } from './combat-links.js'
 import { potentialChanges, talentChanges } from './combat-values.js'
 import { combatRangeOverview } from './combat-range.js'
-export default function initialize() {
+export default function initialize(mountGuide) {
     'use strict';
 
     const t = window.akeI18n?.scope?.('modules.combat')
@@ -60,7 +63,6 @@ export default function initialize() {
         showPerformance: false,
         activeSection: 'overview',
         buffIndex: new Map(),
-        buffPreviews: new Map(),
         timelineCollapsed: false,
         timelinePage: 0,
         timelineRows: [],
@@ -80,6 +82,7 @@ export default function initialize() {
     const ATTACK_ATTRIBUTE_LABELS = {
         physical: ['enums.attackAttributes.physical', '物理伤害'],
         real: ['enums.attackAttributes.real', '真实伤害'],
+        fixed: ['enums.attackAttributes.fixed', '固定伤害'],
         fire: ['enums.attackAttributes.fire', '灼热伤害'],
         pulse: ['enums.attackAttributes.pulse', '电磁伤害'],
         cryst: ['enums.attackAttributes.cryst', '寒冷伤害'],
@@ -916,7 +919,8 @@ export default function initialize() {
                 group.skills.sort((a, b) => (roots.get(a.id) ?? Infinity) - (roots.get(b.id) ?? Infinity)
                     || Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || a.id.localeCompare(b.id));
                 group.skills = group.skills.map(item => ({
-                    ...item, idLabel: skillIdLabel(item.id), displayName: skillActionName(item.id, patchesFor(item.id))
+                    ...item, idLabel: skillIdLabel(item.id),
+                    displayName: actionCaption(group, item.id, skillActionName(item.id, patchesFor(item.id)))
                 }));
                 const descriptions = Object.entries(group).filter(([key]) => /^(desc|conditionPostDesc\d+)$/.test(key))
                     .map(([, ref]) => gamePlainText(gameText(ref, '')));
@@ -1193,6 +1197,7 @@ export default function initialize() {
         closeDirectoryDrawer(root);
         elements.detail.innerHTML = loadingHtml(owner.item.displayName,
             t('loading.analyzing', null, '正在分析战斗数据'));
+        resetOverview();
         const token = ++state.detailToken;
         if (settings.updateUrl !== false) updateDeepLink();
         try {
@@ -1285,20 +1290,34 @@ export default function initialize() {
     }
 
     function numericPoiseSummary(groups) {
-        const values = groups.flatMap(group => group.poise.map(hit => Number(resolvedScalar(hit.poiseValue))))
-            .filter(Number.isFinite);
-        const conditional = groups.some(group => group.branchPath.length > 0);
-        return values.length && !conditional ? values.reduce((sum, value) => sum + value, 0) : undefined;
+        const hits = groups.flatMap(group => group.poise);
+        const raw = state.currentData;
+        const { events } = state.analysisSource;
+        if (!hits.length || events.some(e => e.enabled && !e.presentation && e.type === 'JumpToAction')) return;
+        const board = bindings(state.analysisSource, null, raw);
+        const frames = new Set();
+        let sum = 0;
+        for (const hit of hits) {
+            const event = events[hit.eventIndex];
+            const group = (raw.actionGroupData || raw).timelineActions?.[event?.groupIndex]?._sequenceActionData;
+            if (!event?.enabled || event.presentation || event.source !== 'timeline' || event.parentEventIndex != null
+                || !Number.isFinite(event.startFrame) || frames.has(event.startFrame) || hit.branchPath?.length
+                || group?.actionData?.[0] !== event.raw || group.onlyExecuteWhenSourceIsGuard || group.onlyExecuteWhenSourceIsMainChar
+                || hit.raw.onlyEnableForMainChar || hit.raw.damageProcessors?.length || hit.raw.reduceDamageForGuard) return;
+            frames.add(event.startFrame);
+            board.at(event);
+            const value = poiseAmount(hit.raw, board);
+            if (value == null) return;
+            sum += value;
+        }
+        return sum > 0 ? sum : undefined;
     }
 
     function superArmorSummary() {
-        const windows = state.analysis.windows.filter(item => ['superArmor', 'buffSuperArmor'].includes(item.kind));
+        const windows = state.analysis.windows.filter(item => item.kind === 'superArmor');
         if (!windows.length) return undefined;
         const summaries = windows.map(item => {
-            const buffArmor = isObject(item.values)
-                ? Object.entries(item.values).find(([key]) => /super.?armor/i.test(key))?.[1]
-                : undefined;
-            const value = resolvedScalar(item.superArmorValue ?? buffArmor);
+            const value = resolvedScalar(item.superArmorValue);
             const impact = resolvedScalar(item.impactResistance);
             const range = isPresent(item.startFrame)
                 ? (item.endFrame !== item.startFrame
@@ -1307,7 +1326,7 @@ export default function initialize() {
                     : t('units.frames', { value: formatValue(item.startFrame) }, `${formatValue(item.startFrame)} 帧`))
                 : '';
             return {
-                value: [isPresent(value) ? value : item.buffId || 'Buff', isPresent(impact) ? `${timelineFieldLabel('impactResistance')} ${impact}` : '']
+                value: [isPresent(value) ? value : '—', isPresent(impact) ? `${timelineFieldLabel('impactResistance')} ${impact}` : '']
                     .filter(Boolean).join(' · '),
                 range
             };
@@ -1961,7 +1980,10 @@ export default function initialize() {
                 : t('directory.entityKinds.category', null, '归类'));
         const isEnemy = owner.character.entityKind === 'enemy';
         const primary = owner.group.skillIdList?.includes(owner.item.id);
-        const title = skillActionName(owner.item.id, [patch], raw);
+        const actionName = skillActionName(owner.item.id, [patch], raw);
+        const groupHeading = primary && owner.group.skillIdList.length === 1 && actionName === skillIdLabel(owner.item.id)
+            && owner.group.displayName && !showHidden();
+        const title = groupHeading ? owner.group.displayName : actionCaption(owner.group, owner.item.id, actionName);
         const groupTitle = [...new Set([localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]),
             owner.group.displayName].filter(Boolean))].join(' · ');
         const levels = [...new Set(patchesFor(owner.item.id).map(item => Number(item.level)))].sort((a, b) => a - b);
@@ -1969,8 +1991,8 @@ export default function initialize() {
             `<option value="${escapeHtml(level)}"${Number(level) === Number(state.level) ? ' selected' : ''}>${escapeHtml(t('units.level', { value: level }, `等级 ${level}`))}</option>`).join('');
         const tags = [
             enumValueLabel('castTypes', raw.castType),
-            enumValueLabel('skillSpecifications', raw.skillSpecification),
-            enumValueLabel('passiveSkillTypes', raw.passiveSkillType)
+            raw.skillSpecification !== 'Default' && enumValueLabel('skillSpecifications', raw.skillSpecification),
+            (showHidden() || raw.castType === 'Passive') && enumValueLabel('passiveSkillTypes', raw.passiveSkillType)
         ].filter(Boolean);
         const displayId = skillIdLabel(raw.skillId || owner.item.id);
         const fileLabel = owner.item.idLabel;
@@ -1985,7 +2007,7 @@ export default function initialize() {
         const detailHeader = window.AKEUI.detailHeader({
             icon: icon ? { src: icon } : null,
             beforeTitle: ownerLink,
-            eyebrow: primary ? groupTitle
+            eyebrow: groupHeading ? localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]) : primary ? groupTitle
                 : isEnemy ? entityLabel : owner.group.displayName,
             title,
             subtitle: showHidden() && title !== displayId ? displayId : '',
@@ -2255,17 +2277,22 @@ export default function initialize() {
         return formatValue(firstValue(hit, paths));
     }
 
-    function hitScale(hit) {
-        const value = resolvedScalar(hit.atkScale);
-        if (typeof value === 'number') {
-            const amount = formatValue(value * 100);
-            return t('units.atkPercent', { value: amount }, `${amount}% ATK`);
+    function hitScale(hit, board) {
+        board.at(state.analysisSource.events[hit.eventIndex]);
+        if (!hit.simpleCalculation && hit.atkCalculationType !== 'AtkScaleCalculation') {
+            const amount = definiteDamage(hit.raw, board);
+            return amount == null ? t('prose.nonRatio') : t('prose.directValue', { n: formatValue(amount) });
         }
-        return resolvedLabel(hit.atkScale);
+        const value = board.value(hit.atkScale);
+        if (!Number.isFinite(value)) return t('prose.varies');
+        const amount = formatValue(+(value * 100).toFixed(3));
+        return t('units.atkPercent', { value: amount }, `${amount}% ATK`);
     }
 
-    function hitPoise(hit) {
-        return resolvedLabel(hit.poiseValue);
+    function hitPoise(hit, board) {
+        board.at(state.analysisSource.events[hit.eventIndex]);
+        const value = poiseAmount(hit.raw, board);
+        return value == null ? t('prose.variesPoise') : formatValue(value);
     }
 
     function hitResources(group) {
@@ -2276,6 +2303,7 @@ export default function initialize() {
 
     function renderHits() {
         const hits = groupedHits();
+        const board = bindings(state.analysisSource, null, state.currentData);
         const linked = state.analysis.links.some(link => isCombatCallback(link) && state.analysis.events[link.eventIndex]?.enabled);
         const heading = linked ? t('overview.directLedger') : t('sections.hitLedger', null, '伤害记录（含不同情况）');
         const hint = linked ? `<p class="combatv3-overview-note">${escapeHtml(t('overview.indirect'))}
@@ -2290,10 +2318,10 @@ export default function initialize() {
         const body = hits.map((hit, index) => `<tr><td>${escapeHtml(index + 1)}</td>
             <td>${escapeHtml(hitTiming(hit))}</td>
             <td>${escapeHtml([...hit.damageTypes].map(attackAttributeLabel).join(' / ') || '--')}</td>
-            <td>${escapeHtml(hit.hp.map(hitScale).join(' / ') || '--')}</td>
-            <td>${escapeHtml(hit.poise.map(hitPoise).join(' / ') || '--')}</td>
+            <td>${escapeHtml(hit.hp.map(row => hitScale(row, board)).join(' / ') || '--')}</td>
+            <td>${escapeHtml(hit.poise.map(row => hitPoise(row, board)).join(' / ') || '--')}</td>
             <td data-column="logic">${escapeHtml(hitResources(hit) || '--')}</td>
-            <td data-column="note">${escapeHtml([hit.branchPath.join(' → '), hit.targetGroupKey].filter(Boolean).join(' · ') || '--')}</td></tr>`).join('');
+            <td data-column="note">${escapeHtml([hit.branchPath.join(' → '), showHidden() && hit.targetGroupKey].filter(Boolean).join(' · ') || '--')}</td></tr>`).join('');
         return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(heading)}</h2>
             ${hits.length ? `<span class="ake-ui-section__meta">${escapeHtml(t('counts.hits', { count: hits.length }, `${hits.length} 条记录`))}</span>` : ''}</header>${hint}
             ${hits.length ? `<div class="ake-ui-table-shell"><table class="combatv3-ledger"><thead><tr><th>${escapeHtml(t('columns.hits.index', null, '#'))}</th><th>${escapeHtml(t('columns.hits.time', null, '时点'))}</th><th>${escapeHtml(t('columns.hits.type', null, '类型'))}</th><th>${escapeHtml(t('columns.hits.damage', null, '倍率/伤害'))}</th><th>${escapeHtml(t('columns.hits.poise', null, '破韧/失衡'))}</th><th>${escapeHtml(t('columns.hits.resource', null, '资源/异常'))}</th><th>${escapeHtml(t('columns.hits.note', null, '条件/目标'))}</th></tr></thead><tbody>${body}</tbody></table></div>`
@@ -2461,14 +2489,34 @@ export default function initialize() {
             '当前 SkillData 使用共享最新数据，角色与等级表使用所选历史版本；跨版本字段仅供对照。'))}</div>`;
     }
 
+    let releaseGuide;
+    let overviewRequest;
+    function resetOverview() {
+        overviewRequest?.abort();
+        overviewRequest = null;
+        releaseGuide?.();
+        releaseGuide = null;
+    }
+
     async function loadOverviewEffects(panel) {
+        resetOverview();
+        overviewRequest = new AbortController();
+        const { signal } = overviewRequest;
         const token = state.detailToken;
-        const isCurrent = () => token === state.detailToken && elements.detail.contains(panel);
+        const isCurrent = () => !signal.aborted && token === state.detailToken && elements.detail.contains(panel);
         panel.dataset.loaded = 'true';
         panel.setAttribute('aria-busy', 'true');
         try {
+            state.tables.buffAttributes ??= prepareBuffAttributes().catch(() => undefined);
+            await state.tables.buffAttributes;
+            if (!isCurrent()) return;
+            const loadBuff = createBuffReader(state.buffIndex, signal);
+            const { character, group } = state.activeOwner;
+            const item = { id: state.activeSkillId, raw: state.currentData, analysis: state.analysisSource, patch: state.currentPatch };
+            const rootSkills = new Set(state.activeOwner.character.groups.flatMap(group => group.skillIdList || []));
             const result = await collectCombatEffects({
-                skillId: state.activeSkillId, raw: state.currentData, analysis: state.analysisSource,
+                loadBuff, rootSkills, skillId: item.id, raw: item.raw, analysis: item.analysis,
+                onScope: captureFormulas(item), includeChecks: true,
                 level: state.level, patches: state.tables.patches, isCurrent,
                 potentials: state.tables.potentials, talents: state.tables.talents, names: state.tables.words.names,
                 character: state.activeOwner.character.entityKind === 'character',
@@ -2482,12 +2530,40 @@ export default function initialize() {
             const labels = {
                 number: formatValue, damage: attackAttributeLabel, cost: costTypeLabel,
                 action: actionLabel, level: state.level, hidden: showHidden(),
-                buffs: state.buffIndex, skills: state.skillIndex
+                buffs: state.buffIndex, skills: state.skillIndex, names: state.tables.words.names
             };
-            panel.innerHTML = combatEffectList(result, labels);
+            item.effects = result.effects;
+            const filtered = { ...result, effects: result.effects.filter(row => row.kind !== 'check') };
+            panel.innerHTML = '<div data-skill-guide></div>' + combatEffectList(filtered, labels);
+            const host = panel.querySelector('[data-skill-guide]');
+            const tables = {
+                CharacterTable: state.tables.characters, CharacterPotentialTable: state.tables.unlocks,
+                PotentialTalentEffectTable: state.tables.potentialTalents
+            };
+            const failed = () => {
+                const retry = document.createElement('button');
+                retry.className = 'ake-ui-button ake-ui-button--secondary';
+                retry.type = 'button';
+                retry.dataset.combatv3Action = 'retry-effects';
+                retry.textContent = t('overview.moreEffects');
+                panel.append(retry);
+            };
+            let guide;
+            try {
+                guide = await inspectorGuide(item, { group, tables, row: character, signal, loadBuff,
+                    character: character.entityKind === 'character', level: state.level,
+                    issue() { /* The failed instance is reported below. */ }
+                }, labels.names);
+                if (!isCurrent()) return;
+                releaseGuide = mountGuide?.(host, guide);
+                if (guide.failed) failed();
+            } catch {
+                if (!isCurrent()) return;
+                failed();
+            }
             panel.setAttribute('aria-busy', 'false');
-            // Resolve only visible status references, independently of the main
-            // timeline. A slow or missing Buff must not hide the skill.
+            // Reuse the file but resolve each application separately. Only
+            // identical parameters and target can share a preview.
             const previews = new Map();
             for (const node of panel.querySelectorAll('[data-buff-preview]')) {
                 const id = node.dataset.buffPreview;
@@ -2495,27 +2571,22 @@ export default function initialize() {
                 previews.get(id).push(node);
             }
             const ids = [...previews.keys()];
-            if (ids.length) {
-                state.tables.buffAttributes ??= prepareBuffAttributes().catch(() => undefined);
-                await state.tables.buffAttributes;
-            }
             let cursor = 0;
             async function preview() {
                 while (isCurrent() && cursor < ids.length) {
                     const id = ids[cursor++];
                     try {
-                        if (!state.buffPreviews.has(id)) {
-                            const response = await (window.akeFetch || fetch)(state.buffIndex.get(id).contentFile);
-                            if (!response.ok) continue;
-                            const raw = await response.json();
-                            if (!isCurrent()) return;
-                            state.buffPreviews.set(id, {
-                                name: getBuffTitle(raw), lifeType: raw.lifeType, duration: raw.duration
-                            });
-                        }
+                        const raw = await loadBuff(id);
+                        if (!isCurrent()) return;
                         for (const node of previews.get(id)) {
-                            const effect = result.effects[node.dataset.effect];
-                            node.textContent = buffPreview(state.buffPreviews.get(id), effect, formatValue);
+                            const effect = filtered.effects[node.dataset.effect];
+                            const model = guide?.instances.get(effect);
+                            const first = model?.highlights?.length === 1 && model.highlights[0];
+                            const detail = first?.measurable && !first.conditions?.length
+                                ? [first.trigger, first.line].filter(Boolean).join(t('prose.comma')) : model?.title || getBuffTitle(raw);
+                            const timing = model?.briefTiming;
+                            const parts = [detail, timing && !detail.includes(timing) && timing, model?.example];
+                            node.textContent = ' · ' + parts.filter(Boolean).join(' · ');
                         }
                     } catch { /* A numbered entry remains available for inspection. */ }
                 }
@@ -2799,6 +2870,7 @@ export default function initialize() {
         state.level = Number(event.target.value);
         state.currentPatch = selectedPatch(state.activeSkillId, state.level);
         updateDeepLink();
+        resetOverview();
         const token = ++state.detailToken;
         elements.detail.innerHTML = loadingHtml(state.currentItem?.displayName || state.activeSkillId,
             t('loading.switchingLevel', null, '正在切换技能等级'));
@@ -2890,6 +2962,7 @@ export default function initialize() {
 
     async function load(options) {
         graphView?.unmount();
+        resetOverview();
         state.detailToken++;
         const preserve = options?.preserve === true;
         const token = ++state.loadToken;
@@ -2912,11 +2985,10 @@ export default function initialize() {
             const previousId = preserve ? state.activeSkillId : '';
             const previousLevel = preserve ? state.level : null;
             state.rawManifest = manifest;
-            state.buffPreviews.clear();
             state.buffIndex = new Map(buffs.filter(item => visibleCombatBuff(item, showHidden())).map(item => [item.id, item]));
             state.manifest = manifest.filter(item => visibleCombatSkill(item, showHidden()))
                 .sort((a, b) => Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || String(a.id).localeCompare(String(b.id)));
-            state.tables = { characters, growth, patches, enemyDisplay, enemies, potentialTalents,
+            state.tables = { characters, growth, patches, enemyDisplay, enemies, potentialTalents, unlocks,
                 words: conditionWords(conditionNames(growth, unlocks, potentialTalents)),
                 potentials: potentialChanges(unlocks, potentialTalents), talents: talentChanges(growth, potentialTalents) };
             state.skillCache.clear();
@@ -2980,6 +3052,7 @@ export default function initialize() {
         stopTimelineResize();
         graphView?.destroy();
         state.loadToken += 1;
+        resetOverview();
         state.detailToken += 1;
         elements.list.removeEventListener('click', onDirectoryClick);
         elements.search?.removeEventListener('input', onSearchInput);
