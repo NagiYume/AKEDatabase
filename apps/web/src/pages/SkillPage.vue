@@ -8,10 +8,22 @@ export async function prepare() {
 
 <script setup>
 import DirectoryDrawer from '../DirectoryDrawer.vue'
-import { onMounted } from 'vue'
+import { h, onMounted, render } from 'vue'
+import CombactBenefits from '../CombactBenefits.vue'
+import CombactScale from '../CombactScale.vue'
+
+function mountGuide(host, guide) {
+  if (!guide.scaling.length && !guide.benefits.length) return
+  render(h('div', { class: 'combact combact-guide' }, [
+    ...guide.scaling.map((scale, i) => h(CombactScale, { scale, key: i })),
+    h(CombactBenefits, { rows: guide.benefits, withTitle: true })
+  ]), host)
+  return () => render(null, host)
+}
 
 import initAkeActionGraph from '../runtime/ake-action-graph.js'
 import initV3SkillData from '../runtime/skill-data.js'
+import initV3BuffData from '../runtime/buff-data.js'
 import initModuleOverview from '../runtime/module-overview.js'
 import initAkeActionGraphView from '../runtime/ake-action-graph-view.js'
 import initV3Skill from '../runtime/skill.js'
@@ -19,17 +31,18 @@ import initV3Skill from '../runtime/skill.js'
 onMounted(() => {
   initAkeActionGraph()
   initV3SkillData()
+  initV3BuffData()
   initModuleOverview()
   initAkeActionGraphView()
-  initV3Skill()
+  initV3Skill(mountGuide)
 })
 </script>
 
 <template>
 <div class="ake-ui-directory" id="combatv3Module" data-ake-module="skill">
-    <DirectoryDrawer title-key="modules.combat.buttons.selectSkill" button-key="modules.combat.buttons.skillList" aria-label="战斗技能列表" data-i18n-aria-label="modules.combat.aria.sidebar">
+    <DirectoryDrawer title-key="modules.combat.buttons.selectSkill" button-key="modules.combat.buttons.skillList" aria-label="技能列表" data-i18n-aria-label="modules.combat.aria.sidebar">
         <header class="ake-ui-directory__sidebar-header">
-            <h1 data-i18n="modules.combat.title">战斗</h1>
+            <h1 data-i18n="modules.combat.title">Skill</h1>
             <div class="ake-ui-directory__meta" id="combatv3ListMeta" aria-live="polite" data-i18n="modules.combat.loading.directory">正在读取数据</div>
         </header>
 
@@ -58,7 +71,7 @@ onMounted(() => {
     <main class="ake-ui-directory__content" id="combatv3Detail" tabindex="-1" aria-live="polite">
         <div class="ake-ui-state" data-state="loading" data-layout="page">
             <div>
-                <h2 data-i18n="modules.combat.title">战斗</h2>
+                <h2 data-i18n="modules.combat.title">Skill</h2>
                 <p data-i18n="modules.combat.loading.skillData">正在读取技能数据</p>
             </div>
         </div>

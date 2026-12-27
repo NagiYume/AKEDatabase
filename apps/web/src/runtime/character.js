@@ -3,6 +3,7 @@ import { changedTitle, changedHtml, fieldHtml } from './version-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { formatCnRange } from './game-time.js';
+import { combactEntryIssue } from './combat-entries.js';
 
 export default function initialize() {
         let pendingRouteId = window.__deepLinkId;
@@ -673,6 +674,7 @@ export default function initialize() {
         function normalizeV2ToLegacy(baseInfo, rawData) {
             const legacy = {
                 charId: baseInfo.charId,
+                combactId: combactEntryIssue(baseInfo.charId, rawData.chargrowthtable) ? null : baseInfo.charId,
                 icon: baseInfo.icon || '',
                 pic: rawData.pic || `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/characterportrait/${baseInfo.charId}.png`,
                 potentialpics: [],
@@ -1876,6 +1878,10 @@ export default function initialize() {
                     </div>
                 </div>
             `;
+            const combatLink = data.combactId ? ui.entryLinkHtml({
+                plugin: 'combact', id: data.combactId, className: 'ake-ui-disclosure-button',
+                label: data.name, content: t('viewCombatMechanics')
+            }) : '';
             const globalSkillToggle = skillLevelsToShow ? window.AKEUI.disclosureButton({
                 className: 'global-skill-toggle-btn',
                 expanded: globalSkillExpand,
@@ -1901,7 +1907,9 @@ export default function initialize() {
                 <div class="ake-ui-section" id="character-skills">
                     <div class="ake-ui-section__header">
                         <h3 class="ake-ui-section__title">${t('sections.skills')}</h3>
-                        ${globalSkillToggle?.outerHTML || ''}
+                        ${combatLink || globalSkillToggle ? `<div class="character-skill-actions">
+                            ${combatLink}${globalSkillToggle?.outerHTML || ''}
+                        </div>` : ''}
                     </div>
                     <div class="ake-ui-card-grid" data-size="full">${skillsHtml || `<p>${t('none')}</p>`}</div>
                 </div>

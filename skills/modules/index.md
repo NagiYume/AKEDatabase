@@ -30,7 +30,8 @@
 
 | 入口 | 模块 ID | 导航 |
 | --- | --- | --- |
-| [战斗](skill/SKILL.md) | `v3_skill` | 战斗与挑战 |
+| [战斗](combact/SKILL.md) | `combact` | 战斗与挑战 |
+| [Skill](skill/SKILL.md) | `v3_skill` | 战斗与挑战 |
 | [Buff](buff/SKILL.md) | `v3_buff` | 战斗与挑战 |
 | [副本](dungeon/SKILL.md) | `v3_dungeon` | 战斗与挑战 |
 | [淤积点](energy-point/SKILL.md) | `energy_point` | 战斗与挑战 |

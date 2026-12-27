@@ -1,6 +1,27 @@
+import { positionActionLayers } from './ake-action-graph-layout.js'
+
 export default function initialize() {
 (function (global) {
     'use strict';
+
+    // Index nesting once. Edges can point to a sibling, whereas parentId
+    // records strict containment and therefore includes all child branches.
+    function subtreeIndex(nodes) {
+        const children = new Map();
+        for (const node of nodes) {
+            if (!node.parentId) continue;
+            if (!children.has(node.parentId)) children.set(node.parentId, []);
+            children.get(node.parentId).push(node);
+        }
+        return root => {
+            const members = [root];
+            for (let i = 0; i < members.length; ++i) {
+                const nested = children.get(members[i].id);
+                if (nested) for (const child of nested) members.push(child);
+            }
+            return members;
+        };
+    }
 
     // Presentation-only subgraph merging. Compare every native field, including
     // unknown fields; never equate blackboard reads by value. An action's own
@@ -12,18 +33,22 @@ export default function initialize() {
         const aliases = new Map();
         if (graph.truncated) return aliases;
         const nodes = Object.values(graph.nodes);
+        const subtree = subtreeIndex(nodes);
+        const signatures = new WeakMap();
+        const interned = new Map();
         const stable = value => {
-            if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
-            if (value && typeof value === 'object') return `{${Object.keys(value)
+            if (!value || typeof value !== 'object') return JSON.stringify(value);
+            if (signatures.has(value)) return signatures.get(value);
+            // Canonical child tokens avoid serializing an entire nested branch
+            // at every ancestor. A token cannot be a JSON primitive.
+            const key = Array.isArray(value) ? `[${value.map(stable).join(',')}]` : `{${Object.keys(value)
                 .filter(key => !(key === 'serverActionIndex' && typeof value.$type === 'string'
                     && Object.prototype.hasOwnProperty.call(value, 'isEnable'))).sort()
                 .map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`;
-            return JSON.stringify(value);
-        };
-        const signatures = new Map();
-        const signature = node => {
-            if (!signatures.has(node.id)) signatures.set(node.id, stable(node.raw));
-            return signatures.get(node.id);
+            if (!interned.has(key)) interned.set(key, '#' + interned.size);
+            const token = interned.get(key);
+            signatures.set(value, token);
+            return token;
         };
         const timelineEntries = new Set(graph.entries.filter(entry => entry.kind === 'timeline').map(entry => entry.id));
         const timelineCandidates = graph.entries.filter(entry => entry.kind === 'timeline').map(entry => entry.target);
@@ -42,11 +67,10 @@ export default function initialize() {
             for (const target of targets) {
                 const root = graph.nodes[target];
                 if (!root || root.next || aliases.has(root.id)) continue;
-                const key = signature(root);
+                const key = stable(root.raw);
                 const first = representatives.get(key);
                 if (!first) { representatives.set(key, root); continue; }
-                const members = nodes.filter(node => node.path === root.path
-                    || node.path.startsWith(`${root.path}.`) || node.path.startsWith(`${root.path}[`));
+                const members = subtree(root);
                 const pairs = members.map(node => [node, graph.nodes[graph.nodeByPath.get(
                     first.path + node.path.slice(root.path.length))]]);
                 // Resolved inputs must also agree: identical raw syntax alone must
@@ -70,6 +94,7 @@ export default function initialize() {
         const disclosureSummary = label => `<summary><span>${escape(label)}</span>${global.AKEUI.icon('disclosure').outerHTML}</summary>`;
         const HEADER = 58;
         const PORT = 28;
+        const LARGE_SCENE = 96;
         // Visual groups consume the analyzer's categories; unknown actions stay visible.
         const tones = { damage: 'damage', recovery: 'support', defense: 'support', logic: 'logic', control: 'logic',
             cancel: 'timing', timing: 'timing', movement: 'movement', targeting: 'movement', buff: 'resource',
@@ -87,18 +112,18 @@ export default function initialize() {
             const conditions = new Map();
             const conditionMembers = new Set();
             const gates = new Set();
-            for (const node of Object.values(source.nodes)) {
+            const allNodes = Object.values(source.nodes);
+            const subtree = subtreeIndex(allNodes);
+            for (const node of allNodes) {
                 if (!['IfElseAction', 'SwitchAction'].includes(node.type)) continue;
                 gates.add(node.id);
                 const members = [];
                 for (const port of node.ports.filter(port => port.relation === 'condition')) {
                     const root = source.nodes[port.target];
                     if (!root) continue;
-                    for (const child of Object.values(source.nodes)) {
-                        if (child.path === root.path || child.path.startsWith(`${root.path}.`) || child.path.startsWith(`${root.path}[`)) {
-                            members.push(child.id);
-                            conditionMembers.add(child.id);
-                        }
+                    for (const child of subtree(root)) {
+                        members.push(child.id);
+                        conditionMembers.add(child.id);
                     }
                 }
                 conditions.set(node.id, members);
@@ -113,7 +138,7 @@ export default function initialize() {
             // independent roots that keep an otherwise hidden action alive.
             // Branch gates and their predicates likewise follow their consumers,
             // rather than surviving merely because the logic category is selected.
-            const pending = Object.values(source.nodes).filter(node => !gates.has(node.id)
+            const pending = allNodes.filter(node => !gates.has(node.id)
                 && !conditionMembers.has(node.id) && node.kind !== 'sequence'
                 && selectedCategories.has(nativeTone(node))).map(node => node.id);
             while (pending.length) {
@@ -126,16 +151,21 @@ export default function initialize() {
             // Keep raw objects untouched. Only the comparison projection omits
             // pruned actions; the inspector continues to read source.nodes.
             const omit = Symbol('pruned');
+            const projected = new WeakMap();
             const projectRaw = (value, path) => {
                 const id = source.nodeByPath.get(path);
                 if (id && !retained.has(id)) return omit;
-                if (Array.isArray(value)) return value.map((child, index) => projectRaw(child, `${path}[${index}]`)).filter(child => child !== omit);
-                if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
+                if (!value || typeof value !== 'object') return value;
+                if (projected.has(value)) return projected.get(value);
+                const copy = Array.isArray(value)
+                    ? value.map((child, index) => projectRaw(child, `${path}[${index}]`)).filter(child => child !== omit)
+                    : Object.fromEntries(Object.entries(value)
                     .map(([key, child]) => [key, projectRaw(child, `${path}.${key}`)]).filter(([, child]) => child !== omit));
-                return value;
+                projected.set(value, copy);
+                return copy;
             };
             const nodes = Object.create(null);
-            Object.values(source.nodes).filter(node => retained.has(node.id)).forEach(node => {
+            allNodes.filter(node => retained.has(node.id)).forEach(node => {
                 nodes[node.id] = { ...node, raw: projectRaw(node.raw, node.path),
                     children: node.children.filter(id => retained.has(id)),
                     ports: node.ports.map(port => ({ ...port, target: retained.has(port.target) ? port.target : null })),
@@ -158,6 +188,18 @@ export default function initialize() {
         let panel = null;
         let svg = null;
         let world = null;
+        let wires = null;
+        let zoomLabel = null;
+        let focusButton = null;
+        let inspector = null;
+        let sidebar = null;
+        let paintedId = null;
+        let detailRequest = 0;
+        const nodeElements = new Map();
+        const edgeElements = new Map();
+        const detailed = new Set();
+        const pendingFields = [];
+        const moved = new Set();
         let observer = null;
         let gesture = null;
         let suppressClick = false;
@@ -216,7 +258,7 @@ export default function initialize() {
                 result.mergedSources.get(target).push(id);
             }
             const add = data => {
-                const item = { id: `n${result.nodes.length}`, width: 320, height: 100, x: 0, y: 0, outputs: [], inputs: [], ...data };
+                const item = { id: `n${result.nodes.length}`, width: 320, height: 100, x: 0, y: 0, outputs: [], inputs: [], incoming: [], ...data };
                 result.nodes.push(item);
                 result.byId.set(item.id, item);
                 return item;
@@ -248,6 +290,7 @@ export default function initialize() {
                 const edge = { id: `e${result.edges.length}`, from, to, label, relation, sourceId,
                     outputIndex: source.outputs.length, inputIndex: isInput ? target.inputs.length : -1 };
                 source.outputs.push(edge);
+                target.incoming.push(edge);
                 if (isInput) target.inputs.push(edge);
                 result.edges.push(edge);
             };
@@ -292,6 +335,11 @@ export default function initialize() {
         }
         function arrange(result) {
             layoutFailed = false;
+            if (!result.nodes.length) return;
+            if (result.nodes.length >= LARGE_SCENE) {
+                positionActionLayers(result, PORT);
+                return;
+            }
             try {
                 const layout = new global.dagre.graphlib.Graph();
                 layout.setGraph({ rankdir: 'LR', ranksep: 110, nodesep: 48, marginx: 40, marginy: 40 });
@@ -335,7 +383,7 @@ export default function initialize() {
             return `<path data-graph-edge="${edge.id}" d="${curve(edge)}" fill="none" stroke="${wireColor(edge)}" stroke-width="2"
                 ${['data', 'resource', 'contains', 'tick', 'invalidTarget'].includes(edge.relation) ? 'stroke-dasharray="6 4"' : ''}><title>${escape(description)}</title></path>`;
         }
-        function renderNode(item) {
+        function renderNodeContent(item) {
             const isEntry = item.kind === 'entry';
             const accent = `var(--combatv3-node-${toneFor(item)})`;
             const pin = (x, y, label) => `<circle cx="${x}" cy="${y}" r="5" fill="var(--combatv3-surface)" stroke="${accent}" stroke-width="2"><title>${escape(label)}</title></circle>`;
@@ -348,11 +396,7 @@ export default function initialize() {
                 return pin(0, y, edge.label) + (['condition', 'anyCondition'].includes(edge.relation)
                     ? `<text x="14" y="${y + 4}" fill="var(--combatv3-text)" font-size="12">${escape(shorten(edge.label, item.width / 2 - 24, 12))}</text>` : '');
             }).join('');
-            return `<g data-graph-node="${item.id}" data-action-graph="select" data-graph-id="${item.id}" transform="translate(${item.x} ${item.y})"
-                role="button" tabindex="0" aria-label="${escape(item.title)}" aria-pressed="false">
-                <title>${escape(`${item.title} · ${item.subtitle}`)}</title>
-                <rect data-graph-border="${item.id}" width="${item.width}" height="${item.height}" rx="6" fill="var(--combatv3-surface)"
-                    stroke="${accent}" stroke-width="1.5"${item.enabled === false ? ' stroke-dasharray="5 4"' : ''}/>
+            return `<g data-graph-detail>
                 <rect width="${item.width}" height="${HEADER}" rx="6" fill="${accent}" fill-opacity=".18" pointer-events="none"/>
                 <path d="M 0 ${HEADER} H ${item.width}" stroke="var(--combatv3-border)"/>
                 <text x="14" y="25" fill="var(--combatv3-text)" font-size="15" font-weight="600">${escape(shorten(item.title, item.width - 28, 15))}</text>
@@ -361,25 +405,90 @@ export default function initialize() {
                 ${!item.outputs.length ? `<text x="14" y="${HEADER + 20}" fill="var(--combatv3-muted)" font-size="12">${escape(text(item.kind === 'sequence' ? 'portEmpty' : item.kind === 'reference' ? 'resourceReference' : 'noSuccessor'))}</text>` : ''}
                 </g>`;
         }
+        function renderNode(item) {
+            const accent = `var(--combatv3-node-${toneFor(item)})`;
+            const compact = scene.nodes.length >= LARGE_SCENE;
+            return `<g data-graph-node="${item.id}" data-action-graph="select" data-graph-id="${item.id}" transform="translate(${item.x} ${item.y})"
+                role="button" tabindex="0" aria-label="${escape(item.title)}" aria-pressed="false">
+                <title>${escape(`${item.title} · ${item.subtitle}`)}</title>
+                <rect data-graph-border="${item.id}" width="${item.width}" height="${item.height}" rx="6" fill="var(--combatv3-surface)"
+                    stroke="${accent}" stroke-width="1.5"${item.enabled === false ? ' stroke-dasharray="5 4"' : ''}/>
+                ${compact ? `<text data-graph-caption x="14" y="58" fill="${accent}" font-size="27" font-weight="600">${escape(shorten(item.title, item.width - 28, 27))}</text>` : renderNodeContent(item)}</g>`;
+        }
+        function renderWorld() {
+            return `<g data-graph-wires>${scene.edges.map(renderWire).join('')}</g>${scene.nodes.map(renderNode).join('')}`;
+        }
+        function indexWorld() {
+            nodeElements.clear();
+            edgeElements.clear();
+            detailed.clear();
+            paintedId = null;
+            wires = world?.querySelector('[data-graph-wires]');
+            world?.querySelectorAll('[data-graph-node]').forEach(el => nodeElements.set(el.dataset.graphNode, el));
+            wires?.querySelectorAll('[data-graph-edge]').forEach(el => edgeElements.set(el.dataset.graphEdge, el));
+        }
+        // Keep the entire topology interactive, but only materialize port labels,
+        // port circles and individual tooltips at a readable zoom near the view.
+        function paintDetails() {
+            detailRequest = 0;
+            if (!world || scene.nodes.length < LARGE_SCENE) return;
+            const left = (-camera.x - 120) / camera.zoom;
+            const top = (-camera.y - 120) / camera.zoom;
+            const right = (camera.width - camera.x + 120) / camera.zoom;
+            const bottom = (camera.height - camera.y + 120) / camera.zoom;
+            for (const node of scene.nodes) {
+                const visible = node.id === selectedId || (camera.zoom >= .3 && node.x <= right && node.y <= bottom
+                    && node.x + node.width >= left && node.y + node.height >= top);
+                if (visible === detailed.has(node.id)) continue;
+                const el = nodeElements.get(node.id);
+                el.querySelector('[data-graph-caption]').setAttribute('visibility', visible ? 'hidden' : 'visible');
+                if (visible) {
+                    el.insertAdjacentHTML('beforeend', renderNodeContent(node));
+                    detailed.add(node.id);
+                } else {
+                    el.querySelector('[data-graph-detail]')?.remove();
+                    detailed.delete(node.id);
+                }
+            }
+        }
+        function queueDetails() {
+            if (!detailRequest && scene.nodes.length >= LARGE_SCENE) detailRequest = requestAnimationFrame(paintDetails);
+        }
+        function fieldBody(value, path, depth) {
+            const fields = Object.entries(value);
+            return `<div class="ake-ui-details__body"><dl class="combatv3-definition-list">${fields.map(([name, item]) => `<dt>${escape(Array.isArray(value) ? Number(name) + 1 : options.fieldLabel(name))}</dt>
+                <dd>${renderField(item, name, Array.isArray(value) ? `${path}[${name}]` : `${path}.${name}`, depth + 1)}</dd>`).join('')}</dl></div>`;
+        }
+        function expandFields(event) {
+            const target = event.target;
+            if (!target.open || !target.hasAttribute('data-graph-fields') || !panel?.contains(target)) return;
+            const build = pendingFields[target.dataset.graphFields];
+            if (!build) return;
+            target.removeAttribute('data-graph-fields');
+            target.insertAdjacentHTML('beforeend', build());
+        }
         function renderField(value, key, path, depth) {
             if (!options.showHidden() && /(?:ids?|keys?|path|index|idlist|keylist)$/i.test(key)) return escape(text('hiddenIdentifier'));
             const child = graph.nodeByPath.get(path);
             if (depth > 0 && child && child !== selectedSource) return button('focusRaw', title(rawNode(child)), child);
             if (!value || typeof value !== 'object') return escape(safeValue(value, key));
             if (depth > 48) return escape(text('diagnostic.depthLimit'));
-            const fields = Object.entries(value);
-            if (!fields.length) return Array.isArray(value) ? '[]' : '{}';
-            return `<details class="ake-ui-details"${depth === 0 ? ' open' : ''}>${disclosureSummary(text('fieldCount', { count: fields.length }))}
-                <div class="ake-ui-details__body"><dl class="combatv3-definition-list">${fields.map(([name, item]) => `<dt>${escape(Array.isArray(value) ? Number(name) + 1 : options.fieldLabel(name))}</dt>
-                    <dd>${renderField(item, name, Array.isArray(value) ? `${path}[${name}]` : `${path}.${name}`, depth + 1)}</dd>`).join('')}</dl></div></details>`;
+            const count = Object.keys(value).length;
+            if (!count) return Array.isArray(value) ? '[]' : '{}';
+            const summary = disclosureSummary(text('fieldCount', { count }));
+            if (!depth) return `<details class="ake-ui-details" open>${summary}${fieldBody(value, path, depth)}</details>`;
+            const slot = pendingFields.push(() => fieldBody(value, path, depth)) - 1;
+            return `<details class="ake-ui-details" data-graph-fields="${slot}">${summary}</details>`;
         }
-        function renderReference(reference) {
-            const target = reference.resolved ? options.resourceLink(reference) : null;
+        function renderReference(reference, item) {
+            const target = reference.resolved ? options.resourceLink(reference, item) : null;
+            const route = target?.plugin ? ` data-ake-entry-plugin="${escape(target.plugin)}" data-ake-entry-id="${escape(target.id)}"` : '';
             return `<p>${escape(resourceLabel(reference.kind))} · ${escape(text(reference.resolved ? 'resourceReference' : 'dynamicReference'))}
-                ${target ? `<a class="ake-ui-link" href="${escape(target.href)}" data-ake-entry-plugin="${escape(target.plugin)}" data-ake-entry-id="${escape(target.id)}">${escape(target.label)}</a>` : ''}
+                ${target ? `<a class="ake-ui-link" href="${escape(target.href)}"${route}>${escape(target.label)}</a>` : ''}
                 ${options.showHidden() && reference.id ? `<code>${escape(reference.id)}</code>` : ''}</p>`;
         }
         function renderInspector() {
+            pendingFields.length = 0;
             const visual = scene.byId.get(selectedId);
             const item = rawNode(selectedSource);
             if (!visual) return `<p class="ake-ui-section__meta">${escape(text('selectHint'))}</p>`;
@@ -397,12 +506,16 @@ export default function initialize() {
             return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escape(title(item))}</h3>
                 ${button('focus', text('focusSelected'))}${events.has(item.eventIndex) ? button('timeline', text('locateTimeline'), item.id) : ''}</header>
                 <p>${escape(time(item))} · ${escape(text(item.enabled ? `status.${item.status}` : 'disabled'))}</p>
-                ${visual.reference ? renderReference(visual.reference) : item.references.map(renderReference).join('')}
+                ${visual.reference ? renderReference(visual.reference, item) : item.references.map(ref => renderReference(ref, item)).join('')}
                 ${item.inputs.length ? `<p class="ake-ui-section__meta">${escape(text('initialValues'))}</p><div class="ake-ui-table-shell"><table class="ake-ui-table"><thead><tr>
                     <th>${escape(text('parameter'))}</th><th>${escape(text('value'))}</th><th>${escape(text('sourceLabel'))}</th></tr></thead><tbody>${inputRows}</tbody></table></div>` : ''}
                 ${sourceChoices}
                 <h4>${escape(text('parameters'))}</h4>${renderField(item.raw, '', item.path, 0)}
-                ${options.showHidden() ? `<details class="ake-ui-details">${disclosureSummary(text('source'))}<div class="ake-ui-details__body"><p>${escape(graph.resource.file)} · ${escape(item.path)}</p><pre>${escape(JSON.stringify(item.raw, null, 2))}</pre></div></details>` : ''}</section>`;
+                ${options.showHidden() ? renderSource(item) : ''}</section>`;
+        }
+        function renderSource(item) {
+            const slot = pendingFields.push(() => `<div class="ake-ui-details__body"><p>${escape(graph.resource.file)} · ${escape(item.path)}</p><pre>${escape(JSON.stringify(item.raw, null, 2))}</pre></div>`) - 1;
+            return `<details class="ake-ui-details" data-graph-fields="${slot}">${disclosureSummary(text('source'))}</details>`;
         }
         function render() {
             if (!graph) return `<div class="ake-ui-state" data-state="empty">${escape(text('empty'))}</div>`;
@@ -417,7 +530,7 @@ export default function initialize() {
                     <defs><pattern id="akeActionGraphGrid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--combatv3-border)"/></pattern></defs>
                     <rect width="100%" height="100%" fill="var(--combatv3-surface-muted)"/>
                     <rect width="100%" height="100%" fill="url(#akeActionGraphGrid)"/>
-                    <g data-graph-world>${scene.edges.map(renderWire).join('')}${scene.nodes.map(renderNode).join('')}</g>
+                    <g data-graph-world>${renderWorld()}</g>
                     </svg></div>
                     <details class="ake-ui-details combatv3-editor__legend"${compactLayout.matches ? '' : ' open'}>
                     ${disclosureSummary(legendLabel)}<div class="ake-ui-details__body combatv3-node-legend" role="group" aria-label="${escape(legendLabel)}">
@@ -435,29 +548,37 @@ export default function initialize() {
         function paintCamera() {
             if (!world) return;
             world.setAttribute('transform', `translate(${camera.x} ${camera.y}) scale(${camera.zoom})`);
-            const label = panel.querySelector('[data-graph-zoom]');
-            if (label) label.textContent = `${Number((camera.zoom * 100).toFixed(2))}%`;
+            queueDetails();
+            const label = `${Number((camera.zoom * 100).toFixed(2))}%`;
+            if (zoomLabel && zoomLabel.textContent !== label) zoomLabel.textContent = label;
+        }
+        function markSelection(id, active) {
+            const node = scene.byId.get(id);
+            const el = nodeElements.get(id);
+            if (!node || !el) return;
+            el.setAttribute('aria-pressed', String(active));
+            el.querySelector('[data-graph-border]').setAttribute('stroke-width', active ? '3.5' : '1.5');
+            for (const edge of [...node.incoming, ...node.outputs]) {
+                const path = edgeElements.get(edge.id);
+                path.setAttribute('stroke', active ? 'var(--combatv3-accent)' : wireColor(edge));
+                path.setAttribute('stroke-width', active ? '3' : '2');
+                if (active) path.setAttribute('stroke-opacity', '1');
+                else path.removeAttribute('stroke-opacity');
+            }
         }
         function paintSelection() {
             if (!panel) return;
-            panel.querySelectorAll('[data-graph-node]').forEach(element => {
-                const selected = element.dataset.graphNode === selectedId;
-                element.setAttribute('aria-pressed', String(selected));
-                element.querySelector('[data-graph-border]').setAttribute('stroke-width', selected ? '3.5' : '1.5');
-            });
-            panel.querySelectorAll('[data-graph-edge]').forEach(element => {
-                const edge = scene.edges[Number(element.dataset.graphEdge.slice(1))];
-                const active = edge.from === selectedId || edge.to === selectedId;
-                element.setAttribute('stroke', active ? 'var(--combatv3-accent)' : wireColor(edge));
-                element.setAttribute('stroke-width', active ? '3' : '2');
-                element.setAttribute('opacity', !selectedId || active ? '1' : '.4');
-            });
-            const inspector = panel.querySelector('#combatv3GraphInspector');
-            const sidebar = panel.querySelector('#combatv3InspectorPanel');
+            if (paintedId !== selectedId) {
+                markSelection(paintedId, false);
+                wires?.setAttribute('stroke-opacity', selectedId ? '.4' : '1');
+                markSelection(selectedId, true);
+                paintedId = selectedId;
+                queueDetails();
+            }
             panel.classList.toggle('is-inspecting', inspectorOpen);
             if (sidebar) sidebar.hidden = !inspectorOpen;
             if (inspector && inspectorOpen) inspector.innerHTML = renderInspector();
-            panel.querySelectorAll('[data-action-graph="focus"]').forEach(button => { button.disabled = !selectedId; });
+            if (focusButton) focusButton.disabled = !selectedId;
             options.onSelect?.(rawNode(selectedSource)?.eventIndex);
         }
         function fit() {
@@ -493,6 +614,14 @@ export default function initialize() {
         }
         function selectRaw(id, moveCamera) {
             if (!rawNode(id)) return false;
+            if (!scene.aliases.get(id) && selectedCategories.size < categories.length) {
+                // A timeline/overview jump can address a filtered-out branch.
+                // Reveal its native path before resolving the projected node.
+                categories.forEach(category => selectedCategories.add(category));
+                panel?.querySelectorAll('[data-graph-category]').forEach(button => button.setAttribute('aria-pressed', 'true'));
+                replaceScene();
+            }
+            if (!scene.aliases.get(id)) return false;
             selectedSource = id;
             selectedId = scene.aliases.get(id);
             inspectorOpen = true;
@@ -520,11 +649,15 @@ export default function initialize() {
         function repaintGeometry() {
             frameRequest = 0;
             if (!svg) return;
-            svg.querySelectorAll('[data-graph-node]').forEach(element => {
-                const item = scene.byId.get(element.dataset.graphNode);
-                element.setAttribute('transform', `translate(${item.x} ${item.y})`);
-            });
-            svg.querySelectorAll('[data-graph-edge]').forEach(element => element.setAttribute('d', curve(scene.edges[Number(element.dataset.graphEdge.slice(1))])));
+            const affected = new Set();
+            for (const node of moved) {
+                nodeElements.get(node.id).setAttribute('transform', `translate(${node.x} ${node.y})`);
+                for (const edge of node.incoming) affected.add(edge);
+                for (const edge of node.outputs) affected.add(edge);
+            }
+            for (const edge of affected) edgeElements.get(edge.id).setAttribute('d', curve(edge));
+            moved.clear();
+            queueDetails();
         }
         function pointerMove(event) {
             if (!gesture || gesture.pointerId !== event.pointerId) return;
@@ -537,6 +670,7 @@ export default function initialize() {
             if (gesture.item) {
                 gesture.item.x = gesture.x + dx / camera.zoom;
                 gesture.item.y = gesture.y + dy / camera.zoom;
+                moved.add(gesture.item);
                 if (!frameRequest) frameRequest = requestAnimationFrame(repaintGeometry);
             } else { camera.x = gesture.x + dx; camera.y = gesture.y + dy; paintCamera(); }
         }
@@ -547,6 +681,7 @@ export default function initialize() {
             suppressClick = previous.moved;
             if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
             if (!previous.moved && previous.item && event.type === 'pointerup') {
+                suppressClick = true;
                 selectedId = previous.item.id;
                 selectedSource = previous.item.sourceId || null;
                 inspectorOpen = true;
@@ -559,6 +694,7 @@ export default function initialize() {
             zoomAt(Math.exp(-Math.max(-200, Math.min(200, event.deltaY)) * .002), at.x, at.y);
         }
         function keyDown(event) {
+            suppressClick = false;
             if (event.target !== svg) return;
             const moves = { ArrowLeft: [70, 0], ArrowRight: [-70, 0], ArrowUp: [0, 70], ArrowDown: [0, -70] };
             if (Object.prototype.hasOwnProperty.call(moves, event.key)) {
@@ -570,13 +706,24 @@ export default function initialize() {
         function unmount() {
             observer?.disconnect(); observer = null;
             if (frameRequest) cancelAnimationFrame(frameRequest);
+            if (detailRequest) cancelAnimationFrame(detailRequest);
             frameRequest = 0;
+            detailRequest = 0;
+            panel?.removeEventListener('toggle', expandFields, true);
+            pendingFields.length = 0;
+            moved.clear();
             if (svg) {
                 if (gesture && svg.hasPointerCapture(gesture.pointerId)) svg.releasePointerCapture(gesture.pointerId);
                 [['pointerdown', pointerDown], ['pointermove', pointerMove], ['pointerup', pointerUp], ['pointercancel', pointerUp],
                     ['lostpointercapture', pointerUp], ['wheel', wheel], ['keydown', keyDown]].forEach(([name, listener]) => svg.removeEventListener(name, listener));
             }
             gesture = null; svg = null; world = null; panel = null;
+            zoomLabel = null;
+            focusButton = null;
+            inspector = null;
+            sidebar = null;
+            indexWorld();
+            suppressClick = false;
         }
         function mount(root) {
             unmount();
@@ -584,6 +731,12 @@ export default function initialize() {
             svg = panel?.querySelector('[data-graph-canvas]');
             world = svg?.querySelector('[data-graph-world]');
             if (!svg) return;
+            indexWorld();
+            zoomLabel = panel.querySelector('[data-graph-zoom]');
+            inspector = panel.querySelector('#combatv3GraphInspector');
+            sidebar = panel.querySelector('#combatv3InspectorPanel');
+            focusButton = panel.querySelector('[data-action-graph="focus"]');
+            panel.addEventListener('toggle', expandFields, true);
             const legend = panel.querySelector('.combatv3-editor__legend');
             let compact = compactLayout.matches;
             const resize = () => {
@@ -656,25 +809,36 @@ export default function initialize() {
                     if (compactLayout.matches) closeInspector();
                     options.locateTimeline(rawNode(id)?.eventIndex);
                 }
-                else if (action === 'arrange') { arrange(scene); repaintGeometry(); fit(); }
+                else if (action === 'arrange') {
+                    arrange(scene);
+                    if (frameRequest) cancelAnimationFrame(frameRequest);
+                    for (const node of scene.nodes) moved.add(node);
+                    repaintGeometry();
+                    fit();
+                }
                 return true;
             }
         };
+        function replaceScene() {
+            scene = buildScene();
+            if (frameRequest) { cancelAnimationFrame(frameRequest); frameRequest = 0; }
+            moved.clear();
+            gesture = null;
+            if (world) world.innerHTML = renderWorld();
+            indexWorld();
+        }
         function toggleCategory(target) {
-                const category = target.dataset?.graphCategory;
-                if (!categories.includes(category) || category === 'entry') return false;
-                if (selectedCategories.has(category)) selectedCategories.delete(category);
-                else selectedCategories.add(category);
-                target.setAttribute('aria-pressed', String(selectedCategories.has(category)));
-                scene = buildScene();
-                selectedId = scene.aliases.get(selectedSource) || null;
-                if (!selectedId) { selectedSource = null; inspectorOpen = false; }
-                if (frameRequest) { cancelAnimationFrame(frameRequest); frameRequest = 0; }
-                gesture = null;
-                if (world) world.innerHTML = scene.edges.map(renderWire).join('') + scene.nodes.map(renderNode).join('');
-                paintSelection();
-                fit();
-                return true;
+            const category = target.dataset?.graphCategory;
+            if (!categories.includes(category) || category === 'entry') return false;
+            if (selectedCategories.has(category)) selectedCategories.delete(category);
+            else selectedCategories.add(category);
+            target.setAttribute('aria-pressed', String(selectedCategories.has(category)));
+            replaceScene();
+            selectedId = scene.aliases.get(selectedSource) || null;
+            if (!selectedId) { selectedSource = null; inspectorOpen = false; }
+            paintSelection();
+            fit();
+            return true;
         }
     }
     global.AKEActionGraphView = Object.freeze({ create });
