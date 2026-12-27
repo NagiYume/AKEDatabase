@@ -1,10 +1,10 @@
+import { activityView, bundles, characterView, enemyView, equipStats, itemView, patchView, period, stageView, tagsFor, weaponView } from './version-views.js';
+import { changeTypes, compareChanges, configurationEnabled, configurationChanges, recordChanges } from './version-changes.js';
 import initAkeDataLoader from './ake-data-loader.js';
-import { RECIPE_TABLES, normalizeRecipes } from './recipe-data.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
-import { cnRange, cnTimestamp } from './game-time.js';
+import { gachaTrialActivity, loadGachaRecords } from './gacha-periods.js';
+import { cnRange, cnTimestamp, formatCnTime } from './game-time.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
-import { energyPointFromJump, energyPointStages } from './energy-point-data.js';
-import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 
 export default function initialize() {
@@ -104,11 +104,11 @@ export default function initialize() {
         return new URL(`/${version.tableCfgPath}/${name}.json`, `${baseUrl}/`).href;
     }
 
-    async function loadTextMaps(suffix, { reportMissing, akeProgress } = {}) {
+    async function loadTextMaps(suffix, { version, reportMissing, akeProgress } = {}) {
         if (akeProgress !== false) window.akeDataCache?.setProgressNotice?.(window.akeI18n?.t(
             'common.firstLoadTextTableHint', null, '首次加载需要加载文本映射表，可能速度较慢'
         ));
-        const load = language => loadJson(`${TABLE_ROOT}I18nTextTable_${language}.json`, {
+        const load = language => loadJson(versionTableUrl(`I18nTextTable_${language}`, version), {
             priority: 'prefetch', hydrate: false, reportMissing, akeProgress
         }).catch(error => {
             if (error?.name === 'AbortError') throw error;
@@ -139,8 +139,9 @@ export default function initialize() {
                 throw error;
             });
         if (options.hydrate === false) return raw;
-        const [data, i18n] = await Promise.all([raw, loadI18n({ language, reportMissing: options.reportMissing, akeProgress: options.akeProgress })]);
+        const [data, i18n] = await Promise.all([raw, loadI18n({ language, version, reportMissing: options.reportMissing, akeProgress: options.akeProgress })]);
         const result = hydrate(structuredClone(data), i18n);
+        if (version && i18n.incomplete) throw new Error('Historical text unavailable');
         if (i18n.incomplete) Object.defineProperty(result, '__akeIncompleteText', { value: true });
         return result;
     }
@@ -284,26 +285,14 @@ export default function initialize() {
         return rows.map((row, index) => ({ ...row, priority: index + 1 }));
     }
 
-    function diffSignature(value) {
-        return JSON.stringify(value, function (key, child) {
-            // Entity detection follows TableCfg references; localized display text
-            // is compared later from the rendered detail output.
-            if (key === 'text' && this && Object.prototype.hasOwnProperty.call(this, 'id')) return undefined;
-            return child;
-        });
-    }
-
     function characterGiftRewardIds(charId) {
         const operatorId = String(charId || '').replace(/^chr_\d+_/, '');
         if (!operatorId) return [];
         return [1, 2, 3].map(stage => `reward_gift_${operatorId}_${stage}`);
     }
 
-    function characterSupplementSignature(charId, rewards, weaponRecommendations) {
-        return {
-            gifts: pick(rewards, characterGiftRewardIds(charId)),
-            weaponRecommendations: weaponRecommendations?.[charId] || {}
-        };
+    function previewMaterials(row) {
+        return Object.values(row.stageMaterials || {}).map(stageMaterialItems);
     }
 
     function manifestId(module, row) {
@@ -321,84 +310,87 @@ export default function initialize() {
     }
 
     function publicManifestRow(row) {
-        const { __diffSignature, __diffGroupSignature, __diffEntitySignatures, ...publicRow } = row;
+        const { __snapshot, __group, __entities, __config, ...publicRow } = row;
         return publicRow;
     }
 
-    async function manifestWithVersionDiff(module) {
-        const buildManifest = adapters[module][0];
-        const currentRows = await buildManifest();
+    async function compareManifest(module) {
+        const build = adapters[module][0];
         const comparison = window.akeDataSource?.getState?.()?.comparison;
-        if (!comparison?.baseline || window.akeMissingData?.hasMissing()) {
-            versionDiffEntries.delete(module);
-            return currentRows.map(publicManifestRow);
-        }
+        const technical = configurationEnabled();
+        const modified = showModifiedVersionChanges();
+        const added = comparison?.showAdded !== false;
+        const enabled = comparison?.baseline && (modified || added);
+        const list = (version, extended) => module === 'dungeon' ? build(version) : build(version, extended);
+        let current;
         try {
-            const baselineRows = await buildManifest(comparison.baseline);
-            const baselineById = new Map(baselineRows.map(row => [manifestId(module, row), row]));
-            const usesGroupedEntityDiff = module === 'equip' || module === 'achievement';
-            const baselineGroupedEntities = usesGroupedEntityDiff
-                ? new Map(baselineRows.flatMap(row => Object.entries(row.__diffEntitySignatures || {})))
-                : null;
-            const moduleEntries = new Map();
-            const includeModified = showModifiedVersionChanges();
-            const includeAdded = comparison.showAdded !== false;
-            const ranked = currentRows.map(row => {
-                const baseline = baselineById.get(manifestId(module, row));
-                // A preview entry is not an existing release entry. Keep the
-                // baseline for comparisons, but mark its official debut as new.
-                const becameReleased = Boolean(baseline?.isForesight && !row.isForesight);
-                const groupedEntitySignatures = row.__diffEntitySignatures || {};
-                const addedEntityIds = includeAdded && usesGroupedEntityDiff
-                    ? Object.keys(groupedEntitySignatures).filter(entityId => !baselineGroupedEntities.has(entityId))
-                    : [];
-                let isModified = Boolean(baseline && row.__diffSignature !== baseline.__diffSignature);
-                if (usesGroupedEntityDiff && baseline) {
-                    const baselineGroupEntities = baseline.__diffEntitySignatures || {};
-                    const comparableCurrentIds = Object.keys(groupedEntitySignatures).filter(entityId => baselineGroupedEntities.has(entityId));
-                    const baselineGroupIds = Object.keys(baselineGroupEntities);
-                    const membershipChanged = comparableCurrentIds.length !== baselineGroupIds.length ||
-                        comparableCurrentIds.some(entityId => !Object.prototype.hasOwnProperty.call(baselineGroupEntities, entityId));
-                    const existingEntityChanged = comparableCurrentIds.some(entityId =>
-                        baselineGroupedEntities.get(entityId) !== groupedEntitySignatures[entityId]);
-                    isModified = row.__diffGroupSignature !== baseline.__diffGroupSignature || membershipChanged || existingEntityChanged;
-                }
-                const hasGroupedAddition = usesGroupedEntityDiff && addedEntityIds.length > 0;
-                const canMarkWholeRowAdded = module !== 'activity' && !usesGroupedEntityDiff;
-                const changeType = hasGroupedAddition
-                    ? 'added'
-                    : !baseline || becameReleased
-                    ? (includeAdded && canMarkWholeRowAdded ? 'added' : '')
-                    : (includeModified && isModified ? 'modified' : '');
-                const publicRow = publicManifestRow(row);
-                if (module === 'equip' && addedEntityIds.length) {
-                    publicRow.addedEquipIds = addedEntityIds;
-                    publicRow.changeBaseVersion = comparison.baseline.id;
-                    moduleEntries.set(manifestId(module, row), publicRow);
-                }
-                if (module === 'achievement' && addedEntityIds.length) {
-                    publicRow.addedAchievementIds = addedEntityIds;
-                    publicRow.changeBaseVersion = comparison.baseline.id;
-                    moduleEntries.set(manifestId(module, row), publicRow);
-                }
-                if (!changeType) return publicRow;
-                const changedRow = { ...publicRow, changeType, changeBaseVersion: comparison.baseline.id };
-                moduleEntries.set(manifestId(module, row), module === 'monument' && baseline
-                    ? { ...changedRow, baselineSeries: publicManifestRow(baseline) } : changedRow);
-                return changedRow;
-            }).sort((a, b) => {
-                const rank = { added: 0, modified: 1 };
-                const aRank = a.addedEquipIds?.length || a.addedAchievementIds?.length ? 0 : (rank[a.changeType] ?? 2);
-                const bRank = b.addedEquipIds?.length || b.addedAchievementIds?.length ? 0 : (rank[b.changeType] ?? 2);
-                return aRank - bRank || (a.priority || 999) - (b.priority || 999);
-            });
-            versionDiffEntries.set(module, moduleEntries);
-            return assignPriority(ranked);
+            current = await list(undefined, enabled && modified);
         } catch (error) {
-            console.warn(`无法计算 ${module} 的版本差异`, error);
-            versionDiffEntries.delete(module);
-            return currentRows.map(publicManifestRow);
+            if (!enabled || !modified) throw error;
+            console.warn('Extended comparison data unavailable', module, error);
+            return { rows: (await list()).map(publicManifestRow), failed: true };
         }
+        const fallback = () => ({ rows: current.map(publicManifestRow), entries: new Map() });
+        if (!enabled || window.akeMissingData?.hasMissing()) return fallback();
+        try {
+            const previous = await list(comparison.baseline, modified);
+            if (window.akeMissingData?.hasMissing() || (!previous.length && current.length)) throw new Error('Incomplete comparison');
+            const byId = new Map(previous.map(row => [manifestId(module, row), row]));
+            const grouped = module === 'equip' || module === 'achievement';
+            const existing = grouped && new Set(previous.flatMap(row => Object.keys(row.__entities)));
+            const entries = new Map();
+            const rows = current.map(row => {
+                const id = manifestId(module, row);
+                const old = byId.get(id);
+                byId.delete(id);
+                const published = old?.isForesight && !row.isForesight;
+                const newIds = grouped && added ? Object.keys(row.__entities).filter(key => !existing.has(key)) : [];
+                const isNew = added && (!old || published || newIds.length > 0);
+                let changes = [];
+                let configuration;
+                if (modified && old && !published) {
+                    if (grouped) {
+                        // New children get their own badge. Changes to siblings must still reach the detail.
+                        const comparable = Object.fromEntries(Object.entries(row.__entities).filter(([key]) => existing.has(key)));
+                        changes = recordChanges({ group: old.__group, entries: old.__entities }, { group: row.__group, entries: comparable }, module);
+                    } else if (!row.isForesight) {
+                        changes = recordChanges(old.__snapshot, row.__snapshot, module);
+                    }
+                    if (technical && old.__config && row.__config) {
+                        const before = old.__config();
+                        const after = row.__config();
+                        if (configurationChanges(before, after, true).length) {
+                            if (!changes.length && !isNew) changes.push({ kind: 'configuration' });
+                            configuration = { before, after };
+                        }
+                    }
+                }
+                const result = publicManifestRow(row);
+                if (!isNew && !changes.length) return result;
+                if (newIds.length) result[module === 'equip' ? 'addedEquipIds' : 'addedAchievementIds'] = newIds;
+                result.changeTypes = changeTypes(isNew || changes.some(change => change.kind === 'variantAdded'),
+                    changes.some(change => change.kind !== 'variantAdded'));
+                result.changeType = result.changeTypes[0];
+                if (grouped) result.modifiedEntityIds = [...new Set(changes.map(change => change.entityId).filter(Boolean))];
+                result.changeBaseVersion = comparison.baseline.id;
+                entries.set(id, { ...result, changes, configuration, previous: old && publicManifestRow(old) });
+                return result;
+            });
+            rows.sort(compareChanges);
+            return { rows: assignPriority(rows), entries };
+        } catch (error) {
+            console.warn('Version comparison failed', module, error);
+            return { ...fallback(), failed: true };
+        }
+    }
+
+    async function manifestWithVersionDiff(module) {
+        const result = await compareManifest(module);
+        if (result.failed) {
+            versionDiffEntries.delete(module);
+            window.showToast?.(window.akeI18n.t('versionDiff.failed'), 'warning');
+        } else versionDiffEntries.set(module, result.entries);
+        return result.rows;
     }
 
     async function detailWithVersionDiff(module, id) {
@@ -408,6 +400,7 @@ export default function initialize() {
         if (!versionDiffEntries.has(module)) await manifestWithVersionDiff(module);
         const entry = versionDiffEntries.get(module)?.get(String(id));
         const attachAddedEntityIds = current => {
+            if (entry?.modifiedEntityIds?.length) current.__versionModifiedEntityIds = entry.modifiedEntityIds;
             if (module === 'equip' && entry?.addedEquipIds?.length) {
                 current.__versionAddedEquipIds = [...entry.addedEquipIds];
             }
@@ -416,17 +409,19 @@ export default function initialize() {
             }
             return current;
         };
-        if (!showModifiedVersionChanges() || entry?.changeType !== 'modified') {
+        if (!showModifiedVersionChanges() || (!entry?.changes.length && !entry?.configuration)) {
             return attachAddedEntityIds(await buildDetail(id));
         }
         try {
             const [current, baseline] = await Promise.all([buildDetail(id), buildDetail(id, comparison.baseline)]);
             if (window.akeMissingData?.hasMissing()) return current;
-            current.__versionDiff = { baseVersion: comparison.baseline.id, baseline };
-            if (entry.baselineSeries) current.__versionDiff.baselineSeries = entry.baselineSeries;
+            const configuration = configurationEnabled() && entry.configuration;
+            current.__versionDiff = { baseVersion: comparison.baseline.id, baseline, changes: entry.changes.length ? entry.changes : [{ kind: 'configuration' }], previous: entry.previous,
+                configuration: configuration ? configurationChanges(configuration.before, configuration.after) : [] };
             return attachAddedEntityIds(current);
         } catch (error) {
             console.warn(`无法计算 ${module}/${id} 的字段差异`, error);
+            window.showToast?.(window.akeI18n.t('versionDiff.failed'), 'warning');
             return attachAddedEntityIds(await buildDetail(id));
         }
     }
@@ -454,15 +449,23 @@ export default function initialize() {
         return paths[kind] || '';
     }
 
-    async function characterManifest(version) {
-        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations, schedules] = await Promise.all([
+    // Queue comparison-only inputs alongside the directory, through the same bounded loader.
+    function comparisonTables(extended, version, names) {
+        return extended ? tables(names.map(name => ({ name, version }))) : [];
+    }
+
+    async function characterManifest(version, extended) {
+        const [chars, growth, maps, rewards, weaponRecommendations, shipChars, shipSkills, foresightGrowth, foresightRecommendations, schedules,
+            [patches, potentials, effects, items, professions]] = await Promise.all([
             table('CharacterTable', version), table('CharGrowthTable', version), loadMaps(), table('RewardTable', version),
             table('CharWpnRecommendTable', version), table('SpaceshipCharSkillTable', version), table('SpaceshipSkillTable', version),
             optionalForesightTable('ForesightCharGrowthTable', version), optionalForesightTable('ForesightCharWpnRecommendTable', version),
-            characterSchedules(version)
+            characterSchedules(version),
+            comparisonTables(extended, version, ['SkillPatchTable', 'CharacterPotentialTable', 'PotentialTalentEffectTable', 'ItemTable', 'CharProfessionTable'])
         ]);
         const rows = Object.entries(chars).map(([charId, row], index) => {
             const grow = growth[charId] || {};
+            const potential = potentials?.[charId];
             const logisticsSkills = Object.values((shipChars[charId]?.skillList || []).reduce((groups, entry) => {
                 const skill = shipSkills[entry.skillId];
                 if (!skill) return groups;
@@ -491,9 +494,23 @@ export default function initialize() {
                 charBattleTag: grow.charBattleTag || [], logisticsSkills,
                 icon: icon('character', charId),
                 sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, grow, shipChars[charId], logisticsSkills, schedules.get(charId), characterSupplementSignature(
-                    charId, rewards, weaponRecommendations
-                )])
+                __config: () => ({
+                    CharacterTable: row, CharGrowthTable: grow, CharacterPotentialTable: potential, ItemTable: items?.[charId],
+                    CharProfessionTable: professions?.[row.profession], CharWpnRecommendTable: weaponRecommendations[charId],
+                    SpaceshipCharSkillTable: shipChars[charId], RewardTable: pick(rewards, characterGiftRewardIds(charId)),
+                    SkillPatchTable: pick(patches, Object.values(grow.skillGroupMap || {}).flatMap(group =>
+                        [group.skillGroupId, ...(group.skillIdList || [])])),
+                    PotentialTalentEffectTable: pick(effects, [
+                        ...Object.values(grow.talentNodeMap || {}).map(node => node.passiveSkillNodeInfo?.talentEffectId),
+                        ...(potential?.potentialUnlockBundle || []).map(node => node.potentialEffectId)
+                    ])
+                }),
+                __snapshot: extended && {
+                    ...characterView(row, grow, patches, potential, effects, schedules.get(charId), items?.[charId]?.desc,
+                        professions?.[row.profession]?.desc, logisticsSkills, maps),
+                    gifts: characterGiftRewardIds(charId).map(id => bundles(rewards[id]?.itemBundles)),
+                    recommendations: [weaponRecommendations[charId]?.weaponIds1 || [], weaponRecommendations[charId]?.weaponIds2 || []]
+                }
             };
         });
         const foresightRows = Object.entries(foresightGrowth).filter(([charId]) => !chars[charId] && !growth[charId]).map(([charId, row], index) => {
@@ -510,8 +527,11 @@ export default function initialize() {
                 mainAttrType: row.mainAttrType, subAttrType: row.subAttrType,
                 charBattleTag: row.charBattleTag || [], logisticsSkills: [],
                 icon: icon('character', charId),
-                sourceOrder: rows.length + index, hidden: false, isForesight: true, changeType: 'added',
-                __diffSignature: diffSignature([row, recommendation])
+                sourceOrder: rows.length + index, hidden: false, isForesight: true,
+                __config: () => ({ ForesightCharGrowthTable: row, ForesightCharWpnRecommendTable: foresightRecommendations[charId] }),
+                __snapshot: extended && { name: text(row.name), rarity: row.rarity, type: row.charTypeId, profession: row.profession,
+                    weapon: row.weaponType, main: row.mainAttrType, sub: row.subAttrType, tags: row.charBattleTag || [],
+                    recommendations: recommendation, materials: previewMaterials(row) }
             };
         });
         return assignPriority([...rows, ...foresightRows].sort((a, b) => Number(Boolean(b.isForesight)) - Number(Boolean(a.isForesight)) || byRarityThenId(a, b)));
@@ -548,14 +568,7 @@ export default function initialize() {
             if (trial.characterId) scheduleFor(trial.characterId).trials.push(trial);
         }
         for (const pool of Object.values(pools)) {
-            const jump = jumps[pool.trialActivityJumpId];
-            let activity;
-            if (jump?.phaseId === 'ActivityCenter' && jump.phaseArgs) {
-                try {
-                    const args = typeof jump.phaseArgs === 'string' ? JSON.parse(jump.phaseArgs) : jump.phaseArgs;
-                    activity = activities[args.activityId];
-                } catch { /* Keep the banner when its trial link cannot be resolved. */ }
-            }
+            const activity = gachaTrialActivity(pool, jumps, activities);
             for (const charId of pool.upCharIds || []) {
                 const schedule = scheduleFor(charId);
                 schedule.pools.push({ id: pool.id, name: text(pool.name) });
@@ -668,10 +681,11 @@ export default function initialize() {
         };
     }
 
-    async function weaponManifest(version) {
-        const [weapons, items, tags, gems, foresightWeapons, foresightWishlists] = await Promise.all([
+    async function weaponManifest(version, extended) {
+        const [weapons, items, tags, gems, foresightWeapons, foresightWishlists, [patches, breaks, upgrades]] = await Promise.all([
             table('WeaponBasicTable', version), table('ItemTable', version), table('GemTagKeyToWeaponTable', version), table('GemTable', version),
-            optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version)
+            optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version),
+            comparisonTables(extended, version, ['SkillPatchTable', 'WeaponBreakThroughTemplateTable', 'WeaponUpgradeTemplateTable'])
         ]);
         const weaponTagMeta = Object.values(gems || {}).reduce((map, gem) => {
             if (gem?.tagId) map[gem.tagId] = { label: text(gem.tagName, gem.tagId), dimension: Number(gem.termType), sort: Number(gem.sortOrder || 0) };
@@ -683,7 +697,10 @@ export default function initialize() {
             return { weaponId, name: text(item.name, weaponId), rarity: row.rarity, weaponType: row.weaponType,
                 weaponTags, weaponTagMeta,
                 icon: icon('weapon', weaponId, item.iconId), sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, item]) };
+                __config: () => ({ WeaponBasicTable: row, ItemTable: item, SkillPatchTable: pick(patches, row.weaponSkillList),
+                    WeaponBreakThroughTemplateTable: breaks?.[row.breakthroughTemplateId], WeaponUpgradeTemplateTable: upgrades?.[row.levelTemplateId] }),
+                __snapshot: extended && weaponView(row, item, tagsFor(weaponTags, weaponTagMeta), patches,
+                    breaks[row.breakthroughTemplateId], upgrades[row.levelTemplateId]) };
         });
         const foresightRows = Object.entries(foresightWeapons).filter(([weaponId]) => !weapons[weaponId]).map(([weaponId, row], index) => {
             const item = items[weaponId] || {};
@@ -694,8 +711,12 @@ export default function initialize() {
                 rarity: row.rarity, weaponType: row.wpnType,
                 weaponTags, weaponTagMeta,
                 icon: icon('weapon', weaponId, item.iconId || row.iconId), sourceOrder: rows.length + index,
-                hidden: false, isForesight: true, changeType: 'added',
-                __diffSignature: diffSignature([row, wishlist, item])
+                hidden: false, isForesight: true,
+                __config: () => ({ ForesightWeaponTable: row, ForesightWeaponGemwishlistTable: wishlist, ItemTable: item }),
+                __snapshot: extended && { name: text(item.name, text(row.name)), rarity: row.rarity, type: row.wpnType,
+                    icon: item.iconId || row.iconId, tags: tagsFor(weaponTags, weaponTagMeta),
+                    skills: (row.skNames || wishlist.skNames || wishlist.skillNames || []).map(name => text(name)),
+                    materials: previewMaterials(row) }
             };
         });
         return assignPriority([...rows, ...foresightRows].sort((a, b) => Number(Boolean(b.isForesight)) - Number(Boolean(a.isForesight)) || byRarityThenId(a, b)));
@@ -774,28 +795,37 @@ export default function initialize() {
         return { byTemplate, unresolved };
     }
 
-    async function enemyManifest(version) {
-        const [display, enemies, types, factionIndex] = await Promise.all([
+    async function enemyManifest(version, extended) {
+        const [display, enemies, types, factionIndex, [attrs, abilities]] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('DisplayEnemyTypeTable', version),
-            enemyFactionIndex(version)
+            enemyFactionIndex(version),
+            comparisonTables(extended, version, ['EnemyAttributeTemplateTable', 'EnemyAbilityDescTable'])
         ]);
-        const variantCounts = {};
-        Object.values(enemies).forEach(row => { variantCounts[row.templateId] = (variantCounts[row.templateId] || 0) + 1; });
+        const variants = new Map();
+        for (const [id, row] of Object.entries(enemies)) {
+            if (!variants.has(row.templateId)) variants.set(row.templateId, {});
+            variants.get(row.templateId)[id] = row;
+        }
         const rows = Object.entries(display).map(([templateId, row], index) => ({ templateId, name: text(row.name, templateId),
             rarity: ENEMY_RARITY_BY_DISPLAY_TYPE[row.displayType] || 1, icon: icon('enemy', templateId),
-            displayType: row.displayType, displayTypeName: text(types[row.displayType]?.name), variantCount: variantCounts[templateId] || 0, sourceOrder: index, hidden: false,
+            displayType: row.displayType, displayTypeName: text(types[row.displayType]?.name), variantCount: Object.keys(variants.get(templateId) || {}).length, sourceOrder: index, hidden: false,
             factions: factionIndex ? factionIndex.byTemplate.get(templateId) || [] : null,
-            __diffSignature: diffSignature([row, valuesBy(enemies, 'templateId', templateId), types[row.displayType]]) }));
+            __config: () => ({ EnemyTemplateDisplayInfoTable: row, EnemyTable: variants.get(templateId),
+                EnemyAttributeTemplateTable: pick(attrs, [templateId, ...Object.values(variants.get(templateId) || {}).map(entry => entry.attrTemplateId)]),
+                EnemyAbilityDescTable: pick(abilities, row.abilityDescIds), DisplayEnemyTypeTable: types[row.displayType] }),
+            __snapshot: extended && enemyView(row, types[row.displayType], variants.get(templateId), attrs, abilities, templateId) }));
         return assignPriority(rows.sort(byRarityThenId));
     }
 
     async function enemyDetail(id, version) {
-        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages, factionIndex] = await Promise.all([
+        const [display, enemies, attrs, abilities, types, distributions, drops, items, jumps, pointGroups, pointStages, factionIndex,
+            { energyPointFromJump, energyPointStages }] = await Promise.all([
             table('EnemyTemplateDisplayInfoTable', version), table('EnemyTable', version), table('EnemyAttributeTemplateTable', version),
             table('EnemyAbilityDescTable', version), table('DisplayEnemyTypeTable', version), table('DistributionInfoTable', version),
             table('WikiEnemyDropTable', version, { optional: true }), table('ItemTable', version),
             table('SystemJumpTable', version), table('WorldEnergyPointGroupTable', version, { optional: true }),
-            table('WorldEnergyPointTable', version, { optional: true }), enemyFactionIndex(version)
+            table('WorldEnergyPointTable', version, { optional: true }), enemyFactionIndex(version),
+            import('./energy-point-data.js')
         ]);
         const info = display[id] || {};
         const variants = valuesBy(enemies, 'templateId', id);
@@ -822,10 +852,10 @@ export default function initialize() {
             factions: factionIndex ? factionIndex.byTemplate.get(id) || [] : null };
     }
 
-    async function equipManifest(version) {
-        const [suits, equips, items, attributeFilters, attributeShows] = await Promise.all([
+    async function equipManifest(version, extended) {
+        const [suits, equips, items, attributeFilters, attributeShows, patches] = await Promise.all([
             table('EquipSuitTable', version), table('EquipTable', version), table('ItemTable', version), table('AttributeFilterTable', version),
-            table('AttributeShowConfigTable', version)
+            table('AttributeShowConfigTable', version), extended ? table('SkillPatchTable', version) : {}
         ]);
         const attributeNames = {};
         Object.entries(attributeShows || {}).forEach(([attrType, group]) => (group.list || []).forEach(entry => {
@@ -851,12 +881,19 @@ export default function initialize() {
                 icon: icon('equip', highestId, highest.iconId), equipCount: (row.equipList || []).length, isIndependentGroup: suitID === 'suit_none',
                 equipmentIndex: equipIds.map(itemId => { const equip = equips[itemId] || {}; const item = items[itemId] || {}; return { itemId, name: text(item.name, itemId), rarity: item.rarity || 0, icon: icon('equip', itemId, item.iconId), partType: equip.partType,
                     minWearLv: equip.minWearLv, domainId: equip.domainId || '', displayBaseAttrModifier: equip.displayBaseAttrModifier || {}, displayAttrModifiers: equip.displayAttrModifiers || [], attributeNames }; }), sourceOrder: index, hidden: false,
-                __diffGroupSignature: diffSignature((row.list || []).map(entry => pick(entry, ['suitName', 'skillID']))),
-                __diffEntitySignatures: Object.fromEntries(equipIds.map(itemId => [itemId, diffSignature([
-                    pick(equips[itemId], ['partType', 'minWearLv', 'domainId', 'displayBaseAttrModifier', 'displayAttrModifiers']),
-                    pick(items[itemId], ['name', 'rarity', 'iconId', 'decoDesc'])
-                ])])),
-                __diffSignature: diffSignature([row, pick(equips, row.equipList || []), pick(items, row.equipList || [])]) };
+                __config: () => ({ EquipSuitTable: row, EquipTable: pick(equips, equipIds), ItemTable: pick(items, equipIds),
+                    SkillPatchTable: pick(patches, (row.list || []).map(entry => entry.skillID)) }),
+                __group: extended && { name: text(row.list?.[0]?.suitName),
+                    skills: patchView(patches, (row.list || []).map(entry => entry.skillID)) },
+                __entities: Object.fromEntries(equipIds.map(itemId => {
+                    const equip = equips[itemId] || {};
+                    const item = items[itemId] || {};
+                    return [itemId, extended && {
+                        name: text(item.name), rarity: item.rarity, icon: item.iconId, decoDesc: text(item.decoDesc),
+                        part: equip.partType, level: equip.minWearLv, main: equipStats(equip.displayBaseAttrModifier),
+                        stats: (equip.displayAttrModifiers || []).filter(entry => entry.attrIndex > 0).map(equipStats)
+                    }];
+                })) };
         });
         return assignPriority(manifestRows.sort(byRarityThenId));
     }
@@ -956,10 +993,11 @@ export default function initialize() {
         };
     }
 
-    async function itemManifest(version) {
-        const [items, itemTypes, showingTypes, gifts, times] = await Promise.all([
+    async function itemManifest(version, extended) {
+        const [items, itemTypes, showingTypes, gifts, times, [use, equip]] = await Promise.all([
             table('ItemTable', version), table('ItemTypeTable', version), table('ItemShowingTypeTable', version),
-            table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true })
+            table('GiftItemTable', version, { optional: true }), table('TimeRangeTable', version, { optional: true }),
+            comparisonTables(extended, version, ['UseItemTable', 'EquipItemTable'])
         ]);
         const rows = Object.entries(items).map(([itemId, row], index) => {
             const type = row.type;
@@ -967,17 +1005,27 @@ export default function initialize() {
             return { itemId, name: text(row.name, itemId), rarity: row.rarity, type, categoryId: `type:${type}`,
                 categoryName: text(itemType?.name, itemT('typeFallback', { type })), categoryOrder: Number(type),
                 icon: icon('item', itemId, row.iconId), sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, itemType, showingTypes[row.showingType], itemPeriods(row, gifts[itemId], times)]) };
+                __config: () => ({ ItemTable: row, ItemTypeTable: itemType, ItemShowingTypeTable: showingTypes[row.showingType],
+                    GiftItemTable: gifts[itemId], UseItemTable: use?.[itemId], EquipItemTable: equip?.[itemId],
+                    TimeRangeTable: pick(times, [row.notObtainShowTimeId, gifts[itemId]?.finishPopularTimeId]) }),
+                __snapshot: extended && itemView(row, itemType, showingTypes[row.showingType],
+                    itemPeriods(row, gifts[itemId], times), use[itemId], equip[itemId]) };
         });
         return assignPriority(rows.sort(byRarityThenId));
     }
 
+    async function itemRecipes(version) {
+        const { RECIPE_TABLES, normalizeRecipes } = await import('./recipe-data.js');
+        const recipeTables = await Promise.all(RECIPE_TABLES.map(name => table(name, version)));
+        return { RECIPE_TABLES, normalizeRecipes, recipeTables };
+    }
+
     async function itemDetail(id, version) {
-        const [recipeTables, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
+        const [recipes, types, jumps, composites, showing, useItems, equipItems, i18n, cardTopics, gifts, times,
             factoryItems, buildingItems, buildingsByItem, drops, enemies, enemyDisplay, equipment, suits, weapons, batteries] = await Promise.all([
-            Promise.all(RECIPE_TABLES.map(name => table(name, version))), table('ItemTypeTable', version),
+            itemRecipes(version), table('ItemTypeTable', version),
             table('SystemJumpTable', version), table('ItemIconCompositeTable', version), table('ItemShowingTypeTable', version),
-            table('UseItemTable', version), table('EquipItemTable', version), loadI18n(),
+            table('UseItemTable', version), table('EquipItemTable', version), loadI18n({ version }),
             table('BusinessCardTopicTable', version, { optional: true }), table('GiftItemTable', version, { optional: true }),
             table('TimeRangeTable', version, { optional: true }), table('FactoryItemTable', version, { optional: true }),
             table('FactoryBuildingItemReverseTable', version, { optional: true }), table('FactoryBuildingItemTable', version, { optional: true }),
@@ -988,6 +1036,7 @@ export default function initialize() {
             table('WeaponBasicTable', version, { optional: true, hydrate: false }),
             table('FactoryBatteryItemTable', version, { optional: true, hydrate: false })
         ]);
+        const { RECIPE_TABLES, normalizeRecipes, recipeTables } = recipes;
         const items = recipeTables[0];
         const item = items[id] || {};
         const recipeRows = normalizeRecipes(recipeTables, i18n).filter(recipe =>
@@ -1091,8 +1140,8 @@ export default function initialize() {
             gameCategory: row.gameCategory, gameCategoryName: dungeonT(`categories.${categoryNames[row.gameCategory] || 'other'}`),
             categoryOrder: dungeonRarity(row) * -1, dungeonCount: (row.includeDungeonIds || []).length,
             image: row.dungeonPicPath ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/dungeon/${row.dungeonPicPath}_bg.png` : '', sourceOrder: index, hidden: false,
-            __diffSignature: diffSignature([row, pick(dungeons, row.includeDungeonIds || []),
-                pick(schedules, row.includeDungeonIds || []), periods?.seriesTimes.get(templateId)])
+            __config: () => ({ DungeonSeriesTable: row, DungeonTable: pick(dungeons, row.includeDungeonIds) }),
+            __snapshot: stageView(row, dungeons, schedules, periods?.seriesTimes.get(templateId))
         }));
         return assignPriority(rows.sort(byRarityThenId));
     }
@@ -1195,7 +1244,11 @@ export default function initialize() {
                 dungeonCount: new Set(seriesIds.flatMap(id => series[id].includeDungeonIds || [])).size,
                 image: poster ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${poster}.png` : row.image,
                 openTime: start?.openTime || '', closeTime: end?.closeTime || '',
-                __diffSignature: diffSignature([seriesIds.map(id => byId.get(id).__diffSignature), poster, start?.openTime, end?.closeTime, bossGroups, rewardPhases]) };
+                __config: () => ({ series: Object.fromEntries(seriesIds.map(id => [id, byId.get(id).__config()])),
+                    HighDifficultySeriesTable: pick(highDifficulty, seriesIds), HighDifficultyBossGroupTable: valuesBy(bosses, 'hdId', hdId) }),
+                __snapshot: { entries: Object.fromEntries(seriesIds.map(id => [id, byId.get(id).__snapshot])), poster,
+                    bossGroups: bossGroups.map(boss => [boss.name, period(boss), boss.taskCount]),
+                    rewardPhases: rewardPhases.map(batch => [batch.taskCount, formatCnTime(batch.open)]) } };
         });
     }
 
@@ -1206,10 +1259,10 @@ export default function initialize() {
     }
 
     async function dungeonDetail(id, version, { seriesIds = [id], includeSchedules = true, gameId } = {}) {
-        const [series, dungeons, rewards, items, enemies, display, attrs, schedules] = await Promise.all([
+        const [series, dungeons, rewards, items, enemies, display, attrs, schedules, { loadDungeonCombat }] = await Promise.all([
             table('DungeonSeriesTable', version), table('DungeonTable', version), table('RewardTable', version), table('ItemTable', version),
             table('EnemyTable', version), table('EnemyTemplateDisplayInfoTable', version), table('EnemyAttributeTemplateTable', version),
-            includeSchedules ? dungeonSchedules(version) : {}
+            includeSchedules ? dungeonSchedules(version) : {}, import('./dungeon-combat-data.js')
         ]);
         const ids = [...new Set(seriesIds.flatMap(key => series[key]?.includeDungeonIds || []))];
         const includeDungeonIds = gameId == null ? ids : ids.filter(key => key === gameId);
@@ -1288,6 +1341,11 @@ export default function initialize() {
         });
     }
 
+    function achievementTimes({ unownedVisible, events, monuments }) {
+        return { visible: period(unownedVisible), events: events.map(event => [text(event.name), period(event)]),
+            monuments: monuments.map(entry => [entry.name, entry.groups.map(group => [group.name, period(group)])]) };
+    }
+
     async function achievementManifest(version) {
         const [types, achievements, periodsFor] = await Promise.all([table('AchievementTypeTable', version), table('AchievementTable', version), achievementPeriods(version)]);
         const rows = Object.entries(types).map(([categoryId, row]) => {
@@ -1295,30 +1353,29 @@ export default function initialize() {
             const entries = Object.entries(achievements).filter(([, achievement]) => groupIds.has(achievement.groupId));
             const first = entries[0];
             const firstLevel = first ? Object.values(first[1].levelInfos || {})[0] : null;
-            const entitySignatures = Object.fromEntries(entries.map(([achievementId, achievement]) => [achievementId, diffSignature({
-                name: achievement.name,
-                order: achievement.order,
-                canBeUpgraded: achievement.canBeUpgraded,
-                canBePlated: achievement.canBePlated,
-                applyRareEffect: achievement.applyRareEffect,
-                periods: periodsFor(achievementId, achievement),
-                plateConditions: (achievement.plateConditions || []).map(condition => pick(condition, ['desc', 'progressToCompare'])),
+            const entities = Object.fromEntries(entries.map(([achievementId, achievement]) => [achievementId, {
+                name: text(achievement.name),
+                groupName: text(row.achievementGroupData.find(group => group.groupId === achievement.groupId)?.groupName),
+                canBeUpgraded: Boolean(achievement.canBeUpgraded),
+                canBePlated: Boolean(achievement.canBePlated),
+                applyRareEffect: Boolean(achievement.applyRareEffect),
+                periods: achievementTimes(periodsFor(achievementId, achievement)),
+                plateConditions: (achievement.canBePlated && achievement.plateConditions || []).map(condition => ({ desc: text(condition.desc), progress: condition.progressToCompare })),
                 levels: Object.values(achievement.levelInfos || {}).map(level => ({
                     achieveLevel: level.achieveLevel,
-                    completeDesc: level.completeDesc,
-                    conditions: (level.conditions || []).map(condition => pick(condition, ['desc', 'progressToCompare']))
+                    completeDesc: text(level.completeDesc),
+                    conditions: (level.conditions || []).map(condition => ({ desc: text(condition.desc), progress: condition.progressToCompare }))
                 }))
-            })]));
+            }]));
             return { categoryId, name: text(row.categoryName, categoryId), achievementCount: entries.length,
                 groupCount: groupIds.size, platedCount: entries.filter(([, achievement]) => achievement.canBePlated).length,
                 icon: first && firstLevel ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/medaliconbig/${first[0]}_lv${String(firstLevel.achieveLevel).padStart(2, '0')}.png` : '', categoryPriority: row.categoryPriority, hidden: false,
-                __diffGroupSignature: diffSignature({
-                    categoryName: row.categoryName,
-                    noObtainCanView: row.noObtainCanView,
-                    groups: (row.achievementGroupData || []).map(group => pick(group, ['groupId', 'groupName']))
-                }),
-                __diffEntitySignatures: entitySignatures,
-                __diffSignature: diffSignature([row, entries]) };
+                __config: () => ({ AchievementTypeTable: row, AchievementTable: Object.fromEntries(entries) }),
+                __group: {
+                    categoryName: text(row.categoryName),
+                    hidden: row.noObtainCanView === false
+                },
+                __entities: entities };
         });
         rows.sort((a, b) => (a.categoryPriority || 999) - (b.categoryPriority || 999) || compareId(a, b));
         return assignPriority(rows);
@@ -1382,10 +1439,29 @@ export default function initialize() {
         });
     }
 
-    async function activityManifest(version) {
-        const [activities, tags, times] = await Promise.all([
+    function activityScheduleRow(activityId, row, range) {
+        return {
+            activityId, name: text(row.name), rawType: row.type,
+            openTime: range.open, closeTime: range.close,
+            tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : ''
+        };
+    }
+
+    // The home page needs only current schedules, independently of change tracking.
+    async function activitySchedule(signal) {
+        const options = { signal, strict: true, reportMissing: false, akeProgress: false };
+        const [activities, times] = await Promise.all([
+            table('ActivityTable', undefined, options),
+            table('TimeRangeTable', undefined, { ...options, hydrate: false })
+        ]);
+        if (activities.__akeIncompleteText) throw new Error('Incomplete activity names');
+        return Object.entries(activities).map(([id, row]) => activityScheduleRow(id, row, cnRange(times, row.timeId)));
+    }
+
+    async function activityManifest(version, extended) {
+        const [activities, tags, times, [instructions, rewards]] = await Promise.all([
             table('ActivityTable', version), table('ActivityTagTable', version),
-            table('TimeRangeTable', version)
+            table('TimeRangeTable', version), comparisonTables(extended, version, ['InstructionBook', 'RewardTable'])
         ]);
         const now = Date.now();
         const rows = Object.entries(activities).map(([activityId, row], index) => {
@@ -1393,14 +1469,14 @@ export default function initialize() {
             const open = cnTimestamp(range.open);
             const close = cnTimestamp(range.close);
             const statusOrder = open > now ? 1 : close <= now ? 2 : Number.isFinite(close) ? 0 : 3;
-            return { activityId, name: text(row.name), rawType: row.type,
+            return { ...activityScheduleRow(activityId, row, range),
                 tags: activityTags(row.tagIds, tags),
-                openTime: range.open, closeTime: range.close,
-                tabImg: row.tabImg ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/activity/${row.tabImg}.png` : '',
                 statusOrder, sourceOrder: row.sortId ?? index, hidden: false,
-                __diffSignature: diffSignature([
-                    row, times[row.timeId], times[row.recommendTime], pick(tags, row.tagIds || [])
-                ]) };
+                __config: () => ({ ActivityTable: row, ActivityTagTable: pick(tags, row.tagIds),
+                    TimeRangeTable: pick(times, [row.timeId, row.recommendTime]), InstructionBook: instructions?.[row.instructionId],
+                    RewardTable: rewards?.[row.rewardId] }),
+                __snapshot: extended && activityView(row, activityTags(row.tagIds, tags), range, cnRange(times, row.recommendTime),
+                    instructions[row.instructionId], rewards[row.rewardId]) };
         });
         rows.sort((a, b) => a.statusOrder - b.statusOrder || a.sourceOrder - b.sourceOrder || compareId(a, b));
         return assignPriority(rows);
@@ -1583,11 +1659,12 @@ export default function initialize() {
         };
     }
 
-    async function ccManifest(version) {
-        const [activityCc, activities, dungeons, contracts, times, stages, tasks] = await Promise.all([
+    async function ccManifest(version, extended) {
+        const [activityCc, activities, dungeons, contracts, times, stages, tasks, tags] = await Promise.all([
             table('ActivityContingencyContractTable', version), table('ActivityTable', version), table('DungeonTable', version),
             table('ContingencyContractTable', version), table('TimeRangeTable', version),
-            table('ActivityConditionalMultiStageTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version)
+            table('ActivityConditionalMultiStageTable', version), table('ActivityConditionalMultiStageTaskConfigTable', version),
+            extended ? table('CcTagTable', version) : {}
         ]);
         const now = Date.now();
         const rows = Object.values(activityCc).map((row, index) => {
@@ -1606,7 +1683,22 @@ export default function initialize() {
                 dungeonName: text(dungeon.dungeonName), contractGroupCount: groups.length, contractCount,
                 dungeonSeriesId: dungeon.dungeonSeriesId || '',
                 sourceOrder: index, hidden: false,
-                __diffSignature: diffSignature([row, activity, dungeon, contracts[row.gameId], schedule]) };
+                __config: () => ({ ActivityContingencyContractTable: row, ActivityTable: activity, DungeonTable: dungeon,
+                    ContingencyContractTable: contracts[row.gameId], ActivityConditionalMultiStageTable: stages[row.activityId],
+                    ActivityConditionalMultiStageTaskConfigTable: tasks[row.activityId], TimeRangeTable: times[activity.timeId],
+                    CcTagTable: pick(tags, groups.flatMap(group => Object.values(group.contractMap || {}).map(tag => tag.tagId))) }),
+                __snapshot: extended && {
+                    name: text(activity.name), image: activity.tabImg, dungeonName: text(dungeon.dungeonName),
+                    time: period(range), endTime: formatCnTime(schedule.challengeEnd),
+                    schedule: Object.values(schedule.stageTimes).map(stage => [stage.name, period(stage.range), period(stage.calendar)]),
+                    taskTimes: Object.values(schedule.taskTimes).map(period),
+                    groups: groups.map(group => Object.values(group.contractMap || {}).map(tag => {
+                        const info = tags[tag.tagId] || {};
+                        return { name: text(info.name), desc: text(info.desc), icon: info.icon, suffix: info.romanNumSuffix,
+                            score: info.score ?? 0, unlockTime: formatCnTime(schedule.stageTimes[tag.unlockActivityStage]?.range.open),
+                            key: Boolean(tag.keyId), locked: Boolean(tag.lockIds?.length) };
+                    }))
+                } };
         });
         rows.sort((a, b) => a.sourceOrder - b.sourceOrder || compareId(a, b));
         return assignPriority(rows);
@@ -1650,14 +1742,38 @@ export default function initialize() {
     }
 
     // Explicitly invoked by maintainers; never run during normal module loading.
-    async function auditCoverage(modules = Object.keys(adapters)) {
+    async function auditCoverage(modules = [...Object.keys(adapters), 'gacha']) {
         const sources = { character: 'CharacterTable', weapon: 'WeaponBasicTable', enemy: 'EnemyTemplateDisplayInfoTable',
             equip: 'EquipTable', item: 'ItemTable', dungeon: 'DungeonSeriesTable', monument: 'DungeonSeriesTable', achievement: 'AchievementTypeTable',
-            activity: 'ActivityTable', cc: 'ActivityContingencyContractTable' };
+            activity: 'ActivityTable', cc: 'ActivityContingencyContractTable', gacha: ['GachaCharPoolTable', 'GachaWeaponPoolTable'] };
         const report = { generatedAt: new Date().toISOString(), dataSource: window.akeDataSource?.getState?.(), modules: {}, tables: [] };
         for (const module of modules) {
-            if (!adapters[module]) throw new Error(`Unknown module: ${module}`);
+            if (module !== 'gacha' && !adapters[module]) throw new Error(`Unknown module: ${module}`);
             try {
+                if (module === 'gacha') {
+                    const pools = await loadGachaRecords(tables);
+                    report.modules.gacha = {
+                        source: sources.gacha,
+                        includedCount: pools.length,
+                        missingPeriods: pools.filter(pool => !pool.run).map(pool => pool.poolId),
+                        partialPeriods: pools.filter(pool => pool.run && !pool.run.open).map(pool => pool.poolId),
+                        longTerm: pools.filter(pool => pool.run?.longTerm).map(pool => pool.poolId),
+                        missingShopGoods: pools.filter(pool => pool.type === 'weapon' && !pool.shopEntries.length).map(pool => pool.poolId),
+                        missingPoolContents: pools.filter(pool => pool.number && !pool.members?.length).map(pool => pool.poolId),
+                        incompleteRewards: pools.flatMap(pool => pool.poolRewards
+                            .filter(step => step.kind === 'unknown' || !step.items.length || step.items.some(item => !item.id || !item.icon))
+                            .map(step => ({ pool: pool.poolId, kind: step.kind, reward: step.rewardId }))),
+                        offRate: pools.flatMap(pool => pool.offRate.map(item => ({
+                            pool: pool.poolId, character: item.character.id, firstUp: item.sourceId, step: item.step
+                        }))),
+                        ambiguous: pools.filter(pool => pool.ambiguous).map(pool => pool.poolId),
+                        links: pools.flatMap(pool => pool.links.map(link => ({
+                            charPool: link.poolId, character: link.character.id, weaponPool: pool.poolId, weapon: link.weapon.id
+                        }))),
+                        unpairedWeapons: pools.filter(pool => pool.type === 'weapon' && !pool.links.length).map(pool => pool.poolId)
+                    };
+                    continue;
+                }
                 const source = await table(sources[module]);
                 const rows = await adapters[module][0]();
                 const included = new Set(module === 'equip'
@@ -1749,6 +1865,8 @@ export default function initialize() {
         table,
         tables,
         text,
+        icon,
+        activitySchedule,
         factoryEnvironment,
         equipmentRecipeVariants,
         auditCoverage,

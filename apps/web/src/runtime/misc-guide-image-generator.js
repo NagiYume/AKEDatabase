@@ -225,7 +225,7 @@ export default function createController(scope) {
         search.className = 'ake-ui-input';
         search.placeholder = `搜索${label}`;
         searchRow.append(searchIcon, search);
-        const list = ui.element('div', 'ake-ui-list guide-image-picker__list');
+        const list = ui.element('div', 'ake-ui-list guide-image-picker__list ake-ui-scroll-y');
         panel.append(searchRow, list);
         disclosure.append(summary, panel);
 
@@ -466,20 +466,6 @@ export default function createController(scope) {
         ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
     }
 
-    function drawPanel(x, y, w, h, title, dark = true, headerH = 54) {
-        roundRect(ctx, x, y, w, h, 10, dark ? '#282828' : '#f4f4f4', dark ? '#3e3e3e' : '#c2c2c2');
-        ctx.save();
-        roundRect(ctx, x, y, w, headerH, 10, dark ? '#383838' : '#333', null);
-        ctx.fillStyle = dark ? '#383838' : '#333';
-        ctx.fillRect(x, y + headerH - 6, w, 6);
-        ctx.fillStyle = 'rgba(0,0,0,.35)';
-        ctx.fillRect(x + 8, y + headerH - 1, w - 16, 1);
-        ctx.fillStyle = '#ffb228';
-        roundRect(ctx, x + 16, y + (headerH - 18) / 2, 5, 18, 2, '#ffb228', null);
-        ctx.restore();
-        drawText(title, x + 32, y + headerH / 2, 27, '#fff', 'left', 700);
-    }
-
     function drawBarChart(x, y, w, h) {
         const labels = splitList(state.potentialLabels, ['0潜', '1潜', '2潜', '3潜', '4潜', '5潜', '5+6潜']);
         const values = splitList(state.potentialValues, labels.map(() => '100')).map(value => normalizeNumber(value, 0));
@@ -493,7 +479,6 @@ export default function createController(scope) {
         }
         values.forEach((value, index) => {
             const barH = Math.max(6, (value / max) * plotH);
-            const bx = x + gap * index + gap * 0.25;
             const bw = Math.min(52, gap * 0.55);
             const barX = x + gap * index + gap / 2 - bw / 2;
             const barY = y + 34 + plotH - barH;

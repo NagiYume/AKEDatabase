@@ -16,7 +16,7 @@
 
 - `apps/web/src/runtime/ake-ui.js` 的 `Object.freeze` 列出公开 API。`card`、`detailHeader`、`directoryItem` 会显示传入的 ID，调用方负责按可见性规则传值。
 - `apps/web/src/DirectoryDrawer.vue` 通过 `title-key` 和目录插槽接入。条目确认时用 `v-model` 或 `closeDirectoryDrawer(element)` 关闭抽屉。列表内容、路由和筛选保留在页面。
-- `apps/web/src/MobileDrawer.vue` 供 `App.vue` 和 `DirectoryDrawer.vue` 共用。两者使用同一标题栏、关闭按钮、间距和动效。返回模块列表放在 `leading` 插槽。模块页的「返回起始页」放在抽屉底部，与「二级菜单」并排。
+- `apps/web/src/MobileDrawer.vue` 供 `App.vue` 和 `DirectoryDrawer.vue` 共用。两者使用同一标题栏、关闭按钮、间距和动效。模块抽屉顶部保留搜索，常用区和折叠分类共用一个滚动列表，模块页的「返回起始页」放在抽屉底部。
 - `apps/web/public/theme/light.css` 维护公共变量、组件结构和响应式。组件在 dark.css、yellow.css 中继承对应主题变量。
 
 ## 用来识别风格的当前值

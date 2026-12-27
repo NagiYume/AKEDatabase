@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import BrandArtwork from "../BrandArtwork.vue";
+import DevelopmentTimeline from "../about/DevelopmentTimeline.vue";
 
 const t = window.akeI18n.scope("modules.about.sponsor");
 const language = window.akeI18n.getLanguage();
@@ -90,6 +91,8 @@ onMounted(async () => {
                 </div>
             </header>
 
+            <DevelopmentTimeline />
+
             <section class="ake-ui-section" data-variant="surface">
                 <header class="ake-ui-section__header">
                     <h2
@@ -151,6 +154,17 @@ onMounted(async () => {
                             >
                             <p data-i18n="modules.about.partners.perlicaBot">
                                 QQ 机器人与《终末地》游戏助手。
+                            </p>
+                        </li>
+                        <li class="ake-ui-card">
+                            <a
+                                href="https://github.com/Billtranscend/Priestess-QQbot"
+                                target="_blank"
+                                rel="noopener"
+                                >Priestess QQbot<br />普瑞赛斯机器人</a
+                            >
+                            <p data-i18n="modules.about.partners.priestessQqbot">
+                                面向《明日方舟：终末地》玩家群的开源 QQ 官方机器人。
                             </p>
                         </li>
                         <li class="ake-ui-card">

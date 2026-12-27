@@ -48,4 +48,6 @@ renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负�
 - 2026-11-27 的用户截图给出旧水坝 `288/288`，提示对应 `ErrorCodeTable[2737]`（`ErrFactoryPlaceBuildingLimit`），包含待建造设备。2736 是用另一条提示展示的设备压力限制。客户端 `CommonToastConfig.lua::processFacNodeLimit` 将参数 0、1 分别格式化为当前量、上限。关卡文件和已读取的 TableCfg 尚未找到 2737 上限的来源，因此按用户要求撤下设备数量上限的页面展示。
 - 全站搜索对商品、已显示的效果与条件、免费线路设备和相关科技名称使用同一商品到地区的关联。关卡文件内容由资产索引加载。
 
+[版本比较](../version-changes/SKILL.md)　play-views.js 按地区、发展等级、据点和各设施的等级键比对，levelEffects 共用页面的逐级效果计算。region.js 只在普通新增标签模式使用矿点 addedVersion，场景文件及依赖场景范围的工厂分区不作历史推断。等级说明内的设施更新依赖 light.css 的容器查询。按说明列可用宽度切换单列和双列，允许长文本换行。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

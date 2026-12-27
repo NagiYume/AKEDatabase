@@ -17,6 +17,7 @@ description: 维护 AKEDatabase 的缘缘庄模块（inn）。经营和农牧在
 | 修改点 | 文件与搜索词 |
 | --- | --- |
 | 经营和农牧目录 | [life-catalog.js](../../../apps/web/src/runtime/life-catalog.js) · `definitions.inn` |
+| 刷新商品消耗 | [life-catalog.js](../../../apps/web/src/runtime/life-catalog.js) · `InnGoodsRandomTable.goodsId` 关联 `ShopGoodsTable`，取 [shopGoodsPrice](../../../apps/web/src/runtime/shop-price.js) 返回的 `current` |
 | 制作原料与解锁 | [inn.js](../../../apps/web/src/runtime/inn.js) · `recipe` |
 | 分类卡片挂载 | [inn.js](../../../apps/web/src/runtime/inn.js) · `mountDetail` |
 

@@ -3,6 +3,9 @@ import { bindDungeonCombat, createDungeonCombatRenderer, renderDungeonStageBody 
 import { renderDropEntry } from './enemy-drop-data.js';
 import { energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, loadEnergyPointSpawners, TERM_FIELDS } from './energy-point-data.js';
 
+import { renderVersionDiff } from './module-overview.js';
+import { snapshot, paint, itemList, showChanges } from './section-changes.js';
+
 const MODULE = 'energy_point';
 const MONSTER_ICONS = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/monstericonbig';
 const t = (key, params) => window.akeI18n.t(`modules.energy_point.${key}`, params);
@@ -75,13 +78,25 @@ function renderHandbook(rows, c) {
 }
 
 function renderMatrix(rows, ids, c) {
-    const head = ids.map(id => `<th scope="col"><span>${c.h(termName(id, c))}</span></th>`).join('');
+    const removed = new Map();
+    for (const row of rows) for (const [key, change] of row.diff?.fields || []) {
+        const [field, id] = key.split('/');
+        if (TERM_FIELDS.includes(field) && !change.after && !ids.includes(id)) removed.set(id, change.before);
+    }
+    const columns = [...ids, ...removed.keys()];
+    const head = columns.map(id => `<th scope="col"><span>${c.h(removed.get(id) || termName(id, c))}</span></th>`).join('');
     const body = rows.map(row => {
-        const cells = ids.map(id => {
+        const cells = columns.map(id => {
             const available = row.termIds.has(id);
-            return `<td data-obtainable="${available}" aria-label="${c.h(t(available ? 'obtainable' : 'unobtainable'))}">${available ? '✓' : '✕'}</td>`;
+            const changed = TERM_FIELDS.some(field => {
+                const change = row.diff?.fields.get(field + '/' + id);
+                return change && (!change.before || !change.after);
+            });
+            const mark = available ? '✓' : '✕';
+            const cell = changed ? '<span class="ake-version-value">' + (available ? '<ins>✓</ins>' : '<del>✓</del>') + '</span>' : mark;
+            return `<td data-obtainable="${available}" aria-label="${c.h(t(available ? 'obtainable' : 'unobtainable'))}">${cell}</td>`;
         }).join('');
-        return `<tr><th scope="row">${locationLink(row)}</th>${cells}</tr>`;
+        return `<tr${row.diff?.wholeAdded ? ' data-version-block="added"' : ''}><th scope="row">${paint(row.diff, 'area', locationLink(row))}</th>${cells}</tr>`;
     }).join('');
     return `<div class="ake-ui-table-shell energy-point-matrix-shell" tabindex="0" role="region" aria-label="${c.h(t('overview'))}">
             <table class="ake-ui-table energy-point-matrix">
@@ -184,9 +199,19 @@ function mountOverview(detail, rows, c, filters) {
         lastWidth = width;
         fitHeaders(matrixResults.querySelector('.energy-point-matrix-shell'));
     };
-    matrix.addEventListener('change', () => {
+    const refreshMatrix = () => {
+        const table = matrixResults.querySelector('.energy-point-matrix');
+        const changes = table ? rows.flatMap(row => {
+            if (!row.diff) return [];
+            if (row.diff.wholeAdded) return [{ kind: 'added' }];
+            return [...row.diff.fields].filter(([key, change]) => key === 'area' ||
+                TERM_FIELDS.includes(key.split('/')[0]) && (!change.before || !change.after)).map(([, change]) => change);
+        }) : [];
+        renderVersionDiff(detail, { __versionDiff: { changes } });
         fitHeaders(matrixResults.querySelector('.energy-point-matrix-shell'));
-    }, { signal });
+    };
+    matrix.addEventListener('change', refreshMatrix, { signal });
+    refreshMatrix();
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(matrixResults);
@@ -224,10 +249,13 @@ function renderDetail(row, c) {
     const selected = row.stages.at(-1);
     const terms = TERM_FIELDS.map((field, index) => {
         const ids = orderedTerms(new Set(row.config[field] || []), c);
-        const labels = ids.map(id => window.AKEUI.badge({
+        const labels = ids.map(id => paint(row.diff, field + '/' + id, window.AKEUI.badge({
             label: termName(id, c), element: 'button', className: 'v2i-header-filter',
             attributes: { type: 'button', 'data-energy-filter-field': field, 'data-energy-filter-id': id }
-        }).outerHTML);
+        }).outerHTML));
+        for (const [key] of row.diff?.fields || []) {
+            if (key.startsWith(field + '/') && !ids.includes(key.slice(field.length + 1))) labels.push(paint(row.diff, key, ''));
+        }
         return [c.h(t(`termGroups.${index}`)), `<div class="ake-ui-material__items">${labels.join('') || '—'}</div>`];
     });
     let combat = c.state();
@@ -262,7 +290,7 @@ function renderDetail(row, c) {
         <section class="ake-ui-section v2d-stage" data-card-kind="dungeon" data-energy-point-combat>${combat}</section>`;
 }
 
-function rewardRows(row, stage, c, renderer) {
+function rewardGroups(row, stage, c) {
     const { GameMechanicTable, RewardTable, RewardDropTable, ItemTable } = c.tables;
     const mechanics = GameMechanicTable[stage.gameMechanicsId];
     if (!mechanics) c.issue('missing-reference', 'GameMechanicTable', stage.gameMechanicsId);
@@ -284,14 +312,19 @@ function rewardRows(row, stage, c, renderer) {
         ...(clear?.probItemBundles || []).map(resolvePool),
         ...(stage.probGemItemIds || []).map(id => ({ id }))
     ] : [];
-    const rows = [
+    return [
         [dungeonText('rewards.firstClear'), [...(first?.itemBundles || []), ...(first?.probItemBundles || [])]],
         [t('clearReward'), clearItems],
         [t('possibleEssences'), possibleEssences]
     ];
-    return `<div class="v2d-rewards energy-point-reward-rows">${rows.map(([label, items]) =>
+}
+
+function rewardRows(row, stage, c, renderer) {
+    const { ItemTable } = c.tables;
+    const rows = rewardGroups(row, stage, c);
+    return `<div class="v2d-rewards energy-point-reward-rows">${rows.map(([label, items], index) =>
         `<div class="v2d-rewards-block"><span class="v2d-rewards-title">${c.h(label)}</span>
-        <div class="v2d-rewards-content">${renderer.renderRewardItems(items, ItemTable) || '—'}</div></div>`
+        <div class="v2d-rewards-content">${paint(row.diff, stage.worldLevel + '/reward/' + index, renderer.renderRewardItems(items, ItemTable) || '—')}</div></div>`
     ).join('')}</div>`;
 }
 
@@ -345,10 +378,12 @@ function mountDetail(row, c, detail, renderer, mapsReady) {
         const token = ++request;
         const stage = row.stages.find(entry => String(entry.worldLevel) === selector.value);
         if (!stage) return;
-        description.innerHTML = c.rich(stage.desc);
-        recommendedLevel.textContent = stage.recommendLv ?? '—';
-        stamina.textContent = stage.costStamina ?? '—';
+        const prefix = stage.worldLevel + '/';
+        description.innerHTML = paint(row.diff, prefix + 'desc', c.rich(stage.desc));
+        recommendedLevel.innerHTML = paint(row.diff, prefix + 'level', c.h(stage.recommendLv ?? '—'));
+        stamina.innerHTML = paint(row.diff, prefix + 'stamina', c.h(stage.costStamina ?? '—'));
         rewards.innerHTML = rewardRows(row, stage, c, renderer);
+        if (row.diff && token > 1) showChanges(detail, row.diff);
         const render = ({ waveHtml, mapHtml, enemiesHtml }) => {
             waves.innerHTML = waveHtml;
             map.innerHTML = mapHtml;
@@ -405,11 +440,9 @@ function mountDetail(row, c, detail, renderer, mapsReady) {
     return () => controller.abort();
 }
 
-export default function mountEnergyPoints(root) {
-    const renderer = createDungeonCombatRenderer();
-    const filters = {};
+export function catalogSpec(root, renderer, filters) {
     let mapsReady;
-    const catalog = window.AKECatalog.mount({
+    return {
         id: MODULE, root, showRaw: false,
         tables: ['WorldEnergyPointGroupTable', 'WorldEnergyPointTable', 'GemTable', 'LevelDescTable',
             'GameMechanicTable', 'RewardDropTable', 'EnemyTable', 'EnemyTemplateDisplayInfoTable', 'EnemyAttributeTemplateTable',
@@ -417,6 +450,26 @@ export default function mountEnergyPoints(root) {
         optional: ['WikiEnemyDropTable', 'FactoryManualCraftFormulaUnlockTable'],
         primary: ['WorldEnergyPointGroupTable', 'WorldEnergyPointTable'],
         build, renderOverview, render: renderDetail,
+        snapshot(row, c) {
+            const view = snapshot(row.id, row.name, { group: row.config, stages: row.stages });
+            const { put } = view;
+            put('name', row.name);
+            put('area', row.area, 'text', t('title'));
+            TERM_FIELDS.forEach((field, i) => {
+                for (const id of row.config[field] || []) put(field + '/' + id, termName(id, c), 'relation', t('termGroups.' + i));
+            });
+            for (const stage of row.stages) {
+                const key = stage.worldLevel + '/';
+                const put = view.child(key);
+                const level = t('worldLevel') + ' ' + stage.worldLevel + ' · ';
+                put(key + 'desc', c.text(stage.desc), 'text', level + row.name);
+                put(key + 'level', stage.recommendLv, 'number', level + dungeonText('meta.recommendedLevel'));
+                put(key + 'stamina', stage.costStamina, 'number', level + dungeonText('meta.staminaCost'));
+                rewardGroups(row, stage, c).forEach(([label, items], index) =>
+                    put(key + 'reward/' + index, itemList(c.tables, items), 'reward', level + label));
+            }
+            return view;
+        },
         mountOverview: (detail, rows, c) => mountOverview(detail, rows, c, filters),
         mountDetail(row, c, detail) {
             const disposeCombat = mountDetail(row, c, detail, renderer, mapsReady ||= renderer.loadMaps());
@@ -425,7 +478,7 @@ export default function mountEnergyPoints(root) {
                 if (!button) return;
                 const { energyFilterField: field, energyFilterId: id } = button.dataset;
                 filters[field] = id;
-                catalog.select(null);
+                filters.select(null);
                 detail.scrollTop = 0;
                 const select = detail.querySelector(`[data-energy-point-filter="term"] select[name="${CSS.escape(field)}"]`);
                 const trigger = select?.closest('.ake-ui-select')?.querySelector('.ake-ui-select__trigger');
@@ -437,6 +490,12 @@ export default function mountEnergyPoints(root) {
                 disposeCombat?.();
             };
         }
-    });
+    };
+}
+
+export default function mountEnergyPoints(root) {
+    const filters = {};
+    const catalog = window.AKECatalog.mount(catalogSpec(root, createDungeonCombatRenderer(), filters));
+    if (catalog) filters.select = catalog.select;
     return catalog;
 }

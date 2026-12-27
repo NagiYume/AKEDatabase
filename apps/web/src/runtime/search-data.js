@@ -2,6 +2,7 @@ import { waitForShared as wait } from './shared-request.js';
 import { visibleCombatSkill } from './combat-sources.js';
 import { skillReference } from './combat-groups.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
+import { arsenalShopIndex, gachaEntryId, gachaGifts } from './gacha-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
@@ -21,7 +22,7 @@ export default function initialize() {
     function contextKey() {
         const state = window.akeDataSource?.getState?.();
         return JSON.stringify([endpoint, state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
-            state?.manifest?.sharedRevision, window.__akeForceRefreshTimestamp, window.akeI18n.getLanguageInfo().table]);
+            state?.manifest?.sharedRevision, window.akeI18n.getLanguageInfo().table]);
     }
 
     function parseResponse(raw) {
@@ -34,7 +35,7 @@ export default function initialize() {
         return data;
     }
 
-    function pathParts(path) {
+    function pathParts(path, table) {
         if (typeof path !== 'string' || path[0] !== '$') return null;
         const parts = [];
         let offset = 1;
@@ -56,7 +57,8 @@ export default function initialize() {
             if (['__proto__', 'prototype', 'constructor'].includes(key) || key === '*') return null;
             parts.push(key); offset += length;
         }
-        return parts.length >= 2 ? parts : null;
+        // TextTable rows are themselves text references, including at $.key.
+        return parts.length >= (table === 'TextTable' ? 1 : 2) ? parts : null;
     }
 
     function atPath(value, parts) {
@@ -294,6 +296,50 @@ export default function initialize() {
         }
         if (has('v3_character') && source === 'GachaCharPoolTable' && field === 'name') {
             for (const id of row.upCharIds || []) await from('CharacterTable', id, 'v3_character');
+        }
+        if (has('v3_shop') && source === 'GachaWeaponPoolTable' && field === 'name') {
+            const { byPool } = await once('shop:arsenal', async () => {
+                const [groups, shops, goods] = await Promise.all([table('ShopGroupTable'), table('ShopTable'), table('ShopGoodsTable')]);
+                return arsenalShopIndex(groups, shops, goods);
+            });
+            for (const entryId of byPool.get(key) || []) add('v3_shop', entryId, title(row));
+        }
+        if (has('v3_gacha') && field === 'name') {
+            if (source === 'GachaCharPoolTable' || source === 'GachaWeaponPoolTable') {
+                const type = source === 'GachaCharPoolTable' ? 'character' : 'weapon';
+                add('v3_gacha', gachaEntryId(type, key), title(row));
+            }
+            if (source === 'CharacterTable' || source === 'ItemTable') {
+                const character = source === 'CharacterTable';
+                const pools = await once('gacha:' + source, async () => {
+                    const index = new Map();
+                    const rewards = character ? null : await table('RewardTable');
+                    for (const type of character ? ['character'] : ['weapon', 'character']) {
+                        const prefix = type === 'character' ? 'GachaCharPool' : 'GachaWeaponPool';
+                        const members = character === (type === 'character');
+                        const [data, contents, types] = await Promise.all([
+                            table(prefix + 'Table'), members && table(prefix + 'ContentTable', true),
+                            !character && table(prefix + 'TypeTable')
+                        ]);
+                        for (const [id, pool] of entries(data)) {
+                            const entry = { id: gachaEntryId(type, id), title: title(pool) };
+                            const targets = new Set();
+                            if (members) {
+                                for (const target of (character ? pool.upCharIds : pool.upWeaponIds) || []) targets.add(target);
+                                for (const item of contents[id]?.list || []) targets.add(character ? item.charId : item.itemId);
+                            }
+                            if (!character) {
+                                for (const gift of gachaGifts(pool, types[pool.type] || {}, rewards)) {
+                                    for (const item of gift.items) targets.add(item.id);
+                                }
+                            }
+                            for (const target of targets) if (target) append(index, target, entry);
+                        }
+                    }
+                    return index;
+                });
+                for (const pool of pools.get(key) || []) add('v3_gacha', pool.id, pool.title);
+            }
         }
 
         // The catalogue owns stable routes and explicitly displayed text fields.
@@ -689,22 +735,21 @@ export default function initialize() {
             }
         }
         if (source === 'SNSDialogTable' && has('baker')) add('baker', row.dialogId || key, title((await table('SNSChatTable'))[row.chatId]));
-        if (has('v3_mission') && window.akeAssetIndex &&
-            ((source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
-             (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc'))) {
-            const ids = source === 'MissionExtraInfoTable' ? [key] :
-                [row.relatedMissionId, ...Object.values(row.dialogContentData || {}).map(node => node.linkMissionId)].filter(Boolean);
-            if (ids.length) {
-                const missions = await once('missionEntries', async () => new Map(
-                    (await wait(window.akeAssetIndex.listJsonFiles('MissionRuntimeAsset'), signal))
-                        .filter(entry => entry.missionName?.key).map(entry => [entry.id, entry.missionName.key])
-                ));
-                const texts = await table('TextTable');
-                for (const id of new Set(ids)) {
-                    const name = texts[missions.get(id)];
-                    if (name?.text) add('v3_mission', id, name);
-                }
-            }
+        if (has('v3_mission') && window.akeAssetIndex && (
+            source === 'TextTable' || (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc') ||
+            (source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
+            (source === 'RadioTable' && field === 'radioSingleDataList' && ['actorName', 'radioText'].includes(parts[3])) ||
+            (source === 'RemoteCommonTable' && field === 'remoteCommSingleDataList' && ['actorName', 'remoteCommText'].includes(parts[3])) ||
+            (source === 'DialogTextTable' && ['actorName', 'dialogText', 'hint'].includes(field)) ||
+            (source === 'Dialog2DTextTable' && ['dialog2dTitle', 'dialog2dText'].includes(field)) ||
+            (source === 'DialogOptionTable' && field === 'optionText') ||
+            (source === 'SNSDialogOptionTable' && field === 'optionDesc') ||
+            (source === 'ReadingPopUpTable' && field === 'title') ||
+            (source === 'PrtsRecord' && field === 'name') ||
+            (source === 'RichContentTable' && (field === 'title' || (field === 'contentList' && parts[3] === 'content')))
+        )) {
+            const { missionSearchTargets } = await import('./mission-search.js');
+            await missionSearchTargets(source, row, parts, { table, signal, once }, { add, append, entries, wait });
         }
         if (source === 'SNSChatTable' && has('baker')) {
             const dialogs = entries(await table('SNSDialogTable')).filter(([, dialog]) => dialog.chatId === key);
@@ -834,7 +879,7 @@ export default function initialize() {
                     return definition?.tables.includes(hit.Table)
                         ? [{ module, entryId: definition.entryId, reason: definition.coverage }] : [];
                 });
-                const parts = pathParts(hit.Path);
+                const parts = pathParts(hit.Path, hit.Table);
                 try {
                     if (!parts) result.status = 'unsupportedPath';
                     else {

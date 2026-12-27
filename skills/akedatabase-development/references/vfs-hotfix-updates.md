@@ -42,7 +42,9 @@ delta 临时文件以资源路径、目标名、补丁路径组合的 SHA-256 �
 
 ## Linux 服务端增量解包
 
-- `vendor/tablecfg_parser.py` 读取 BLC 逐表的正文 MD5。只有正文首次解密核对一致后才能把结果存入按解析器、路径、长度及 MD5 匹配的缓存。后续命中时跳过对应表的 CHK 区段读取和解密。摘要不可用时回退到按正文 SHA-256 判断。VFS 准备和任务快照仍然按块执行。
+- `vendor/tablecfg_parser.py` 读取 BLC 逐表的正文 MD5。只有正文首次解密核对一致后才能把结果存入按解析器、路径、长度及 MD5 匹配的缓存。后续命中时跳过对应表的 CHK 区段读取和解密。流式路径遇到摘要缺失或不匹配时回退 VFS，完整文件校验后允许按正文 SHA-256 判断。
+- 自动监听及 `once` 默认先由 `VfsUpdater` 准备完整 TableCfg 区块，再从任务快照解包。仅服务配置显式设置 `"stream_download_enabled": true` 时，`worker.py` 才对新资源身份优先调用 `tablecfg_extract.py --stream`。`vendor/unpacker.py` 与本地流程共用路径检查、缓存和导出。独立的 `stream.py` 仅为未命中项请求严格区间，输入限定为本轮 main/initial 索引。服务端不读写桌面流式索引。流式准备或解包失败回退旧流程，取消和发布失败不回退。
+- 发布成功后 `completed.json.vfs_pending` 记录备用 VFS 待办，可在同版重启后单独重试。`vendor/vfs_update.py` 在区块锁内校验完整流式文件后移到 staging，部分区间不能复用。流式任务没有完整的 source/VFS 快照。详见[热更新与备用 VFS](../../../tools/ake-server-tool/OPERATIONS.md#热更新与备用-vfs)。离线回归入口为 `tools/ake-server-tool/tests/test_stream.py`。
 - 任何表都以当前版本的完整计划为准。普通发布可按文件大小和 MD5 从历史目录复制独立对象，失败则本地上传。源和目标分别使用 `CopySourceIfMatch` 与 R2 专用的 `cf-copy-destination-if-none-match`。见 [R2 条件写入](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)。禁止跨版本引用代替本版文件。缺失、冲突、多余对象均不得提交清单。登录后可分别查看本地上传、桶内复制和回退数。
 
 - `tools/ake-server-tool/ake_server/worker.py` 将本任务工作根作为 `--cache-root` 传给 `tablecfg_extract.py`。常驻任务跨版本使用 `.ake-cache/tables.sqlite3`，模拟任务使用其独立工作根。单独调用解析器时省略该参数即可关闭缓存。仅同步 TableCfg 相关代码，服务端的 `vendor` 可独立部署。

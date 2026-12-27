@@ -9,7 +9,7 @@ description: 维护 AKEDatabase 的演武集算任务模块（simulation_trainin
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=simulation_training_tasks`，默认位于二级菜单。页面在[SimulationTrainingTasksPage.vue](../../../../apps/web/src/pages/SimulationTrainingTasksPage.vue)。
+- 注册入口 `/?plugin=simulation_training_tasks`，默认位于「玩法与任务」。页面在[SimulationTrainingTasksPage.vue](../../../../apps/web/src/pages/SimulationTrainingTasksPage.vue)。
 - 相关脚本包括 [misc-simulation-training-tasks.js](../../../../apps/web/src/runtime/misc-simulation-training-tasks.js)。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 

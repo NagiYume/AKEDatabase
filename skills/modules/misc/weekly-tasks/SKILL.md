@@ -9,7 +9,7 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=weekly_tasks`，默认位于二级菜单。页面在[WeeklyTasksPage.vue](../../../../apps/web/src/pages/WeeklyTasksPage.vue)。
+- 注册入口 `/?plugin=weekly_tasks`，默认位于「玩法与任务」。页面在[WeeklyTasksPage.vue](../../../../apps/web/src/pages/WeeklyTasksPage.vue)。
 - 相关脚本包括 [misc-weekly-tasks.js](../../../../apps/web/src/runtime/misc-weekly-tasks.js)。
 - 页面以独立模块注册，由[全站模块控制器](../../../../apps/web/src/runtime/module-controller.js)挂载。条目直链的 ID 通过 `context.routeId` 传入。
 
@@ -32,5 +32,7 @@ ActivityWeeklyTaskTable 按 ACTIVITY_ID 筛任务，ActivityWeeklyTaskMileStoneT
 窄屏里程碑采用双列，任务列表在分数右侧排描述和目标。选中周的日期范围单独排在任务统计下方，按日期端点换行。
 
 `ActivityTable.timeId` 关联国服活动时段，`weekRange` 从活动开始逐周计算所选任务周的起止时间。有活动结束时间时，以该时间为最后边界。当前周状态每分钟重新计算。
+
+[版本比较](../../version-changes/SKILL.md)　play-views.js 以 weekN 和 taskId 匹配每周任务，weeklyTarget 复用展示倍率。里程碑及活动时段单独比较，在每周页共用。动态倒计时和当前周不参与比较。周选择器与任务按改动排序，切周和默认选择仍用实际周数。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

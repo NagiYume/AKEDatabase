@@ -1,6 +1,6 @@
 ---
 name: akedatabase-ui-style
-description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、详情、分节、筛选、卡片、状态与移动端的呈现，依据现有 AKEUI 组件和三主题选择结构。用于模块界面实现及风格审阅；不替代数据适配与模块注册规范。
+description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、详情、分节、筛选、卡片、状态与移动端的呈现，依据现有 AKEUI 组件和四种主题选择结构。用于模块界面实现及风格审阅；不替代数据适配与模块注册规范。
 ---
 
 # AKEDatabase 页面风格统一
@@ -61,6 +61,8 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 ## 主题、图标与密度
 
+新版与旧版亮色共用 light.css。基础变量保留旧版灰蓝色，`:root[data-ake-theme="light"]` 定义新版暖灰和红橙色。首页沿用对应亮色的强调色、选中底色和边框。新版的悬停背景使用 `--ake-ui-surface-hover`，选中背景使用 `--active-bg`，保留稀有度与状态标记。主题入口见[全局设置](../modules/settings/SKILL.md)。
+
 默认继承组件的字体、行高、间距、边框和圆角。优先使用主题已有的 `--ake-ui-space-*`、`--ake-ui-radius*`、`--ake-ui-border`、`--ake-ui-surface*`、`--text-color`、`--desc-color`、`--accent-color`，不从某个主题截图提取固定色值或另建设计 token。
 
 图标使用真实素材关联及现有图标／材料组件。保留原有容器的缩放、缺图回退和加载处理，不强制所有图片裁成同一种比例。稀有度、类别色和详情强调色只在有明确业务语义时使用；帝江号的图标底色、滤镜和填充比例不是全站默认值。
@@ -73,7 +75,7 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 - 模块列表使用通用目录行和控件。关闭、返回、搜索等路径型 SVG 可用 [AkeIcon.vue](../../apps/web/src/AkeIcon.vue)，与 `AKEUI.icon` 共用路径。模块业务图标沿用对应的游戏素材。
 - Vue 条目目录使用 [DirectoryDrawer.vue](../../apps/web/src/DirectoryDrawer.vue)。传入 `title-key`，默认插槽放搜索、可选筛选和列表。组件在移动底栏提供「页面目录」入口，桌面直接显示同一份侧栏内容。按需用 `button-key` 指定入口文案，页面主动控制展开时绑定布尔型 `v-model`。页面内的快捷入口可用 `getDirectoryDrawerTrigger(element)` 找到对应按钮。`AKECatalog` 页继续使用 `data-catalog-search`、`data-catalog-list` 和 `data-catalog-detail` 绑定业务。
 - 页面负责搜索条件、筛选条件和当前选中项。输入与筛选保持抽屉打开，确认条目或收到条目深链时关闭。关闭按钮、遮罩和 Escape 关闭后回焦入口。切换到桌面时关闭抽屉，保留搜索和列表状态。
-- 使用 DOM 控制器的页面在确认条目后可调用 `closeDirectoryDrawer(element)`。若下一步主动聚焦详情，传入 `{ restoreFocus: false }`。全站模块菜单在 `App.vue`，负责模块切换和一级／二级菜单。
+- 使用 DOM 控制器的页面在确认条目后可调用 `closeDirectoryDrawer(element)`。若下一步主动聚焦详情，传入 `{ restoreFocus: false }`。全站模块菜单在 `App.vue`，通过 ModuleMenu.vue 共享常用区和折叠分类。
 - 桌面侧栏和移动抽屉使用站点的 1000 px 分界。列表独立滚动，限制长筛选区的高度，确保打开筛选后还能浏览条目。
 - 表格由 table-shell 承担横向溢出；长标题、英文文案和富文本使用公共换行结构。不要靠固定整页宽度或隐藏正文解决溢出。
 - 使用 button、input、select、summary 等正确元素；保留 label、键盘焦点样式、`aria-expanded`、`aria-hidden` 与控件实际状态的一致性。图标操作要有可读名称，不能仅依赖颜色表达选择。
@@ -85,6 +87,6 @@ description: 在 AKEDatabase 新建模块或调整页面布局时统一目录、
 
 读取修改内容和 Git 差异，核对所用 API、类名、DOM 层次及主题作用域确实存在。说明选择了哪个参考模块、复用了哪些组件、哪些业务差异需要保留。不要为了统一新模块顺带重写旧页面。
 
-默认不运行测试、构建、lint、语法检查、Node、浏览器、截图或 skill 验证脚本。列出本次相关的用户验收点：三主题、桌面／窄屏、长文本、缺图、加载／空／失败、筛选与选择、折叠／弹层、隐藏信息开关。明确这是静态审阅，不宣称已经验证视觉效果。
+默认不运行测试、构建、lint、语法检查、Node、浏览器、截图或 skill 验证脚本。列出本次相关的用户验收点，包括新版亮色、旧版亮色、护眼、暗色、桌面／窄屏、长文本、缺图、加载／空／失败、筛选与选择、折叠／弹层、隐藏信息开关。明确这是静态审阅，不宣称已经验证视觉效果。
 
 仅维护本 skill 及其入口不更新网站资源版本；实际页面变更遵循项目开发规范。

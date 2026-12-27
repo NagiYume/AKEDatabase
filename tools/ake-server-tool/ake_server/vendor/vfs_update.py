@@ -321,7 +321,7 @@ class VfsUpdater:
         self.token.raise_if_cancelled()
         return patched
 
-    def prepare(self, latest, entries, entry_parts, blocks, game_roots=()):
+    def prepare(self, latest, entries, entry_parts, blocks, game_roots=(), *, stream_root=None):
         """Commit versions independently; never remove bases before staging succeeds."""
         self.root.mkdir(parents=True, exist_ok=True)
         lock_path = self.root / '.vfs-update.lock'
@@ -342,7 +342,7 @@ class VfsUpdater:
                 fresh = VfsUpdater(self.root, self.client, self.downloader, self.token, self.progress,
                                    self.legacy_records)
                 self.records = fresh.records
-                return self._prepare(latest, entries, entry_parts, blocks, game_roots)
+                return self._prepare(latest, entries, entry_parts, blocks, game_roots, stream_root)
             finally:
                 if os.name == 'nt':
                     lock.seek(0)
@@ -350,11 +350,13 @@ class VfsUpdater:
                 else:
                     fcntl.flock(lock, fcntl.LOCK_UN)
 
-    def _prepare(self, latest, entries, entry_parts, blocks, game_roots):
+    def _prepare(self, latest, entries, entry_parts, blocks, game_roots, stream_root=None):
+        if stream_root is not None:
+            assert_no_linked_files(stream_root, '流式任务目录')
         assert_no_linked_files(self.vfs, '工作 VFS')
         assert_no_linked_files(self.root / 'vfs-staging', 'VFS 暂存目录')
         target_identity = identity(latest)
-        counts = dict(workspace=0, copied=0, patched=0, downloaded=0, full_bytes=0, patch_bytes=0)
+        counts = dict(workspace=0, streamed=0, copied=0, patched=0, downloaded=0, full_bytes=0, patch_bytes=0)
         generation = hashlib.sha256(json.dumps(target_identity, sort_keys=True).encode()).hexdigest()[:24]
         for block in blocks:
             selected = [e for e in entries if e.name.startswith('VFS/' + BLOCK_IDS[block] + '/')]
@@ -387,6 +389,13 @@ class VfsUpdater:
                 if self.matches(staged, entry):
                     continue
                 staged.unlink(missing_ok=True)
+                if stream_root is not None:
+                    candidate = safe_target(stream_root, entry.name)
+                    if self.matches(candidate, entry):
+                        staged.parent.mkdir(parents=True, exist_ok=True)
+                        os.replace(candidate, staged)
+                        counts['streamed'] += 1
+                        continue
                 copied = False
                 if mode == 'full':
                     for root in game_roots:
@@ -441,7 +450,7 @@ class VfsUpdater:
                 shutil.rmtree(stage_root)
             self.emit(f'VFS {block} 已记录版本：{latest.seed.seed_version}/{latest.hotfix.res_version}')
         counts['patch_bytes'] = self.patch_bytes
-        self.emit(f'VFS 准备完成：工作复用 {counts["workspace"]}，游戏复制 {counts["copied"]}，'
+        self.emit(f'VFS 准备完成：工作复用 {counts["workspace"]}，流式复用 {counts["streamed"]}，'
                   f'补丁 {counts["patched"]}，完整下载 {counts["downloaded"]}；'
                   f'成功补丁载荷 {counts["patch_bytes"]} 字节，完整文件载荷 {counts["full_bytes"]} 字节')
         return counts

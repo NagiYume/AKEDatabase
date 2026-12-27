@@ -70,8 +70,11 @@ export default function initialize() {
             button.disabled = true;
             button.textContent = t('loadingModel', null, '正在加载模型...');
             try {
-                await rendererScript();
+                const [{ default: initModelViewer }] = await Promise.all([
+                    import('./ake-model-viewer.js'), rendererScript()
+                ]);
                 if (disposed || !slot.isConnected) return;
+                if (!window.akeInitModelViewer) initModelViewer();
                 slot.innerHTML = controls();
                 const root = slot.querySelector('#characterModelViewer');
                 const stage = root.querySelector('.model-viewer__stage');

@@ -36,4 +36,6 @@ factory.js 的 specifications 声明不同设施专表，build(c) 以 buildingId
 
 详情分类徽章触发目录分类下拉。通过 AKECatalog 的公共分类入口更新列表。
 
+[版本比较](../version-changes/SKILL.md)　设施比较随建筑、燃料与电池的目录身份配对。factory.js 的 properties 限定展示参数，专表按表名与原记录键匹配，生产模式和配方以模式名、配方键定位。修改显示单位时同步 snapshot 和 renderProperties。ake-catalog.js 在生成筛选选项后按比较结果排序。生产模式、矿物及配方通过 snapshot.child 标识独立子项。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

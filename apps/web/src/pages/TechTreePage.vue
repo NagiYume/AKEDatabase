@@ -20,8 +20,8 @@ onMounted(() => {
     <div class="ake-ui-toolbar ake-ui-tech-tree__toolbar">
         <div class="ake-ui-tech-tree__plan" role="group" data-i18n-aria-label="modules.catalog.plan">
             <select class="ake-ui-control ake-ui-control--select" data-tech-plan data-i18n-aria-label="modules.catalog.plan" disabled></select>
-            <button class="ake-ui-button ake-ui-button--secondary" type="button" data-tech-action="plan"
-                data-i18n="modules.tech_tree.planDetails" aria-controls="tech_treeDrawer" aria-expanded="false" disabled></button>
+            <a class="ake-ui-button ake-ui-button--secondary" data-ake-local-select data-tech-action="plan"
+                data-i18n="modules.tech_tree.planDetails" aria-controls="tech_treeDrawer" aria-expanded="false" aria-disabled="true"></a>
         </div>
         <form class="ake-ui-tech-tree__search" data-tech-search-form role="search">
             <input class="ake-ui-control" type="search" autocomplete="off" spellcheck="false" data-tech-search

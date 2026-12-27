@@ -25,7 +25,7 @@ export default {name: 'GuideImageGeneratorPage', components: { AkeDetails }, set
     </header>
 
     <div class="misc-icon-generator__workspace">
-        <div class="misc-icon-generator__controls">
+        <div class="misc-icon-generator__controls ake-ui-scroll-y">
             <AkeDetails title="输出设置" open>
                 <div class="ake-ui-form-row">
                     <label for="guideImageMode">版式</label>

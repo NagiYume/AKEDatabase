@@ -10,6 +10,34 @@
     <style>html.ake-styles-pending body { visibility: hidden; }</style>
     <link rel="stylesheet" id="base-style">
     <link rel="stylesheet" id="theme-style">
+    <script data-version="__AKE_THEME_VERSION__">
+        // Start both stylesheets before the module graph or translations are ready.
+        (() => {
+            const { version } = document.currentScript.dataset;
+            let theme = 'light';
+            try {
+                const saved = localStorage.getItem('akedata-theme')?.toLowerCase();
+                if (saved === 'classic' || saved === 'dark' || saved === 'yellow') theme = saved;
+            } catch {}
+            const root = document.documentElement;
+            root.dataset.akeTheme = theme;
+            root.style.backgroundColor = { dark: '#171717', yellow: '#fdf8f0' }[theme] || '#ffffff';
+            const load = (id, name) => new Promise(resolve => {
+                const link = document.getElementById(id);
+                const url = new URL('/theme/' + name + '.css', location.origin);
+                url.searchParams.set('v', version);
+                link.onload = link.onerror = () => {
+                    link.onload = link.onerror = null;
+                    resolve();
+                };
+                link.href = url.href;
+            });
+            window.__akeStylesReady = Promise.all([
+                load('base-style', 'light'),
+                theme === 'dark' || theme === 'yellow' ? load('theme-style', theme) : null
+            ]);
+        })();
+    </script>
     <link rel="stylesheet" id="asset-style">
     <link rel="stylesheet" id="model-viewer-style">
 </head>

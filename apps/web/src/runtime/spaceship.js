@@ -1,7 +1,13 @@
 import { spaceshipRecipeItems } from './recipe-data.js';
 import { renderRecipeEquation } from './recipe-row.js';
 
+import { snapshot, paint, itemList, rewardList } from './section-changes.js';
+
 export default function initialize() {
+    window.AKECatalog.mount(catalogSpec());
+}
+
+export function catalogSpec() {
     'use strict';
     const t = window.akeI18n.scope('modules.spaceship');
     // Explicit page scope requested for the Dijiang module; levels remain table-driven.
@@ -19,7 +25,7 @@ export default function initialize() {
     const levelFields = ['stationMaxCount', 'machineCapacity', 'manufacturingStationMaxCount', 'growCabinMaxCount',
         'commandCenterMaxCount', 'baseCreditReward', 'baseInfoReward', 'extraCreditPerRole', 'extraInfoPerRole',
         'maxCalcRoleCount', 'maxExtraCredit', 'maxExtraInfo', 'creditFriendJoinExchangeGain'];
-    window.AKECatalog.mount({
+    return {
         id: 'spaceship',
         showRaw: false,
         itemIcons: true,
@@ -73,9 +79,67 @@ export default function initialize() {
                 sources: ['SpaceshipCharSkillTable', 'SpaceshipSkillTable'].flatMap(table => c.entries(T[table]).map(([key]) => ({ table, key }))) });
             return rows;
         },
+        snapshot(entry, c) {
+            const T = c.tables;
+            const view = snapshot(entry.id, entry.name, entry.kind === 'credit'
+                ? { credit: T.SpaceshipCreditTable, rates: T.SpaceshipDomainMoneyExchangeRateDataTable }
+                : entry.kind === 'logistics' ? { skills: T.SpaceshipSkillTable, operators: T.SpaceshipCharSkillTable }
+                : { room: entry.raw, levels: entry.levels });
+            const { put } = view;
+            put('name', entry.name);
+            if (entry.kind === 'credit') {
+                for (const [id, row] of c.entries(T.SpaceshipCreditTable)) {
+                    const put = view.child('credit/' + id);
+                    put('price/' + id, row.totalPrice, 'number', c.t('totalPrice'));
+                    put('credit/' + id, row.creditRewardCnt, 'reward', c.t('creditRewards'));
+                }
+                for (const [id, row] of c.entries(T.SpaceshipDomainMoneyExchangeRateDataTable))
+                    view.child('rate/' + id)('rate/' + id, row.exchangeRate, 'number', itemList(T, [row.id || id]));
+                return view;
+            }
+            for (const key of ['desc', 'helpDesc', 'extraDesc1']) put(key, c.text(entry.raw[key]));
+            for (const level of entry.levels || []) {
+                const prefix = level.key + '/';
+                const put = view.child(prefix);
+                const upgrade = T.SpaceshipRoomLvTable[level.key];
+                const label = c.t('levelValue', { value: level.level }) + ' · ';
+                for (const key of levelFields) put(prefix + key, level[key], 'number', label + c.t('fields.' + key));
+                put(prefix + 'cost', itemList(T, upgrade?.costItems), 'reward', label + c.t('cost'));
+                put(prefix + 'condition', c.text(upgrade?.conditionDesc), 'text', label + c.t('cost'));
+                put(prefix + 'area', c.text(level.unlockAreaText), 'relation', label + t('unlockedArea'));
+                put(prefix + 'room', c.text(T.SpaceshipRoomTypeTable[level.unlockRoomType]?.name), 'relation', label + t('unlockedRoom'));
+                put(prefix + 'slots', c.list(level.unlockPlantingField).length || null, 'number', label + t('unlockedPlantingSlots'));
+                put(prefix + 'reward', rewardList(T, level.rewardId), 'reward', label + c.t('rewards'));
+                for (const id of c.list(level.unlockRecipe)) {
+                    const grow = T.SpaceshipGrowCabinFormulaTable[id], manufacture = T.SpaceshipManufactureFormulaTable[id];
+                    const row = grow || manufacture || T.SpaceshipGrowCabinSeedFormulaTable[id];
+                    if (!row) continue;
+                    const equation = (source, kind) => {
+                        const recipe = spaceshipRecipeItems(source, kind);
+                        return [itemList(T, recipe.inputs), itemList(T, recipe.outputs)].filter(Boolean).join(' → ');
+                    };
+                    const seed = T.SpaceshipGrowCabinSeedFormulaTable[grow?.seedFormulaId];
+                    view.child(prefix + 'recipe/' + id)(prefix + 'recipe/' + id, equation(row, grow ? 'grow' : manufacture ? 'manufacture' : 'seed')
+                        + (seed ? ' · ' + equation(seed, 'seed') : ''), 'reward', label + c.t('recipes'));
+                }
+            }
+            for (const [id, skill] of c.entries(T.SpaceshipSkillTable)) {
+                if (entry.kind !== 'logistics' && String(skill.roomType) !== entry.key) continue;
+                const put = view.child('skill/' + id);
+                put('skill/' + id, c.text(skill.desc), 'effect', c.text(skill.name));
+                put('skillName/' + id, c.text(skill.name), 'text', c.t('logisticsSkills'));
+            }
+            for (const [char, record] of c.entries(T.SpaceshipCharSkillTable)) for (const slot of record.skillList || []) {
+                const skill = T.SpaceshipSkillTable[slot.skillId];
+                if (entry.kind !== 'logistics' && String(skill?.roomType) !== entry.key) continue;
+                view.child('skill/' + slot.skillId)('hint/' + char + '/' + slot.skillId, c.text(slot.unlockHint), 'relation', c.text(skill?.name));
+            }
+            put('products', itemList(T, entry.raw.previewProductItemIds), 'relation', c.t('products'));
+            return view;
+        },
         mountDetail(entry, c, detail) {
             detail.scrollTop = 0;
-            if (entry.kind === 'logistics') return window.AKESpaceshipSkills.mount(detail.querySelector('[data-spaceship-skills]'), c, roomIcons);
+            if (entry.kind === 'logistics') return window.AKESpaceshipSkills.mount(detail.querySelector('[data-spaceship-skills]'), c, roomIcons, entry.diff);
             const levelNav = detail.querySelector('[data-room-level-nav]');
             if (!levelNav) return;
             const jumpToLevel = event => {
@@ -91,6 +155,7 @@ export default function initialize() {
         },
         render(entry, c) {
             if (entry.kind === 'logistics') return '<div data-spaceship-skills></div>';
+            const mark = (key, html, format) => paint(entry.diff, key, html, format);
             const section = (title, content, { nested = false, levelIndex } = {}) => {
                 const heading = nested ? 'h4' : 'h3';
                 const headerClass = nested ? 'ake-ui-section__header ake-ui-section__header--nested' : 'ake-ui-section__header';
@@ -120,12 +185,12 @@ export default function initialize() {
                     shell.querySelector('table').dataset.tableKind = kind;
                     return shell.outerHTML;
                 };
-                const rewards = c.values(T.SpaceshipCreditTable).map(row => [c.number(row.totalPrice), c.item('item_spaceship_credit', row.creditRewardCnt)]);
-                const rates = c.entries(T.SpaceshipDomainMoneyExchangeRateDataTable).map(([id, row]) => [c.item(row.id || id), c.number(row.exchangeRate)]);
+                const rewards = c.entries(T.SpaceshipCreditTable).map(([id, row]) => [mark('price/' + id, c.number(row.totalPrice), c.number), mark('credit/' + id, c.item('item_spaceship_credit', row.creditRewardCnt))]);
+                const rates = c.entries(T.SpaceshipDomainMoneyExchangeRateDataTable).map(([id, row]) => [c.item(row.id || id), mark('rate/' + id, c.number(row.exchangeRate), c.number)]);
                 return section(c.t('creditExchange'), creditTable('spaceship-credit-rewards', ['totalPrice', 'creditRewards'], rewards))
                     + section(c.t('exchangeRate'), creditTable('spaceship-credit-rates', ['item', 'exchangeRate'], rates));
             }
-            let html = [r.desc, r.helpDesc, r.extraDesc1].map(value => c.rich(value)).filter(Boolean).map(content => `<div class="ake-ui-section ake-ui-section__body">${content}</div>`).join('');
+            let html = ['desc', 'helpDesc', 'extraDesc1'].map(key => mark(key, c.rich(r[key]))).filter(Boolean).map(content => `<div class="ake-ui-section ake-ui-section__body">${content}</div>`).join('');
             const levelTitle = level => c.t('levelValue', { value: level.level ?? '—' });
             if (entry.levels.length > 1) {
                 const buttons = entry.levels.map((level, index) => `<button type="button" class="ake-ui-button ake-ui-button--secondary" data-room-level-jump="${index}">${c.h(levelTitle(level))}</button>`);
@@ -141,7 +206,7 @@ export default function initialize() {
                     entryLinks: true
                 });
             };
-            const formula = id => {
+            const formula = (id, prefix) => {
                 const grow = T.SpaceshipGrowCabinFormulaTable[id];
                 const manufacture = T.SpaceshipManufactureFormulaTable[id];
                 const seed = T.SpaceshipGrowCabinSeedFormulaTable[id];
@@ -159,37 +224,38 @@ export default function initialize() {
                     content += `<div class="ake-ui-section"><span class="ake-ui-badge">${c.h(c.t('seedExtraction'))}</span>${relatedSeed
                         ? equation(relatedSeed, 'seed') : c.state(c.t('unavailable'))}</div>`;
                 }
-                return `<article class="ake-ui-card" data-card-kind="spaceship-recipe">${content}</article>`;
+                return `<article class="ake-ui-card" data-card-kind="spaceship-recipe">${mark(prefix + 'recipe/' + id, content)}</article>`;
             };
             const nested = { nested: true };
             for (const [levelIndex, level] of entry.levels.entries()) {
                 const upgrade = T.SpaceshipRoomLvTable[level.key];
+                const prefix = level.key + '/';
                 const recipes = c.list(level.unlockRecipe);
-                const recipeGrid = recipes.length ? `<div class="ake-ui-card-grid" data-room-recipes data-size="narrow">${recipes.map(formula).join('')}</div>` : '';
+                const recipeGrid = recipes.length ? `<div class="ake-ui-card-grid" data-room-recipes data-size="narrow">${recipes.map(id => formula(id, prefix)).join('')}</div>` : '';
                 const costs = c.list(upgrade?.costItems).length
-                    ? section(c.t('cost'), c.items(upgrade.costItems, { layout: 'wrap' }), nested) : '';
+                    ? section(c.t('cost'), mark(prefix + 'cost', c.items(upgrade.costItems, { layout: 'wrap' })), nested) : '';
                 const properties = window.AKEUI.metaGrid(levelFields.filter(key => level[key] != null).map(key => ({
                     label: c.t(`fields.${key}`),
                     value: window.AKEUI.fragment(typeof level[key] === 'boolean'
-                        ? c.h(c.t(level[key] ? 'yes' : 'no')) : c.number(level[key]))
+                        ? c.h(c.t(level[key] ? 'yes' : 'no')) : mark(prefix + key, c.number(level[key]), c.number))
                 })), { layout: 'auto' });
                 const overview = costs || properties ? `<div data-room-level-overview>${costs}${properties
                     ? section(c.t('property'), properties.outerHTML, nested) : ''}</div>` : '';
                 const plantingSlots = c.list(level.unlockPlantingField).length;
                 const unlocks = [
-                    { label: t('unlockedArea'), html: c.rich(level.unlockAreaText) },
-                    { label: t('unlockedRoom'), html: level.unlockRoomType == null ? '' : roomLink(level.unlockRoomType) },
-                    { label: t('unlockedPlantingSlots'), html: plantingSlots ? c.number(plantingSlots) : '' }
+                    { label: t('unlockedArea'), html: mark(prefix + 'area', c.rich(level.unlockAreaText)) },
+                    { label: t('unlockedRoom'), html: level.unlockRoomType == null ? '' : mark(prefix + 'room', roomLink(level.unlockRoomType)) },
+                    { label: t('unlockedPlantingSlots'), html: plantingSlots ? mark(prefix + 'slots', c.number(plantingSlots)) : '' }
                 ].filter(({ html }) => html).map(({ label, html }) =>
                     `<div class="ake-ui-badge"><dt>${c.h(label)}</dt><dd>${html}</dd></div>`).join('');
                 const unlockSummary = unlocks ? `<section data-room-unlocks>
                     <h4>${c.h(c.t('unlocks'))}</h4><dl class="ake-ui-material__items">${unlocks}</dl>
                 </section>` : '';
-                const content = c.rich(upgrade?.conditionDesc)
+                const content = mark(prefix + 'condition', c.rich(upgrade?.conditionDesc))
                     + overview
                     + unlockSummary
                     + (recipeGrid ? section(c.t('recipes'), recipeGrid, nested) : '')
-                    + (level.rewardId ? section(c.t('rewards'), c.reward(level.rewardId), nested) : '');
+                    + (level.rewardId ? section(c.t('rewards'), mark(prefix + 'reward', c.reward(level.rewardId)), nested) : '');
                 html += section(levelTitle(level), content, { levelIndex });
             }
             if (!entry.levels.length) html += c.state(c.t('noLevels'));
@@ -199,9 +265,9 @@ export default function initialize() {
                     const operators = c.entries(T.SpaceshipCharSkillTable).flatMap(([charId, row]) => (row.skillList || [])
                         .filter(slot => slot.skillId === id).map(slot => {
                             const operator = c.link('v3_character', charId, c.name(T.CharacterTable[charId]?.name, charId));
-                            return `<div data-room-skill-unlock>${operator}<div>${c.rich(slot.unlockHint) || '—'}</div></div>`;
+                            return `<div data-room-skill-unlock>${operator}<div>${mark('hint/' + charId + '/' + id, c.rich(slot.unlockHint)) || '—'}</div></div>`;
                         }));
-                    return [c.name(skill.name, id), window.AKEUI.fragment(c.rich(skill.desc)), operators.length
+                    return [window.AKEUI.fragment(mark('skillName/' + id, c.rich(c.name(skill.name, id)))), window.AKEUI.fragment(mark('skill/' + id, c.rich(skill.desc))), operators.length
                         ? window.AKEUI.fragment(`<div data-room-skill-operators>${operators.join('')}</div>`) : '—'];
                 });
                 const table = window.AKEUI.dataTable({ columns: ['name', 'effect', 'characters'].map(key => c.t(key)), rows });
@@ -210,8 +276,8 @@ export default function initialize() {
             } else {
                 html += section(c.t('logisticsSkills'), c.state());
             }
-            if (r.previewProductItemIds?.length) html += section(c.t('products'), r.previewProductItemIds.map(id => c.item(id)).join(' '));
+            if (r.previewProductItemIds?.length) html += section(c.t('products'), mark('products', r.previewProductItemIds.map(id => c.item(id)).join(' ')));
             return html;
         }
-    });
+    };
 }

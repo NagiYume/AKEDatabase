@@ -1,7 +1,14 @@
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
-import { questEntries, questFlow, constant, conditionType, loadMissionLocations } from './mission-flow.js';
+import { npcDialogueBindings } from './mission-tracking.js';
+import { actionDialogId, DIALOGUE_KINDS, levelScriptDialogFlow, inheritScriptStages, orderScriptEntries,
+    missionScriptEvents, missionClientEvents } from './mission-actions.js';
+import { storyIndex, storyView, cuePositions, comparePlayback } from './mission-story.js';
+import { dialogueRefs, snsGroup, snsMedia, documentGroups, snsAttachment } from './mission-messages.js';
+import { dialogueSequence, dialogueFragments, recordingText, speakerName } from './mission-recording.js';
+import { missionInstances, instanceScriptIds } from './mission-instances.js';
+import { questEntries, questFlow, constant, conditionType, objectiveTrackers, tracksNpc, loadGameplayTable, loadMissionLocations } from './mission-flow.js';
 import { missionDetails } from './mission-details.js';
 import { sharedLoad } from './shared-request.js';
 
@@ -16,34 +23,36 @@ export default function initialize() {
     const timeText = window.akeI18n.scope('modules.missionTimes');
     const flowText = window.akeI18n.scope('modules.missionFlow');
 
+    const t = window.akeI18n.scope('modules.missionStory');
+    const canInspect = window.akeData?.getConfig?.().showHidden === true;
+    let disposed = false;
+
     const TYPE_DEFS = {
-        0: { name: '主线', enumName: 'Main', view: 'main' },
-        1: { name: '角色任务', enumName: 'Char', view: 'side' },
-        2: { name: '探索任务', enumName: 'Factory', view: 'discovery' },
-        4: { name: '隐藏任务', enumName: 'Hide', view: 'other' },
-        5: { name: '杂项任务', enumName: 'Misc', view: 'other' },
-        7: { name: '世界任务', enumName: 'World', view: 'discovery' },
-        8: { name: '战争回响内部任务', enumName: 'WeekRaid', view: 'other' },
-        9: { name: '伪主线', enumName: 'FakeMain', view: 'main' },
-        10: { name: '支线', enumName: 'Side', view: 'side' },
-        11: { name: '活动任务', enumName: 'Activity', view: 'activity' },
-        12: { name: '待开放主线', enumName: 'TBCMain', view: 'main' }
+        0: { enumName: 'Main', view: 'main' },
+        1: { enumName: 'Char', view: 'side' },
+        2: { enumName: 'Factory', view: 'discovery' },
+        4: { enumName: 'Hide', view: 'other' },
+        5: { enumName: 'Misc', view: 'other' },
+        7: { enumName: 'World', view: 'discovery' },
+        8: { enumName: 'WeekRaid', view: 'other' },
+        9: { enumName: 'FakeMain', view: 'main' },
+        10: { enumName: 'Side', view: 'side' },
+        11: { enumName: 'Activity', view: 'activity' },
+        12: { enumName: 'TBCMain', view: 'main' },
+        Easter: { enumName: 'Easter', view: 'other' }
     };
     const TYPE_IDS_BY_ENUM = Object.fromEntries(
-        Object.entries(TYPE_DEFS).map(([id, definition]) => [definition.enumName, Number(id)])
+        Object.entries(TYPE_DEFS).map(([id, definition]) => [definition.enumName, Number.isFinite(Number(id)) ? Number(id) : id])
     );
     const IMPORTANCE = { 1: '高', 2: '中', 3: '低', High: '高', Mid: '中', Low: '低' };
     const IMPORTANCE_LEVEL = { 1: '1', 2: '2', 3: '3', High: '1', Mid: '2', Low: '3' };
     const TABLE_NAMES = {
         auxiliary: ['RewardTable', 'ItemTable', 'LevelDescTable', 'CharacterTable', 'MissionExtraInfoTable', 'EnemyTemplateDisplayInfoTable',
             'TimeRangeTable', 'ActivityTable', 'ActivityConditionalMultiStageTable', 'ActivitySnapshotChallengeTable'],
-        dialogue: ['DialogTextTable', 'DialogOptionTable', 'DialogSummaryTable', 'SNSDialogTable', 'SNSDialogOptionTable', 'SNSChatTable', 'NpcTable', 'CharacterTable', 'RadioTable']
+        dialogue: ['DialogTextTable', 'Dialog2DTextTable', 'DialogOptionTable', 'DialogSummaryTable', 'SNSDialogTable',
+            'SNSDialogOptionTable', 'SNSChatTable', 'NpcTable', 'CharacterTable', 'RadioTable', 'RemoteCommonTable',
+            'ReadingPopUpTable', 'RichContentTable', 'PrtsRecord']
     };
-    const PLAY_DIALOG_ACTIONS = new Set([
-        'StartDialogAction',
-        'StartDialogAndTeleportAction',
-        'PlayDialogAndHideSceneObjectAction'
-    ]);
 
     const state = {
         manifest: [],
@@ -59,23 +68,31 @@ export default function initialize() {
         search: '',
         type: 'all',
         chapter: 'all',
-        showHidden: window.akeData?.getConfig?.().showHidden === true,
+        mode: 'story',
+        story: null,
+        showInternal: false,
+        showHidden: false,
+        closedParts: new Set(),
+        overviewTop: 0,
         auxiliary: new Map(),
         dialogue: new Map(),
         avatarCache: new Map(),
         dialogueChoices: new Map(),
         levelScriptScenes: new Map(),
+        gameplayTables: new Map(),
         missionOwnedScripts: new Map(),
         levelDataScenes: new Map(),
         spawnerConfigs: new Map(),
         renderToken: 0
     };
 
+    const story = storyView({ state, t, escapeHtml });
     const elements = {
         search: document.getElementById('missionSearchInput'),
         filterPanel: document.getElementById('missionFilterBar'),
         type: document.getElementById('missionTypeFilter'),
         chapter: document.getElementById('missionChapterFilter'),
+        technical: document.getElementById('missionTechnicalToggle'),
         hidden: document.getElementById('missionHiddenToggle'),
         summary: document.getElementById('missionListSummary'),
         list: document.getElementById('missionList'),
@@ -84,9 +101,9 @@ export default function initialize() {
     };
 
     function updateFilterSummary() {
-        const count = Number(state.type !== 'all') + Number(state.chapter !== 'all') + Number(state.showHidden);
+        const count = Number(state.type !== 'all') + Number(state.chapter !== 'all') + Number(state.mode === 'all' && state.showInternal) + Number(state.showHidden);
         window.AKEUI?.updateFilterPanel(elements.filterPanel, {
-            summary: count ? `筛选 (${count})` : '筛选'
+            summary: count ? `${t('filter')} (${count})` : t('filter')
         });
     }
 
@@ -109,19 +126,15 @@ export default function initialize() {
         return String(a || '').localeCompare(String(b || ''), 'en', { numeric: true, sensitivity: 'base' });
     }
 
-    function textByKey(key, table = state.textTable, fallback = '') {
-        if (!key) return fallback;
-        return table?.[key]?.text || fallback || key;
-    }
-
     function typeDefinition(type) {
-        const base = TYPE_DEFS[type] || { name: `类型 ${type}`, enumName: `Type${type}`, view: 'other' };
+        const base = TYPE_DEFS[type] || { name: String(type), enumName: `Type${type}`, view: 'other' };
         const config = state.typeInfo?.[type] || {};
         const viewNames = { 0: 'main', 1: 'discovery', 2: 'side', 3: 'activity', 4: 'other' };
         return {
             ...base,
+            name: base.name || t('typeNames.' + type),
             view: viewNames[config.missionViewType] || base.view,
-            visible: config.isVisible !== undefined ? Boolean(config.isVisible) : type !== 4 && type !== 8,
+            visible: config.isVisible !== undefined ? Boolean(config.isVisible) : type !== 4 && type !== 8 && type !== 'Easter',
             priority: Number(config.typePriority ?? 0)
         };
     }
@@ -129,16 +142,13 @@ export default function initialize() {
     function missionTypeId(value) {
         const numeric = Number(value);
         if (Number.isFinite(numeric)) return numeric;
-        return TYPE_IDS_BY_ENUM[String(value || '')] ?? -1;
+        return TYPE_IDS_BY_ENUM[String(value || '')] ?? String(value || 'Unknown');
     }
 
     function chapterName(value) {
-        if (Number(value) === 1) return '第一章';
-        if (Number(value) === 2) return '第二章';
-        if (Number(value) === 4) return '独立章节';
-        return '未分章';
+        const key = { 0: 'noChapter', 1: 'section.one', 2: 'section.two', 4: 'third' }[value];
+        return key ? t(key) : t('unknownChapter', { value });
     }
-
 
     function walk(value, visitor, path = '$', seen = new WeakSet()) {
         if (!value || typeof value !== 'object' || seen.has(value)) return;
@@ -156,12 +166,12 @@ export default function initialize() {
 
     function createRow(entry) {
         const nameKey = entry.missionName?.key;
-        const name = textByKey(nameKey, state.textTable, nameKey || entry.id);
+        const name = state.textTable[nameKey]?.text || t('unnamed');
         const type = missionTypeId(entry.missionType);
         return {
             id: entry.id, entry, mission: null, meta: null, name, description: '', type,
             typeDef: typeDefinition(type),
-            chapter: Number(entry.missionChapterBitmask ?? 0),
+            chapter: state.chapterValues[entry.missionChapterBitmask] ?? entry.missionChapterBitmask ?? 0,
             importance: entry.missionImportance,
             questCount: Number(entry.questCount ?? 0),
             objectiveCount: Number(entry.objectiveCount ?? 0),
@@ -175,10 +185,18 @@ export default function initialize() {
             || Number(IMPORTANCE_LEVEL[a.importance] || 99) - Number(IMPORTANCE_LEVEL[b.importance] || 99)
             || naturalCompare(a.id, b.id)
         );
+        state.rowsById = new Map(state.rows.map(row => [row.id, row]));
+        state.story = storyIndex(state.rowsById, { variant: 'M', name: t('endmin') });
+        for (const [id, { part }] of state.story.positions) {
+            const row = state.rowsById.get(id);
+            row.storyHint = state.textTable[part.objectives?.[id]]?.text || '';
+            row.searchText += '\n' + [part.title, row.storyHint].join('\n').toLowerCase();
+        }
+        if (!state.story.ordered.length) state.mode = 'all';
     }
 
     async function fetchJson(url, { optional404 = false, revalidate = false } = {}) {
-        const response = await window.akeFetch(url, { akeMissingOptional404: optional404, akeRevalidate: revalidate });
+        const response = await window.akeFetch(url, { headers: { Accept: 'application/json' }, akeMissingOptional404: optional404, akeRevalidate: revalidate });
         if (optional404 && response.status === 404) return null;
         if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status });
         return response.json();
@@ -214,8 +232,20 @@ export default function initialize() {
         }, undefined, result => result.incomplete);
     }
 
-    async function ensureMissionLevelScripts(row) {
-        const groups = await Promise.all(collectLevelScriptSceneIds(row).map(async sceneId => {
+    async function ensureMissionLevelScripts(row, locations) {
+        const tables = {};
+        await Promise.all(['FocusModeInstanceTable', 'SubGameInstanceDataTable'].map(async name => {
+            try {
+                tables[name] = await loadGameplayTable(name, state.gameplayTables);
+            } catch (error) {
+                tables.incomplete = true;
+                console.warn('Mission instance data unavailable', name, error);
+            }
+        }));
+        const { LevelBasicInfoTable } = await locations;
+        const instances = missionInstances(row.id, { LevelBasicInfoTable, ...tables });
+        const scenes = new Set([...collectLevelScriptSceneIds(row), ...instances.map(item => item.sceneId)]);
+        const groups = await Promise.all([...scenes].map(async sceneId => {
             try {
                 return await loadLevelScriptScene(sceneId);
             } catch (error) {
@@ -223,7 +253,7 @@ export default function initialize() {
                 return { scripts: [], incomplete: true };
             }
         }));
-        return { scripts: groups.flatMap(group => group.scripts), incomplete: groups.some(group => group.incomplete) };
+        return { scripts: groups.flatMap(group => group.scripts), instances, incomplete: tables.incomplete || groups.some(group => group.incomplete) };
     }
 
     async function missionOwnedScriptIds(row) {
@@ -317,183 +347,19 @@ export default function initialize() {
         return { fixed: [...fixed.values()], waves };
     }
 
-    function actionNodes(script) {
-        const dataMap = script?.actionMap?.dataMap || {};
-        return [...(dataMap.headerList || []), ...(dataMap.actionList || []), ...(dataMap.getterList || [])];
-    }
-
-    function actionNextIds(action, nodeMap) {
-        const ids = [];
-        const add = value => {
-            if (value == null || value === '') return;
-            const id = Number(value);
-            if (Number.isFinite(id) && nodeMap.has(id) && !ids.includes(id)) ids.push(id);
-        };
-        const addList = value => (Array.isArray(value) ? value : []).forEach(add);
-        add(action?._nextID);
-        if (action?.m_nextID) add(action.m_nextID);
-        addList(action?._idList);
-        addList(action?._caseIDList);
-        addList(action?.m_extraThreadIDList);
-        add(action?._defaultID);
-        add(action?._onTrueID);
-        add(action?._onFalseID);
-        add(action?._successID);
-        add(action?._failedID);
-        return ids;
-    }
-
-    function actionDialogId(action) {
-        const field = action?._dialogId ?? action?.dialogId;
-        const id = typeof field === 'string' ? field : constant(field);
-        return typeof id === 'string' ? id : '';
-    }
-
-    function actionType(action) {
-        return conditionType(action);
-    }
-
-    function downstreamDialogs(startId, nodeMap) {
-        const targets = new Set();
-        const queue = [Number(startId)];
-        const visited = new Set();
-        while (queue.length) {
-            const id = queue.shift();
-            if (!Number.isFinite(id) || visited.has(id)) continue;
-            visited.add(id);
-            const action = nodeMap.get(id);
-            if (!action) continue;
-            const type = actionType(action);
-            const dialogId = actionDialogId(action);
-            if (PLAY_DIALOG_ACTIONS.has(type) && dialogId) {
-                targets.add(String(dialogId));
-                continue;
-            }
-            actionNextIds(action, nodeMap).forEach(nextId => queue.push(nextId));
-        }
-        return Array.from(targets);
-    }
-
-    function levelScriptDialogFlow(scriptEntries) {
-        const flow = new Map();
-        scriptEntries.forEach(entry => {
-            const nodes = actionNodes(entry.script);
-            const nodeMap = new Map((entry.script.actionMap?.dataMap?.actionList || []).map(action => [Number(action._ID), action]));
-            nodes.filter(action => actionType(action) === 'OnDialogExit').forEach(action => {
-                const dialogId = constant(action._filteredDialogId);
-                if (!dialogId) return;
-                const finishId = Number(constant(action._filteredFinishId));
-                const targets = downstreamDialogs(action?._nextID, nodeMap);
-                const transition = {
-                    finishId: Number.isFinite(finishId) ? finishId : -1,
-                    targets,
-                    sceneId: entry.sceneId,
-                    scriptId: entry.scriptId
-                };
-                if (!flow.has(dialogId)) flow.set(dialogId, []);
-                const transitions = flow.get(dialogId);
-                const key = `${transition.finishId}|${targets.join(',')}`;
-                if (!transitions.some(item => `${item.finishId}|${item.targets.join(',')}` === key)) transitions.push(transition);
-            });
-        });
-        return flow;
-    }
-
-    function eventFromAction(action) {
-        const type = actionType(action);
-        let kind, id, titleKey;
-        if (PLAY_DIALOG_ACTIONS.has(type)) {
-            id = actionDialogId(action);
-            kind = id.startsWith('sns_') ? 'sns' : 'dialog';
-        } else if (type.startsWith('PlayRadio')) {
-            id = constant(action._radioId);
-            kind = 'radio';
-        } else if (['PlayCutsceneAction', 'PlayFmvAction'].includes(type)) {
-            id = constant(action._cutsceneId) || constant(action._moviePath) || action._ID;
-            kind = 'cutscene';
-        } else if (['ShowLimitedGuide', 'ManuallyStartGuideGroup', 'ManuallyAcceptClientGuideGroup'].includes(type)) {
-            titleKey = constant(action._textId);
-            id = constant(action._mediaGuideGroupId) || constant(action._guideGroupId) || constant(action._groupId) || titleKey || action._ID;
-            kind = 'guide';
-        } else if (['ShowChapterCompletedPanel', 'ShowChapterPanelWaitForFinish'].includes(type)) {
-            id = constant(action._chapterId) ?? action._ID;
-            kind = 'chapter';
-        }
-        return kind && id != null && id !== '' ? { kind, id: String(id), titleKey, actionId: action._ID } : null;
-    }
-
-    function visitActions(first, nodeMap, visit) {
-        const visited = new Set();
-        const queue = [...first];
-        for (const id of queue) {
-            if (visited.has(id) || !nodeMap.has(id)) continue;
-            visited.add(id);
-            const action = nodeMap.get(id);
-            visit(action);
-            queue.push(...actionNextIds(action, nodeMap));
-        }
-    }
-
-    function missionScriptEvents(row, scriptEntries, ownedScriptIds = new Set()) {
-        const events = [];
-        for (const { script, sceneId, scriptId } of scriptEntries) {
-            const graph = script.actionMap?.dataMap;
-            if (!graph?.actionList?.length) continue;
-            const actions = new Map(graph.actionList.map(action => [Number(action._ID), action]));
-            const triggers = new Map();
-            for (const header of graph.headerList || []) {
-                const type = actionType(header);
-                const questId = constant(header._filtedQuestId);
-                const questMatch = type === 'OnQuestStateChanged' && row.mission.questDic?.[questId];
-                const missionMatch = type === 'OnMissionStateChanged' && constant(header._filtedMissionId) === row.id;
-                if (header._filterMode === false || (!questMatch && !missionMatch)) continue;
-                const nextState = constant(header._filtedNewState);
-                const phase = missionMatch ? 'mission' : ({
-                    Processing: 'processing', Completed: 'completed', Failed: 'failed'
-                })[nextState] || 'changed';
-                visitActions(actionNextIds(header, actions), actions, action => {
-                    if (!triggers.has(action)) triggers.set(action, []);
-                    triggers.get(action).push({ questId: questMatch ? questId : null, phase, nextState });
-                });
-            }
-            for (const action of actions.values()) {
-                const event = eventFromAction(action);
-                if (!event) continue;
-                const bindings = triggers.get(action) || [];
-                const inMission = ['dialog', 'sns', 'radio'].includes(event.kind) &&
-                    event.id.startsWith(`${event.kind === 'dialog' ? 'dlg' : event.kind}_${row.id}_`);
-                if (!bindings.length && !inMission && !ownedScriptIds.has(scriptId)) continue;
-                events.push({ ...event, sceneId, scriptId, bindings });
-            }
-        }
-        return events;
-    }
-
-    function missionClientEvents(row) {
-        const mission = row.mission || {};
-        const actions = new Map((mission.actionMapRaw?.dataMap?.actionList || []).map(action => [Number(action._ID), action]));
-        const events = new Map();
-        (mission.clientActionMapKey || []).forEach((binding, index) => {
-            if (!mission.questDic?.[binding.questId]) return;
-            const phase = ({ OnStartClientAction: 'start', OnSucceedClientAction: 'completed', OnFailClientAction: 'failed' })[binding.action];
-            const first = mission.clientActionMapValue?.[index];
-            if (first == null) return;
-            visitActions([Number(first)], actions, action => {
-                const event = eventFromAction(action);
-                if (!event) return;
-                if (!events.has(action)) events.set(action, { ...event, sceneId: mission.levelId, scriptId: '', bindings: [] });
-                events.get(action).bindings.push({ questId: binding.questId, phase });
-            });
-        });
-        return [...events.values()];
-    }
-
     async function loadCore() {
-        const [manifest, typeInfo, textTable] = await Promise.all([
+        const [manifest, typeInfo, textTable, chapters] = await Promise.all([
             window.akeAssetIndex.listJsonFiles('MissionRuntimeAsset'),
             window.AKEV3.table('MissionTypeInfoTable'),
-            window.AKEV3.table('TextTable')
+            window.AKEV3.table('TextTable'),
+            window.AKEV3.table('MissionChapterSelectTable', undefined, { optional: true }).catch(error => {
+                console.warn('Mission chapter mapping unavailable', error);
+                return {};
+            })
         ]);
+        state.chapterValues = { None: 0, ...Object.fromEntries(Object.values(chapters || {})
+            .filter(entry => entry.selectChapter && entry.missionChapter != null)
+            .map(entry => [entry.selectChapter, entry.missionChapter])) };
         state.manifest = manifest;
         state.typeInfo = typeInfo || {};
         state.textTable = textTable || {};
@@ -525,7 +391,7 @@ export default function initialize() {
         }
         row.mission = await state.missionCache.get(row.id);
         const descriptionKey = row.mission?.missionDescription?.key;
-        row.description = textByKey(descriptionKey, state.textTable, descriptionKey || '');
+        row.description = state.textTable[descriptionKey]?.text || '';
         return row.mission;
     }
 
@@ -585,25 +451,29 @@ export default function initialize() {
 
     function filteredRows() {
         const search = state.search.trim().toLowerCase();
-        return state.rows.filter(row => {
-            if (!state.showHidden && !row.typeDef.visible) return false;
+        const byPart = /^p\s*0*(\d+)$/i.exec(search);
+        const rows = state.mode === 'story' ? state.story.ordered : state.rows;
+        return rows.filter(row => {
+            if (state.mode === 'all' && !state.showInternal && !row.typeDef.visible) return false;
             if (state.type !== 'all' && String(row.type) !== state.type) return false;
             if (state.chapter !== 'all' && String(row.chapter) !== state.chapter) return false;
+            if (byPart) return state.story.positions.get(row.id)?.part.page === Number(byPart[1]);
             return !search || window.AKEModuleSearch.matches(row.searchText, search);
         });
     }
 
     function renderTypeOptions() {
-        const types = Array.from(new Set(state.rows.map(row => row.type))).sort((a, b) => a - b);
-        elements.type.replaceChildren(new Option('全部类型', 'all'), ...types.map(type => {
+        const rows = state.mode === 'story' ? state.story.ordered : state.rows;
+        const types = Array.from(new Set(rows.map(row => row.type))).sort(naturalCompare);
+        elements.type.replaceChildren(new Option(t('allTypes'), 'all'), ...types.map(type => {
             const name = typeDefinition(type).name;
-            const count = state.rows.filter(row => row.type === type).length;
+            const count = rows.filter(row => row.type === type).length;
             const option = new Option(gamePlainText(name) + ' (' + count + ')', type);
             option.dataset.akeGameText = name + ' (' + count + ')';
             return option;
         }));
-        const chapters = [...new Set(state.rows.map(row => row.chapter))].sort((a, b) => a - b);
-        elements.chapter.replaceChildren(new Option('全部章节', 'all'), ...chapters.map(chapter => new Option(chapterName(chapter), chapter)));
+        const chapters = [...new Set(rows.map(row => row.chapter))].sort(naturalCompare);
+        elements.chapter.replaceChildren(new Option(t('allChapters'), 'all'), ...chapters.map(chapter => new Option(chapterName(chapter), chapter)));
         elements.chapter.value = state.chapter;
         if (!elements.chapter.value) state.chapter = elements.chapter.value = 'all';
         window.AKEUI?.refreshSelect(elements.chapter);
@@ -616,12 +486,14 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            subtitle: row.storyHint,
+            plugin: 'v3_mission',
             shortcutId: row.id,
-            id: row.id,
+            id: state.showHidden ? row.id : null,
             meta: [
                 { label: row.typeDef.name, kind: 'mission-type' },
-                { label: `${row.questCount} 步`, kind: 'mission-steps' },
-                importanceLevel
+                { label: t('steps', {count: row.questCount}), kind: 'mission-steps' },
+                state.mode === 'all' && importanceLevel
                     ? { label: IMPORTANCE[row.importance], kind: `mission-importance-${importanceLevel}` }
                     : null
             ].filter(Boolean),
@@ -635,23 +507,63 @@ export default function initialize() {
                 'data-view': row.typeDef.view,
                 'data-importance': row.importance ?? ''
             },
-            onSelect: () => selectMission(row.id)
+            onSelect: event => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) selectMission(row.id);
+            }
         });
     }
 
     function renderList() {
         const rows = filteredRows();
-        elements.summary.textContent = `${rows.length} / ${state.rows.length} 个任务`;
-        if (!rows.length) {
-            elements.list.innerHTML = '<div class="ake-ui-state" data-state="empty" data-density="compact">没有符合条件的任务</div>';
-            return;
+        for (const button of root.querySelectorAll('[data-mission-mode]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.missionMode === state.mode));
         }
-        elements.list.replaceChildren(...rows.map(createMissionDirectoryItem));
+        const inStory = state.mode === 'story';
+        elements.hidden.closest('.ake-ui-filter__group').hidden = inStory;
+        const parts = new Map();
+        const output = document.createDocumentFragment();
+        for (const row of rows) {
+            const item = createMissionDirectoryItem(row);
+            if (!inStory) {
+                output.append(item);
+                continue;
+            }
+            const { part, number } = state.story.positions.get(row.id);
+            if (!parts.has(part)) {
+                const group = document.createElement('details');
+                group.className = 'mission-directory-part';
+                group.dataset.part = part.page;
+                group.open = !!state.search || !state.closedParts.has(part.page);
+                const summary = document.createElement('summary');
+                summary.innerHTML = `<span class="mission-number">P${String(part.page).padStart(2, '0')}</span><span>${escapeHtml(part.label)}</span>${window.AKEUI.icon('chevron-right').outerHTML}`;
+                group.append(summary);
+                group.addEventListener('toggle', () => {
+                    if (state.search || !elements.list.contains(group)) return;
+                    if (group.open) state.closedParts.delete(part.page);
+                    else state.closedParts.add(part.page);
+                });
+                parts.set(part, group);
+                output.append(group);
+            }
+            item.prepend(window.AKEUI.element('span', 'mission-position', String(number).padStart(2, '0')));
+            parts.get(part).append(item);
+        }
+        elements.summary.textContent = inStory ? t('counts', { parts: parts.size, count: rows.length }) : t('total', { count: rows.length });
+        elements.list.replaceChildren(output);
+        if (!rows.length) elements.list.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${t('empty')}</div>`;
+        if (!state.selectedId && inStory) elements.detail.innerHTML = story.overview(rows);
     }
 
-    function renderOverview() {
+    function renderOverview(restore = false) {
+        ++state.renderToken;
         state.selectedId = null;
         renderList();
+        closeDirectoryDrawer(root);
+        window.__akeRouter?.updateUrl('v3_mission');
+        if (state.mode === 'story') {
+            elements.detail.scrollTop = restore ? state.overviewTop : 0;
+            return;
+        }
         const currentRows = state.rows;
         const stats = state.stats;
         const version = window.akeDataSource?.getState?.()?.selected?.id || 'local';
@@ -666,41 +578,77 @@ export default function initialize() {
             </button>`;
         }).join('');
         elements.detail.innerHTML = `<div class="ake-ui-page" data-ake-view="overview">
-            <header class="ake-ui-page__header"><div><div class="ake-ui-page__eyebrow">Mission Runtime Database</div><h2>任务总览</h2><p class="ake-ui-page__summary">汇总任务定义、目标、奖励与相关剧情。</p></div><div class="ake-ui-page__status">${escapeHtml(version)}</div></header>
+            <header class="ake-ui-page__header"><div><div class="ake-ui-page__eyebrow">Mission Runtime Database</div><h2>任务总览</h2><p class="ake-ui-page__summary">${t('configOrder')}</p></div><div class="ake-ui-page__status">${escapeHtml(version)}</div></header>
             <div class="ake-ui-card-grid" data-size="compact"><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.missionCount}</b><span>任务</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.questCount}</b><span>Quest 步骤</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.objectiveCount}</b><span>任务目标</span></div><div class="ake-ui-card" data-card-kind="mission-stat"><b>${stats.metaCount}</b><span>Meta 配置</span></div></div>
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">全部任务数据</h2></header><div class="ake-ui-card-grid" data-size="narrow">${typeCards}</div></section>
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">数据范围</h2></header><div class="mission-description">打开任务后加载任务流程、相关剧情与奖励。无法确认触发步骤的剧情单独列出。</div></section>
         </div>`;
         elements.detail.querySelectorAll('[data-overview-type]').forEach(button => button.addEventListener('click', () => {
             state.type = button.dataset.overviewType;
+            if (!typeDefinition(state.type).visible) state.showInternal = elements.hidden.checked = true;
             elements.type.value = state.type;
             elements.type.dispatchEvent(new Event('change', { bubbles: true }));
             elements.list.querySelector('[data-mission-id]')?.focus();
         }));
-        window.__akeRouter?.updateUrl('v3_mission');
+        elements.detail.scrollTop = 0;
+    }
+
+    function clearFilters() {
+        state.search = elements.search.value = '';
+        state.type = elements.type.value = 'all';
+        state.chapter = elements.chapter.value = 'all';
+        window.AKEUI.refreshSelect(elements.type);
+        window.AKEUI.refreshSelect(elements.chapter);
+        updateFilterSummary();
     }
 
     async function selectMission(id) {
-        const row = state.rows.find(item => item.id === id);
-        if (!row) return;
+        const row = state.rowsById.get(id);
+        if (!row || disposed) return;
+        if (!state.selectedId) state.overviewTop = elements.detail.scrollTop;
+        const pos = state.story.positions.get(id);
+        if (!pos && state.mode !== 'all') {
+            state.mode = 'all';
+            renderTypeOptions();
+        }
+        if (state.mode === 'all' && !row.typeDef.visible) state.showInternal = elements.hidden.checked = true;
+        if (!filteredRows().includes(row)) clearFilters();
+        updateFilterSummary();
+        if (pos) state.closedParts.delete(pos.part.page);
+        const token = ++state.renderToken;
         state.selectedId = id;
-        renderList();
-        requestAnimationFrame(() => elements.list.querySelector(`[data-mission-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+        let item = elements.list.querySelector(`[data-mission-id="${CSS.escape(id)}"]`);
+        if (!item || !!item.closest('.mission-directory-part') !== (state.mode === 'story')) {
+            renderList();
+            item = elements.list.querySelector(`[data-mission-id="${CSS.escape(id)}"]`);
+        }
+        const group = item?.closest('details');
+        if (group) group.open = true;
+        window.AKEUI.setDirectoryItemActive(elements.list, item);
+        requestAnimationFrame(() => item?.scrollIntoView({ block: 'nearest' }));
+        elements.detail.scrollTop = 0;
         closeDirectoryDrawer(root);
         window.__akeRouter?.updateUrl('v3_mission', id);
         elements.detail.innerHTML = '<div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div>';
         try {
             await loadMission(row);
         } catch (error) {
-            if (state.selectedId === id) elements.detail.innerHTML = `<div class="ake-ui-state" data-state="error">任务数据加载失败：${escapeHtml(error.message)}</div>`;
+            if (token === state.renderToken) {
+                console.warn('Mission load failed', error);
+                elements.detail.innerHTML = `<div class="ake-ui-state" data-state="error">
+                    <span>${t('failed')}</span>
+                    <button type="button" class="ake-ui-button" data-story-select="${escapeHtml(id)}">${t('retry')}</button>
+                </div>`;
+            }
             return;
         }
+        if (disposed || token !== state.renderToken) return;
         row.metaFailed = false;
         await loadMeta(row).catch(error => {
             row.metaFailed = true;
             console.warn(`任务 ${id} 的 Meta 加载失败。`, error);
         });
-        if (state.selectedId === id) renderSelectedMission(row);
+        if (!disposed && token === state.renderToken) renderSelectedMission(row);
     }
 
     function renderHero(row) {
@@ -709,19 +657,19 @@ export default function initialize() {
         const mapCode = state.showHidden ? window.AKEUI.element('code', 'ake-ui-detail-id', mapId) : null;
         if (mapCode) mapCode.title = mapId;
         const header = window.AKEUI.detailHeader({
-            eyebrow: row.typeDef.name,
+            id: state.showHidden ? row.id : null,
             title: row.name,
             subtitle: row.description
                 ? window.AKEUI.fragment(richText(row.description))
-                : '该任务没有可用描述。',
-            content: window.AKEUI.fragment(`<div class="ake-ui-detail-badges">${window.AKEUI.filterBadge('missionTypeFilter', row.type, { label: row.typeDef.name }).outerHTML}${window.AKEUI.filterBadge('missionChapterFilter', row.chapter, { label: chapterName(row.chapter) }).outerHTML}<span class="ake-ui-badge">重要度 ${IMPORTANCE[row.importance] ?? '未配置'}</span><span class="ake-ui-badge">${row.questCount} Quest</span></div>`),
+                : t('noDescription'),
+            content: window.AKEUI.fragment(`<div class="ake-ui-detail-badges">${window.AKEUI.filterBadge('missionTypeFilter', row.type, { label: row.typeDef.name }).outerHTML}${window.AKEUI.filterBadge('missionChapterFilter', row.chapter, { label: chapterName(row.chapter) }).outerHTML}<span class="ake-ui-badge">${t('importance')} ${IMPORTANCE[row.importance] ?? '未配置'}</span><span class="ake-ui-badge">${t('steps', {count: row.questCount})}</span></div>`),
             after: mapCode
         });
         return header?.outerHTML || '';
     }
 
     function renderSelectedMission(row) {
-        elements.detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="mission">${renderHero(row)}<section id="missionPanel"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section></article>`;
+        elements.detail.innerHTML = `<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}${renderHero(row)}<section id="missionPanel"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section></article>`;
         renderActivePanel(row);
     }
 
@@ -795,7 +743,7 @@ export default function initialize() {
         const progress = constant(condition._progressToCompare);
         if (progress != null) parts.push(`目标 ${progress}`);
         for (const id of [constant(condition._itemId), constant(condition._dialogId)]) if (id) parts.push(id);
-        const tracking = (objective.trackingInfoList || []).map(item => shortType(item.$type)).filter(Boolean);
+        const tracking = objectiveTrackers(objective).map(item => shortType(item.$type)).filter(Boolean);
         if (tracking.length) parts.push(`追踪：${tracking.join(' / ')}`);
         return parts.join(' · ');
     }
@@ -817,7 +765,7 @@ export default function initialize() {
         const byQuest = new Map();
         for (const entry of scripts) {
             for (const header of entry.script.actionMap?.dataMap?.headerList || []) {
-                if (actionType(header) !== 'OnQuestStateChanged' || header._filterMode === false) continue;
+                if (conditionType(header) !== 'OnQuestStateChanged' || header._filterMode === false) continue;
                 const id = constant(header._filtedQuestId);
                 if (!id) continue;
                 if (!byQuest.has(id)) byQuest.set(id, new Set());
@@ -855,24 +803,38 @@ export default function initialize() {
     }
 
     async function renderQuestPanel(row, panel, token) {
-        const auxiliary = await ensureAuxiliary().catch(() => ({}));
+        const locations = loadMissionLocations(row, state.gameplayTables).catch(error => {
+            console.warn('Mission locations unavailable', error);
+            return {};
+        });
+        // Read only the small dialogue proxy when a recorded branch can
+        // depend on it. Loading area geometry must not block reading.
+        const hasBranches = row.questCount > (row.mission.mainPathQuests?.length || 0);
+        const [auxiliary, npcs] = await Promise.all([
+            ensureAuxiliary().catch(() => ({})),
+            state.mode === 'story' && hasBranches && tracksNpc(row.mission)
+                ? loadGameplayTable('NpcProxyExDataTable', state.gameplayTables).catch(() => null) : null
+        ]);
         if (token !== state.renderToken || state.selectedId !== row.id) return;
-        const flow = questFlow(row.mission);
+        const flow = missionFlow(row, npcs);
         const steps = flow.ordered;
         const renderItems = ids => ids.map(itemId => {
             const name = auxiliary.ItemTable?.[itemId]?.name?.text || (state.showHidden ? itemId : '未命名物品');
             return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, contentHtml: escapeHtml(name) });
         }).join('、');
-        const view = missionDetails({ row, flow, state, auxiliary, t: flowText, escapeHtml, missionPeriod });
+        const view = missionDetails({ row, flow, state, auxiliary, t: flowText, storyText: t, escapeHtml, missionPeriod });
         const current = () => token === state.renderToken && state.selectedId === row.id && panel.isConnected;
-        panel.innerHTML = `${renderInfoGrid(row, auxiliary)}${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
+        panel.innerHTML = `<details class="ake-ui-details mission-facts"><summary>${t('technical')}</summary>
+                <div class="ake-ui-details__body">${renderInfoGrid(row, auxiliary)}</div></details>${state.mode === 'all' ? `<p class="mission-order-note">${t('configOrder')}</p>` : ''}${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
             <section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('steps')}</h2>
-                ${steps.length ? `<button type="button" class="ake-ui-button ake-ui-button--secondary" data-mission-toggle>${flowText('collapseSteps')}</button>` : ''}
+                ${steps.length ? `<div class="mission-step-tools"><select class="ake-ui-control ake-ui-control--select" data-step-picker aria-label="${t('target')}">
+                    <option value="">${t('target')}</option>${steps.map(step => `<option value="${step.index}">${step.marker} · ${escapeHtml(gamePlainText(view.stepTitle(step)))}</option>`).join('')}
+                    </select><button type="button" class="ake-ui-button ake-ui-button--secondary" data-mission-toggle>${flowText('collapseSteps')}</button></div>` : ''}
             </header>
             <div class="mission-objective__meta" role="status" data-mission-dialogue-status>${flowText('dialogueLoading')}</div>
             <div class="mission-quest-list">${steps.map((step, index) => {
                 const { quest, objectives } = step;
-                const sceneIds = new Set(objectives.flatMap(o => (o.trackingInfoList || []).map(track => track.sceneId).filter(Boolean)));
+                const sceneIds = new Set(objectives.flatMap(o => objectiveTrackers(o).map(track => track.sceneId).filter(Boolean)));
                 if (quest.overrideLevelId && quest.levelIdOverride) sceneIds.add(quest.levelIdOverride);
                 const scenes = [...sceneIds].map(id => auxiliary.LevelDescTable?.[id]?.showName?.text || (state.showHidden ? id : flowText('unknownMap')));
                 const periods = [...new Set(objectives.map(o => conditionPeriods(o.condition, auxiliary)).filter(Boolean))];
@@ -895,19 +857,23 @@ export default function initialize() {
             for (const step of details) step.open = open;
             updateToggle();
         });
-        panel.onclick = event => {
-            const button = event.target.closest('[data-mission-jump]');
-            if (!button || !current()) return;
-            const target = panel.querySelector(`[data-mission-step="${button.dataset.missionJump}"]`);
+        function jump(index) {
+            const target = details[index];
             if (!target) return;
             target.open = true;
             target.querySelector('summary').focus({ preventScroll: true });
-            target.scrollIntoView({ block: 'nearest' });
-        };
-        const locations = loadMissionLocations(row).catch(error => {
-            console.warn('Mission locations unavailable', error);
-            return {};
+            target.scrollIntoView({ block: 'start' });
+        }
+        const picker = panel.querySelector('[data-step-picker]');
+        picker?.addEventListener('change', () => {
+            if (picker.value !== '') jump(Number(picker.value));
+            picker.value = '';
+            window.AKEUI.refreshSelect(picker);
         });
+        panel.onclick = event => {
+            const button = event.target.closest('[data-mission-jump]');
+            if (button && current()) jump(button.dataset.missionJump);
+        };
         locations.then(data => {
             if (current()) view.fillLocations(panel, data);
         });
@@ -920,7 +886,7 @@ export default function initialize() {
         function displayDialogue(scripts = scene?.scripts, owned = scene?.owned) {
             if (!current() || !tables) return;
             try {
-                const resolved = dialogueData(row, tables, scripts, flow, owned);
+                const resolved = dialogueData(row, tables, scripts, flow, owned, scene?.levelInfo, scene?.npcs || npcs, scene?.instances);
                 renderMissionDialogue(panel, resolved, auxiliary, refreshDialogue);
                 data = resolved;
                 status.textContent = tables.incomplete ? flowText('dialoguePartial') : '';
@@ -933,7 +899,7 @@ export default function initialize() {
         function refreshDialogue() {
             if (current()) renderMissionDialogue(panel, data, auxiliary, refreshDialogue);
         }
-        dialogue.then(value => {
+        const initial = dialogue.then(value => {
             if (!current()) return;
             tables = value;
             displayDialogue();
@@ -944,59 +910,120 @@ export default function initialize() {
 
         const checks = panel.querySelector('[data-mission-checks]');
         try {
-            const [{ scripts, incomplete }, owned] = await Promise.all([ensureMissionLevelScripts(row), missionOwnedScriptIds(row).catch(error => {
+            const [{ scripts, instances, incomplete }, areaData, owned] = await Promise.all([ensureMissionLevelScripts(row, locations), locations, missionOwnedScriptIds(row).catch(error => {
                 console.warn('Mission subscene unavailable', row.id, error);
                 return null;
             })]);
             if (!current()) return;
-            const ownedScriptIds = owned || new Set();
-            scene = { scripts, owned: ownedScriptIds };
-            if (scripts.length) displayDialogue();
+            const ownedScriptIds = new Set(owned || []);
+            // A shared focus area alone does not establish ownership.
+            const exclusive = instances.filter(instance => instance.exclusive);
+            for (const id of instanceScriptIds(exclusive, scripts)) ownedScriptIds.add(id);
+            scene = { scripts, instances, owned: ownedScriptIds, levelInfo: areaData.LevelBasicInfoTable, npcs: areaData.NpcProxyExDataTable };
+            if (scripts.length || scene.npcs) displayDialogue();
             bindStepEnemies(panel, scripts, row, steps, token, auxiliary);
             const warning = incomplete || !owned ? `<div class="mission-objective__meta">${flowText('missingScripts')}</div>` : '';
             checks.innerHTML = warning + view.scriptChecks(scripts, ownedScriptIds);
             if (checks.querySelector('[data-mission-area]')) {
                 const data = await locations;
                 if (!current()) return;
-                const areas = data.MissionAreaTable ? data : await loadMissionLocations(row, true);
+                const areas = data.MissionAreaTable ? data : await loadMissionLocations(row, state.gameplayTables, true);
                 if (current()) view.fillLocations(panel, areas);
             }
         } catch (error) {
             if (current()) checks.textContent = flowText('missingScripts');
             console.warn('Mission scene details unavailable', row.id, error);
         }
+        await initial;
+        if (current()) panel.setAttribute('aria-busy', 'false');
     }
 
     function renderMissionDialogue(panel, data, auxiliary, refresh) {
-        const groups = new Map(data.groups.map(group => [group.id, group]));
-        const intro = data.groups.filter(group => group.acquisition);
+        const fragments = data.groups.flatMap(dialogueFragments);
+        const first = fragments.filter(group => group.cue).sort(comparePlayback)[0];
+        const groups = new Map(fragments.map(group => [group.key || group.id, group]));
+        // A mission's dialogue reference can also point to a later event.
+        // Only move the recording's first fragment into the opening section.
+        for (const group of fragments) {
+            if (group.acquisition && group.cue && group !== first) group.acquisition = false;
+        }
+        const intro = fragments.filter(group => group.acquisition && !group.unplaced);
         const shownGroups = new Set(intro.map(group => group.id));
         const sections = [...panel.querySelectorAll('[data-mission-lines]')];
         const lines = sections.map(() => []);
         const other = [];
         const append = (html, index) => (lines[index] || other).push(html);
+        const unplaced = [];
+        const moved = cuePositions(fragments, sections.length);
+        const between = new Map();
+        const entries = [];
         for (const event of data.events) {
             const group = groups.get(event.id);
-            if (group) {
-                if (shownGroups.has(group.id)) continue;
-                shownGroups.add(group.id);
-            }
-            append(renderMissionEvent(event, groups, auxiliary), group ? group.stepOrder : event.stepOrder);
+            if (group && shownGroups.has(group.id)) continue;
+            if (group) shownGroups.add(group.id);
+            entries.push({ event, group, index: group ? group.stepOrder : event.stepOrder });
         }
-        for (const group of data.groups) {
-            if (!shownGroups.has(group.id)) append(renderDialogueGroup(group), group.stepOrder);
-            if (!group.acquisition && group.stepIndices.length < 2) continue;
+        for (const group of fragments) {
+            if (!shownGroups.has(group.key || group.id)) entries.push({ group, index: group.stepOrder });
+        }
+        for (const entry of entries) {
+            const key = entry.group?.key || entry.group?.id;
+            if (moved.has(key)) entry.index = moved.get(key);
+        }
+        if (state.mode === 'all') orderScriptEntries(entries);
+        // Keep the original slots of technical events. Within a step, use
+        // recording time for the dialogues actually observed in the video.
+        const recorded = new Map();
+        for (const entry of entries) {
+            if (!entry.group?.cue) continue;
+            if (!recorded.has(entry.index)) recorded.set(entry.index, []);
+            recorded.get(entry.index).push(entry);
+        }
+        for (const batch of recorded.values()) batch.sort((a, b) => comparePlayback(b.group, a.group));
+        for (const entry of entries) {
+            const { event, group, index } = entry.group?.cue ? recorded.get(entry.index).pop() : entry;
+            const html = event ? renderMissionEvent(event, group, auxiliary) : renderDialogueGroup(group);
+            if (group?.unplaced) {
+                unplaced.push(html);
+                continue;
+            }
+            if (!moved.has(group?.key || group?.id)) {
+                append(html, index);
+                continue;
+            }
+            const placed = `<div class="mission-recorded"><small>${t('related')}</small> ${html}</div>`;
+            if (Number.isInteger(index)) append(placed, index);
+            else {
+                if (!between.has(index)) between.set(index, []);
+                between.get(index).push(placed);
+            }
+        }
+        for (const group of groups.values()) {
+            if (group.key && group.key !== group.id) continue;
+            if (!group.acquisition && !moved.has(group.id) && group.stepIndices.length < 2 && !group.unplaced) continue;
             const label = group.acquisition ? flowText('intro') : flowText('phase.steps', { steps: group.stepMarkers.join(' / ') });
-            const preview = group.lines?.find(line => line.text)?.text || Object.values(group.nodes || {}).find(node => node.text)?.text;
+            const preview = group.lines?.find(line => line.id === group.cue?.events[0]?.id)?.text || group.lines?.find(line => line.text)?.text || Object.values(group.nodes || {}).find(node => node.text)?.text;
             const link = `<div><button type="button" class="mission-flow-link" data-dialog-target="${escapeHtml(group.id)}">
                 ${escapeHtml(label)}${preview ? ` · ${escapeHtml(gamePlainText(preview).slice(0, 60))}` : ''}</button></div>`;
-            for (const index of group.stepIndices) append(link, index);
+            for (const index of group.stepIndices) {
+                if (group.unplaced || group.acquisition || moved.has(group.id) || index !== group.stepOrder) append(link, index);
+            }
         }
         const introTarget = panel.querySelector('[data-mission-accept-dialog]');
         const open = introTarget.querySelector('details')?.open ?? true;
         introTarget.innerHTML = intro.length ? `<details class="ake-ui-details" data-mission-intro${open ? ' open' : ''}>
             <summary>${flowText('intro')}</summary><div class="ake-ui-details__body">${intro.map(renderDialogueGroup).join('')}</div></details>` : '';
+        panel.querySelectorAll('[data-between-steps]').forEach(node => node.remove());
+        const list = panel.querySelector('.mission-quest-list');
+        for (const [position, blocks] of between) {
+            const wrapper = document.createElement('div');
+            wrapper.dataset.betweenSteps = '';
+            wrapper.innerHTML = blocks.join('');
+            list.insertBefore(wrapper, sections[Math.ceil(position)]?.closest('[data-mission-step]') ?? null);
+        }
         sections.forEach((section, i) => { section.innerHTML = lines[i].join(''); });
+        if (unplaced.length) other.push(`<details class="mission-unplaced"><summary>${t('unplacedGroups', { count: unplaced.length })}</summary>
+            ${unplaced.join('')}</details>`);
         panel.querySelector('[data-mission-other-dialogue]').innerHTML = other.length ? `<section class="ake-ui-section">
             <header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${flowText('dialogueOther')}</h2></header>
             ${other.join('')}</section>` : '';
@@ -1006,14 +1033,16 @@ export default function initialize() {
     function visitDialogueRefs(value, add) {
         const dialogId = actionDialogId(value);
         const radioId = constant(value?._radioId);
+        const communication = constant(value?._remoteCommId);
         if (dialogId && String(dialogId).startsWith('dlg_')) add('dialog', dialogId);
         if (value?.snsDialogId) add('sns', value.snsDialogId);
         if (dialogId && String(dialogId).startsWith('sns_')) add('sns', dialogId);
         if (radioId) add('radio', radioId);
+        if (communication) add('remotecomm', communication);
     }
 
-    function collectRuntimeDialogueRefs(mission, scriptEntries = [], events) {
-        const refs = { dialog: new Set(), sns: new Set(), radio: new Set(), order: new Map() };
+    function collectRuntimeDialogueRefs(mission, scriptEntries = [], events, runs) {
+        const refs = dialogueRefs(runs);
         let sequence = 0;
         const add = (kind, id) => {
             if (!id) return;
@@ -1026,7 +1055,7 @@ export default function initialize() {
         Object.entries(mission || {}).filter(([key]) => key !== 'questDic').forEach(([, value]) => walk(value, inspect));
         const linked = events || missionScriptEvents({ id: mission.missionId, mission }, scriptEntries);
         for (const event of linked) {
-            if (['dialog', 'sns', 'radio'].includes(event.kind)) add(event.kind, event.id);
+            if (DIALOGUE_KINDS.has(event.kind)) add(event.kind, event.id);
         }
         return refs;
     }
@@ -1034,10 +1063,12 @@ export default function initialize() {
     function dialogueAvatar(value, tables) {
         const raw = String(value || '').trim();
         if (!raw) return '';
-        if (state.avatarCache.has(raw)) return state.avatarCache.get(raw);
+        const variant = state.mode === 'story' && state.story.player?.variant;
+        const cacheKey = (variant || '') + '/' + raw;
+        if (state.avatarCache.has(cacheKey)) return state.avatarCache.get(cacheKey);
         const alias = raw.replace(/^sns_(?:npc|chr)_/, '').replace(/^chr_\d+_/, '');
         const overrides = {
-            endmin: 'icon_chr_0003_endminf',
+            endmin: variant === 'M' ? 'icon_chr_0002_endminm' : 'icon_chr_0003_endminf',
             fiona: 'icon_chr_0102_fiona'
         };
         let iconId = overrides[alias] || '';
@@ -1053,97 +1084,82 @@ export default function initialize() {
             if (npc?.headIcon && npc.headIcon !== 'icon_default') iconId = npc.headIcon;
         }
         const path = iconId ? `/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/charremoteicon/${iconId}.png` : '';
-        state.avatarCache.set(raw, path);
+        state.avatarCache.set(cacheKey, path);
         return path;
     }
 
-    function standardDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission), scriptFlow = new Map()) {
+    function standardDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission)) {
         const linesById = new Map();
-        for (const key of Object.keys(tables.DialogTextTable || {})) {
+        for (const key of [...Object.keys(tables.DialogTextTable || {}), ...Object.keys(tables.Dialog2DTextTable || {})]) {
             const match = key.match(/^(dlg_.+)_(\d+)$/);
             if (!match) continue;
             const id = match[1];
-            if (id.startsWith(`dlg_${missionId}_`)) refs.dialog.add(id);
+            if (missionId && id.startsWith(`dlg_${missionId}_`)) refs.dialog.add(id);
             if (!refs.dialog.has(id)) continue;
             if (!linesById.has(id)) linesById.set(id, []);
             linesById.get(id).push(key);
         }
+        const optionsById = new Map();
+        for (const [id, option] of Object.entries(tables.DialogOptionTable || {})) {
+            const match = id.match(/^option_(.+)_(\d+)_(\d+)$/);
+            if (!match || !refs.dialog.has(match[1])) continue;
+            if (!optionsById.has(match[1])) optionsById.set(match[1], []);
+            optionsById.get(match[1]).push({ id, text: option.optionText?.text || '', iconType: option.iconType || '',
+                group: Number(match[2]), index: Number(match[3]) });
+        }
         return Array.from(refs.dialog).sort(naturalCompare).map(dialogId => {
             const lines = (linesById.get(dialogId) || []).sort(naturalCompare).map(id => {
+                const book = tables.Dialog2DTextTable?.[id];
+                if (book) return { id, speaker: book.dialog2dTitle?.text || t('panel'), text: book.dialog2dText?.text || '', panel: true };
                 const line = tables.DialogTextTable[id];
-                return { id, speaker: line.actorName?.text || (state.showHidden && line.actorNameId) || '旁白',
+                return { id, speaker: speakerName(line.actorName?.text) || (state.showHidden && line.actorNameId) || t('narration'),
                     avatar: dialogueAvatar(line.actorNameId, tables), text: line.dialogText?.text || '', hint: line.hint?.text || '', audio: line.audioOverride || '' };
             });
-            const options = [];
-            for (const [id, option] of Object.entries(tables.DialogOptionTable || {})) {
-                if (!id.startsWith(`option_${dialogId}_`)) continue;
-                const match = id.match(/^option_(.+)_(\d+)_(\d+)$/);
-                if (match?.[1] !== dialogId) continue;
-                options.push({ id, text: option.optionText?.text || '', iconType: option.iconType || '', group: Number(match[2]), index: Number(match[3]) });
-            }
+            const options = optionsById.get(dialogId) || [];
             options.sort((a, b) => a.group - b.group || a.index - b.index);
             const optionGroups = Array.from(new Set(options.map(option => option.group))).map(group => ({
                 group, options: options.filter(option => option.group === group)
             }));
+            if (!missionId) return { id: dialogId, lines, optionGroups };
             const summaryPrefix = `summary_${dialogId.replace(/^dlg_/, '')}_`;
             const summaries = Object.entries(tables.DialogSummaryTable || {})
                 .filter(([key]) => key.startsWith(summaryPrefix) && /^\d+$/.test(key.slice(summaryPrefix.length)))
                 .sort(([a], [b]) => naturalCompare(a, b)).map(([id, summary]) => ({ id, text: summary.text || '' }));
-            return { kind: 'dialog', id: dialogId, lines, options, optionGroups, summaries, transitions: scriptFlow.get(dialogId) || [] };
+            return { kind: 'dialog', id: dialogId, lines, options, optionGroups, summaries };
         });
     }
 
     function snsSpeaker(value, tables) {
         const raw = String(value || '');
-        if (!raw) return '系统';
-        if (raw === 'endmin') return '管理员';
+        if (!raw) return t('system');
+        if (raw === 'endmin') return t('endmin');
         const id = raw.replace(/^sns_(?:npc|chr)_/, '');
-        return tables.SNSChatTable?.[raw]?.name?.text || tables.NpcTable?.[id]?.name?.text || id || raw;
+        return tables.SNSChatTable?.[raw]?.name?.text || tables.NpcTable?.[id]?.name?.text || (state.showHidden ? id : flowText('unknownNpc'));
     }
 
-    function snsDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission)) {
-        Object.entries(tables.SNSDialogTable || {}).forEach(([id, row]) => {
-            if (row.relatedMissionId === missionId || id.startsWith(`sns_${missionId}_`)) refs.sns.add(id);
-        });
-        return Array.from(refs.sns).sort(naturalCompare).map(id => {
-            const row = tables.SNSDialogTable?.[id];
-            if (!row) return { kind: 'sns', id, nodes: {}, optionTable: {}, start: null, missing: true };
-            const content = row.dialogContentData || {};
-            const optionsTable = tables.SNSDialogOptionTable || {};
-            const nodes = Object.fromEntries(Object.entries(content).filter(([key]) => Number(key) >= 0).map(([key, node]) => [key, {
-                id: `${id}#${key}`,
-                contentId: key,
-                speaker: snsSpeaker(node.speaker, tables),
-                avatar: dialogueAvatar(node.speaker, tables),
-                text: node.content?.text || (node.linkMissionId === missionId ? flowText('otherMission') : ''),
-                contentType: node.contentType,
-                optionIds: node.dialogOptionIds || [],
-                nextContentId: node.nextContentId
-            }]));
-            const optionTable = {};
-            Object.values(nodes).forEach(node => node.optionIds.forEach(optionId => {
-                const option = optionsTable[optionId] || {};
-                optionTable[optionId] = {
-                    id: optionId,
-                    text: option.optionDesc?.text || optionId,
-                    next: option.optionNextContentId
-                };
-            }));
-            const start = Object.values(content).find(node => Number(node.preContentId) === 0 && Number(node.contentId) >= 0)?.contentId ??
-                Object.keys(content).filter(key => Number(key) >= 0).sort(naturalCompare)[0];
-            return { kind: 'sns', id, nodes, optionTable, start, chatId: row.chatId, missing: false };
-        });
+    function snsDialogGroups(missionId, tables, refs) {
+        if (missionId) for (const [id, row] of Object.entries(tables.SNSDialogTable || {})) {
+            if (row.relatedMissionId === missionId || id.startsWith('sns_' + missionId + '_')) refs.sns.add(id);
+        }
+        return [...refs.sns].sort(naturalCompare).map(id =>
+            snsGroup(id, tables, missionId, { t, speaker: snsSpeaker, avatar: dialogueAvatar }));
     }
 
-    function radioGroups(refs, tables) {
-        return Array.from(refs.radio).map(id => {
-            const row = tables.RadioTable?.[id];
-            const lines = [...(row?.radioSingleDataList || [])].sort((a, b) => Number(a.index || 0) - Number(b.index || 0)).map(line => ({
-                id: line.id, speaker: line.actorName?.text || line.actorNameId || '广播',
-                avatar: dialogueAvatar(line.actorNameId, tables), text: line.radioText?.text || '', audio: line.audioOverride || ''
+    function messageGroups(refs, tables) {
+        // Both arrays preserve playback order. The numeric indices can go backwards.
+        return ['radio', 'remotecomm'].flatMap(kind => [...refs[kind]].map(id => {
+            const remote = kind === 'remotecomm';
+            const row = remote ? tables.RemoteCommonTable?.[id] : tables.RadioTable?.[id];
+            const items = remote ? row?.remoteCommSingleDataList : row?.radioSingleDataList;
+            const lines = (items || []).map(item => ({
+                id: remote ? item.singleId : item.id,
+                speaker: speakerName(item.actorName?.text) || (state.showHidden && item.actorNameId) || t(kind),
+                avatar: dialogueAvatar(remote ? item.middleId : item.actorNameId, tables),
+                text: (remote ? item.remoteCommText : item.radioText)?.text || '',
+                audio: (remote ? item.voiceId : item.audioOverride) || ''
             }));
-            return { kind: 'radio', id, lines, missing: !row };
-        });
+            return { kind, id, lines, missing: !row };
+        }));
     }
 
     function questDialogueIds(quest) {
@@ -1152,9 +1168,17 @@ export default function initialize() {
         return ids;
     }
 
-    function dialogueData(row, tables, scriptEntries = [], flow = questFlow(row.mission), ownedScriptIds = new Set()) {
-        const events = [...missionClientEvents(row), ...missionScriptEvents(row, scriptEntries, ownedScriptIds)];
-        const refs = collectRuntimeDialogueRefs(row.mission, scriptEntries, events);
+    function missionFlow(row, npcs) {
+        const part = state.mode === 'story' ? state.story.positions.get(row.id)?.part : null;
+        return questFlow(row.mission, part?.firstQuest?.[row.id], part?.cues, npcDialogueBindings(row.mission, npcs));
+    }
+
+    function dialogueData(row, tables, scriptEntries = [], flow = missionFlow(row), ownedScriptIds = new Set(), levelInfo, npcs, instances) {
+        const events = [...missionClientEvents(row), ...missionScriptEvents(row, scriptEntries, ownedScriptIds, levelInfo, instances)];
+        const position = state.mode === 'story' && state.story.positions.get(row.id);
+        const refs = collectRuntimeDialogueRefs(row.mission, scriptEntries, events, position?.runs);
+        const npcBindings = npcDialogueBindings(row.mission, npcs);
+        for (const id of npcBindings.keys()) refs.dialog.add(id);
         const acquisition = new Set();
         const mode = row.meta?.acceptMode;
         if (mode?.mode === 'NPC' && mode.modeInfo?.dialogId) {
@@ -1170,8 +1194,8 @@ export default function initialize() {
         }
 
         const scriptFlow = levelScriptDialogFlow(scriptEntries);
-        const standard = standardDialogGroups(row.id, row.mission, tables, refs, scriptFlow);
-        const sns = snsDialogGroups(row.id, row.mission, tables, refs);
+        const standard = standardDialogGroups(row.id, row.mission, tables, refs);
+        const sns = snsDialogGroups(row.id, tables, refs);
         const stages = new Map();
         const link = (id, questId) => {
             if (!flow.byId.has(questId)) return;
@@ -1185,7 +1209,7 @@ export default function initialize() {
         const grouped = new Map();
         const distinct = [];
         for (const event of events) {
-            if (['dialog', 'sns', 'radio'].includes(event.kind)) {
+            if (DIALOGUE_KINDS.has(event.kind)) {
                 event.bindings.forEach(binding => link(event.id, binding.questId));
                 const earlier = grouped.get(event.id);
                 if (earlier) {
@@ -1197,13 +1221,14 @@ export default function initialize() {
             }
             distinct.push(event);
         }
+        inheritScriptStages(scriptFlow, stages, acquisition);
         const markers = ids => [...ids].map(id => flow.byId.get(id)).filter(Boolean).sort((a, b) => a.index - b.index);
         const phaseRank = { start: 0, processing: 1, completed: 3, failed: 3 };
         for (const event of distinct) {
             event.questAnchors = [...new Set(event.bindings.map(binding => binding.questId).filter(Boolean))];
             const anchored = markers(event.questAnchors);
             event.stepMarkers = anchored.map(step => step.marker);
-            event.stepOrder = anchored.length === 1 ? anchored[0].index : null;
+            event.stepOrder = anchored[0]?.index ?? null;
             const phases = [...new Set(event.bindings.map(binding => binding.phase).filter(Boolean))];
             event.phase = phases.length === 1 ? phases[0] : '';
             event.timing = phases.map(phase => {
@@ -1219,18 +1244,54 @@ export default function initialize() {
             }).join(' · ');
         }
         distinct.sort((a, b) => (phaseRank[a.phase] ?? 2) - (phaseRank[b.phase] ?? 2));
-        const groups = [...standard, ...sns, ...radioGroups(refs, tables)].map(group => {
-            const linked = markers(stages.get(group.id) || []);
-            const step = linked.length === 1 ? linked[0] : null;
+        const documents = documentGroups(refs, tables, state.textTable, t);
+        const groups = [...standard, ...sns, ...messageGroups(refs, tables), ...documents].map(group => {
+            const direct = stages.get(group.id);
+            const npc = npcBindings.get(group.id);
+            const linked = markers(new Set([...(direct || []), ...(npc || [])]));
+            const step = direct?.size ? markers(direct)[0] : linked.length === 1 ? linked[0] : null;
+            if (npc?.size) group.npcMarkers = markers(npc).map(item => item.marker);
+            if (position) {
+                const occurrences = state.story.byGroup.get(group.id) || [];
+                const runs = occurrences.filter(run => run.owner === row.id);
+                group.missionPage = position.part.page;
+                group.recordedWith = [...new Set(occurrences.map(run => run.owner).filter(id => id && id !== row.id))];
+                group.runs = runs;
+                group.cue = runs[0];
+                group.recordingOptionTable = group.kind === 'sns' ? null : tables.DialogOptionTable;
+                group.unplaced = !runs.length;
+            }
             return { ...group, acquisition: acquisition.has(group.id), stepMarkers: linked.map(item => item.marker),
                 stepIndices: linked.map(item => item.index),
                 stepNumber: step?.marker ?? null, stepLabel: step?.marker || '', stepOrder: step?.index ?? Infinity };
         }).sort((a, b) => a.stepOrder - b.stepOrder || naturalCompare(a.id, b.id));
+        const byId = new Map(groups.map(group => [group.id, group]));
+        for (const group of groups) {
+            group.transitions = (scriptFlow.get(group.id) || []).map(edge => ({
+                ...edge,
+                links: edge.targets.map(id => {
+                    const target = byId.get(id);
+                    const line = target?.lines?.find(line => line.id === target.cue?.events[0]?.id) || target?.lines?.[0];
+                    return { id, available: Boolean(target), preview: gamePlainText(line?.text || '').slice(0, 42) };
+                })
+            }));
+        }
         return { groups, events: distinct };
     }
 
     function renderDialogueLine(line) {
-        return `<div class="mission-dialog-line${line.avatar ? ' has-avatar' : ''}">${line.avatar ? `<img class="mission-dialog-line__avatar" src="${escapeHtml(line.avatar)}" alt="" loading="lazy">` : ''}<div class="mission-dialog-line__speaker">${escapeHtml(line.speaker)}</div><div class="mission-dialog-line__text">${line.text ? richText(line.text) : '<span class="ake-ui-muted">（空台词）</span>'}${line.hint ? `<div class="mission-objective__meta">${richText(line.hint)}</div>` : ''}</div>${state.showHidden ? `<div class="mission-dialog-line__id">${escapeHtml(line.id)}${line.audio ? ` · ${escapeHtml(line.audio)}` : ''}</div>` : ''}</div>`;
+        const avatar = line.avatar
+            ? `<img class="mission-dialog-line__avatar" src="${escapeHtml(line.avatar)}" alt="" loading="lazy">` : '';
+        const extra = line.hint ? `<div class="mission-objective__meta">${richText(line.hint)}</div>` : '';
+        const document = line.paragraphs?.length
+            ? `<details class="mission-document"><summary>${t('document')}</summary>
+                ${line.paragraphs.map(paragraph => `<div>${richText(paragraph)}</div>`).join('')}</details>` : '';
+        const technical = state.showHidden ? `<div class="mission-dialog-line__id">${escapeHtml(line.id)}${line.audio
+            ? ' · ' + escapeHtml(line.audio) : ''}</div>` : '';
+        return `<div class="mission-dialog-line${avatar ? ' has-avatar' : ''}">${avatar}
+            <div class="mission-dialog-line__speaker">${escapeHtml(line.speaker)}</div>
+            <div class="mission-dialog-line__text">${line.text ? richText(line.text) : t('emptyLine')}${snsMedia(line, escapeHtml)}${extra}${document}</div>
+            ${technical}</div>`;
     }
 
     function snsChoiceState(groupId) {
@@ -1274,40 +1335,83 @@ export default function initialize() {
         const timeline = snsTimeline(group);
         const content = timeline.map(item => {
             if (item.kind === 'line') return renderDialogueLine(item.line);
-            return `<div class="mission-dialog-choice"><div class="mission-dialog-choice__label">选择任务选项</div><div class="mission-dialog-choice__buttons">${item.options.map(option => `<button class="mission-dialog-choice__button${option.id === item.selectedId ? ' is-selected' : ''}" type="button" data-sns-group="${escapeHtml(group.id)}" data-sns-content="${escapeHtml(item.contentId)}" data-sns-option="${escapeHtml(option.id)}" aria-pressed="${option.id === item.selectedId}">${richText(option.text || (state.showHidden ? option.id : '未命名选项'))}</button>`).join('')}</div></div>`;
+            return `<div class="mission-dialog-choice"><div class="mission-dialog-choice__label">${t('simulate')}</div>
+                <div class="mission-dialog-choice__buttons">${item.options.map(option =>
+                    `<button class="mission-dialog-choice__button${option.id === item.selectedId ? ' is-selected' : ''}" type="button"
+                        data-sns-group="${escapeHtml(group.id)}" data-sns-content="${escapeHtml(item.contentId)}"
+                        data-sns-option="${escapeHtml(option.id)}" aria-pressed="${option.id === item.selectedId}">
+                        ${richText(option.text || t('missing'))}${snsMedia(option, escapeHtml)}</button>`).join('')}</div></div>`;
         }).join('');
-        return `<section class="mission-dialog-group"><h2 class="mission-dialog-group__title"><span class="ake-ui-badge">SNS 对话</span>${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}${group.missing ? '<span class="ake-ui-badge">表中缺失</span>' : ''}</h2>${content || '<div class="mission-dialog-empty">找到了对话引用，但没有对应台词。</div>'}</section>`;
+        return `<section class="mission-dialog-group"><h2 class="mission-dialog-group__title"><span class="ake-ui-badge">${t('sns')}</span>
+            ${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}</h2>
+            ${content || `<div class="mission-dialog-empty">${t('missing')}</div>`}</section>`;
+    }
+
+    function renderDialogueBody(group, runs, timeline = false, optionTable, rows) {
+        const { ordered, other } = rows ? { ordered: rows, other: [] } : group.prepared || dialogueSequence(group, runs, optionTable);
+        const render = ({ line, options, id, page, seconds, selectedId, gap }) => {
+            const content = options
+                ? options.map(option => `<div class="mission-dialog-option" data-option-id="${escapeHtml(option.id)}"${selectedId === option.id ? ' data-recorded-choice' : ''}>
+                    <small>${t(selectedId === option.id ? 'recordedChoice' : 'choice')}</small> ${richText(option.text || t(option.missing ? 'missing' : 'unnamedChoice'))}
+                    ${snsMedia(option, escapeHtml)}${state.showHidden ? `<code>${escapeHtml(option.id)}</code>` : ''}</div>`).join('')
+                : line ? renderDialogueLine(line) : `<span class="ake-ui-muted">${t(gap ? 'missingSubtitle' : 'missing')}${state.showHidden && id ? ' · ' + escapeHtml(id) : ''}</span>`;
+            if (!page) return content;
+            const key = id || options?.map(option => option.id).join(' ') || '';
+            const part = state.story.parts[page - 1];
+            const label = !timeline && (group.missionPage !== page || group.runs.some(run => run.page !== page)) ? `<small>P${page}</small>` : '';
+            return `<div class="mission-timed-line" data-recording-page="${page}" data-recording-time="${seconds}" data-recording-id="${escapeHtml(key)}">
+                <div class="mission-line-time">${label}${story.videoLink(part, seconds)}</div><div>${content}</div></div>`;
+        };
+        const rest = !timeline && other.length ? `<details class="mission-unplaced"><summary>${t('unplaced', { count: other.length })}</summary>
+            ${other.map(render).join('')}</details>` : '';
+        return ordered.map(render).join('') + rest;
     }
 
     function renderDialogueGroup(group) {
-        const related = group.stepMarkers?.length > 1
+        const npc = group.npcMarkers?.length
+            ? `<div class="mission-objective__meta">${t('npcLink')} · ${escapeHtml(group.npcMarkers.join(' / '))}</div>` : '';
+        const related = group.stepMarkers?.length > 1 && group.npcMarkers?.length !== group.stepMarkers.length
             ? `<div class="mission-objective__meta">${escapeHtml(flowText('phase.steps', { steps: group.stepMarkers.join(' / ') }))}</div>` : '';
-        const content = renderDialogueContent(group);
-        return related + (group.kind === 'dialog' ? content : `<div id="mission-dialog-${escapeHtml(group.id)}">${content}</div>`);
+        const content = renderDialogueContent(group) + renderTransitions(group);
+        const links = (group.recordedWith || []).map(id => {
+            const row = state.rowsById.get(id);
+            const part = state.story.positions.get(id)?.part;
+            if (!row || !part) return '';
+            return `<button type="button" class="mission-flow-link" data-story-select="${escapeHtml(id)}">
+                ${t('recordedWith')} P${part.page} · ${escapeHtml(gamePlainText(row.name))}</button>`;
+        }).join('');
+        return related + npc + links + (group.kind === 'dialog' ? content : `<div id="mission-dialog-${escapeHtml(group.key || group.id)}">${content}</div>`);
+    }
+
+    function renderTransitions(group) {
+        const links = (group.transitions || []).map(edge => {
+            const finish = Number.isInteger(edge.finishId) && edge.finishId >= 0;
+            if (!finish && !edge.links.length) return '';
+            const label = finish ? flowText('dialogEnd') + ' ' + edge.finishId
+                : edge.kind === 'exit' ? t('actionExit') : t('actionLink');
+            const source = state.showHidden ? `<code>${escapeHtml(edge.scriptId)}</code>` : '';
+            const buttons = edge.links.map(({ id, available, preview }) => {
+                const title = state.showHidden ? id : preview || t(available ? 'actionTarget' : 'missing');
+                return available ? `<button class="mission-flow-link" type="button" data-dialog-target="${escapeHtml(id)}">${escapeHtml(title)}</button>`
+                    : `<span>${escapeHtml(title)}</span>`;
+            }).join(' / ');
+            return `<div>${source} ${escapeHtml(label)} → ${buttons || t('end')}</div>`;
+        }).join('');
+        return links ? `<div class="mission-objective__meta mission-transitions">${links}</div>` : '';
     }
 
     function renderDialogueContent(group) {
-        if (group.kind === 'sns') return renderSnsDialogueGroup(group);
-        if (group.kind === 'radio') return `<section class="mission-dialog-group"><h2 class="mission-dialog-group__title"><span class="ake-ui-badge">广播</span>${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}</h2>${group.lines.map(renderDialogueLine).join('') || '<div class="mission-dialog-empty">未找到广播台词。</div>'}</section>`;
+        if (group.kind === 'sns' && !group.cue) return renderSnsDialogueGroup(group);
+        const lines = renderDialogueBody(group, group.runs, false, group.recordingOptionTable);
         const summaries = (group.summaries || []).map(item => `<div class="mission-description">${richText(item.text)}</div>`).join('');
-        const lines = group.lines.map(renderDialogueLine).join('');
-        const options = group.options.map(option => `<div class="mission-dialog-option">选择：${richText(option.text || (state.showHidden ? option.id : '未命名选项'))}${state.showHidden ? ` <small>${escapeHtml(option.id)}</small>` : ''}</div>`).join('');
-        const specificTransitions = (group.transitions || []).filter(transition => transition.finishId >= 0);
-        const maxFinishId = specificTransitions.reduce((max, transition) => Math.max(max, transition.finishId), -1);
-        const optionGroup = [...(group.optionGroups || [])].reverse().find(item => item.options.length > maxFinishId);
-        const transitions = (group.transitions || []).filter(transition => transition.finishId >= 0 || transition.targets.length).map(transition => {
-            const option = transition.finishId >= 0 ? optionGroup?.options?.[transition.finishId] : null;
-            const label = option?.text || (transition.finishId >= 0 ? `分支 ${transition.finishId + 1}` : '完成对话');
-            const target = transition.targets[0] || '';
-            const destination = transition.targets.length ? transition.targets.join(' / ') : '结束';
-            return `<button class="mission-dialog-choice__button" type="button"${target ? ` data-dialog-target="${escapeHtml(target)}"` : ' disabled'}>${richText(label)} <small>→ ${state.showHidden ? escapeHtml(destination) : (target ? '下一段剧情' : '结束')}</small></button>`;
-        }).join('');
-        const flow = transitions ? `<div class="mission-dialog-choice"><div class="mission-dialog-choice__label">LevelScript 对话跳转</div><div class="mission-dialog-choice__buttons">${transitions}</div></div>` : '';
-        return `<section class="mission-dialog-group" id="mission-dialog-${escapeHtml(group.id)}"><h2 class="mission-dialog-group__title"><span class="ake-ui-badge">剧情对话</span>${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}${group.missing ? '<span class="ake-ui-badge">表中缺失</span>' : ''}</h2>${summaries}${lines || '<div class="mission-dialog-empty">找到了对话引用，但没有对应台词。</div>'}${options}${flow}</section>`;
+        const target = group.kind === 'dialog' ? ` id="mission-dialog-${escapeHtml(group.key || group.id)}"` : '';
+        const title = t(group.kind === 'dialog' ? 'dialogTitle' : group.kind);
+        return `<section class="mission-dialog-group"${target}><h2 class="mission-dialog-group__title">
+            <span class="ake-ui-badge">${title}</span>${state.showHidden ? `<code>${escapeHtml(group.id)}</code>` : ''}
+            </h2>${summaries}${lines || `<div class="mission-dialog-empty">${t('missing')}</div>`}</section>`;
     }
 
-    function renderMissionEvent(event, groups, auxiliary) {
-        const group = groups.get(event.id);
+    function renderMissionEvent(event, group, auxiliary) {
         const scene = auxiliary.LevelDescTable?.[event.sceneId]?.showName?.text || (state.showHidden ? event.sceneId : '');
         const title = event.titleKey ? (state.textTable?.[event.titleKey]?.text || (state.showHidden ? event.titleKey : '')) : '';
         const content = group ? renderDialogueGroup(group)
@@ -1360,9 +1464,10 @@ export default function initialize() {
         panel.querySelectorAll('[data-dialog-target]').forEach(button => button.addEventListener('click', () => {
             const target = document.getElementById(`mission-dialog-${button.dataset.dialogTarget}`);
             if (!target) return;
-            const step = target.closest('details');
-            if (step) step.open = true;
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            for (let parent = target.parentElement; parent && parent !== panel; parent = parent.parentElement) {
+                if (parent.tagName === 'DETAILS') parent.open = true;
+            }
+            target.scrollIntoView({ block: 'start' });
         }));
     }
 
@@ -1370,6 +1475,7 @@ export default function initialize() {
         const panel = document.getElementById('missionPanel');
         if (!panel) return;
         const token = ++state.renderToken;
+        panel.setAttribute('aria-busy', 'true');
         panel.innerHTML = '<div class="ake-ui-state" data-state="loading"><p>正在加载数据…</p></div>';
         renderQuestPanel(row, panel, token);
     }
@@ -1379,7 +1485,7 @@ export default function initialize() {
             const tables = await ensureDialogue();
             const standardByMission = new Map();
             const currentRows = state.rows;
-            const rowById = new Map(currentRows.map(row => [row.id, row]));
+            const rowById = state.rowsById;
             const idsWithSeparator = currentRows.map(row => row.id).filter(id => id.includes('_')).sort((a, b) => b.length - a.length);
             const missionIdFromPrefixedKey = (key, prefix) => {
                 const rest = String(key || '').slice(prefix.length);
@@ -1387,56 +1493,182 @@ export default function initialize() {
                 if (rowById.has(direct)) return direct;
                 return idsWithSeparator.find(id => rest.startsWith(`${id}_`)) || '';
             };
-            Object.entries(tables.DialogTextTable || {}).forEach(([id, line]) => {
-                const missionId = missionIdFromPrefixedKey(id, 'dlg_');
-                if (!missionId) return;
-                if (!standardByMission.has(missionId)) standardByMission.set(missionId, []);
-                standardByMission.get(missionId).push(line.actorName?.text, line.dialogText?.text);
-            });
-            Object.values(tables.SNSDialogTable || {}).forEach(dialog => {
+            const addTexts = (key, ...content) => {
+                const owners = new Set((state.story.byGroup.get(key) || []).map(run => run.owner));
+                owners.add(missionIdFromPrefixedKey(key, key.split('_')[0] + '_'));
+                for (const owner of owners) {
+                    if (!rowById.has(owner)) continue;
+                    if (!standardByMission.has(owner)) standardByMission.set(owner, []);
+                    const player = state.story.player;
+                    for (const raw of content) {
+                        if (!raw) continue;
+                        standardByMission.get(owner).push(raw);
+                        if (raw.includes('{')) standardByMission.get(owner).push(recordingText(raw, player));
+                    }
+                }
+            };
+            for (const [id, line] of Object.entries(tables.DialogTextTable || {})) {
+                if (id.startsWith('dlg_')) addTexts(id.slice(0, id.lastIndexOf('_')), line.actorName?.text, line.dialogText?.text);
+            }
+            for (const [id, line] of Object.entries(tables.Dialog2DTextTable || {})) {
+                addTexts(id.slice(0, id.lastIndexOf('_')), line.dialog2dTitle?.text, line.dialog2dText?.text);
+            }
+            for (const [id, radio] of Object.entries(tables.RadioTable || {})) {
+                for (const line of radio.radioSingleDataList || []) addTexts(id, line.actorName?.text, line.radioText?.text);
+            }
+            for (const [id, remote] of Object.entries(tables.RemoteCommonTable || {})) {
+                for (const line of remote.remoteCommSingleDataList || []) addTexts(id, line.actorName?.text, line.remoteCommText?.text);
+            }
+            for (const [id, option] of Object.entries(tables.DialogOptionTable || {})) {
+                const group = id.match(/^option_(dlg_.+)_\d+_\d+$/)?.[1];
+                if (group) addTexts(group, option.optionText?.text);
+            }
+            for (const [key, dialog] of Object.entries(tables.SNSDialogTable || {})) {
                 const nodes = Object.values(dialog.dialogContentData || {});
-                const linked = new Set([dialog.relatedMissionId, missionIdFromPrefixedKey(dialog.dialogId, 'sns_'), ...nodes.map(node => node.linkMissionId)]);
+                const linked = new Set([dialog.relatedMissionId, ...nodes.map(node => node.linkMissionId)]);
+                const texts = nodes.flatMap(node => [
+                    snsAttachment(node, tables, t).text || node.content?.text,
+                    ...(node.dialogOptionIds || []).map(id => tables.SNSDialogOptionTable?.[id]?.optionDesc?.text)
+                ]).filter(Boolean);
+                addTexts(key, ...texts);
                 for (const id of linked) {
                     if (!rowById.has(id)) continue;
                     if (!standardByMission.has(id)) standardByMission.set(id, []);
-                    for (const node of nodes) standardByMission.get(id).push(node.content?.text);
+                    standardByMission.get(id).push(...texts);
                 }
-            });
+            }
+            const runs = state.story.parts.flatMap(part => part.runs);
+            for (const group of documentGroups(dialogueRefs(runs), tables, state.textTable, t)) {
+                for (const line of group.lines) addTexts(group.id, line.text, ...(line.paragraphs || []));
+            }
             state.rows.forEach(row => {
                 if (standardByMission.has(row.id)) row.searchText += `\n${standardByMission.get(row.id).filter(Boolean).join('\n').toLowerCase()}`;
             });
-            if (state.search) renderList();
+            if (!disposed && state.search && !/^p\s*\d+$/i.test(state.search)) renderList();
         } catch (error) {
             console.warn('无法为任务列表建立对话全文索引。', error);
         }
     }
 
+    async function toggleTimeline(button) {
+        const part = state.story.parts.find(p => p.page === Number(button.dataset.videoCues));
+        const heading = button.closest('.mission-part__heading');
+        const existing = heading.parentElement.querySelector('[data-timeline]');
+        button.setAttribute('aria-expanded', String(!existing));
+        if (existing) return existing.remove();
+        const target = window.AKEUI.element('div', 'mission-timeline', flowText('dialogueLoading'));
+        target.dataset.timeline = '';
+        heading.parentElement.append(target);
+        try {
+            const tables = await ensureDialogue();
+            if (!target.isConnected || disposed) return;
+            const refs = dialogueRefs(part.runs);
+            const groups = [...standardDialogGroups(null, null, tables, refs), ...messageGroups(refs, tables),
+                ...snsDialogGroups(null, tables, refs), ...documentGroups(refs, tables, state.textTable, t)];
+            target.innerHTML = (tables.incomplete ? `<p role="status">${flowText('dialoguePartial')}</p>` : '') +
+                story.timeline(part, groups, renderDialogueBody, tables.DialogOptionTable);
+            story.bindTimeline(target);
+        } catch (error) {
+            console.warn('Mission timeline unavailable', error);
+            target.textContent = t('failed');
+        }
+    }
+
+    async function followTimeline(page, current) {
+        const part = state.story.parts[page - 1];
+        if (!part?.runs.length) return;
+        const expanded = current.closest('[data-timeline]')?.parentElement.querySelector('[data-video-cues]');
+        if (expanded) await toggleTimeline(expanded);
+        const findButton = () => elements.detail.querySelector(`[data-video-cues="${page}"]`);
+        if (!findButton()) {
+            if (state.selectedId && part.rows.length) await selectMission(part.rows[0].id);
+            else {
+                clearFilters();
+                renderOverview();
+            }
+        }
+        const button = findButton();
+        if (!button) return;
+        if (button.getAttribute('aria-expanded') !== 'true') await toggleTimeline(button);
+        if (!button.isConnected) return;
+        button.focus({ preventScroll: true });
+        button.closest('.mission-part__heading').scrollIntoView({ block: 'start' });
+    }
+
     function installEvents() {
-        elements.hidden.checked = state.showHidden;
-        elements.search.addEventListener('input', () => { state.search = elements.search.value; renderList(); });
-        elements.type.addEventListener('change', () => { state.type = elements.type.value; updateFilterSummary(); renderList(); });
-        elements.chapter.addEventListener('change', () => { state.chapter = elements.chapter.value; updateFilterSummary(); renderList(); });
+        elements.technical.closest('.ake-ui-filter__group').hidden = !canInspect;
+        root.addEventListener('error', event => {
+            if (event.target.matches?.('.mission-sns-picture, .mission-sns-emoji, .mission-dialog-line__avatar')) {
+                if (event.target.matches('.mission-dialog-line__avatar')) event.target.parentElement?.classList.remove('has-avatar');
+                event.target.remove();
+            }
+        }, true);
+        root.addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            const { missionMode, videoCues, storyJump, storySelect, storyHome } = button.dataset;
+            if (missionMode) {
+                state.mode = missionMode;
+                clearFilters();
+                renderTypeOptions();
+                renderOverview();
+                elements.list.scrollTop = 0;
+            } else if (storyHome !== undefined) renderOverview(true);
+            else if (storyJump) {
+                const title = elements.detail.querySelector(`[data-story-section="${CSS.escape(storyJump)}"] h3`);
+                title?.focus({ preventScroll: true });
+                title?.scrollIntoView({ block: 'start' });
+            } else if (videoCues) toggleTimeline(button);
+            else if (button.dataset.cuePart) followTimeline(Number(button.dataset.cuePart), button);
+            else if (storySelect) selectMission(storySelect);
+        });
+        elements.search.addEventListener('input', () => {
+            state.search = elements.search.value;
+            renderList();
+            elements.list.scrollTop = 0;
+            if (!state.selectedId) elements.detail.scrollTop = 0;
+        });
+        for (const key of ['type', 'chapter']) {
+            elements[key].addEventListener('change', () => {
+                state[key] = elements[key].value;
+                if (key === 'type' && state.mode === 'all' && state.type !== 'all' && !typeDefinition(state.type).visible) {
+                    state.showInternal = elements.hidden.checked = true;
+                }
+                updateFilterSummary();
+                renderList();
+            });
+        }
         elements.hidden.addEventListener('change', () => {
-            state.showHidden = elements.hidden.checked;
+            state.showInternal = elements.hidden.checked;
             updateFilterSummary();
             renderList();
-            const row = state.rows.find(item => item.id === state.selectedId);
+        });
+        elements.technical.addEventListener('change', () => {
+            state.showHidden = canInspect && window.akeData?.getConfig?.().showHidden === true && elements.technical.checked;
+            updateFilterSummary();
+            renderList();
+            const row = state.rowsById.get(state.selectedId);
             if (row?.mission && elements.detail.querySelector('#missionPanel')) renderSelectedMission(row);
         });
-        elements.home.addEventListener('click', renderOverview);
+        elements.home.addEventListener('click', () => {
+            clearFilters();
+            renderOverview();
+        });
     }
 
     async function initialize() {
         try {
             if (!window.AKEV3?.table) throw new Error('AKEV3 数据适配层尚未加载');
             await loadCore();
+            if (disposed) return;
             renderTypeOptions();
             installEvents();
             updateFilterSummary();
             const deepId = pendingRouteId;
             pendingRouteId = null;
             if (deepId) {
-                const row = state.rows.find(item => item.id === deepId);
+                renderList();
+                const row = state.rowsById.get(deepId);
                 if (row) await selectMission(row.id);
                 else {
                     window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
@@ -1453,5 +1685,10 @@ export default function initialize() {
 
     window.__akeMission = { state, dialogueData, questEntries, collectRuntimeDialogueRefs, levelScriptDialogFlow, snsTimeline, selectSnsOption };
     window.__akeRouter?.registerEntrySelector('v3_mission',
-        id => state.rows.some(row => row.id === id) ? selectMission(id) : false, initialize());
+        id => state.rowsById?.has(id) ? selectMission(id) : false, initialize());
+    return () => {
+        disposed = true;
+        ++state.renderToken;
+        if (window.__akeMission?.state === state) delete window.__akeMission;
+    };
 }

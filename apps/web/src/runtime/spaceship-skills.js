@@ -1,3 +1,5 @@
+import { paint, showChanges } from './section-changes.js';
+
 export default function initialize() {
     'use strict';
     const t = (key, params) => window.akeI18n.t(`modules.spaceship.skills.${key}`, params);
@@ -78,7 +80,8 @@ export default function initialize() {
         return characters;
     }
 
-    function mount(root, c, roomPresentation = {}) {
+    function mount(root, c, roomPresentation = {}, diff) {
+        let mounted = false;
         const abort = new AbortController(), characters = collect(c);
         const rooms = new Map();
         const filters = new Map();
@@ -197,12 +200,12 @@ export default function initialize() {
                     return `<tr role="row"${highlight && matched.has(skill) ? ' data-skill-match' : ''}>
                         ${index === 0 ? `<th role="rowheader" scope="rowgroup" rowspan="${skills.length}">${identity}${hidden && character.charId ? `<small>${c.h(character.charId)}</small>` : ''}</th>` : ''}
                         <td role="cell" data-skill-room>${window.AKEUI.filterBadge('spaceshipSkillRooms', skill.room, { label: skill.roomName })?.outerHTML || ''}</td>
-                        <td role="cell"><div data-skill-identity>${material(skill.name, skillIcon(skill.row))}${skill.row.level != null
+                        <td role="cell"><div data-skill-identity>${paint(diff, 'skillName/' + skill.id, material(skill.name, skillIcon(skill.row)))}${skill.row.level != null
                             ? `<span class="ake-ui-badge">${c.h(c.t('levelValue', { value: skill.row.level }))}</span>` : ''}</div>
-                            ${skill.unlock ? `<div class="ake-ui-section__description">${skill.unlock}</div>` : ''}
+                            ${skill.unlock ? `<div class="ake-ui-section__description">${paint(diff, 'hint/' + character.charId + '/' + skill.id, skill.unlock)}</div>` : ''}
                             ${hidden ? `<small>${c.h(skill.id)}</small>` : ''}
                         </td>
-                        <td role="cell"><div class="ake-ui-section__body">${skill.desc || c.h(c.t('unavailable'))}</div>${badge ? window.AKEUI.filterBadge('spaceshipSkillEffect' + skill.room,
+                        <td role="cell"><div class="ake-ui-section__body">${paint(diff, 'skill/' + skill.id, skill.desc) || c.h(c.t('unavailable'))}</div>${badge ? window.AKEUI.filterBadge('spaceshipSkillEffect' + skill.room,
                             JSON.stringify([skill.room, numeric.effect, numeric.target]), {
                                 label: window.AKEUI.fragment(badge), attributes: { 'data-skill-score': topRankedValue }
                             }).outerHTML : ''}</td>
@@ -210,6 +213,8 @@ export default function initialize() {
                 }).join('')}</tbody>`;
             });
             results.innerHTML = bodies.length ? `<div class="ake-ui-table-shell"><table class="ake-ui-table" role="table" data-table-kind="spaceship-skills" aria-label="${c.h(t('results'))}"><thead role="rowgroup"><tr role="row">${['character', 'rooms', 'skillAndUnlock', 'effect'].map(key => `<th role="columnheader" scope="col">${c.h(t(key))}</th>`).join('')}</tr></thead>${bodies.join('')}</table></div>` : c.state(c.t('noMatches'));
+            if (mounted && diff) showChanges(root.closest('[data-catalog-detail]'), diff);
+            mounted = true;
         }
         root.addEventListener('click', event => {
             const node = event.target.closest('button');

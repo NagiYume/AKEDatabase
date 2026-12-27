@@ -1,8 +1,11 @@
+import { changeAttributes, changeTypes, compareChanges, fieldHtml } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
 import { weeklyShopTimeId } from './shop-rotation.js';
+import { shopGoodsPrice } from './shop-price.js';
 import { cashShopSalePeriod, cashShopExpired } from './shop-sale-periods.js';
+import { arsenalShopIndex, gachaEntryId } from './gacha-periods.js';
 
 export default function initialize() {
     let pendingRouteId = window.__deepLinkId;
@@ -47,6 +50,8 @@ export default function initialize() {
         weeklyRotations: [],
         activeGroupId: '',
         activeShopId: '',
+        activeGoodsId: '',
+        arsenalEntries: new Map(),
         query: ''
     };
 
@@ -130,36 +135,41 @@ export default function initialize() {
         return items.map(entry => `${entry.id} ${gameText(entry.item.name, entry.id)}`).join(' ');
     }
 
-    function signature(value) {
-        return JSON.stringify(value, function (key, child) {
-            if (key === 'text' && this && Object.prototype.hasOwnProperty.call(this, 'id')) return undefined;
-            return child;
-        });
+    function rewardContents(tables, id) {
+        return (tables.rewards?.[id]?.itemBundles || []).map(item => [item.id, item.count]);
+    }
+
+    function visibleConditions(row) {
+        return [gameText(row.lockDesc), ...conditionRows(row).map(condition => gameText(condition.desc)).filter(Boolean)];
     }
 
     function normalGoodsSignature(tables, goodsId) {
         const goods = tables.goods?.[goodsId];
         if (!goods) return '';
-        return signature([
-            goods,
-            tables.rewards?.[goods.rewardId],
-            tables.weaponPools?.[goods.weaponGachaPoolId],
-            cnRange(tables.times, weeklyShopTimeId(goods)),
-            cnRange(tables.times, tables.weaponPools?.[goods.weaponGachaPoolId]?.clientTopTimeId)
+        const { current, original, discountPercent } = shopGoodsPrice(goods);
+        const pool = tables.weaponPools?.[goods.weaponGachaPoolId];
+        const tag = tables.goodsTags?.[goods.goodsTagId] || tables.commonGoodsTags?.[goods.goodsTagId];
+        return JSON.stringify([
+            goods.moneyId, formatNumber(current), formatNumber(original), discountPercent || '',
+            limitLabel({ goods }), visibleConditions(goods), gameText(tag?.tagName), rewardContents(tables, goods.rewardId),
+            gameText(pool?.name), pool?.upWeaponIds?.[0], cnRange(tables.times, weeklyShopTimeId(goods)),
+            cnRange(tables.times, pool?.clientTopTimeId)
         ]);
     }
 
     function cashGoodsSignature(tables, goodsId) {
         const goods = tables.cashGoods?.[goodsId];
         if (!goods) return '';
-        return signature([
-            goods,
-            tables.rewards?.[goods.rewardId],
-            tables.cashGoodsMeta?.[goodsId],
-            tables.cashHidden?.[goodsId],
-            tables.salePeriods.get(goodsId),
-            tables.cashRecharge?.[goodsId],
-            tables.monthlyRewards?.[goodsId]
+        const meta = tables.cashGoodsMeta?.[goodsId] || {};
+        const product = { goods, meta, kind: 'cash' };
+        const monthly = tables.monthlyRewards?.[goodsId];
+        const sale = tables.salePeriods.get(goodsId);
+        return JSON.stringify([
+            gameText(goods.goodsName), cashAmount(product), limitLabel(product), visibleConditions(goods),
+            rewardContents(tables, goods.rewardId), rewardContents(tables, tables.cashRecharge?.[goodsId]?.bonusRewardId),
+            [1, 2, 3].filter(i => monthly?.['rewardId' + i]).map(i => [monthly['rewardId' + i], monthly['rewardCount' + i]]),
+            meta.hideInGame === true || tables.cashHidden?.[goodsId]?.hideInGame === true,
+            gameText(tables.cashHints?.[goodsId]?.hintText), formatCnRange(sale?.open, sale?.close)
         ]);
     }
 
@@ -187,7 +197,7 @@ export default function initialize() {
                 .filter(([, row]) => row.timeId)
                 .map(([level, row]) => [channelId, level, cnRange(tables.times, row.timeId)]))
             .sort(([idA, a], [idB, b]) => idA.localeCompare(idB) || Number(a) - Number(b));
-        return signature([group, tables.cashGroups?.[id], id === 'shop_pay_recommend' ? tables.recommendations : null,
+        return JSON.stringify([gameText(group.shopGroupName), group.shopGroupType, visibleConditions(group),
             cnRange(tables.times, activity?.timeId), levels]);
     }
 
@@ -211,15 +221,18 @@ export default function initialize() {
         state.groups.forEach(group => {
             const baselineGroup = state.baseline.shopGroups?.[group.shopGroupId];
             const products = rawGroupProducts(group, state.tables);
-            const childChanges = products.map(product => state.changes[product.kind]?.[product.id]).filter(Boolean);
-            const groupChanged = groupSignature(group, state.tables) !== groupSignature(baselineGroup, state.baseline);
-            if ((!baselineGroup || childChanges.includes('added')) && includeAdded) state.changes.groups[group.shopGroupId] = 'added';
-            else if (baselineGroup && includeModified && (groupChanged || childChanges.includes('modified'))) state.changes.groups[group.shopGroupId] = 'modified';
+            const previous = baselineGroup ? rawGroupProducts(baselineGroup, state.baseline) : [];
+            const productKey = product => product.kind + '/' + product.id;
+            const previousIds = new Set(previous.map(productKey));
+            const currentIds = new Set(products.map(productKey));
+            const added = includeAdded && (!baselineGroup || products.some(product => !previousIds.has(productKey(product))));
+            const modified = includeModified && baselineGroup && (
+                groupSignature(group, state.tables) !== groupSignature(baselineGroup, state.baseline) ||
+                previous.some(product => !currentIds.has(productKey(product))) ||
+                products.some(product => previousIds.has(productKey(product)) && state.changes[product.kind]?.[product.id] === 'modified')
+            );
+            state.changes.groups[group.shopGroupId] = { changeTypes: changeTypes(added, modified) };
         });
-    }
-
-    function changeRank(value) {
-        return value === 'added' ? 0 : value === 'modified' ? 1 : 2;
     }
 
     function conditionRows(row) {
@@ -284,6 +297,7 @@ export default function initialize() {
             hint: '',
             recommendation,
             hidden: false,
+            previous: state.changes.normal[goodsId] === 'modified' ? state.baseline.goods[goodsId] : undefined,
             changeType: state.changes.normal[goodsId] || '',
             changeBaseVersion: state.comparisonVersion,
             searchText: `${goods.goodsId} ${name} ${goods.moneyId} ${gameText(currency.name)} ${rewardSearchText(rewards)} ${recommendation?.name || ''} ${conditionSearchText(goods)}`.toLowerCase()
@@ -320,6 +334,9 @@ export default function initialize() {
             hidden,
             salePeriod,
             recommendation,
+            previous: state.changes.cash[goodsId] === 'modified' ? {
+                goods: state.baseline.cashGoods[goodsId], meta: state.baseline.cashGoodsMeta?.[goodsId] || {}
+            } : undefined,
             changeType: state.changes.cash[goodsId] || '',
             changeBaseVersion: state.comparisonVersion,
             searchText: `${goods.cashGoodsId} ${gameText(goods.goodsName)} ${rewardSearchText(rewards)} ${recommendation?.name || ''} ${conditionSearchText(goods)}`.toLowerCase()
@@ -343,7 +360,7 @@ export default function initialize() {
             name: shopDisplayName(shop, 'shopId'),
             raw: shop,
             products: (shop.shopGoodsIds || []).map(id => normalProduct(id)).filter(shouldShowProduct)
-                .sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType))
+                .sort(compareChanges)
         }));
     }
 
@@ -354,7 +371,7 @@ export default function initialize() {
             name: shopDisplayName(shop, 'cashShopId'),
             raw: shop,
             products: (shop.cashGoodsIds || []).map(id => cashProduct(id)).filter(shouldShowProduct)
-                .sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType))
+                .sort(compareChanges)
         }));
     }
 
@@ -371,14 +388,14 @@ export default function initialize() {
                 if (shouldShowProduct(product)) products.push(product);
             });
         });
-        products.sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType));
+        products.sort(compareChanges);
         return [{ id: 'recommendations', name: t('recommendations'), raw: {}, products }];
     }
 
     function rotationProduct(shopId, weaponId) {
         const candidates = (state.tables.shops[shopId]?.shopGoodsIds || []).map(normalProduct).filter(product =>
             product?.rewards?.some(reward => reward.id === weaponId));
-        candidates.sort((a, b) => changeRank(a.changeType) - changeRank(b.changeType));
+        candidates.sort(compareChanges);
         return candidates[0] || null;
     }
 
@@ -438,23 +455,15 @@ export default function initialize() {
         };
     }
 
-    function shopChangeType(shop) {
-        if (shop.products.some(product => product.changeType === 'added')) return 'added';
-        if (shop.products.some(product => product.changeType === 'modified')) return 'modified';
-        return '';
-    }
-
     function shopsForGroup(group) {
-        if (group.shopGroupId === 'shop_pay_recommend') return recommendationShop();
-        if (state.tables.cashGroups[group.shopGroupId]) return cashShops(group);
-        const shops = normalShops(group);
+        const shops = group.shopGroupId === 'shop_pay_recommend' ? recommendationShop()
+            : state.tables.cashGroups[group.shopGroupId] ? cashShops(group) : normalShops(group);
         if (group.shopGroupId === 'shop_pay_weapon') shops.unshift(rotationShop());
-        return shops.map((shop, sourceOrder) => ({ ...shop, sourceOrder, changeType: shopChangeType(shop) }))
-            .sort((a, b) => {
-                if (a.kind === 'rotation') return -1;
-                if (b.kind === 'rotation') return 1;
-                return changeRank(a.changeType) - changeRank(b.changeType) || a.sourceOrder - b.sourceOrder;
-            });
+        return shops.map(shop => ({
+            ...shop,
+            changeTypes: changeTypes(shop.products.some(product => product.changeType === 'added'),
+                shop.products.some(product => product.changeType === 'modified'))
+        })).sort(compareChanges);
     }
 
     function groupType(group) {
@@ -601,28 +610,20 @@ export default function initialize() {
         const bChange = state.changes.groups[b.shopGroupId];
         const aWeapon = a.shopGroupId === 'shop_pay_weapon';
         const bWeapon = b.shopGroupId === 'shop_pay_weapon';
-        const aRank = aWeapon && aChange === 'added' ? 0 : aChange === 'added' ? 1 : aWeapon ? 2 : 3;
-        const bRank = bWeapon && bChange === 'added' ? 0 : bChange === 'added' ? 1 : bWeapon ? 2 : 3;
-        return aRank - bRank || a.sourceOrder - b.sourceOrder;
+        return compareChanges(aChange, bChange) || Number(bWeapon) - Number(aWeapon) || a.sourceOrder - b.sourceOrder;
     }
 
     function groupDirectoryItem(group) {
         const active = group.shopGroupId === state.activeGroupId;
-        const changeType = state.changes.groups[group.shopGroupId];
-        const changeLabel = changeType === 'added'
-            ? (window.akeData?.t('versionDiff.added', null, '新增') || '新增')
-            : changeType === 'modified'
-            ? (window.akeData?.t('versionDiff.modified', null, '修改') || '修改')
-            : '';
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: gameText(group.shopGroupName, showIds() ? group.shopGroupId : t('unknown')),
+            plugin: MODULE_ID,
             shortcutId: group.shopGroupId,
             subtitle: groupType(group),
             count: productCount(group),
-            change: changeType ? { type: changeType, label: changeLabel } : null,
             active,
-            attributes: { 'data-group-id': group.shopGroupId }
+            attributes: { 'data-group-id': group.shopGroupId, ...changeAttributes(state.changes.groups[group.shopGroupId]) }
         });
     }
 
@@ -674,32 +675,30 @@ export default function initialize() {
 
     function normalPrice(product) {
         const goods = product.goods;
-        const discount = Number(goods.cnDiscount || 1);
-        let current = Number(goods.price || 0);
-        let original = 0;
-        if (Number(goods.randomGoodsStandardPrice || 0) > 0) {
-            original = Number(goods.randomGoodsStandardPrice);
-        } else if (discount > 0 && discount < 1) {
-            original = current;
-            current = Math.ceil(current * discount);
-        }
+        const { current, original, discountPercent } = shopGoodsPrice(goods);
+        const previous = product.previous?.moneyId === goods.moneyId && product.previous
+            ? shopGoodsPrice(product.previous).current : undefined;
         const currencyName = gameText(product.currency.name, showIds() ? goods.moneyId : t('unknown'));
         const currencyIcon = window.AKEUI.materialItem({ variant: 'compact', ...materialAppearance(product.currency.iconId, product.currency.rarity) });
         return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: goods.moneyId, label: currencyName, className: 'akeshop-price', contentHtml: `
             ${currencyIcon?.outerHTML || ''}
-            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${formatNumber(current)}</strong><span>${gameTextHtml(currencyName)}</span>
-            ${discount < 1 ? `<em>-${Math.round((1 - discount) * 100)}%</em>` : ''}
+            ${original ? `<del>${formatNumber(original)}</del>` : ''}<strong>${fieldHtml(previous, current, formatNumber)}</strong><span>${gameTextHtml(currencyName)}</span>
+            ${discountPercent ? `<em>-${discountPercent}%</em>` : ''}
         ` });
     }
 
-    function cashPrice(product) {
+    function cashAmount(product) {
         const goods = product.goods;
         const isFree = product.meta.isFree === true || (!Number(goods.priceCNY) && !Number(goods.priceUSD));
-        if (isFree) return `<div class="akeshop-price"><strong>${escapeHtml(t('free'))}</strong></div>`;
+        if (isFree) return escapeHtml(t('free'));
         const parts = [];
         if (Number(goods.priceCNY) > 0) parts.push(`¥${formatNumber(goods.priceCNY)}`);
         if (Number(goods.priceUSD) > 0) parts.push(`$${formatNumber(goods.priceUSD)}`);
-        return `<div class="akeshop-price"><strong>${parts.join(' / ')}</strong></div>`;
+        return parts.join(' / ');
+    }
+
+    function cashPrice(product) {
+        return `<div class="akeshop-price"><strong>${fieldHtml(product.previous, product, cashAmount)}</strong></div>`;
     }
 
     function productIcon(product) {
@@ -753,6 +752,10 @@ export default function initialize() {
         const changeHtml = changeTag(product.changeType);
         const targetId = product.weapon ? (product.pool?.upWeaponIds?.[0] || '') : (product.rewards.length === 1 ? product.rewards[0].id : '');
         const targetPlugin = targetId && state.tables.weapons[targetId] ? 'v3_weapon' : 'v3_item';
+        const bannerLink = product.pool ? window.AKEUI.entryLinkHtml({
+            plugin: 'v3_gacha', id: gachaEntryId('weapon', product.goods.weaponGachaPoolId),
+            label: product.name, content: t('viewGacha'), className: 'akeshop-banner-link'
+        }) : '';
         const card = window.AKEUI.card({
             density: 'regular',
             media,
@@ -760,6 +763,7 @@ export default function initialize() {
             attributes: { 'data-card-kind': 'shop-product' }
         });
         if (product.hidden) card.classList.add('is-hidden');
+        if (product.pool && product.id === state.activeGoodsId) card.classList.add('akeshop-focused-product');
         if (changeHtml) card.insertAdjacentHTML('afterbegin', changeHtml);
         if (targetId) {
             const title = card.querySelector('.ake-ui-card__title');
@@ -779,7 +783,7 @@ export default function initialize() {
             ${exchangeRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.exchange', { range: exchangeRange }))}</div>` : ''}
             ${topRange ? `<div class="akeshop-note">${escapeHtml(t('schedule.featured', { range: topRange }))}</div>` : ''}
             ${renderUnlockRequirements(product.goods, 'goods')}
-            <footer class="ake-ui-card__footer"><span>${escapeHtml(limitLabel(product))}</span>${renderChannelUnlocks(product)}</footer>`);
+            <footer class="ake-ui-card__footer"><span>${escapeHtml(limitLabel(product))}</span>${bannerLink}${renderChannelUnlocks(product)}</footer>`);
         return card.outerHTML;
     }
 
@@ -1004,7 +1008,7 @@ export default function initialize() {
         shopTabs?.classList.add('akeshop-shop-tabs');
         shopTabs?.querySelectorAll('[data-shop-id]').forEach(button => {
             const shop = shops.find(row => row.id === button.dataset.shopId);
-            if (shop?.changeType) button.insertAdjacentHTML('beforeend', changeTabBadge(shop.changeType));
+            for (const type of shop?.changeTypes || []) button.insertAdjacentHTML('beforeend', changeTabBadge(type));
         });
         const rotationProductsHtml = activeShop?.kind === 'rotation'
             ? renderRotation(activeShop)
@@ -1022,17 +1026,38 @@ export default function initialize() {
     }
 
 
-    function selectGroup(groupId, updateUrl) {
+    function selectGroup(groupId, updateUrl, product = null) {
         if (!state.groups.some(group => group.shopGroupId === groupId)) return false;
         const changed = state.activeGroupId !== groupId;
         state.activeGroupId = groupId;
-        state.activeShopId = '';
+        state.activeShopId = product?.shopId || '';
+        state.activeGoodsId = product?.goodsId || '';
+        if (product) state.query = search.value = '';
         renderGroupLists();
         renderDetail();
         if (changed) content.scrollTop = 0;
         closeDirectoryDrawer(root);
         if (updateUrl !== false) window.__akeRouter?.updateUrl?.(MODULE_ID, groupId);
         return true;
+    }
+
+    function selectEntry(id) {
+        const product = state.arsenalEntries.get(id);
+        if (!product) return selectGroup(id, false);
+        if (!selectGroup(product.groupId, false, product)) return false;
+        window.__akeRouter.updateUrl(MODULE_ID, id, { restoreScroll: false });
+        requestAnimationFrame(() => {
+            if (root.isConnected && state.activeGoodsId === product.goodsId) {
+                content.querySelector('.akeshop-focused-product')?.scrollIntoView({ block: 'center', inline: 'nearest' });
+            }
+        });
+        return true;
+    }
+
+    function clearProductFocus() {
+        if (!state.activeGoodsId) return;
+        state.activeGoodsId = '';
+        window.__akeRouter.updateUrl(MODULE_ID, state.activeGroupId, { restoreScroll: false });
     }
 
     function onGroupClick(event) {
@@ -1095,6 +1120,7 @@ export default function initialize() {
             const loaded = await loadTables();
             const raw = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
             state.tables = remapShopTables(raw);
+            state.arsenalEntries = arsenalShopIndex(state.tables.shopGroups, state.tables.shops, state.tables.goods).byEntry;
             prepareWeeklyRotations();
             prepareChannelUnlocks();
             state.groups = Object.values(state.tables.shopGroups);
@@ -1112,7 +1138,7 @@ export default function initialize() {
             }
             const deepId = pendingRouteId;
             pendingRouteId = null;
-            if (deepId && !selectGroup(deepId, false)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
+            if (deepId && !selectEntry(deepId)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
             if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
             scheduleSaleRefresh();
         } catch (error) {
@@ -1133,6 +1159,7 @@ export default function initialize() {
         if (!button || button.dataset.shopId === state.activeShopId) return;
         const restoreFocus = document.activeElement === button;
         const scrollLeft = button.parentElement.scrollLeft;
+        clearProductFocus();
         state.activeShopId = button.dataset.shopId;
         renderDetail();
         const activeButton = content.querySelector('.akeshop-shop-tabs .is-active');
@@ -1142,6 +1169,7 @@ export default function initialize() {
         }
     });
     search.addEventListener('input', () => {
+        clearProductFocus();
         state.query = search.value.trim().toLowerCase();
         renderGroupLists();
         renderDetail();
@@ -1175,5 +1203,5 @@ export default function initialize() {
             stopCountdown();
         }
     };
-    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectGroup(id, false), load());
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, selectEntry, load());
 }

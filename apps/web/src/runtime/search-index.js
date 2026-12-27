@@ -30,6 +30,7 @@ window.AKESearchIndex = {
     "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
   },
   "tech_tree": {
+    "baselineTables": true,
     "tables": [
       "DomainDataTable",
       "DungeonTable",
@@ -56,6 +57,7 @@ window.AKESearchIndex = {
     ]
   },
   "factory": {
+    "baselineTables": true,
     "tables": [
       "DomainDataTable",
       "FacSTTBuildingDomainLimitTechTable",
@@ -103,6 +105,7 @@ window.AKESearchIndex = {
     ]
   },
   "spaceship": {
+    "baselineTables": true,
     "coverage": "Room details: room:0, room:1, room:2, room:5 and credit. Logistics filter includes all character skill slots and levels, unknown rooms and unassigned skills; raw configuration is excluded.",
     "tables": [
       "CharacterTable",
@@ -342,11 +345,13 @@ window.AKESearchIndex = {
     "versionComparison": {"entryId": "update_copy", "coverage": "Names are generated from two user-selected snapshots; current-version text hits cannot prove an added entry or an exact jump.", "tables": ["CharacterTable", "WeaponBasicTable", "EnemyTemplateDisplayInfoTable", "EquipTable", "ActivityTable", "ShopGroupTable", "ShopTable", "CashShopGroupTable", "CashShopTable", "ShopGoodsTable", "CashShopGoodsTable", "RewardTable", "ItemTable", "GachaWeaponPoolTable", "GiftpackCashShopGoodsDataTable", "CashShopHideInGameTable", "AchievementTable", "AchievementTypeTable", "DungeonSeriesTable", "SeasonTowerTable", "ActivityContingencyContractTable", "PrtsAllItem", "PrtsReading", "RichContentTable", "RadioTable", "ReadingPopUpTable", "DialogTextTable", "SNSChatTable", "SNSDialogTable", "SNSDialogTopicTable"]}
   },
   "weekly_tasks": {
+    "baselineTables": true,
     "tables": ["ActivityWeeklyTaskTable", "ActivityWeeklyTaskMileStoneTable", "ActivityTable", "TimeRangeTable", "RewardTable", "ItemTable"],
     "sources": ["apps/web/src/pages/WeeklyTasksPage.vue", "apps/web/src/runtime/misc-weekly-tasks.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
   },
   "protocol_pass_tasks": {
+    "baselineTables": true,
     "tables": ["BattlePassSeasonTable", "BattlePassTaskLabelTable", "BattlePassTaskSubLabelMapTable", "BattlePassTaskGroupTable", "BattlePassTaskTable", "BattlePassConditionTable", "BattlePassLevelTable", "BattlePassOverrideLevelTable", "BattlePassTrackTable", "TimeRangeTable", "RewardTable", "ItemTable"],
     "sources": ["apps/web/src/pages/ProtocolPassTasksPage.vue", "apps/web/src/runtime/misc-protocol-pass-tasks.js"],
     "coverage": "Candidate module only. Exact entry association is not indexed."
@@ -397,6 +402,7 @@ window.AKESearchIndex = {
     "coverage": "No primary TableCfg text entries."
   },
   "baker": {
+    "baselineTables": true,
     "tables": [
       "ItemTable",
       "SNSChatTable",
@@ -438,7 +444,7 @@ window.AKESearchIndex = {
     "coverage": "Prts tables and indexed LevelData/LevelScriptData narrative references; GameplayConfig NPC dialogue and ambient dialogue are outside archive coverage."
   },
   "v3_cc": {
-    "baselineTables": ["ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
+    "baselineTables": ["CcTagTable", "ActivityContingencyContractTable", "ActivityTable", "DungeonTable", "ContingencyContractTable", "TimeRangeTable", "ActivityConditionalMultiStageTable", "ActivityConditionalMultiStageTaskConfigTable"],
     "coverage": "Activity gameId -> contractGroupMap.contractMap.tagId; task configs are scoped by activityId and grouped by taskGroupId. Missing tagTerms are reported; BuffData defaults are not substituted for missing effect parameters.",
     "tables": [
       "ActivityConditionalMultiStageTable",
@@ -477,6 +483,7 @@ window.AKESearchIndex = {
     ]
   },
   "season_tower": {
+    "baselineTables": ["SeasonTowerTable","TimeRangeTable","GameMechanicGroupTable","SeasonTowerGameGroupTable","DungeonTable","SeasonTowerDungeonTable","GameMechanicTable","RewardTable","ItemTable","SeasonTowerRankTable","SeasonTowerConst"],
     "tables": [
       "ActivityTable",
       "DungeonSeriesTable",
@@ -597,6 +604,7 @@ window.AKESearchIndex = {
     ]
   },
   "energy_point": {
+    "baselineTables": ["WorldEnergyPointGroupTable","WorldEnergyPointTable","GemTable","LevelDescTable","GameMechanicTable","ItemTable","RewardTable","RewardDropTable"],
     "tables": [
       "WorldEnergyPointGroupTable", "WorldEnergyPointTable", "GemTable", "LevelDescTable",
       "GameMechanicTable", "RewardTable", "RewardDropTable", "ItemTable",
@@ -613,7 +621,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_item": {
-    "baselineTables": ["ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
+    "baselineTables": ["UseItemTable", "EquipItemTable", "ItemTable", "ItemTypeTable", "ItemShowingTypeTable", "GiftItemTable", "TimeRangeTable"],
     "tables": [
       "BusinessCardTopicTable",
       "EnemyTable",
@@ -703,12 +711,14 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/shop.js",
+      "apps/web/src/runtime/gacha-periods.js",
       "apps/web/src/runtime/shop-rotation.js",
       "apps/web/src/runtime/shop-sale-periods.js",
       "apps/web/src/pages/ShopPage.vue"
     ]
   },
   "region": {
+    "baselineTables": ["DomainDataTable","SettlementBasicDataTable","DomainDepotTable","DomainDepotLevelTable","KiteStationLevelTable","RecycleBinTable","ShopChannelDevelopmentTable","RewardTable","ItemTable","TimeRangeTable","LevelDescTable","SettlementTagTable","ShopGoodsTable","FactorySewageTreatPlantStoreTable","SimulationTrainingLevelTable","TyphoeaArcheryConst","TyphoeaArcheryLevelTable"],
     "tables": [
       "DomainDataTable",
       "DomainDepotLevelTable",
@@ -747,6 +757,7 @@ window.AKESearchIndex = {
   "v3_mission": {
     "tables": [
       "CharacterTable",
+      "Dialog2DTextTable",
       "DialogOptionTable",
       "DialogSummaryTable",
       "DialogTextTable",
@@ -754,10 +765,15 @@ window.AKESearchIndex = {
       "ItemTable",
       "LevelDescTable",
       "MissionExtraInfoTable",
+      "MissionChapterSelectTable",
       "MissionTypeInfoTable",
       "NpcTable",
+      "PrtsRecord",
       "RadioTable",
+      "ReadingPopUpTable",
+      "RemoteCommonTable",
       "RewardTable",
+      "RichContentTable",
       "SNSChatTable",
       "SNSDialogOptionTable",
       "SNSDialogTable",
@@ -770,14 +786,22 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/runtime/mission.js",
       "apps/web/src/runtime/mission-flow.js",
+      "apps/web/src/runtime/mission-actions.js",
       "apps/web/src/runtime/mission-details.js",
-      "apps/web/src/runtime/module-overview.js",
+      "apps/web/src/runtime/mission-story.js",
+      "apps/web/src/runtime/mission-tracking.js",
+      "apps/web/src/runtime/mission-video.json",
+      "apps/web/src/runtime/mission-transcript.json",
+      "apps/web/src/runtime/mission-recording.js",
+      "apps/web/src/runtime/mission-messages.js",
+      "apps/web/src/runtime/mission-search.js",
+      "apps/web/src/runtime/mission-instances.js",
       "apps/web/src/pages/MissionPage.vue"
     ],
-    "coverage": "MissionRuntimeAsset defines mission membership and quest dependencies. MissionAreaTable, NPC proxies and level scripts supply trigger context. Dialogue and SNS tables provide linked text."
+    "coverage": "MissionRuntimeAsset defines membership and dependencies. MissionChapterSelectTable normalizes chapter keys. MissionAreaTable, NPC proxies and scripts supply trigger context. Recording keys link observed dialogue, options, SNS, reading panels, documents, radio, remote calls and title cards to missions. A video-only subtitle has no table search key."
   },
   "v3_activity": {
-    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable"],
+    "baselineTables": ["ActivityTable", "ActivityTagTable", "TimeRangeTable", "InstructionBook", "RewardTable"],
     "tables": [
       "ActivityArknightsBirthMultiStageTable",
       "ActivityBenefitsTable",
@@ -793,26 +817,56 @@ window.AKESearchIndex = {
       "ActivityWeeklyTaskMileStoneTable",
       "CheckInRewardTable",
       "DungeonTable",
-      "GachaCharPoolTable",
-      "GachaWeaponPoolTable",
       "InstructionBook",
       "ItemTable",
       "RewardTable",
       "TimeRangeTable",
       "ActivityConditionalMultiStageMilestoneTable",
       "ActivityPushPopupTable",
-      "SystemJumpTable",
       "WonderBuildConst"
     ],
     "sources": [
       "apps/web/src/runtime/activity.js",
+      "apps/web/src/runtime/activity-schedule.js",
+      "apps/web/src/runtime/activity-timeline.js",
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/table-data.js#activity",
       "apps/web/src/pages/ActivityPage.vue"
     ]
   },
+  "v3_gacha": {
+    "tables": [
+      "ActivityBannerTable",
+      "ActivityTable",
+      "CharGachaConst",
+      "CharacterPotentialTable",
+      "CharacterTable",
+      "GachaCharPoolContentTable",
+      "GachaCharPoolTable",
+      "GachaCharPoolTypeTable",
+      "GachaPoolCharPresetTable",
+      "GachaWeaponPoolContentTable",
+      "GachaWeaponPoolTable",
+      "GachaWeaponPoolTypeTable",
+      "ItemTable",
+      "RewardTable",
+      "ShopGoodsTable",
+      "ShopGroupTable",
+      "ShopTable",
+      "SystemJumpTable",
+      "TimeRangeTable"
+    ],
+    "sources": [
+      "apps/web/src/runtime/gacha-periods.js",
+      "apps/web/src/runtime/gacha-calendar.js",
+      "apps/web/src/runtime/gacha-scroll.js",
+      "apps/web/src/GachaCalendar.vue",
+      "apps/web/src/GachaRewards.vue",
+      "apps/web/src/pages/GachaPage.vue"
+    ]
+  },
   "v3_equip": {
-    "baselineTables": ["EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
+    "baselineTables": ["SkillPatchTable", "EquipSuitTable", "EquipTable", "ItemTable", "AttributeFilterTable", "AttributeShowConfigTable"],
     "tables": [
       "AdventureLevelTable",
       "AttributeFilterTable",
@@ -849,7 +903,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_enemy": {
-    "baselineTables": ["EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
+    "baselineTables": ["EnemyAttributeTemplateTable", "EnemyAbilityDescTable", "EnemyTemplateDisplayInfoTable", "EnemyTable", "DisplayEnemyTypeTable", "WikiGroupTable", "WikiEntryTable", "WikiEntryDataTable"],
     "tables": [
       "DisplayEnemyTypeTable",
       "DistributionInfoTable",
@@ -878,7 +932,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_weapon": {
-    "baselineTables": ["WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
+    "baselineTables": ["SkillPatchTable", "WeaponBreakThroughTemplateTable", "WeaponUpgradeTemplateTable", "WeaponBasicTable", "ItemTable", "GemTagKeyToWeaponTable", "GemTable", "ForesightWeaponTable", "ForesightWeaponGemwishlistTable"],
     "tables": [
       "ForesightGrowthStageTable",
       "ForesightWeaponGemwishlistTable",
@@ -906,7 +960,7 @@ window.AKESearchIndex = {
     ]
   },
   "v3_character": {
-    "baselineTables": ["CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
+    "baselineTables": ["SkillPatchTable", "CharacterPotentialTable", "PotentialTalentEffectTable", "ItemTable", "CharProfessionTable", "CharacterTable", "CharGrowthTable", "RewardTable", "CharWpnRecommendTable", "SpaceshipCharSkillTable", "SpaceshipSkillTable", "ForesightCharGrowthTable", "ForesightCharWpnRecommendTable", "GachaCharPoolTable", "SystemJumpTable", "ActivityCharacterGiftConfigTable", "ActivityTable", "TimeRangeTable", "ActivityCharTrial", "DungeonTable"],
     "tables": [
       "AIBarkText",
       "AudioDialog",

@@ -47,6 +47,8 @@ def start_status(worker):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if self.command == "GET" and self.path == "/api/summary":
+                self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
             if cookie:
@@ -75,6 +77,9 @@ def start_status(worker):
                 self.reply(200, path.read_bytes(), "text/html; charset=utf-8" if self.path == "/" else "text/javascript; charset=utf-8")
             elif self.path == "/healthz":
                 self.reply(200 if worker.snapshot()["healthy"] else 503, b'{"service":"ake-tablecfg"}')
+            elif self.path == "/api/summary":
+                # Public and identical for all visitors, even with an authenticated cookie.
+                self.reply(200, json.dumps(worker.home_status(), separators=(",", ":")).encode())
             elif self.path == "/api/status":
                 self.reply(200, json.dumps(self.status_payload(), ensure_ascii=False).encode())
             else:

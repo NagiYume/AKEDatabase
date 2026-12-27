@@ -1,3 +1,4 @@
+import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
@@ -11,8 +12,6 @@ export default function initialize() {
 
     const t = window.akeI18n.scope('modules.baker');
     const IMAGE_ROOT = '/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites';
-    // Legacy ordinal mapping: see skills/akedatabase-development/references/data-contracts.md.
-    const LEGACY_STICKER_PACK_SIZES = [16, 18, 20, 16, 16, 16, 16, 16];
     const unresolvedStickers = new Set();
     const CHAT_TYPES = {
         1: { label: t('contacts'), order: 2 },
@@ -104,29 +103,18 @@ export default function initialize() {
         return `<img class="baker-avatar ${extraClass}" src="${escapeHtml(url)}" alt="" loading="lazy">`;
     }
 
-    function stickerUrl(resourceId) {
+    function emojiUrl(resourceId) {
         const resource = String(resourceId || '').trim().replace(/\\/g, '/').toLowerCase();
+        if (/^sns_emoji_\d+$/.test(resource)) {
+            return `${IMAGE_ROOT}/sns/emoji/${resource}.png`;
+        }
         if (/^sns_sticker_(?:\d{3}|\d{2}\/sns_sticker_\d{2}_\d{2})$/.test(resource)) {
             return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
         }
         const packed = resource.match(/^(sns_sticker_\d{2})_\d{2}$/);
         if (packed) return `${IMAGE_ROOT}/sns/sticker/${packed[1]}/${resource}.png`;
-        const emojiMatch = resource.match(/^sns_emoji_(\d{3})$/);
-        if (!emojiMatch) {
-            if (resource) unresolvedStickers.add(resource);
-            return '';
-        }
-        let index = Number(emojiMatch[1]);
-        for (let packIndex = 0; packIndex < LEGACY_STICKER_PACK_SIZES.length; packIndex += 1) {
-            const packSize = LEGACY_STICKER_PACK_SIZES[packIndex];
-            if (index > 0 && index <= packSize) {
-                const pack = String(packIndex + 1).padStart(2, '0');
-                const item = String(index).padStart(2, '0');
-                return `${IMAGE_ROOT}/sns/sticker/sns_sticker_${pack}/sns_sticker_${pack}_${item}.png`;
-            }
-            index -= packSize;
-        }
-        return `${IMAGE_ROOT}/sns/sticker/${resource}.png`;
+        if (resource) unresolvedStickers.add(resource);
+        return '';
     }
 
     async function loadSticker(image) {
@@ -137,12 +125,7 @@ export default function initialize() {
             image.replaceWith(document.createTextNode(stickerLabel));
         };
         try {
-            let blob = await window.akeDataLoader.loadImage(path);
-            const name = stickerId.trim().toLowerCase();
-            const named = `${IMAGE_ROOT}/sns/sticker/${name}.png`;
-            if (!blob && image.isConnected && /^sns_emoji_\d{3}$/.test(name) && named !== path) {
-                blob = await window.akeDataLoader.loadImage(named);
-            }
+            const blob = await window.akeDataLoader.loadImage(path);
             if (!image.isConnected) return;
             if (!blob) { showLabel(); return; }
             unresolvedStickers.delete(stickerId);
@@ -171,6 +154,7 @@ export default function initialize() {
         return dialog?.relatedMissionId ? (showHidden() ? t('missionId', { id: dialog.relatedMissionId }) : t('mission')) : '';
     }
 
+    let changes = new Map();
     function buildRows() {
         state.dialogsByChat.clear();
         state.topicByDialog.clear();
@@ -208,6 +192,7 @@ export default function initialize() {
                     })) : [];
                 rows.push({
                     id: dialog?.dialogId || chatId,
+                    diff: changes.get(dialog?.dialogId || chatId),
                     chatId,
                     chat,
                     name,
@@ -220,6 +205,7 @@ export default function initialize() {
             });
         });
         state.rows = rows.sort((left, right) =>
+            compareRowChanges(left, right) ||
             chatType(left.chat).order - chatType(right.chat).order ||
             Number(right.dialogs.length > 0) - Number(left.dialogs.length > 0) ||
             naturalCompare(left.name, right.name) ||
@@ -245,13 +231,14 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: row.name,
+            plugin: 'baker',
             shortcutId: row.id,
             subtitle: row.preview,
             icon,
             titleMeta: [{ label: chatType(row.chat).label, kind: 'baker-type' }],
             meta: [{ label: row.dialogLabel, kind: 'baker-dialog' }],
             active: row.id === state.selectedId,
-            attributes: { 'data-baker-chat': row.id }
+            attributes: { 'data-baker-chat': row.id, ...changeAttributes(row.diff) }
         });
     }
 
@@ -313,7 +300,7 @@ export default function initialize() {
         return `<div class="baker-reactions">${reactions.map(reaction => {
             const people = (reaction.npcIds || []).map(id => chatName(state.chats[id])).join('、');
             const resourceId = reaction.emojiResPath || '';
-            const source = stickerUrl(resourceId);
+            const source = emojiUrl(resourceId);
             const label = showHidden() ? resourceId || t('emoji') : t('emoji');
             const emoji = source ? `<img class="baker-reaction__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="${escapeHtml(t('emoji'))}">` : escapeHtml(label);
             return `<span class="baker-reaction">${emoji}<span>${escapeHtml(people || t('people', { count: reaction.npcCount || 0 }))}</span></span>`;
@@ -324,7 +311,7 @@ export default function initialize() {
         const type = Number(node.contentType || 1);
         if (type === 9) return reactionHtml(node);
         const text = contentText(node);
-        const textHtml = text && type !== 5 ? richText(text).trim() : '';
+        const textHtml = type !== 5 ? paint(row.diff, 'message/' + node.contentId, text ? richText(text).trim() : '', value => richText(value).trim()) : '';
         if (type === 7) return textHtml ? `<div class="baker-system-message">${textHtml}</div>` : '';
         const caption = textHtml ? `<div class="baker-bubble__text">${textHtml}</div>` : '';
         if (type === 1) return caption ? bubbleMessage(node, row, caption) : '';
@@ -351,7 +338,7 @@ export default function initialize() {
             const missionId = node.linkMissionId || params[0] || '';
             attachment = attachmentHtml(CONTENT_LABELS[type], showHidden() ? missionId : CONTENT_LABELS[type], t('missionAttachment'), '!', { plugin: 'v3_mission', id: missionId });
         } else attachment = attachmentHtml(CONTENT_LABELS[type] || t('messageType', { type }), text, showHidden() ? params.join(' · ') : '', '?');
-        return bubbleMessage(node, row, attachment + caption);
+        return bubbleMessage(node, row, paint(row.diff, (type === 5 ? 'message/' : 'attachment/') + node.contentId, attachment) + caption);
     }
 
     function optionButtons(dialog, node) {
@@ -362,10 +349,10 @@ export default function initialize() {
         return `<div class="baker-options">${ids.map(id => {
             const option = state.options[id];
             const resourceId = option.optionResPath || '';
-            const source = stickerUrl(resourceId);
+            const source = emojiUrl(resourceId);
             const label = option.optionDesc?.text || (showHidden() ? resourceId || id : t('emoji'));
             const content = source ? `<img class="baker-option__emoji" data-baker-sticker="${escapeHtml(source)}" data-sticker-id="${escapeHtml(resourceId)}" data-sticker-label="${escapeHtml(label)}" alt="">` : escapeHtml(label);
-            return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${content}</button>`;
+            return `<button class="baker-option${source ? ' baker-option--emoji' : ''}${id === selectedId ? ' is-selected' : ''}" type="button" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-baker-dialog="${escapeHtml(dialog.dialogId)}" data-baker-node="${escapeHtml(node.contentId)}" data-baker-option="${escapeHtml(id)}" aria-pressed="${id === selectedId}">${paint(changes.get(dialog.dialogId), 'option/' + id, content, escapeHtml)}</button>`;
         }).join('')}</div>`;
     }
 
@@ -434,14 +421,14 @@ export default function initialize() {
         const topicCount = groups.filter(group => group.topic).length;
         const threads = groups.length ? groups.map(group => {
             const title = group.topic?.topicName?.text || group.topic?.topicStartOptionDesc?.text || (showHidden() ? group.dialogs[0].dialogId : t('dialog'));
-            return `<section class="baker-thread ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${escapeHtml(title)}</h3>${group.topic ? `<span class="ake-ui-section__meta">${escapeHtml(t('segments', { count: group.dialogs.length }))}</span>` : ''}</header>${group.dialogs.sort((a, b) => naturalCompare(a.dialogId, b.dialogId)).map(dialog => renderDialog(dialog, row)).join('')}</section>`;
+            return `<section class="baker-thread ake-ui-section"><header class="ake-ui-section__header"><h3 class="ake-ui-section__title">${paint(row.diff, 'topic', escapeHtml(title), escapeHtml)}</h3>${group.topic ? `<span class="ake-ui-section__meta">${escapeHtml(t('segments', { count: group.dialogs.length }))}</span>` : ''}</header>${group.dialogs.sort((a, b) => naturalCompare(a.dialogId, b.dialogId)).map(dialog => renderDialog(dialog, row)).join('')}</section>`;
         }).join('') : `<div class="baker-welcome"><b>${escapeHtml(t('emptyContact'))}</b></div>`;
         const iconUrl = avatarUrl(row.chat);
         const icon = iconUrl ? { src: iconUrl, alt: '' } : window.AKEUI.element('span', 'baker-avatar baker-avatar--placeholder', Array.from(row.name)[0] || '?');
         const header = window.AKEUI.detailHeader({
             className: 'baker-chat-header',
             icon,
-            title: row.name,
+            title: row.diff ? window.AKEUI.fragment(paint(row.diff, 'name', escapeHtml(row.name), escapeHtml)) : row.name,
             id: showHidden() ? row.id : '',
             subtitle: type.label,
             after: window.AKEUI.fragment(`<div class="baker-chat-header__stats">${window.AKEUI.badge(t('dialogs', { count: row.dialogs.length })).outerHTML}${window.AKEUI.badge(t('topics', { count: topicCount })).outerHTML}</div>`)
@@ -451,6 +438,7 @@ export default function initialize() {
             <div class="baker-thread-list">${threads}</div>
         `;
         elements.conversation.querySelectorAll('[data-baker-sticker]').forEach(loadSticker);
+        showChanges(elements.conversation, row.diff);
     }
 
     function selectChat(id, updateUrl = true) {
@@ -477,6 +465,9 @@ export default function initialize() {
             window.AKEV3.table('SNSDialogTopicTable'),
             window.AKEV3.table('ItemTable')
         ]);
+        changes = await pageChanges('baker', {
+            SNSChatTable: chats, SNSDialogTable: dialogs, SNSDialogOptionTable: options, SNSDialogTopicTable: topics, ItemTable: items
+        });
         state.chats = chats || {};
         state.dialogs = dialogs || {};
         state.options = options || {};
@@ -536,6 +527,7 @@ export default function initialize() {
         while (options.nextElementSibling) options.nextElementSibling.remove();
         options.after(tail);
         stickers.forEach(loadSticker);
+        showChanges(elements.conversation, row.diff);
     });
 
 

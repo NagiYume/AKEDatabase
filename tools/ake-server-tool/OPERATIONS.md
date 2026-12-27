@@ -16,6 +16,20 @@
 - 缓存按 BLC 中每个条目的相对路径、正文长度、正文 MD5 和解析器指纹查找。只有实读正文的 MD5 相符时才写入索引对应的缓存。缺失、全零或不匹配时按正文 SHA-256 复用或重新解析。每次导出均生成当前版本完整的本地文件集。
 - 每个热更目录独立存放当前清单的全部 TableCfg 对象。普通发布优先从已发布目录里按大小及单段 MD5 ETag 选取复制来源。桶内复制对来源指定 `CopySourceIfMatch`，对目标签入 `cf-copy-destination-if-none-match: *`。无可用来源或复制失败时执行本地条件上传。模拟重传仍按原 ETag 逐个重传。最终核对整个目标目录，缺失、冲突或多余文件均阻止版本提交。
 
+## 热更新与备用 VFS
+
+自动监听和允许发布的 `once` 默认使用原有 VFS 流程。优先复用同版完整计划，需要重新导出时先准备完整 TableCfg 区块。复用本地文件，同大版本优先应用差分补丁，缺少可用补丁或补丁失败时下载对应完整文件。校验后从任务快照解包，再发布至 R2。
+
+保留可选流式实现。仅在服务配置中显式设置 `"stream_download_enabled": true` 并重启服务后，新资源身份才会优先使用流式下载。省略或设为 `false` 即使用 VFS。切换方式不清除已有计划或已发布版本的 VFS 补齐待办。启动日志显示当前策略，状态页的下载方式对应实际任务。
+
+启用流式时先下载两个索引和 TableCfg BLC。子进程逐表复用已校验的解析缓存，按 CHK 合并其余表相邻或重叠的字节区间，最多同时处理 8 个 CHK，受下载并发设置限制。只接受准确的 206、Content-Range、原始编码和长度，解密后核对正文 MD5。流式任务的源文件在 `jobs/<identity>/stream`，诊断见同级 `stream.log`。
+
+流式准备或导出失败时，当前轮回退到持久 VFS 复用、同大版本补丁和完整文件下载，再从快照导出。取消、远端冲突、上传或清单提交失败均不会触发下载回退。独立验证、重放和同版解析器变更需要重新导出时沿用 VFS 流程。
+
+流式计划成功发布、逐表索引和版本清单提交完成后，先写入带 `vfs_pending=true` 的 `completed.json`，再更新备用 VFS。区间恰好覆盖整份 CHK 时可连同 BLC 经文件大小和 MD5 校验移入更新暂存区。部分区间始终使用临时文件。备用更新成功后清除待办标志。失败时保留发布结果，在同版监听中至少间隔 60 秒单独重试，进程重启后可立即重试。新版到达时优先处理新版。
+
+登录后可查看 `download_mode`（stream、fallback、vfs）、成功读取的区间计数和字节数、备用状态及备用下载字节数。流式下载量按 BLC 大小加成功区间统计，解析进程用时包含区间请求，不能与下载耗时相加。备用下载单独计量。获授权后可用 `python -m unittest discover -s tests` 离线检查区间响应、正文损坏、取消与发布边界。
+
 ## 环境与配置
 
 需要 Python 3.11+、与 SDK 兼容的 JDK 23+。本次实际验证为 Oracle JDK 25.0.4.1；下载后核验官方 SHA-256，来源记录在服务器 `/opt/ake-tablecfg/runtime/jdk-source.json`。后续选择其他 JDK 时重新验证 SDK 兼容性并遵守发行方许可。
@@ -70,6 +84,7 @@ systemctl start ake-tablecfg.service
 
 - `GET /`：公开状态页面，未登录也展示进度、健康状态、官方/远端版本、检查/完成时间、间隔、自动发布配置、表数量、远端缺失数和错误。
 - `POST /api/login`：JSON `{ "token": "<status access token>" }`；成功设置 Secure、HttpOnly、SameSite=Strict 会话 Cookie。
+- `GET /api/summary` 供首页无凭据跨域读取，仅返回自动任务的 `status`、已发布的 `version` 和 `published_at`。版本与发布时间取自最近一次核对的远端清单，尚未取得时为 null。按顺序判断监听或自动发布关闭（stopped）、服务异常（error）、新数据下载至发布提交（updating），其余为 healthy。模拟任务及发布后的备用 VFS 更新不触发 updating。读取仅访问内存，响应禁止缓存，不随登录状态扩展字段。
 - `GET /api/status`：未登录只返回上述公开字段及监听状态；登录后附加阶段、资源用量和近期事件。返回 authenticated 标识，公开 API 不包含日志或完整配置。
 - `POST /api/watch`：仅登录后允许，以 JSON 提交 `{"action":"start"}`、`{"action":"stop"}` 或 `{"action":"interval","interval":5}`。要求 `X-AKE-Control: 1` 请求头和同源 Origin（如提供），不允许 CORS 跨域控制。非法整数、布尔值或超出 1–86400 范围的间隔会被拒绝。
 - `GET /healthz`：最小存活/错误状态，不公开日志或配置。
@@ -87,7 +102,7 @@ systemctl start ake-tablecfg.service
 
 ### 实时任务进度与模拟
 
-公开页面显示任务类型、阶段、当前文件名、文件序号/总数及阶段、字节进度条。下载按两个索引合并后的 TableCfg 文件总数和总字节计数。解包按实际导出的表数计数。上传显示正在发送的文件、文件字节数及服务器确认完成的文件数。未知总量时显示不定进度。详细近期输出仍需登录查看。
+公开页面显示任务类型、阶段、当前文件名、文件序号/总数及阶段、字节进度条。流式下载报告已取区间数量，VFS 下载按文件批次统计字节。解包按实际导出的表数计数。上传显示正在发送的文件、文件字节数及服务器确认完成的文件数。未知总量时显示不定进度。详细近期输出仍需登录查看。
 
 模拟任务通过 `/var/lib/ake-tablecfg/replay-status.json` 向页面发布状态，不与暂停的自动监听混淆。文件包含任务标识、进程身份及最新阶段；进程意外退出时页面标记 interrupted，不继续宣称运行中。实际文件传输期间最多约每半秒刷新字节状态，网页每两秒读取。自动任务与模拟任务共用 operation.lock，避免并发发布；模拟运行时禁止从网页启动自动监听。
 
@@ -102,7 +117,7 @@ python -m ake_server.replay execute --config /etc/ake-tablecfg/config.json --ver
 
 用户为本次模拟指定了“下载、解析、校验之前再次确认”的人工确认点：等待确认期间只展示 waiting_confirmation，不启动 plan 或 execute。2026-10-08 第一轮按用户新要求暂停于 93/724 个文件，尚未提交 manifest；记录保留在 `replays/20261008-1.5.3-10506507-7`。接入实时进度后，下一轮使用新的独立 run-id，回到上述确认点。
 
-API 无 CORS 放行；登录有限流、请求大小/超时限制、连接线程数量上限。浏览器只以 textContent 显示状态，访问口令不放 URL 或 localStorage。更换 status-token 文件并重启本服务可撤销现有会话。
+仅公开只读的 `GET /api/summary` 返回 `Access-Control-Allow-Origin: *`。登录有限流、请求大小/超时限制、连接线程数量上限。浏览器只以 textContent 显示状态，访问口令不放 URL 或 localStorage。更换 status-token 文件并重启本服务可撤销现有会话。
 
 TLS 使用 Let's Encrypt ECC 证书，当前证书到期时间为 2027-01-05。acme.sh 3.1.6 使用独立 TLS-ALPN-01 签发，未使用或重载 nginx。
 

@@ -82,6 +82,7 @@ export default function initialize(root) {
                 const item = ui.directoryItem({
                     layout: 'entity',
                     title: doc.name,
+                    plugin: 'research',
                     shortcutId: doc.id,
                     active: doc.id === activeDocId,
                     onSelect: () => selectDocument(doc, { focusDetail: isDirectoryDrawerOpen(root) })

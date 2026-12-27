@@ -4,12 +4,10 @@ AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。
 
 **在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.4.5 更新
+## 1.5.2 更新
 
-- 一级与二级模块列表支持自定义排序和拖动调整，可将条目快捷链接加入一级菜单，并分别保存导航位置与已读状态。
-- 全站搜索支持展开结果，并在返回时恢复筛选、页码、展开项和滚动位置。资产页分批构建索引、分页加载列表、按需加载缩略图，并支持在独立面板预览图片与 JSON。
-- 「游戏研究」「工业科技树」「武库」「帝江号」和「缘缘庄」统一部分布局与交互。研究文章支持章节高亮、深链和图片预览，科技树保留浏览位置并支持连续定位搜索结果。
-- 淤积点支持组合筛选基质属性和技能，并可从手册材料反查掉落敌人。两个角色生成器统一选角、技能、搜索和导出控件。开启隐藏模块不再弹出确认框，「关于」更新赞助名单。
+- 「关于」新增「开发时间轴」。从最新版本向左翻，可以一路回到 AKEData 最早的武器图鉴。点击底部年份或月份可以快速跳转。
+- 首页换上新版 AKEData 字标。桌面端可以用鼠标点按从字标后探头的洁尔佩塔，或把她拖出来，看她坐上法杖悬浮。
 
 [完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 
@@ -33,6 +31,7 @@ pnpm dev
 AKEData 同时为以下工具和网站提供数据支持：
 
 - [Perlica Bot](https://bot.perlica.tech/)：QQ 机器人与《终末地》游戏助手
+- [Priestess QQbot（普瑞赛斯机器人）](https://github.com/Billtranscend/Priestess-QQbot)：面向《明日方舟：终末地》玩家群的开源 QQ 官方机器人。
 - [终末地地图集](https://opendfieldmap.cn/)：地图工具
 - [CEP 终末地基质规划器](https://end.canmoe.com/)：基质、精锻和养成规划工具
 - [排轴终端 - Endaxis](https://www.end-axis.com/)：排轴模拟器

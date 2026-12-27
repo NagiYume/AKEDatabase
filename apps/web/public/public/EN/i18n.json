@@ -15,11 +15,9 @@
             "loading": "Waiting for the page to be ready…",
             "welcome": "Welcome to AKEData! Choose the language you prefer. We’ll look up an operator’s stats and add a shortcut for her to the sidebar.",
             "theme": "Choose a theme that’s comfortable to read. You can change it later in Global settings.",
-            "sidebar": "The sidebar groups data into modules. You can look up operators, enemies, and more here. Let’s start with an operator.",
-            "mobileSidebar": "The module menu at the bottom lets you look up operators, enemies, and more. Let’s start with an operator.",
+            "sidebar": "Favorites appear above the categories. Use the pin next to a module to customize your list. Let’s look up an operator.",
+            "mobileSidebar": "Open Modules to browse Favorites and categories. You can customize Favorites in Global settings. Let’s look up an operator.",
             "openModules": "Tap the module menu at the bottom to open the module list.",
-            "primaryMenu": "Switch to the primary menu to see its entries.",
-            "secondaryMenu": "Open the secondary menu to find Operators.",
             "operator": "Select Operators to open the operator directory.",
             "characterList": "Tap Directory in the bottom bar to open the operator directory.",
             "character": "Select Gilberta to open her profile.",
@@ -27,16 +25,16 @@
             "health": "Find the HP row and the level 89 column. Select the number where they meet to see how it’s calculated.",
             "formula": "The raw value is {raw}. With level 89 in the formula, the page shows {displayed} HP. You can select other clickable values to see their raw data and any available formulas.",
             "reorder": "Try moving Operators. Hold it and drag up or down within the list, then release it where you like.",
-            "transfer": "You can also move modules between menus. Drag Operators into the content area on the right and release it to see where it goes.",
-            "top": "Put Operators at the top of the primary menu. You can drag it there in one move or move it back to the primary menu first.",
-            "showOperator": "Switch menus to find the current position of Operators.",
-            "pin": "You can add frequently used entries to the sidebar. Drag Gilberta from the operator directory to any position in the primary menu.",
+            "transfer": "Drag Operators into the content area on the right to move it between Favorites and its category.",
+            "top": "Drag Operators to the top of Favorites and release it above the first item.",
+            "showOperator": "Expand Combat & Challenges to find Operators.",
+            "pin": "Drag Gilberta from the operator directory to any position in Favorites.",
             "shortcut": "Select this shortcut to jump straight to Gilberta’s profile. To remove it, drag it into the content area on the right and release it.",
             "demoIntro": "On desktop, you can drag modules and entries. Choose Watch demo to see how each action works.",
             "demoReorder": "To reorder a module, hold Operators and drag it up or down within its list. Release it at the insertion line.",
-            "demoTransfer": "To move Operators to the other menu, drag it into the content area on the right and release it.",
-            "demoTop": "To return Operators to the top, drag it over the menu switch, then release it above the first item in the primary list. You can also return it to the primary list first and then reorder it.",
-            "demoPin": "To pin Gilberta, drag her directory entry to any position in the primary menu. Select the shortcut to open her profile directly.",
+            "demoTransfer": "Drag Operators into the content area on the right to pin it to Favorites or return it to its category.",
+            "demoTop": "Drag Operators above the first item in Favorites and release it at the insertion line.",
+            "demoPin": "Drag Gilberta from the operator directory to Favorites. Select the shortcut to open her profile directly.",
             "export": "Use Export long image to save or share the current page’s content as one image.",
             "settings": "Open Global settings to see more ways to customize your browsing experience.",
             "hidden": "Show hidden modules to see additional game parameters that can help you understand game mechanics.",
@@ -300,7 +298,8 @@
             }
         },
         "app": {
-            "title": "AKEData · Endfield Database"
+            "title": "AKEData · Endfield Database",
+            "databaseTitle": "Endfield Database"
         },
         "voice": {
             "language": "Voice language",
@@ -350,8 +349,78 @@
             "expandAllLevels": "Show all levels",
             "collapseExtraLevels": "Hide extra levels"
         },
+        "dashboard": {
+            "notice": "Notice",
+            "settings": "Settings",
+            "export": "Export",
+            "home": "Home",
+            "mascotAction": "Play with Gilberta",
+            "latest": "Latest data",
+            "fixed": "Pinned version",
+            "pending": "Update available",
+            "offline": "Sync failed",
+            "dataVersion": "Version",
+            "updatedAt": "Updated",
+            "syncedAt": "Last synced",
+            "checking": "Checking…",
+            "healthy": "Operational",
+            "error": "Service error",
+            "stopped": "Monitoring stopped",
+            "updating": "Processing new data",
+            "serviceStatus": "Data update service",
+            "nextSync": "Next sync",
+            "syncIn": "In {seconds}s",
+            "syncing": "Syncing…",
+            "statusPage": "View service status",
+            "activitiesLoading": "Loading events…",
+            "activitiesFailed": "Could not load events.",
+            "activeEvents": "Ongoing events",
+            "upcomingEvents": "Upcoming events",
+            "noActiveEvents": "No events in progress.",
+            "noUpcomingEvents": "No upcoming events.",
+            "local": "Local data",
+            "globalSearch": "Search",
+            "search": "Search operators, items, facilities…",
+            "recent": "Recently viewed",
+            "library": "Library",
+            "updates": "Recent updates",
+            "all": "All",
+            "character": "Operator",
+            "weapon": "Weapon",
+            "equip": "Equipment",
+            "activity": "Event",
+            "added": "New · {kind}",
+            "released": "Released · {kind}",
+            "unnamed": "Unnamed · {kind}",
+            "zone": "UTC+8",
+            "upcoming": "Preview · {kind}",
+            "activeBanners": "Current banners",
+            "gachaLoading": "Loading banners…",
+            "gachaFailed": "Could not load banners.",
+            "noActiveBanners": "No known banners are open.",
+            "details": "View details",
+            "siteInfo": "Site information",
+            "domains": "Domains",
+            "mainSite": "Main",
+            "betaSite": "Beta",
+            "contact": "Contact us",
+            "qqGroup": "QQ group",
+            "projects": "Related projects",
+            "aboutUs": "About us",
+            "more": "Show more ({count} left)",
+            "now": "Just now",
+            "resume": "Continue browsing",
+            "history": "History",
+            "clear": "Clear history",
+            "less": "Collapse",
+            "noHistory": "Open an entry to pick up where you left off.",
+            "failed": "Could not load data for {kinds}.",
+            "retry": "Retry",
+            "loading": "Loading updates…",
+            "empty": "No additions since the selected version.",
+            "unavailable": "No earlier version is available for comparison."
+        },
         "home": {
-            "heroImageAlt": "Home image",
             "precisionNote": "Most in-game values are not integers, although the game only shows the integer portion. This database keeps one extra decimal place for easier reference and calculation.",
             "disclaimer": "Disclaimer: This fan-made website is not affiliated with Hypergryph or Gryphline. All trademarks belong to their respective owners.",
             "exportFallback": "Home",
@@ -360,41 +429,55 @@
         "nav": {
             "home": "Return home",
             "moduleList": "Modules",
+            "resizeSidebar": "Resize sidebar",
+            "collapseSidebar": "Click to collapse, drag to resize, or double-click to reset to the default width",
+            "restoreSidebar": "Click to restore the previous width, drag to resize, or double-click to reset to the default width",
             "pageDirectory": "Directory",
             "loadingModules": "Loading modules...",
             "selectModule": "Select module",
-            "secondaryMenu": "Secondary menu",
+            "favorites": "Favorites",
+            "unpin": "Unpin from Favorites",
+            "emptyFavorites": "Use the pin button or drag a module here.",
+            "emptyMobile": "Pin modules in Global settings.",
+            "categories": {
+                "combat": "Combat & Challenges",
+                "industry": "Industry & Construction",
+                "play": "Gameplay & Missions",
+                "archive": "Archives & Lore",
+                "tools": "Resources & Tools",
+                "more": "More"
+            },
+            "searchAll": "Search all for “{query}”",
             "shortcutLabel": "{module} \u00b7 {entry}",
-            "shortcutAdded": "Shortcut added to the primary menu",
-            "shortcutExists": "This shortcut is already in the primary menu",
+            "shortcutAdded": "Shortcut added to Favorites",
+            "shortcutExists": "This shortcut is already in Favorites",
             "shortcutRemoveHint": "Drop in the content area to remove the shortcut. The original entry is kept.",
-            "shortcutRemoved": "Shortcut removed from the primary menu",
-            "backToModules": "Back to modules",
-            "backToPrimary": "Back to primary menu",
-            "moveToPrimary": "Move to primary menu",
-            "moveToSecondary": "Move to secondary menu",
-            "dropToPrimary": "Drop in the content area to move this module to the primary menu.",
-            "dropToSecondary": "Drop in the content area to move this module to the secondary menu.",
+            "shortcutRemoved": "Shortcut removed from Favorites",
+            "dropToPrimary": "Drop in the content area to pin this module to Favorites.",
+            "dropToSecondary": "Drop in the content area to return this module to its category.",
             "export": "Export long image",
-            "noSecondaryModules": "No modules in the secondary menu", "moduleUpdated": "Updated", "noVisibleModules": "📭 No visible modules"
+            "moduleUpdated": "Updated"
         },
         "settings": {
-            "moduleMenu": { "title": "Module navigation", "pin": "Pin to primary menu", "reset": "Restore default layout", "updates": "Receive module update notifications" },
+            "moduleMenu": { "title": "Module navigation", "pin": "Pin to Favorites", "reset": "Restore default layout", "updates": "Receive module update notifications" },
             "title": "Global settings",
-            "heading": "Global Settings",
             "language": "Language:",
             "theme": "Theme:",
             "themes": {
-                "light": "Light",
+                "light": "Light (New)",
+                "classic": "Light (Classic)",
                 "yellow": "Warm",
                 "dark": "Dark"
             },
+            "showHomeMascot": "Show homepage mascot:",
             "showHidden": "Show hidden modules:",
             "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions (experimental):",
+            "showConfigurationChanges": "Show configuration file changes:",
+            "showVersionChanges": "Show changes between data versions:",
             "openEntriesInNewTab": "Open entries in a new tab:",
             "keepUrlSync": "Keep URL synchronized with navigation:",
             "reset": "Restore all defaults",
+            "comparisonBaseline": "Baseline version for comparison",
             "newTagScope": {
                 "title": "New label data range",
                 "major": "By major game version",
@@ -404,6 +487,7 @@
             "dataSource": {
                 "title": "Game data",
                 "version": "Data version:",
+                "latest": "Latest",
                 "baseUrl": "Request origin:",
                 "reset": "Restore production data source",
                 "fixedVersions": "Pinned versions",
@@ -411,25 +495,26 @@
                 "stale": "Data service unavailable; using the previous version manifest",
                 "online": "Version manifest loaded from the data service",
                 "fallback": "Using compatibility version configuration",
-                "debugLocal": "Debug mode is enabled; latest uses data from the current local server",
-                "debugFixed": "A pinned data-service version is active in debug mode"
+                "debugLocal": "Debug mode is on. Using local data.",
+                "invalidUrl": "Enter a valid HTTP or HTTPS address.",
+                "manifestUnavailable": "Could not load the version manifest from {origin}. No cached copy is available."
             },
             "preload": {
-                "start": "Load all data",
+                "start": "Preload favorites",
                 "stop": "Stop loading",
                 "retry": "Retry",
-                "idle": "Primary menu pages and TableCfg data only. Excludes Json, Prefab and images. May use significant bandwidth and memory.",
-                "preparing": "Preparing primary modules and text tables…",
+                "idle": "Pages in Favorites and their TableCfg data only. Excludes Json, Prefab and images. May use significant bandwidth and memory.",
+                "preparing": "Preparing favorite modules and text tables…",
                 "running": "Processed {done} of {total}. Failed: {failed}",
                 "complete": "Loaded {pages} pages and {tables} data tables.",
                 "partial": "{failed} items failed. Loaded data is still available.",
                 "stopped": "Stopped. Processed {done} of {total}.",
-                "empty": "No pages to load in the current primary menu.",
+                "empty": "No pages to load in Favorites.",
                 "error": "Could not prepare the data. Please try again later."
             },
             "cache": {
                 "forceRefresh": "Force-refresh web cache",
-                "description": "Server data may be delayed. If a page does not show the latest data, use this button to retrieve it.",
+                "description": "Clear this site's cache and reload the current page. Your settings and browsing history are preserved.",
                 "refreshing": "Clearing cached data..."
             },
             "levels": {
@@ -484,13 +569,28 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
+            "detailTitle": "Data changes",
+            "comparedTo": "vs.",
+            "configuration": "Configuration changes",
+            "variantAdded": "Variant added",
+            "variantRemoved": "Variant removed",
+            "jump": "Next change",
+            "failed": "Some data could not be compared. Please retry.",
+            "text": "Text",
+            "number": "Values",
+            "effect": "Skills and effects",
+            "time": "Schedule",
+            "reward": "Rewards and costs",
+            "relation": "References",
+            "other": "Other",
+            "removed": "Removed",
+            "unnamed": "Unnamed",
+            "noEarlier": "No earlier hotfix available",
             "group": "Version changes · vs. {version}",
             "foresightGroup": "Preview Version Items",
             "added": "New",
             "modified": "Modified",
-            "detailTitle": "Visible changes · vs. {version}",
-            "changeCount": "{count} changes",
-            "truncated": "Too many changes; showing the first 500 lines."
+            "changeCount": "{count} changes"
         },
         "errors": {
             "load": "Failed to load: {message}",
@@ -509,6 +609,138 @@
             "independentEquipment": "Independent Equipment"
         },
         "modules": {
+            "mission": {
+                "title": "Missions"
+            },
+            "missionStory": {
+                "story": "Story order",
+                "all": "All missions",
+                "watch": "Watch video",
+                "source": "Video source",
+                "catalog": "Story index",
+                "cues": "Dialogue timeline",
+                "previous": "Previous",
+                "next": "Next",
+                "counts": "{parts} parts · {count} missions",
+                "partCount": "{count} parts",
+                "section": {
+                    "prologue": "Prologue",
+                    "one": "Chapter 1",
+                    "two": "Chapter 2",
+                    "character": "Character stories",
+                    "side": "Side stories"
+                },
+                "jump": "Jump to chapter",
+                "missing": "Unavailable in this data set",
+                "missingCount": "{count} missions missing in this version. The video parts are retained.",
+                "empty": "No matching missions",
+                "sceneSample": "Scene",
+                "orderNotes": {
+                    "resumption": "The opening continues P2. Open the dialogue timeline to read the rest of the conversation.",
+                    "interleaved": "The observation station sequence overlaps the main mission. Entries follow the first appearance of each objective.",
+                    "office": "The opening continues P12. Three missions share a conversation in the office. Their start order is unclear. The return to the office has no separate scene. Its prerequisites place it after the array battle.",
+                    "instances": "The instances overlap the main missions with the same name. Their positions are inferred from the objectives for entering each area.",
+                    "clock": "Qian is inferred from the pickup in the monitoring area. Neither the mission nor item name appears, so its start time relative to the wounded Tianshi is unknown.",
+                    "resumptionRadio": "A radio message from the last mission in P7 follows the opening conversation. The timeline preserves this sequence.",
+                    "sharedFocus": "Focus mode starts with the scene entrance and continues through the conversation with Tangtang. In the office, the player touches the branch, examines the model, then looks out over Wuling.",
+                    "otherScene": "A side conversation from P90 interrupts the main story. The timeline keeps it in playback order.",
+                    "call": "The call at the end is the first objective of P45. It appears here on the timeline and in the P45 mission.",
+                    "resumeCall": "The opening follows the call at the end of P6. This part starts at the second objective.",
+                    "linkedChat": "The opening chats follow the missions in P80 and P81. The timeline keeps their order here.",
+                    "changedLine": "The line at 00:38 has no matching game entry. Its video link is available."
+                },
+                "sampled": "Times mark visible dialogue, choices and messages in recording order. Documents link to an opening frame and expand to show the full text from game data.",
+                "unplaced": "Other lines and choices without a position in this scene · {count}",
+                "unverified": "No separate scene confirmed",
+                "beforeGap": "Previous scene",
+                "afterGap": "Next scene",
+                "sharedScene": "Shared scene",
+                "inferredScene": "Inferred position",
+                "timelineReturn": "Return to",
+                "recordedChoice": "Recorded choice",
+                "sns": "Chat",
+                "reading": "Document",
+                "panel": "Reading panel",
+                "card": "Intertitle",
+                "missingSubtitle": "No matching line found. Select the timestamp to watch the video.",
+                "document": "Read full text from game data",
+                "picture": "Photo",
+                "attachment": "Archive attachment",
+                "system": "System",
+                "endmin": "Endministrator",
+                "missionCard": "Mission message",
+                "emoji": "Emoji",
+                "simulate": "Explore a branch",
+                "unnamedChoice": "Unlabelled option",
+                "emptyLine": "(Empty line)",
+                "insert": "Seen during this scene",
+                "nextPart": "Next part",
+                "previousPart": "Previous part",
+                "backToFilter": "Back to timeline search",
+                "hits": "Match {number} of {count}",
+                "matched": "{count} matches",
+                "timelinePart": "Listed in P{page}",
+                "sceneLines": "{count} entries",
+                "narration": "Narration",
+                "npcLink": "Linked to objective NPC",
+                "actionLink": "Next in script",
+                "actionExit": "After dialogue",
+                "end": "End",
+                "actionTarget": "Go to entry",
+                "dialogTitle": "Dialogue",
+                "unplacedGroups": "Other missions, branches and unplaced conversations · {count}",
+                "radio": "Radio",
+                "remotecomm": "Call",
+                "filterLines": "Find text, speaker or time, e.g. 1:36:32",
+                "fragments": "{count} scenes",
+                "noFragments": "No scenes found",
+                "showAll": "Expand all scenes",
+                "hideAll": "Collapse all scenes",
+                "timelineJump": "Jump to mission",
+                "toHit": "Jump to match",
+                "recordedWith": "Recorded in",
+                "configOrder": "This view uses the game data. Steps follow prerequisites and the main path. Radio and calls follow the source lists. Dialogue is listed by text ID. For playback order see Story order.",
+                "choice": "Choice",
+                "steps": "{count} steps",
+                "parallel": "Parallel",
+                "technical": "Mission data",
+                "details": "Conditions and links",
+                "loading": "Loading missions…",
+                "retry": "Retry",
+                "unnamed": "Unnamed mission",
+                "failed": "Load failed",
+                "search": "Find a part, mission or line",
+                "type": "Mission type",
+                "chapter": "Chapter",
+                "internal": "Internal missions",
+                "filter": "Filters",
+                "allTypes": "All types",
+                "allChapters": "All chapters",
+                "noChapter": "No chapter",
+                "third": "Chapter 3",
+                "unknownChapter": "Chapter {value}",
+                "target": "Go to step",
+                "related": "Video position",
+                "read": "Browse by",
+                "total": "{count} missions",
+                "noDescription": "No description",
+                "importance": "Priority",
+                "technicalIds": "Technical details",
+                "typeNames": {
+                    "0": "Main",
+                    "1": "Character",
+                    "2": "Exploration",
+                    "4": "Hidden",
+                    "5": "Miscellaneous",
+                    "7": "World",
+                    "8": "Weekly raid",
+                    "9": "Secondary main",
+                    "10": "Side",
+                    "11": "Event",
+                    "12": "Upcoming main",
+                    "Easter": "Easter egg"
+                }
+            },
             "missionTimes": {
                 "recommended": "Recommendation period",
                 "importance": "Priority override period",
@@ -599,6 +831,9 @@
                 "otherCondition": "Other condition",
                 "phase": {
                     "start": "Step started",
+                    "tracked": "Tracked interaction",
+                    "patrol": "Runs alongside the tracked NPC's patrol",
+                    "focus": "Entering Focus Mode",
                     "processing": "In progress",
                     "completed": "Step completed",
                     "changed": "State changed",
@@ -682,7 +917,7 @@
                 }
             },
             "inn": {
-                "title": "Yuanyuan Villa",
+                "title": "Yuanyuan Manor",
                 "price": "Price",
                 "seconds": "Cooking time: {value}s",
                 "ingredients": "Ingredients",
@@ -721,7 +956,7 @@
                 "title": "Farming and ranching"
             },
             "gamble": {
-                "title": "Baiqu Martial Exhibition"
+                "title": "Arena of Games"
             },
             "life": {
                 "eventSchedule": "Event overview",
@@ -935,6 +1170,17 @@
                 }
             },
             "cardgame": {
+                "overview": "Card game overview",
+                "sharedLinks": "Multiplayer and general information",
+                "players": "{count} players",
+                "relicGallery": "Relic gallery",
+                "relicSearch": "Search relics and effects",
+                "previousLesson": "Previous lesson",
+                "nextLesson": "Next lesson",
+                "handGroup": {"1":"Matching ranks and jokers","2":"With kickers","3":"Straights and consecutive pairs"},
+                "rankLabel": "Rank {rank}",
+                "noSlot": "No slot required",
+                "slotCount": "Slots used · {count}",
                 "availability": "Mode availability",
                 "eventTime": "Event period",
                 "stage": "Stage",
@@ -974,7 +1220,9 @@
                 "description": "Description",
                 "goods": "Goods",
                 "shop": "Shop",
+                "goodsId": "Goods ID",
                 "slotType": "Slot type",
+                "slot": { "4": "Card packs", "5": "Card changes" },
                 "hands": "Hands and examples",
                 "hand": "Hand",
                 "example": "Example",
@@ -1311,10 +1559,10 @@
                 "limitedTasks": "Limited-time trial missions",
                 "permanentRange": "Permanent shooting range",
                 "eventWindow": "Shooting range event",
-                "title": "Typhoea's Shooting Range",
-                "eyebrow": "Typhoea",
+                "title": "Typhoeus's Archery Range",
+                "eyebrow": "Typhoeus",
                 "summary": "Record the range's level effects, training stages, chips, and affix combinations.",
-                "loading": "Loading Typhoea's Shooting Range",
+                "loading": "Loading Typhoeus's Archery Range",
                 "region": "Region",
                 "mapLevel": "Area level",
                 "levelCount": "Levels",
@@ -1472,6 +1720,40 @@
                 "loading": "Loading Baker conversations"
             },
             "asset": {
+                "advanced": {
+                    "title": "Advanced search",
+                    "name": "File name contains",
+                    "nameHint": "File names must contain every term.",
+                    "addName": "Add file name term",
+                    "removeName": "Remove this file name term",
+                    "path": "File path contains",
+                    "type": "File type",
+                    "allTypes": "All types",
+                    "noExtension": "No extension",
+                    "searching": "Searching assets",
+                    "clear": "Clear search",
+                    "openLocation": "Locate in folder"
+                },
+                "bulk": {
+                    "title": "Bulk download",
+                    "limitTitle": "Download denied: limit exceeded",
+                    "limitHelp": "For large asset downloads, contact the administrators to request data collaboration.",
+                    "contactGroup": "QQ group: 1091817282",
+                    "contactEmail": "Email: ",
+                    "directory": "Download current folder",
+                    "results": "Download all matching files",
+                    "recursive": "Includes files in the current folder and all nested subfolders.",
+                    "estimate": "Estimated {count} files, about {size}",
+                    "warning": "Bulk downloads may include many files and use significant bandwidth and disk space.",
+                    "bufferWarning": "The browser builds the entire ZIP first. Large downloads may be limited by available memory.",
+                    "cancel": "Cancel",
+                    "confirm": "Download ZIP",
+                    "preparing": "Preparing ZIP",
+                    "downloadProgress": "Downloaded {done} of {count} files",
+                    "progress": "Packed {done} of {count} files",
+                    "failed": "Bulk download failed: {message}",
+                    "complete": "ZIP ready"
+                },
                 "preview": { "action": "View file", "close": "Close preview", "loading": "Loading preview", "unavailable": "No preview for this file type", "empty": "This file is empty", "failed": "Preview failed: {message}", "truncated": "Showing the first {size}. Open the original for the full file." },
                 "pagination": { "title": "File list pagination", "previous": "Previous", "next": "Next", "page": "Page number", "range": "{start}–{end} of {total} items" },
                 "title": "Assets",
@@ -1546,7 +1828,6 @@
                 "directory": {
                     "title": "Asset directory",
                     "searchResults": "Search results",
-                    "resultLimit": "Showing the first {count} items",
                     "groupCount": "{count} items"
                 },
                 "counts": {
@@ -1574,17 +1855,13 @@
                 "title": "Archives",
                 "search": {
                     "label": "Search archives",
-                    "placeholder": "Search by archive name, content, or ID",
-                    "clear": "Clear search"
+                    "placeholder": "Search by archive name, content, or ID"
                 },
                 "loading": {
-                    "archive": "Loading archive data",
-                    "directory": "Building the archive directory",
-                    "content": "Loading archive content"
+                    "archive": "Loading archive data"
                 },
                 "directory": {
-                    "title": "Archive Directory",
-                    "all": "All Archives"
+                    "title": "Archive Directory"
                 },
                 "filters": {
                     "region": "Region",
@@ -1601,7 +1878,6 @@
                     "subtitle": "Browse investigations, linked archives, annotations, and reports",
                     "count": "{count} investigations",
                     "requiredCount": "{count} linked archives",
-                    "required": "Investigation Archives",
                     "otherEntries": "Other linked archives",
                     "noteCount": "{count} annotations",
                     "note": "Annotation {number}",
@@ -1623,7 +1899,6 @@
                 },
                 "readingList": {
                     "category": "Task Text",
-                    "groupTitle": "Task Text",
                     "unnamed": "Task Text"
                 },
                 "changes": {
@@ -1634,12 +1909,9 @@
                 },
                 "counts": {
                     "groups": "{count} archive groups",
-                    "entries": "{count} entries",
-                    "results": "{count} results",
-                    "filtered": "Showing {visible} of {total}"
+                    "entries": "{count} entries"
                 },
                 "details": {
-                    "title": "Archive Details",
                     "category": "Category",
                     "archiveId": "Archive Group ID",
                     "entryId": "Entry ID",
@@ -1647,8 +1919,6 @@
                     "readingId": "Reading ID",
                     "levelScriptPath": "Level script",
                     "entry": "Entry",
-                    "subtitle": "Subtitle",
-                    "content": "Content",
                     "oemLink": "View on OEM"
                 },
                 "empty": {
@@ -1660,13 +1930,9 @@
                     "untitledEntry": "Untitled entry"
                 },
                 "errors": {
-                    "loadFailed": "Failed to load archives: {message}",
-                    "contentFailed": "Failed to load archive content: {message}",
-                    "imageFailed": "Failed to load content image"
+                    "loadFailed": "Failed to load archives: {message}"
                 },
                 "buttons": {
-                    "close": "Close",
-                    "back": "Back to Overview",
                     "openDirectory": "Open Directory"
                 },
                 "audio": {
@@ -1678,10 +1944,6 @@
                     "alt": "Archive content image",
                     "unavailable": "Content image unavailable"
                 },
-                "transcript": {
-                    "title": "Transcript",
-                    "label": "Text Transcript"
-                },
                 "protagonistGender": {
                     "label": "Protagonist Gender",
                     "male": "Male",
@@ -1689,6 +1951,12 @@
                 }
             },
             "misc": {
+                "guideImageGenerator": {
+                    "title": "Tutou Guide Image Generator (Landscape/Portrait)"
+                },
+                "updateCopy": {
+                    "title": "Update Notes Generator"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "Activity period · {time}",
                     "nextReset": "Next reset · {time} ({remaining} left)",
@@ -1715,6 +1983,8 @@
                     "loadFailed": "Read failed: {message}"
                 },
                 "protocolPassTasks": {
+                    "operationType": "Combination type {type}",
+                    "seasonNumber": "Season {number}",
                     "seasonPeriod": "Season period · {time}",
                     "unknownTime": "Time unavailable",
                     "taskCategory": "Task category",
@@ -1754,13 +2024,13 @@
                     "unlimitedPeriod": "Unlimited mode",
                     "taskPeriod": "Task availability",
                     "missingTime": "Activity dates are unavailable.",
-                    "title": "Simulation Training Tasks"
+                    "title": "Trial Algorithmics Missions"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Contract Missions"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks",
+                    "title": "Realm Quests",
                     "importantMilestone": "Key milestone"
                 },
                 "taskRewards": {
@@ -1780,7 +2050,7 @@
                     "untitled": "Unnamed activity"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Mega Arena Progress Missions",
                     "stageNumber": "Stage {number}",
                     "activity": "Activity",
                     "state": "Status",
@@ -3313,16 +3583,13 @@
             },
             "settings": {
                 "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "basicTitle": "Basic Settings"
             },
             "character": {
                 "trialPeriod": "Operator trial period",
                 "featuredPools": "Featured headhunting banners",
                 "giftEvent": "Operator giveaway",
-                "title": "Characters",
+                "title": "Operators",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -3702,7 +3969,7 @@
             "equip": {
                 "trialEquipmentReward": "Trial event reward",
                 "trialEquipmentPreview": "Trial equipment reward preview",
-                "title": "Equipment",
+                "title": "Gear",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3858,6 +4125,7 @@
                 }
             },
             "shop": {
+                "viewGacha": "View banner",
                 "title": "Shop",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
@@ -4065,32 +4333,84 @@
                     "category": "Type"
                 }
             },
-            "activity": {
-                "unnamedActivity": "Unnamed event",
-                "stageNumber": "Stage {index}",
-                "unnamedTag": "Unnamed category",
-                "unnamedItem": "Unnamed item",
-                "unnamedPool": "Unnamed banner",
-                "periods": {
-                    "open": "Availability",
-                    "schedule": "Related periods",
-                    "calendar": "Calendar listing",
-                    "recommended": "Featured event",
-                    "boost": "Construction boost",
-                    "preview": "Event preview",
-                    "notice": "Event notification",
-                    "announced": "Announced content",
-                    "trial": "Operator trial",
-                    "featured": "Featured arsenal"
-                },
-                "title": "Events",
-                "search": "Search events (name/ID)",
-                "loading": "Loading event data...",
-                "select": "Select an event",
-                "noMatches": "No matching events",
+            "gacha": {
+                "title": "Headhunting",
+                "loading": "Loading banners…",
+                "empty": "No banners available.",
+                "retry": "Retry",
                 "loadFailed": "Failed to load: {message}",
-                "gachaRecords": "Recruitment History",
-                "gacha": {
+                "unnamedPool": "Unnamed banner",
+                "unnamedItem": "Unnamed item",
+                "periods": {
+                    "schedule": "Related periods",
+                    "trial": "Operator trial",
+                    "featured": "Featured arsenal",
+                    "estimated": "Estimated banner period",
+                    "unknown": "No schedule available"
+                },
+                "scheduleNote": "Banner periods are estimated from game data in Beijing time (UTC+8). Featured periods only affect placement in the arsenal. Check in-game for actual availability.",
+                "calendar": {
+                    "byDate": "By date",
+                    "byPeriod": "By period",
+                    "todayDate": "Today · {date}",
+                    "today": "Back to today",
+                    "search": "Search operators, weapons or banners",
+                    "number": "Period {n}",
+                    "chartered": "Chartered",
+                    "special": "Special",
+                    "rerun": "Rerun",
+                    "extras": "Special / Rerun",
+                    "up": "Rate up",
+                    "first": "Debut",
+                    "possible": "Off-rate 1 / 2",
+                    "off": "Off-rate {n} / 2",
+                    "available": "Signature weapon available",
+                    "panHint": "Click a banner to toggle its highlight. Scroll or drag sideways to browse.",
+                    "calendar": "Calendar",
+                    "month": "{year} / {n}",
+                    "gap": "Between banners",
+                    "operators": "Operators & weapons",
+                    "lineup": "Currently open · {date} (UTC+8)",
+                    "viewShop": "View {name} in the shop",
+                    "limitedOnly": "Off-rate entries only include past chartered operators.",
+                    "none": "No timed operator banners are listed at this time.",
+                    "missingContent": "Banner contents are missing. Off-rate operators could not be confirmed.",
+                    "contents": "Pool contents ({n})",
+                    "rarity": "{n}★",
+                    "selectedBanner": "Selected banner: {name}",
+                    "noPoolDetails": "No linked pool details are available.",
+                    "rewards": {
+                        "title": "Guarantees and rewards",
+                        "each": "Each pull",
+                        "freeTenPull": "Urgent Recruitment",
+                        "freeTenPullHint": "Free 10-pull that does not count toward the banner total",
+                        "testimonialHint": "Converts to 10 exclusive permits when the next Chartered banner opens",
+                        "hardGuarantee": "Guaranteed within {pulls} pulls",
+                        "cumulative": "{pulls} pulls",
+                        "once": "{pulls} pulls (once)",
+                        "repeat": "Every {every} pulls after that",
+                        "rotate": "Alternates every {every} issues",
+                        "weaponGuarantee": "Within {pulls} issues",
+                        "weaponSoft": "Each issue grants {n} weapons. At least one 6-star weapon is guaranteed within {pulls} issues.",
+                        "chartered": "The free 10-pull does not count toward the banner total. The dossier converts to 10 exclusive permits when the next Chartered banner opens.",
+                        "joint": "Urgent Recruitment does not count toward the banner total. Choose a 6-star operator from this banner with the voucher or one of their tokens with the token supply.",
+                        "rerun": "Pulls carry over to reruns of the same banner. Each Urgent Recruitment grants a free 10-pull that does not count toward the total.",
+                        "rerunWeapon": "Issue records carry over to reruns of the same arsenal banner. Rewards alternate based on the total number of issues.",
+                        "unknown": "Reward details unavailable"
+                    },
+                    "rule": "Off-rate availability is checked against the next two chartered banners after an operator’s debut. Special and rerun banners do not count.",
+                    "wait": "Days since last rate up",
+                    "operator": "Operator",
+                    "lastUp": "Last rate up",
+                    "asOf": "As of {time}. Counted from the last rate-up end, excluding current rate-up and off-rate operators.",
+                    "ended": "Ended {date}",
+                    "days": "{n} d",
+                    "more": "Show all {n} operators",
+                    "less": "Collapse rankings",
+                    "all": "All banners ({n})",
+                    "empty": "No matching banners in this range."
+                },
+                "pool": {
                     "character": "Character Recruitment",
                     "weapon": "Arsenal Recruitment",
                     "type": "Type",
@@ -4099,7 +4419,29 @@
                     "end": "End",
                     "duration": "Duration (days)",
                     "timeline": "Recruitment Timeline"
+                }
+            },
+            "activity": {
+                "unnamedActivity": "Unnamed event",
+                "stageNumber": "Stage {index}",
+                "unnamedTag": "Unnamed category",
+                "unnamedItem": "Unnamed item",
+                "periods": {
+                    "open": "Availability",
+                    "schedule": "Related periods",
+                    "calendar": "Calendar listing",
+                    "recommended": "Featured event",
+                    "boost": "Construction boost",
+                    "preview": "Event preview",
+                    "notice": "Event notification",
+                    "announced": "Announced content"
                 },
+                "title": "Events",
+                "search": "Search events (name/ID)",
+                "loading": "Loading event data...",
+                "select": "Select an event",
+                "noMatches": "No matching events",
+                "loadFailed": "Failed to load: {message}",
                 "typeFallback": "Type {type}",
                 "types": {
                     "regular": "Regular Event",
@@ -4150,6 +4492,8 @@
                 },
                 "overview": {
                     "timeline": "Event Timeline",
+                    "today": "Back to today",
+                    "panHint": "Scroll or drag sideways to browse events. Select an event for details.",
                     "title": "Event Overview",
                     "description": "Grouped by current status with event types and availability",
                     "fallback": "Event"
@@ -4247,7 +4591,7 @@
                     "simulationTraining": "Training Platform"
                 },
                 "archery": {
-                    "title": "Typhoea's Shooting Range",
+                    "title": "Typhoeus's Archery Range",
                     "mapLevel": "Area level: {level}",
                     "levelEffect": "Level effect and unlock condition",
                     "levelId": "Daily training ID",
@@ -4526,6 +4870,16 @@
                     "changelog": "Changelog",
                     "version": "Site version {version}"
                 },
+                "history": {
+                    "title": "Development timeline",
+                    "previous": "Previous milestone",
+                    "next": "Next milestone",
+                    "latest": "Latest",
+                    "browse": "Development milestones. Scroll, drag or use the left and right arrow keys.",
+                    "months": "Browse by month",
+                    "month": "{month}",
+                    "jump": "Go to {year}-{month}"
+                },
                 "dataAccess": {
                     "title": "Data access",
                     "description": "The site uses static HTML, CSS, and JavaScript. Game data is hosted separately and updated alongside the game. Developers can consult the version manifest, JSON and image indexes, and usage examples.",
@@ -4535,6 +4889,7 @@
                     "title": "Data partnerships",
                     "introduction": "AKEData provides data to the following tools and websites.",
                     "perlicaBot": "A QQ bot and Arknights: Endfield game assistant.",
+                    "priestessQqbot": "An open-source official QQ bot for Arknights: Endfield player groups.",
                     "atlasName": "Endfield Atlas",
                     "endfieldAtlas": "A map tool for Endfield.",
                     "cepName": "CEP Endfield Essence Planner",

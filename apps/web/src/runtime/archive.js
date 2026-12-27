@@ -1,3 +1,4 @@
+import { changeAttributes, changeTypes } from './version-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
@@ -266,17 +267,13 @@ export default function initialize() {
         });
     }
 
-    function readingEntrySignatures(table) {
+    function readingEntrySignatures(table, contents) {
         const result = new Map();
         Object.entries(table || {}).forEach(([sourceId, reading]) => {
             Object.entries(reading?.list || {}).forEach(([listId, entry]) => {
-                result.set(`${sourceId}:${listId}`, stableSignature({
-                    contentId: entry?.contentId || '',
-                    order: entry?.order,
-                    overrideRadioId: entry?.overrideRadioId || '',
-                    prtsId: entry?.prtsId || '',
-                    uniqId: entry?.uniqId || ''
-                }));
+                const rich = contents?.[entry?.contentId];
+                const visible = rich ? [gameText(rich.title), (rich.contentList || []).map(line => gameText(line.content))] : [];
+                result.set(`${sourceId}:${listId}`, stableSignature(visible));
             });
         });
         return result;
@@ -285,9 +282,20 @@ export default function initialize() {
     function dialogSignatures(table) {
         const result = new Map();
         dialogLineIndex(table).forEach((lines, dialogId) => {
-            result.set(dialogId, stableSignature(lines));
+            result.set(dialogId, stableSignature(lines.map(line => [gameText(line.actorName), gameText(line.dialogText), gameText(line.hint)])));
         });
         return result;
+    }
+
+    function investigationSignature(row) {
+        return stableSignature([gameText(row.name), gameText(row.desc), row.collectionIdList || [], row.unlockPrts || '',
+            (row.categoryDataList || []).map(category => [gameText(category.name), category.collectionIdList || [], category.noteIdList || []])]);
+    }
+
+    function documentSignature(item, contents) {
+        const rich = contents?.[item.contentId];
+        return stableSignature([gameText(item.name), gameText(item.desc), item.type, gameText(rich?.title),
+            (rich?.contentList || []).map(entry => gameText(entry.content))]);
     }
 
     function compareEntitySignatures(current, baseline, changes) {
@@ -335,10 +343,11 @@ export default function initialize() {
                 if (!baselineItemIds.has(id)) state.addedItemIds.add(id);
             });
         }
+        const compareDocuments = Object.keys(baselineRaw.RichContentTable || {}).length > 0;
         if (Object.keys(baselineRaw.PrtsReading || {}).length) {
             compareEntitySignatures(
-                readingEntrySignatures(raw.PrtsReading),
-                readingEntrySignatures(baselineRaw.PrtsReading),
+                readingEntrySignatures(raw.PrtsReading, compareDocuments ? raw.RichContentTable : null),
+                readingEntrySignatures(baselineRaw.PrtsReading, baselineRaw.RichContentTable),
                 state.readingChanges
             );
         }
@@ -351,15 +360,15 @@ export default function initialize() {
         }
         if (Object.keys(baselineRaw.PrtsInvestigate || {}).length) {
             compareEntitySignatures(
-                new Map(Object.entries(raw.PrtsInvestigate || {}).map(([id, row]) => [id, stableSignature(row)])),
-                new Map(Object.entries(baselineRaw.PrtsInvestigate).map(([id, row]) => [id, stableSignature(row)])),
+                new Map(Object.entries(raw.PrtsInvestigate || {}).map(([id, row]) => [id, investigationSignature(row)])),
+                new Map(Object.entries(baselineRaw.PrtsInvestigate).map(([id, row]) => [id, investigationSignature(row)])),
                 state.investigationChanges
             );
         }
         if (Object.keys(baselineRaw.PrtsNote || {}).length) {
             compareEntitySignatures(
-                new Map(Object.entries(raw.PrtsNote || {}).map(([id, row]) => [id, stableSignature(row)])),
-                new Map(Object.entries(baselineRaw.PrtsNote).map(([id, row]) => [id, stableSignature(row)])),
+                new Map(Object.entries(raw.PrtsNote || {}).map(([id, row]) => [id, gameText(row.desc)])),
+                new Map(Object.entries(baselineRaw.PrtsNote).map(([id, row]) => [id, gameText(row.desc)])),
                 state.investigationNoteChanges
             );
         }
@@ -372,31 +381,16 @@ export default function initialize() {
                 if (!item) return;
                 if (!previous) {
                     if (includeAdded) state.investigationItemChanges.set(id, 'added');
-                } else if (stableSignature(item) !== stableSignature(previous)) {
+                } else if (documentSignature(item, compareDocuments ? raw.RichContentTable : null) !== documentSignature(previous, baselineRaw.RichContentTable)) {
                     state.investigationItemChanges.set(id, 'modified');
                 }
             });
         }
-        if (Object.keys(baselineRaw.RichContentTable || {}).length) {
-            investigationItemIds.forEach(id => {
-                const item = raw.PrtsAllItem?.[id];
-                const contentId = String(item?.contentId || '');
-                if (!contentId || state.investigationItemChanges.get(id) === 'added') return;
-                const content = raw.RichContentTable?.[contentId];
-                const previous = baselineRaw.RichContentTable[contentId];
-                if (!content) return;
-                if (!previous) {
-                    if (includeAdded) state.investigationItemChanges.set(id, 'added');
-                } else if (stableSignature(content) !== stableSignature(previous)) {
-                    state.investigationItemChanges.set(id, 'modified');
-                }
-            });
-        }
-        if (!includeAdded) {
-            for (const changes of [state.readingChanges, state.dialogChanges, state.investigationChanges, state.investigationNoteChanges]) {
-                for (const [key, change] of changes) {
-                    if (change === 'added') changes.delete(key);
-                }
+        const includeModified = window.akeData?.getConfig?.().showVersionChanges === true;
+        for (const changes of [state.readingChanges, state.dialogChanges, state.investigationChanges,
+            state.investigationNoteChanges, state.investigationItemChanges]) {
+            for (const [key, change] of changes) {
+                if (change === 'added' ? !includeAdded : !includeModified) changes.delete(key);
             }
         }
         state.comparisonVersion = baselineVersion;
@@ -467,6 +461,7 @@ export default function initialize() {
     }
 
     function archiveFilterChanged() {
+        updateArchiveFilterSummary();
         window.AKEVoicePlayer?.stop();
         state.overviewState = null;
         state.activeItemId = '';
@@ -491,24 +486,34 @@ export default function initialize() {
             entry.dataset.akeGameText = option.label;
             return entry;
         }));
-        elements.regionFilter.value = state.activeRegionId;
-        window.AKEUI.refreshSelect(elements.regionFilter);
-
         const typeOptions = [
             { value: '', label: t('filters.allTypes', null, '全部类型') },
             ...state.pages.map(page => ({ value: String(page.pageType || ''), label: pageDisplayName(page) }))
         ];
         elements.typeFilter.replaceChildren(...typeOptions.map(option => window.AKEUI.filterButton({
             label: option.label,
-            pressed: state.activePageType === option.value,
             mode: 'single',
             attributes: { 'data-ake-filter-value': option.value },
             onChange: () => {
                 state.activePageType = option.value;
-                renderArchiveFilters();
                 archiveFilterChanged();
             }
         })));
+        syncArchiveFilters();
+    }
+
+    function syncArchiveFilters() {
+        if (elements.regionFilter.value !== state.activeRegionId) {
+            elements.regionFilter.value = state.activeRegionId;
+            window.AKEUI.refreshSelect(elements.regionFilter);
+        }
+        for (const button of elements.typeFilter.children) {
+            window.AKEUI.setFilterButtonPressed(button, button.dataset.akeFilterValue === state.activePageType);
+        }
+        updateArchiveFilterSummary();
+    }
+
+    function updateArchiveFilterSummary() {
         const activeCount = Number(Boolean(state.activeRegionId)) + Number(Boolean(state.activePageType));
         window.AKEUI?.updateFilterPanel?.(document.getElementById('akeArchiveFilterBar'), {
             summary: activeCount ? window.akeI18n.t('common.filterCount', { count: activeCount }, `筛选（${activeCount}）`)
@@ -518,7 +523,6 @@ export default function initialize() {
 
     function onRegionChange() {
         state.activeRegionId = elements.regionFilter.value;
-        renderArchiveFilters();
         archiveFilterChanged();
     }
 
@@ -573,13 +577,14 @@ export default function initialize() {
 
     function groupChangeTag(info, compact) {
         if (!info?.hasChange) return '';
+        const modified = info.hasModification ? addedTag(t('changes.modified', null, '修改'), compact, 'modified') : '';
         if (info.hasAddition) {
             const label = compact || info.isNewGroup
                 ? t('changes.added', null, '新增')
                 : tr('changes.addedEntries', { count: info.addedItemCount }, `新增 ${info.addedItemCount} 条记录`);
-            return addedTag(label, compact);
+            return addedTag(label, compact) + modified;
         }
-        return addedTag(t('changes.modified', null, '修改'), compact, 'modified');
+        return modified;
     }
 
     function itemChangeTag(item) {
@@ -592,17 +597,16 @@ export default function initialize() {
     function detailChangeTag(group, item) {
         const groupId = String(group?.firstLvId || '');
         const itemId = String(item?.id || '');
-        if (state.addedGroupIds.has(groupId) || state.addedItemIds.has(itemId)) {
-            return addedTag(t('changes.added', null, '新增'));
-        }
-        if (state.modifiedGroupIds.has(groupId) || state.modifiedItemIds.has(itemId)) {
-            return addedTag(t('changes.modified', null, '修改'), false, 'modified');
-        }
-        return '';
+        if (!item) return groupChangeTag(groupVersionInfo(groupId), true);
+        return groupChangeTag({
+            hasChange: true,
+            hasAddition: state.addedGroupIds.has(groupId) || state.addedItemIds.has(itemId),
+            hasModification: state.modifiedGroupIds.has(groupId) || state.modifiedItemIds.has(itemId)
+        }, true);
     }
 
     function comparisonLabel(value = state.comparisonVersion) {
-        return String(value || '').split('@')[0];
+        return String(value || '');
     }
 
     function popupForItem(item) {
@@ -679,7 +683,7 @@ export default function initialize() {
             const dialogIds = record.meta.narrativeDialogIds;
             if (!dialogIds.length) return;
             const filename = path.split('/').pop().replace(/\.json$/i, '');
-            const gameVersion = comparisonLabel(record.version);
+            const gameVersion = String(record.version || '').split('@')[0];
             dialogIds.forEach(dialogId => {
                 const groupId = `map_text:${path}:${dialogId}`;
                 const itemId = `${groupId}:entry`;
@@ -1065,7 +1069,6 @@ export default function initialize() {
                 || compareRows(a, b, 'firstLvId');
         });
         annotateRegions();
-        renderArchiveFilters();
         state.groups.forEach(group => {
             const itemRows = Object.values(state.tables.items || {})
                 .filter(item => String(item?.firstLvId || '') === String(group.firstLvId || ''));
@@ -1140,20 +1143,14 @@ export default function initialize() {
         return window.AKEUI.directoryItem({
             layout: 'entity',
             title: directoryRichText(gameHtml(groupDisplayName(group))),
+            plugin: MODULE_ID,
             shortcutId: group.firstLvId,
             subtitle: directoryRichText(gameHtml(secondary)),
             icon: { src: groupIcon(group), alt: '' },
             count: record.items.length,
-            change: changeInfo.hasChange
-                ? {
-                    type: changeInfo.hasAddition ? 'added' : 'modified',
-                    label: changeInfo.hasAddition
-                        ? t('changes.added', null, '新增')
-                        : t('changes.modified', null, '修改')
-                }
-                : null,
             active: group.firstLvId === state.activeGroupId,
             attributes: {
+                ...changeAttributes({ changeTypes: changeTypes(changeInfo.hasAddition, changeInfo.hasModification) }),
                 'data-akearchive-action': 'open-group',
                 'data-group-id': group.firstLvId
             }
@@ -1209,6 +1206,7 @@ export default function initialize() {
         const subtitle = `${archiveRegionLabel(group)} · ${groupSecondary(group, pageForCategory(group.categoryId), record.items[0])}`;
         const changeInfo = groupVersionInfo(group.firstLvId);
         return window.AKEUI.card({
+            element: 'a',
             interactive: true,
             density: 'compact',
             media: window.AKEUI.fragment(groupIconTag(group, '', '')),
@@ -1217,7 +1215,11 @@ export default function initialize() {
                 subtitle: window.AKEUI.fragment(gameHtml(subtitle))
             },
             footer: window.AKEUI.fragment(`${groupChangeTag(changeInfo)}<span class="ake-ui-badge">${gameHtml(categoryDisplayName(category))}</span><span class="ake-ui-badge">${escapeHtml(tr('counts.entries', { count: record.items.length }, `${record.items.length} 条记录`))}</span>`),
-            attributes: { 'data-akearchive-action': 'open-group', 'data-group-id': group.firstLvId }
+            attributes: {
+                ...window.__akeRouter.entryAttributes(MODULE_ID, group.firstLvId, groupDisplayName(group)),
+                'data-ake-local-select': 'true',
+                'data-akearchive-action': 'open-group', 'data-group-id': group.firstLvId
+            }
         }).outerHTML;
     }
 
@@ -1257,7 +1259,7 @@ export default function initialize() {
                 <div class="ake-ui-page__status akearchive-overview-status">
                     <div class="akearchive-overview-counts"><strong>${escapeHtml(tr('counts.groups', { count: records.length }, `${records.length} 组档案`))}</strong>
                     <span>${escapeHtml(tr('counts.entries', { count: visibleCount }, `${visibleCount} 条记录`))}</span></div>
-                    <button type="button" class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.title', null, '情报采集'))}</button>
+                    <a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, 'investigations'))}" data-ake-local-select class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.title', null, '情报采集'))}</a>
                 </div>
             </header>
             ${renderPageTabs(allRecords)}
@@ -1274,6 +1276,7 @@ export default function initialize() {
         const count = (row.collectionIdList || []).length;
         const changeInfo = investigationVersionInfo(row);
         return window.AKEUI.card({
+            element: 'a',
             interactive: true,
             density: 'compact',
             header: {
@@ -1284,9 +1287,8 @@ export default function initialize() {
             attributes: {
                 'data-akearchive-action': 'open-investigation',
                 'data-investigation-id': row.id,
-                'data-ake-entry-plugin': 'v3_archive',
-                'data-ake-entry-label': investigationDisplayName(row),
-                'data-ake-entry-id': `investigation:${row.id}`
+                ...window.__akeRouter.entryAttributes(MODULE_ID, `investigation:${row.id}`, investigationDisplayName(row)),
+                'data-ake-local-select': 'true'
             }
         }).outerHTML;
     }
@@ -1353,7 +1355,7 @@ export default function initialize() {
         });
         elements.content.innerHTML = `<article class="ake-ui-detail" data-detail-kind="archive">
             ${header?.outerHTML || ''}
-            <div class="akearchive-detail-actions"><button type="button" class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.back', null, '返回情报采集'))}</button></div>
+            <div class="akearchive-detail-actions"><a href="${escapeHtml(window.__akeRouter.entryUrl(MODULE_ID, 'investigations'))}" data-ake-local-select class="ake-ui-button ake-ui-button--secondary" data-akearchive-action="show-investigations">${escapeHtml(t('investigate.back', null, '返回情报采集'))}</a></div>
             ${categories.map(category => `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${gameHtml(investigationSectionName(category))}</h2>
                 <span class="ake-ui-section__meta">${escapeHtml(tr('investigate.noteCount', { count: (category.noteIdList || []).length }, `批注 ${((category.noteIdList || []).length)} 条`))}</span></header>
                 <div class="akearchive-investigation-columns"><div class="akearchive-investigation-text">${(category.collectionIdList || []).map(investigationItemContent).join('')}</div>
@@ -1528,7 +1530,10 @@ export default function initialize() {
             items: items.map((item, index) => ({
                 active: item.id === activeItem.id,
                 label: window.AKEUI.fragment(`${gameHtml(itemDisplayName(item, `${t('details.entry', null, '条目')} ${index + 1}`))}${itemChangeTag(item)}`),
-                attributes: { 'data-akearchive-action': 'select-entry', 'data-entry-id': item.id }
+                attributes: {
+                    ...window.__akeRouter.selectionAttributes(MODULE_ID, item.id),
+                    'data-akearchive-action': 'select-entry', 'data-entry-id': item.id
+                }
             }))
         }).outerHTML;
     }
@@ -1650,7 +1655,7 @@ export default function initialize() {
         if (!remembered && options?.resetRegion) {
             state.activeRegionId = '';
         }
-        if (options?.resetPage !== false || options?.resetRegion || remembered) renderArchiveFilters();
+        if (options?.resetPage !== false || options?.resetRegion || remembered) syncArchiveFilters();
         renderDirectories();
         renderOverview();
         closeDirectoryDrawer(root, { restoreFocus: options?.restoreFocus });
@@ -1762,7 +1767,7 @@ export default function initialize() {
         if (action === 'filter-page') {
             const pageType = String(target.dataset.pageType || '');
             state.activePageType = state.activePageType === pageType ? '' : pageType;
-            renderArchiveFilters();
+            syncArchiveFilters();
             renderDirectories();
             renderOverview();
             elements.content.scrollTop = 0;

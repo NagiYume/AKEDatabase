@@ -1,12 +1,73 @@
 # Special announcement
 
-AKEData 1.4 is here! The new Vue 3 site is faster and easier to use.
-
-Visit the previous version at [v1d3.akedata.wiki](https://v1d3.akedata.wiki/)
+AKEData 1.5 is here! Explore the redesigned home page in our biggest feature update since launch.
 
 Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.aspx#).
 
 # AKEData Version Changelog
+
+### v1.5.2
+
+- The About page now has a Development timeline. It opens at the latest release. Scroll, drag sideways, or use the arrow keys to explore past updates. Select “Latest” to return to the end.
+- Select a month below the timeline to jump to its first entry. The first month with entries each year shows the year instead. Select it to jump to that year’s first entry. Scroll horizontally to see more months.
+- Gilberta walks along the right edge of the timeline as you scroll. Cards unfold behind her, alternating above and below the line, and fold away when you reverse direction.
+- Gilberta peeks out from behind the new AKEData wordmark on the home page. Click her to see different expressions, or drag her out to watch her hover on her staff. Click her again or drag her back to the wordmark to send her home.
+- The home page interactions are available on wide screens with a mouse or another fine pointer. Narrow screens show a still image of Gilberta. With reduced motion enabled, Gilberta stays still on the home page and timeline jumps are instant.
+
+### v1.5.1
+
+- Card Games is now visible by default under Gameplay & Missions. The overview and directory group resources by mode. Open Blackjack or Landlord to see schedules, player counts, and step-by-step tutorials.
+- The Relic gallery shows all relics and their effects on one page. Search by name or effect and filter by slots used. Find enhancements under Card changes. The directory no longer lists each relic and enhancement separately, but sitewide search still opens individual entries.
+- In Round settlement, select a rank to highlight its column and compare gold gained and HP lost across rounds.
+- See all 54 cards, including both jokers, in “Card faces and suits”. Cards have a white background with the rank and suit in the upper left. In “Hands and examples”, hands are grouped by type. Cards overlap within each group, and a plus sign separates the main hand from its kickers. Clicking images in Card Games no longer enlarges them.
+- The Event Timeline in Event Overview now covers limited-time events since launch. Scroll or drag sideways to browse, select an event for details, or choose “Back to today” to return to the current date. Names and artwork for long events stay in view as you scroll.
+- The Event Timeline and Headhunting calendar now respond immediately when you reverse the scroll direction. Dragging is also less likely to trigger an accidental click on an event or banner.
+- Updated the sponsor list on the About page.
+
+### v1.5.0
+
+- The home page now shows featured operators alongside ongoing and upcoming events. Hover over a card or focus it with the keyboard to switch from the countdown to start and end times in Beijing time (UTC+8). Select a card to open the banner or event.
+- Recent updates lists operators, weapons, equipment, and events added since the baseline version. Operators and weapons have separate labels for previews and releases. Use Continue browsing to reopen an entry, or expand History to view or clear your list.
+- Select the data status on the home page to see the data version and when it was updated. With Latest selected, the home page checks for updates every minute and reloads when new data is available. If you select a historical version, the site stays on that version.
+- Headhunting has moved out of Events and into Gameplay & Missions. Browse the calendar by date or banner number and drag the timeline sideways to revisit past banners. Select a banner to highlight its operator and signature weapon, or search by operator, weapon, or banner name.
+- The calendar shows when each operator debuted, whether they were available off-rate in the next two chartered banners, and how many days have passed since their last rate-up. Select a Weapon Claim name to open the corresponding Shop item, then select “View banner” to return. Dates are estimates based on game data. Pinning an Arsenal banner only changes its position in recommendations. Check in-game for exact dates.
+- Turn on “Show hidden modules” in Global settings, then open Gameplay & Missions → Card Games. The new Card game overview lists schedules, player counts, and tutorial links. Browse the Relic gallery, view illustrated effects, or select a sample hand to enlarge it.
+- The standalone Version changes page has been removed. Go to Global settings → Game data and turn on “Show changes between data versions” to compare values and text within entries. The default baseline is the last available hotfix of the previous major game version. You can also choose an earlier version manually. Turn on “Show hidden modules” as well to access “Show configuration file changes”.
+- The new light theme uses warm grays and orange-red accents across the home page and all modules. To keep the blue-gray palette, choose Global settings → Theme → Light (Classic).
+- On desktop, click the right edge of the main menu or page directory to collapse it. Click again to restore its previous width, drag to resize, or double-click to reset the width. Ctrl+K (⌘K on Mac) focuses the home page search box or opens sitewide search on other pages.
+- Desktop and mobile now remember “Open entries in a new tab” separately. New visitors open entries in the current tab by default. Existing desktop preferences carry over. Use the middle mouse button or the context menu to open an individual link in a new tab.
+- On wide desktop screens, drag and fling the letters in the AKEData logo on the home page. Double-click the logo or press Esc to bring them back. This animation is disabled when your system requests reduced motion.
+- Fixed an issue that stopped the page from scrolling when the pointer was over a short list. Changing an archive filter now keeps keyboard focus on the selected button.
+- Fixed repeated downloads after using “Force-refresh web cache”. Refreshing preserves your settings and browsing history. Fixed incorrect emoji in Baker reactions and dialogue choices.
+
+### v1.4.8
+
+- Version comparison has been redesigned. Go to Global settings → Game data and turn on “Show changes between data versions”. Choose Latest or a specific data version, then select an earlier hotfix as the baseline.
+- See changes directly in each entry. Old values appear in red with a strikethrough, and new values are highlighted in green. If only a few characters changed, only those characters are marked. The Data changes bar stays in view as you scroll. Select “Next change” to jump to the next edit, or switch either version in the bar to update your global settings.
+- Open Resources & Tools → Version changes and select “Compare” to review changes across 19 modules, including Operators, Weapons, Items, Industrial Facilities, Weekly Tasks, and Protocol Pass Tasks. Search by name, filter by module or change type, and open any entry still available in the selected version. Loading both versions for the first comparison may use significant bandwidth.
+- Entries with additions appear first, followed by entries with edits only. For example, a medal category gets both badges if it gains a new medal and an existing medal’s requirements change. New enemy variants are highlighted as entire cards.
+- By default, comparisons cover content shown on the page. To inspect the underlying configuration, turn on “Show hidden modules” and then “Show configuration file changes”. Configuration changes appear at the bottom of the entry.
+- Fixed incorrect discounted prices and aligned price calculations across the Shop, Contingency Contract shop, and Yuanyuan Villa. Fixed overlapping facility descriptions and level rewards in Regional Development and a missing label in Protocol Pass Tasks.
+- Updated the watermarks on pages and exported images to suit each theme.
+
+### v1.4.7
+
+- Favorites now appears at the top of the sidebar and the mobile module menu. It starts with Operators, Weapons, Equipment, Items, Enemies, and Events. Browse the remaining modules in six collapsible categories. Opening a module expands its category automatically. Added icons for 19 modules.
+- On desktop, use the pin beside a module to add it to or remove it from Favorites. Drag favorites to reorder them. On mobile, favorites appear in three columns. On either device, go to Global settings → Module navigation to manage favorites or restore the default layout. Your pin preferences, custom order, and entry shortcuts carry over.
+- Type a module or category name in the navigation search box to see matching modules. On desktop, press Ctrl+K (⌘K on Mac) to focus the box. Use the arrow keys to select a module and press Enter to open it. Pressing Enter directly in the search box still searches the entire site.
+- Each category shows how many modules have updates. Updates no longer change your Favorites list. Preload favorites loads the pages and data tables for your favorite modules and the modules linked by your shortcuts.
+- Advanced search in Assets lets you combine multiple filename conditions with path and extension filters. Results update as you type, and you can page through all matches.
+- Download a folder and its subfolders or all search results as a ZIP file. Review the file count and estimated size before downloading, and cancel at any time. Each download is limited to 1,000 files and 500 MB in total.
+
+### v1.4.6
+
+- Updated the site logo in the browser tab, sidebar, and About page, and refined dragging and loading backgrounds on the home page. The mobile home page, bottom bar, module directories, cards, tables, and drawers now fit narrow screens more comfortably. Operator, weapon, and enemy pages share an artwork viewer with full-screen support.
+- Industrial Facilities is now in the main menu, with facility specs, operating modes, recipes, fuels, and batteries. Item pages and site search link to related equipment and facilities. Item pages also link directly to matching weapons, fuels, and batteries. The enemy directory adds faction and rarity filters, and some entry tags act as filter shortcuts.
+- Dungeons, Umbral Monument, Echoes of War, and Contingency Contract use stage scripts to identify enemy spawns. Contingency Contract updates its enemy list as you select risks and marks spawns with uncertain sources or triggers.
+- Mission details show how prerequisite steps branch and rejoin, with stage descriptions, objectives, and story dialogue restored. Lists, details, and search summaries use the same renderer for in-game text styles, icons, and glossary links.
+- Global Settings can preload the modules in your current main menu and their required TableCfg data. The asset browser and site search reuse indexes and shared requests, and some modules load known resources directly.
+- Research adds a Chinese article on the official Endfield launcher APIs, available when hidden modules are enabled. The data access guide adds instructions for resizing large images.
+- The repository adds AKE Stream Tool for on-demand downloads and incremental exports of Windows TableCfg and images across game versions. AKE Data Tool reuses more extraction results, and AKE Server Tool can reuse tables already published with identical content.
 
 ### v1.4.5
 

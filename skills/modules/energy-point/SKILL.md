@@ -26,4 +26,6 @@ description: 维护 AKEDatabase 的淤积点模块。包含基质词条矩阵、
 
 详情点击词条徽章回到总览顶部，预选该词条所在筛选维度，并聚焦对应的 AKEUI 下拉按钮。
 
+[版本比较](../version-changes/SKILL.md)　energy-point.js 按组、词条类别与词条 ID 比较矩阵和词条徽章，已完全移除的词条在矩阵保留旧列。世界等级关联说明、推荐等级、理智与 rewardGroups。共享场景、刷怪器和脚本没有历史快照。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

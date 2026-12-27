@@ -5,6 +5,8 @@ description: 维护 AKEDatabase 的副本模块（v3_dungeon）。dungeonManifes
 
 # 副本
 
+[版本变更](../version-changes/SKILL.md)　按系列取关卡展示内容和时段，详情复用当前卡片渲染。
+
 dungeonManifest 从 DungeonSeriesTable 枚举系列，按 includeDungeonIds 取 DungeonTable；dungeonDetail 组织奖励、场景以及该系列的关卡详情。
 
 ## 从哪里开始

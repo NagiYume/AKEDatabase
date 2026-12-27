@@ -140,11 +140,8 @@ export function createOnboarding({
     let state
 
     const mobile = () => !desktop.matches
-    const desktopList = () => find('#moduleListContainer .module-menu-slide:not([inert]) .module-list')
-    const mobileList = () => byId(navigation.mobileSecondaryOpen ? 'mobile-secondary-modules' : 'mobileMenuList')
-    const moduleSwitch = () => mobile()
-        ? find(navigation.mobileSecondaryOpen ? '#mobileModuleDialog [data-mobile-menu-back]' : '#mobileModuleDialog [data-mobile-menu-forward]')
-        : find('[data-module-menu-switch]')
+    const desktopList = () => find('#moduleListContainer .module-list')
+    const mobileList = () => byId('mobileMenuList')
     const catalogRow = () => mobile()
         ? find(`[data-ake-module="character"] [data-directory-drawer][data-open] #v2characterList ${rowSelector}`)
         : find(`#v2characterList ${rowSelector}`)
@@ -155,7 +152,7 @@ export function createOnboarding({
     function menuPosition() {
         const index = navigation.primary.findIndex(item => item.id === moduleId)
         return index < 0
-            ? { level: 'secondary', index: navigation.secondary.findIndex(item => item.id === moduleId) }
+            ? { level: 'secondary', index: navigation.categories.flatMap(group => group.modules).findIndex(item => item.id === moduleId) }
             : { level: 'primary', index }
     }
 
@@ -192,18 +189,18 @@ export function createOnboarding({
     function getMenuTargets() {
         if (mobile() && !navigation.mobileMenuOpen) return { opener: byId('mobileMenuBtn') }
         const list = mobile() ? mobileList() : desktopList()
+        const group = navigation.categories.find(group => group.modules.some(item => item.id === moduleId))
+        const toggle = group && list?.querySelector(`[data-menu-category="${group.id}"]`)
         const row = list?.querySelector(`[data-id="${moduleId}"]`)
-        const toggle = moduleSwitch()
-        const nextMenu = menuPosition().level
-        return { list, row, toggle, nextMenu }
+        return { list, row: row?.getClientRects().length ? row : null, toggle }
     }
 
     function chooseModule() {
-        const { opener, row, toggle, nextMenu } = getMenuTargets()
+        const { opener, row, toggle } = getMenuTargets()
         if (opener) return controls([opener], 'openModules')
-        if (!row) return toggle ? controls([toggle], nextMenu === 'primary' ? 'primaryMenu' : 'secondaryMenu') : loading
-        state.scrolled = keepVisible(row, state.scrolled)
-        return controls([row, toggle], 'operator')
+        state.scrolled = keepVisible(row || toggle, state.scrolled)
+        if (!row) return toggle ? controls([toggle], 'showOperator') : loading
+        return controls([row], 'operator')
     }
 
     function guideCharacter() {
@@ -266,17 +263,21 @@ export function createOnboarding({
 
         if (state.reordered && state.transferred && position.level === 'primary' && position.index === 0 && !dragging) {
             go(existingShortcut() ? 'shortcut' : 'pin')
-            if (existingShortcut()) navigation.setDesktopMenu('primary')
             return describe()
         }
 
+        if (!row && !dragging && toggle) {
+            state.scrolled = keepVisible(toggle, state.scrolled)
+            return controls([toggle], 'showOperator')
+        }
+        const siblings = row?.closest('[data-module-menu-list]')?.querySelectorAll('[data-id]').length
+        if (siblings === 1) state.reordered = true
         const key = !state.reordered ? 'reorder' : !state.transferred ? 'transfer' : 'top'
         if (!dragging && list !== state.menuNode) {
             state.menuNode = list
             if (row) keepVisible(row, null, 'nearest')
-            if (key === 'top' && list?.dataset.moduleMenuList === 'primary' && !row) list.scrollTop = 0
         }
-        const top = key === 'top' && list?.dataset.moduleMenuList === 'primary' ? list.firstElementChild : null
+        const top = key === 'top' ? list?.querySelector('.module-favorites [data-id]') : null
         const contentDrop = key !== 'reorder' || dragging ? find('[data-menu-content-drop]') : null
         const dropHint = find('.menu-content-drop-hint')
         const preview = find('.module-drag-preview')
@@ -298,7 +299,7 @@ export function createOnboarding({
         }
         if (mobile() || !hasMouse.matches) return controls([], 'demoIntro', null, { demo: true })
         const row = catalogRow()
-        const list = desktopList()
+        const list = desktopList()?.querySelector('.module-favorites')
         const dragging = find('[data-module-dragging]')
         state.scrolled = keepVisible(row, state.scrolled)
         return row ? controls([row, list, find('.module-drag-preview')], 'pin', null, {
@@ -308,10 +309,10 @@ export function createOnboarding({
     }
 
     function guideShortcut() {
-        const { opener, list, toggle } = getMenuTargets()
+        const { opener, list } = getMenuTargets()
         if (opener) return controls([opener], 'openModules')
         const shortcut = list?.querySelector(shortcutSelector)
-        if (!shortcut) return controls([toggle], 'primaryMenu')
+        if (!shortcut) return loading
         state.scrolled = keepVisible(shortcut, state.scrolled)
         return controls([shortcut], 'shortcut', 'export')
     }
@@ -425,7 +426,7 @@ export function createOnboarding({
                 rects.push(drop)
             }
         }
-        const emphasis = (step.emphasis ?? []).map(element => targetBounds(element, viewport)).filter(Boolean)
+        const emphasis = (step.emphasis ?? []).filter(Boolean).map(element => targetBounds(element, viewport)).filter(Boolean)
         const accent = emphasis.length ? getComputedStyle(document.body).getPropertyValue('--accent-color').trim() : ''
         overlay.draw(rects, viewport, emphasis, accent)
         state.frame = requestAnimationFrame(update)
@@ -442,7 +443,6 @@ export function createOnboarding({
             if (++state.demoPage < 4) return
             state.demoPage = -1
             go(existingShortcut() ? 'shortcut' : 'export')
-            if (state.step === 'shortcut' && !mobile()) navigation.setDesktopMenu('primary')
             return
         }
         if (state.step === 'language') {
@@ -553,7 +553,6 @@ export function createOnboarding({
             if (after.level !== before.level) {
                 state.transferred = true
                 state.menuNode = null
-                navigation.setDesktopMenu(after.level)
             } else if (after.index !== before.index && after.index >= 0) {
                 state.reordered = true
             }

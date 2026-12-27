@@ -417,6 +417,7 @@ export default function initialize() {
             deactivate,
             route,
             captureCurrent,
+            cancelRestore,
             getLastRoute,
             destroy
         });

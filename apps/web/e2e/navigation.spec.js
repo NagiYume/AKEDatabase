@@ -36,7 +36,7 @@ test('resolves the old inventory link and keeps private pages gated', async ({pa
   await expect(page.locator('.not-found-code')).toHaveText('404')
 })
 
-test('places and reorders a shortcut in the primary menu and removes only the shortcut', async ({page}) => {
+test('places and reorders a shortcut in Favorites and removes only the shortcut', async ({page}) => {
   await page.goto('/?plugin=akegf')
   const standard = page.locator('aside [data-pages] [data-page="standard"]')
   const menu = page.locator('[data-module-menu-list="primary"]')
@@ -56,7 +56,7 @@ test('places and reorders a shortcut in the primary menu and removes only the sh
   await expect(menu.locator(character)).toHaveAttribute('data-module-drop', 'before')
   await page.mouse.up()
   await expect(shortcut).toHaveAttribute('href', '?plugin=akegf&id=standard')
-  await expect(menu.locator('[data-entry-shortcut] + ' + character)).toHaveCount(1)
+  await expect(menu.locator('.module-row:has([data-entry-shortcut]) + .module-row ' + character)).toHaveCount(1)
   await expect(standard).toBeVisible()
 
   await moveTo(shortcut)
@@ -64,13 +64,13 @@ test('places and reorders a shortcut in the primary menu and removes only the sh
   await moveTo(menu.locator(weapon), 0.75)
   await expect(menu.locator(weapon)).toHaveAttribute('data-module-drop', 'after')
   await page.mouse.up()
-  await expect(menu.locator(weapon + ' + [data-entry-shortcut]')).toHaveCount(1)
+  await expect(menu.locator('.module-row:has(' + weapon + ') + .module-row [data-entry-shortcut]')).toHaveCount(1)
 
   await page.reload()
-  await expect(menu.locator(weapon + ' + [data-entry-shortcut]')).toHaveCount(1)
+  await expect(menu.locator('.module-row:has(' + weapon + ') + .module-row [data-entry-shortcut]')).toHaveCount(1)
   await expect(standard).toBeVisible()
   await standard.evaluate(node => { node.dataset.mountedBeforeShortcut = 'true' })
-  await menu.locator('[data-id="about"]').click()
+  await page.locator('#moduleListContainer [data-id="about"]').click()
   await expect(page.locator('#sponsorGrid')).toBeVisible()
   await shortcut.click()
   await expect(page).toHaveURL(/plugin=akegf&id=standard$/)
@@ -87,90 +87,50 @@ test('places and reorders a shortcut in the primary menu and removes only the sh
   await expect(page).toHaveURL(/plugin=akegf&id=standard$/)
 })
 
-test('uses one sidebar to switch menus without leaving the current page', async ({page}) => {
+test('reveals the active category and switches groups without leaving the page', async ({page}) => {
   await page.goto('/?plugin=weekly_tasks')
-  const root = page.locator('#contentArea')
-  await expect(root.locator(':scope > [data-ake-module="weekly_tasks"]')).toBeVisible()
   const menu = page.locator('#moduleListContainer')
-  const activeMenu = menu.locator('.module-menu-slide:not([inert])')
-  const switchMenu = page.locator('[data-module-menu-switch]')
-  const protocolPass = activeMenu.locator('[data-id="protocol_pass_tasks"]')
-
-  await switchMenu.click()
-  await expect(menu).toHaveAttribute('data-module-menu', 'secondary')
-  await expect(activeMenu.locator('[data-id="about"]')).toHaveCount(0)
+  const play = menu.locator('[data-menu-category="play"]')
+  await expect(menu.locator('[aria-current="page"]')).toHaveAttribute('data-id', 'weekly_tasks')
+  await expect(play).toHaveAttribute('aria-expanded', 'true')
+  await expect(menu.locator('.module-favorites [data-id]')).toHaveCount(6)
+  await expect(menu.locator('.module-category')).toHaveCount(6)
+  await menu.locator('[data-menu-category="industry"]').click()
+  await expect(play).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu.locator('[data-id="recipe_flow_viewer"]')).toBeVisible()
   await expect(page).toHaveURL(/plugin=weekly_tasks/)
-  await protocolPass.click()
-  await expect(root.locator(':scope > [data-ake-module="protocol_pass_tasks"]')).toBeVisible()
-  await expect(menu).toHaveAttribute('data-module-menu', 'secondary')
-
-  await switchMenu.click()
-  await expect(menu).toHaveAttribute('data-module-menu', 'primary')
-  await expect(protocolPass).toHaveCount(0)
-  await expect(page).toHaveURL(/plugin=protocol_pass_tasks/)
-  await activeMenu.locator('[data-id="about"]').click()
-  await expect(page.locator('#sponsorGrid')).toBeVisible()
+  await play.click()
+  await menu.locator('[data-id="protocol_pass_tasks"]').click()
+  await expect(page.locator('#contentArea > [data-ake-module="protocol_pass_tasks"]')).toBeVisible()
+  await expect(play).toHaveAttribute('aria-expanded', 'true')
 })
 
-test('switches menus during a drag and saves the position on drop', async ({page}) => {
+test('pins and reorders modules in Favorites and restores the order', async ({page}) => {
   await page.goto('/?plugin=about')
-  await expect(page.locator('#sponsorGrid')).toBeVisible()
   const menu = page.locator('#moduleListContainer')
-  const switchMenu = page.locator('[data-module-menu-switch]')
+  const favorites = menu.locator('.module-favorites')
   const model = '[data-id="model-viewer"]'
-  const card = '[data-id="businesscard"]'
   const weapon = '[data-id="v3_weapon"]'
-  const character = '[data-id="v3_character"]'
-
-  async function moveTo(locator, before = false) {
-    await locator.scrollIntoViewIfNeeded()
-    const box = await locator.boundingBox()
-    await page.mouse.move(box.x + box.width / 2, box.y + (before ? 5 : box.height / 2))
-  }
-
-  await moveTo(menu.locator(character))
-  await page.mouse.down()
-  await moveTo(switchMenu)
-  await expect(menu).toHaveAttribute('data-module-menu', 'secondary')
-  await expect(switchMenu).toHaveAttribute('data-i18n-title', 'nav.moveToPrimary')
-  await moveTo(menu.locator(model), true)
-  await moveTo(switchMenu)
-  await expect(menu).toHaveAttribute('data-module-menu', 'primary')
-  await moveTo(menu.locator(weapon), true)
-  await moveTo(switchMenu)
-  await expect(menu).toHaveAttribute('data-module-menu', 'secondary')
-  await moveTo(menu.locator(model), true)
-  await page.mouse.up()
-  await expect(menu.locator(character + ' + ' + model)).toBeVisible()
-
-  await moveTo(menu.locator(model))
-  await page.mouse.down()
-  await moveTo(switchMenu)
-  await expect(menu).toHaveAttribute('data-module-menu', 'primary')
-  await moveTo(menu.locator(weapon), true)
-  await page.mouse.up()
-  await expect(menu.locator(model + ' + ' + weapon)).toBeVisible()
-
-  await moveTo(menu.locator(weapon))
-  await page.mouse.down()
-  await moveTo(menu.locator(model), true)
-  await page.mouse.up()
-  await expect(menu.locator(weapon + ' + ' + model)).toBeVisible()
-  await expect(page).toHaveURL(/plugin=about/)
-
+  await menu.locator('[data-menu-category="tools"]').click()
+  await menu.locator(model + ' + .module-pin').click()
+  await expect(favorites.locator(model)).toBeVisible()
+  await favorites.locator(model).dragTo(favorites.locator(weapon), {targetPosition: {x: 20, y: 5}})
+  await expect(favorites.locator('[data-id]').nth(1)).toHaveAttribute('data-id', 'model-viewer')
   await page.reload()
-  await expect(menu.locator(weapon + ' + ' + model)).toBeVisible()
-  await switchMenu.click()
-  await expect(menu.locator(character + ' + ' + card)).toBeVisible()
+  await expect(favorites.locator('[data-id]').nth(1)).toHaveAttribute('data-id', 'model-viewer')
+  await favorites.locator(model + ' + .module-pin').click()
+  await expect(menu.locator('#sidebar-category-tools ' + model)).toBeVisible()
+  await expect(favorites.locator(model)).toHaveCount(0)
+  await expect(page).toHaveURL(/plugin=about/)
 })
 
-test('drops modules in the content area to move them to the opposite menu', async ({page}) => {
+test('drops modules in the content area to toggle Favorites', async ({page}) => {
   await page.goto('/?plugin=about')
   await expect(page.locator('#sponsorGrid')).toBeVisible()
   const card = '[data-id="businesscard"]'
   const primary = page.locator('[data-module-menu-list="primary"]')
   const secondary = page.locator('[data-module-menu-list="secondary"]')
-  const switchMenu = page.locator('[data-module-menu-switch]')
+  const tools = page.locator('#moduleListContainer [data-menu-category="tools"]')
   const content = page.locator('[data-menu-content-drop]')
   const hint = page.locator('.menu-content-drop-hint[data-drag-kind="module"]')
 
@@ -180,7 +140,7 @@ test('drops modules in the content area to move them to the opposite menu', asyn
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   }
 
-  await switchMenu.click()
+  await tools.click()
   await secondary.locator(card).hover()
   await page.mouse.down()
   await moveTo(content)
@@ -190,7 +150,6 @@ test('drops modules in the content area to move them to the opposite menu', asyn
   await expect(secondary.locator(card)).toHaveCount(0)
   await expect(primary.locator(card)).toHaveCount(1)
 
-  await switchMenu.click()
   await primary.locator(card).hover()
   await page.mouse.down()
   await moveTo(content)
@@ -199,4 +158,51 @@ test('drops modules in the content area to move them to the opposite menu', asyn
   await expect(primary.locator(card)).toHaveCount(0)
   await expect(secondary.locator(card)).toHaveCount(1)
   await expect(page).toHaveURL(/plugin=about/)
+})
+
+test('looks up a module from the keyboard and respects visibility', async ({page}) => {
+  await page.goto('/?plugin=about')
+  const input = page.locator('#sidebarSearchInput')
+  await expect(input).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(input).toBeFocused()
+  const menu = page.locator('#moduleListContainer')
+  const label = await menu.locator('[data-id="akegf"] .module-name').innerText()
+  await input.fill(label)
+  const hits = page.locator('#specialModulesTop .module-matches')
+  await expect(hits.locator('a[href="?plugin=akegf"]')).toBeVisible()
+  await input.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/plugin=akegf/)
+  await expect(menu.locator('[data-id="hidden-example"]')).toHaveCount(0)
+})
+
+test('keeps explicit legacy pin choices and favorite ordering', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('akedata-moduleMenuLayout', JSON.stringify({
+    pinned: [['businesscard', true], ['v3_weapon', false]],
+    order: { primary: ['businesscard', 'v3_character', 'v3_buff', 'v3_skill'], secondary: ['v3_weapon'] }
+  })))
+  await page.goto('/?plugin=about')
+  const favorites = page.locator('#moduleListContainer .module-favorites')
+  await expect(favorites.locator('[data-id]').first()).toHaveAttribute('data-id', 'businesscard')
+  await expect(favorites.locator('[data-id="v3_weapon"]')).toHaveCount(0)
+  await page.locator('#moduleListContainer [data-menu-category="combat"]').click()
+  await expect(page.locator('#sidebar-category-combat [data-id="v3_weapon"]')).toBeVisible()
+  await expect(page.locator('#sidebar-category-combat [data-id]').nth(1)).toHaveAttribute('data-id', 'v3_buff')
+})
+
+test('uses the same categories in the mobile drawer', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto('/?plugin=about')
+  await expect(page.locator('#sponsorGrid')).toBeVisible()
+  await page.locator('#mobileMenuBtn').click()
+  const menu = page.locator('#mobileMenuList')
+  await expect(menu.locator('.module-favorites [data-id]')).toHaveCount(6)
+  await expect(menu.locator('[data-menu-category="more"]')).toHaveAttribute('aria-expanded', 'true')
+  await menu.locator('[data-menu-category="play"]').click()
+  await menu.locator('[data-id="weekly_tasks"]').click()
+  await expect(page.locator('#mobileModuleDialog')).not.toHaveAttribute('data-open', 'true')
+  await expect(page).toHaveURL(/plugin=weekly_tasks/)
+  await page.locator('#mobileMenuBtn').click()
+  await expect(menu.locator('[data-id="weekly_tasks"]')).toHaveAttribute('aria-current', 'page')
 })

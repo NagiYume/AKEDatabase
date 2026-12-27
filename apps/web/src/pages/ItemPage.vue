@@ -75,7 +75,7 @@ async function select(item, keepFlow = false, viewerTop = null) {
     detail.value.style.minHeight = ''
     detail.value.innerHTML = render(data, item)
     flowItemId.value = keepFlow || data.industrial || data.craftrecipes?.length ? item.itemId : null
-    window.AKEModuleOverview.renderVersionDiff(detail.value, data, data.__versionDiff?.baseline ? render(data.__versionDiff.baseline, item) : '')
+    window.AKEModuleOverview.renderVersionDiff(detail.value, data)
     for (const badge of detail.value.querySelectorAll('[data-item-category-filter]')) {
       badge.setAttribute('aria-pressed', String(selectedCategories.has('type:' + badge.dataset.itemCategoryFilter)))
     }
@@ -111,6 +111,7 @@ function openItemFromViewer({ detail: { id, viewerTop } }) {
 }
 
 function followRecipe(event) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const filterBadge = event.target.closest('[data-item-category-filter]')
   if (filterBadge) {
     toggle(selectedCategories, 'type:' + filterBadge.dataset.itemCategoryFilter)
@@ -177,8 +178,8 @@ onMounted(() => {
   initOverview()
   window.addEventListener('globalConfigChanged', configChanged)
   const ready = (async () => {
-    await window.configLoaded
-    try { types.value = (await window.akeLoadMaps()).item_type_map || {} } catch { types.value = {} }
+    const [, maps] = await Promise.all([window.configLoaded, window.akeLoadMaps().catch(() => null)])
+    types.value = maps?.item_type_map || {}
     await refresh()
   })()
   window.__akeRouter.registerEntrySelector('v3_item', id => {

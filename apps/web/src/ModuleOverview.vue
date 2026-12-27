@@ -7,6 +7,7 @@ const variant = props.options.variant || 'icon'
 const t = (...args) => window.akeData.t(...args)
 const rarity = item => Number(item.rarity) >= 1 && Number(item.rarity) <= 6
 const tagLabel = tag => typeof tag === 'string' ? tag : tag.label
+const entry = item => window.__akeRouter.entryAttributes(props.route, item.id, gamePlainText(item.name))
 function select(event,item) {
   if (event.target.closest('.tag-hyperlink')) return
   props.options.onSelect(item)
@@ -32,13 +33,12 @@ function select(event,item) {
         </div>
       </header>
       <div class="ake-ui-card-grid" :data-overview-variant="variant">
-        <button v-for="item in group.items" :key="item.id" type="button" class="ake-ui-card is-interactive" :class="{'has-media':variant !== 'text'}"
+        <a v-for="item in group.items" :key="item.id" class="ake-ui-card is-interactive" :class="{'has-media':variant !== 'text'}"
           data-ake-component="card" data-card-kind="overview" data-variant="entity" data-density="compact" data-layout="aligned"
           :data-accent="rarity(item) ? 'rarity' : item.outline ? 'status' : undefined"
           :data-accent-value="rarity(item) ? item.rarity : item.outline?.replace(/^status-/, '')"
           :data-overview-variant="variant" :data-tags-layout="options.tagsLayout || undefined"
-          :data-ake-entry-plugin="item.id && route || undefined" :data-ake-entry-id="route && item.id || undefined"
-          :data-ake-entry-label="route && item.id ? gamePlainText(item.name) : undefined"
+          v-bind="entry(item)" data-ake-local-select
           :aria-label="options.showSummary ? undefined : item.id ? gamePlainText(item.name) + ' · ' + item.id : gamePlainText(item.name)"
           @click="select($event,item)">
           <div class="ake-ui-card__content">
@@ -59,14 +59,16 @@ function select(event,item) {
             <p v-if="options.showSummary && item.summary" class="ake-ui-card__summary" v-html="gameTextHtml(item.summary)"></p>
             <div v-if="!options.showSummary || item.isForesight || item.changeType || item.tags?.some(Boolean) || item.period?.length" class="ake-ui-card__badges">
               <span v-if="item.isForesight" class="ake-ui-badge ake-ui-badge--change ake-ui-badge--foresight">{{ item.cornerTag || '前瞻' }}</span>
-              <span v-else-if="item.changeType" class="ake-ui-badge ake-ui-badge--change" :data-tone="item.changeType">{{ t(item.changeType === 'added' ? 'versionDiff.added' : 'versionDiff.modified') }}</span>
+              <template v-else>
+                <span v-for="type in item.changeTypes" :key="type" class="ake-ui-badge ake-ui-badge--change" :data-tone="type">{{ t('versionDiff.' + type) }}</span>
+              </template>
               <span v-for="(tag,i) in (item.tags || []).filter(Boolean)" :key="i" class="ake-ui-badge" :style="tag.attributes?.style" v-html="gameTextHtml(tagLabel(tag))"></span>
               <span v-if="item.period?.length" class="ake-ui-badge ake-ui-card__period">
                 <span v-for="(part,i) in item.period" :key="i" v-html="gameTextHtml(part)"></span>
               </span>
             </div>
           </div>
-        </button>
+        </a>
       </div>
     </section>
   </div>

@@ -28,6 +28,9 @@ export default defineConfig({
     vue({template: {transformAssetUrls: false, compilerOptions: {isCustomElement: tag => tag === 'endfield-viewer'}}}),
     {
       name: 'ake-version',
+      transformIndexHtml(html) {
+        return html.replace('__AKE_THEME_VERSION__', siteVersion.appversion)
+      },
       configureServer(server) {
         // Serve the local data snapshot in development without copying it into dist.
         for (const directory of ['TableCfg', 'Json', 'images', 'cc_data', 'Prefab']) {
@@ -43,5 +46,5 @@ export default defineConfig({
       }
     }
   ],
-  build: {target: 'es2022'}
+  build: {target: 'es2022', license: {fileName: 'dependency-licenses.md'}}
 })

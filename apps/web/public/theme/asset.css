@@ -2,6 +2,81 @@
     container-type: inline-size;
 }
 
+.asset-advanced-search {
+    margin-block-end: 8px;
+    margin-inline: 10px;
+    padding: 8px;
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius-md);
+    font-size: .8rem;
+}
+
+.asset-advanced-search > summary { cursor: pointer; }
+.ake-sidebar-compact > .asset-advanced-search { display: none; }
+
+.asset-advanced-search__fields,
+.asset-advanced-search__fields label {
+    display: grid;
+    gap: 6px;
+}
+
+.asset-advanced-search__fields { margin-block-start: 10px; }
+.asset-advanced-search__fields #akeAssetNameTerms { max-height: 28vh; overflow-y: auto; }
+.asset-advanced-search__fields p { margin: 3px 0 6px; color: var(--desc-color); }
+.asset-advanced-search__fields .ake-ui-control { width: 100%; min-width: 0; }
+
+.asset-advanced-search__term {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-block-end: 4px;
+}
+
+.asset-browser__actions { flex-wrap: wrap; }
+
+.asset-result-path {
+    width: 100%;
+    overflow: hidden;
+    padding: 0;
+    color: var(--desc-color);
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: .72rem;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.asset-result-path:hover { text-decoration: underline; }
+
+.asset-bulk-download {
+    position: fixed;
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+    box-sizing: border-box;
+    width: min(460px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: var(--ake-ui-space-4);
+    color: var(--text-color);
+    border: var(--ake-ui-border);
+    border-radius: var(--ake-ui-radius-lg);
+    background: var(--ake-ui-surface);
+    overflow-wrap: anywhere;
+}
+
+.asset-bulk-download::backdrop { background: rgba(0, 0, 0, .48); }
+.asset-bulk-download p:empty { display: none; }
+.asset-bulk-download [data-bulk-estimate] { font-weight: 700; }
+.asset-bulk-download [data-bulk-warning] { color: var(--desc-color); }
+.asset-bulk-download:has([data-bulk-confirm][hidden]) [data-bulk-title] { color: var(--error-text); }
+.asset-bulk-download [data-bulk-limit-help] { margin-block: 8px; }
+.asset-bulk-download [data-bulk-confirm][hidden] { display: none; }
+.asset-bulk-download progress { width: 100%; }
+.asset-bulk-download .ake-ui-card__actions { justify-content: flex-end; flex-wrap: wrap; }
+
 @container (min-width: 672px) {
     .ake-ui-directory[data-ake-module="asset"] .asset-browser__grid[data-layout="single-folder"] {
         grid-template-columns: repeat(2, minmax(0, 1fr));
