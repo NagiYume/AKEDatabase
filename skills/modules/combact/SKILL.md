@@ -9,7 +9,9 @@ description: 维护战斗模块的角色目录、技能组流程、关联状态�
 
 ## 目录和技能组
 
-[CombactPage.vue](../../../apps/web/src/pages/CombactPage.vue) 挂载 DirectoryDrawer、技能及 Buff 解析器和 [combact.js](../../../apps/web/src/runtime/combact.js)。AKECatalog 负责表加载、搜索、可见性变化、条目选择及详情清理。按 CharGrowthTable.skillGroupMap 枚举角色，沿用 visibleCombatSkill，再读 CharacterTable 名称与排序。隐藏编号只在 showHidden 时显示。空组、缺角色和未知组类型记入目录诊断。按实际组键保留未知类型。
+[CombactPage.vue](../../../apps/web/src/pages/CombactPage.vue) 挂载 DirectoryDrawer、技能及 Buff 解析器和 [combact.js](../../../apps/web/src/runtime/combact.js)。AKECatalog 负责表加载、搜索、可见性变化、条目选择及详情清理。按 `CharGrowthTable.skillGroupMap` 枚举干员，目录、全站搜索和[干员详情](../character/SKILL.md)共用 [combat-entries.js](../../../apps/web/src/runtime/combat-entries.js) 的 `combactEntryIssue`，沿用原有 `visibleCombatSkill` 可见性规则。隐藏编号只在 showHidden 时显示。空组、缺角色和未知组类型记入目录诊断。按实际组键保留未知类型。
+
+[CombactDirectory.vue](../../../apps/web/src/CombactDirectory.vue) 通过 `directoryComponent` 接收筛选结果，按 `entityKind` 分区，复用 CatalogList 的原生链接和稀有度竖线。干员取 `CharacterTable.rarity`，缺失时回退 `CharGrowthTable.rarity`，按稀有度降序、同星级按 `CharacterTable.sortOrder` 先后显示。只重排目录副本，玩法速览中的联动示例沿用原顺序。怪物（`enemy`）仅预留分区，未接入数据和详情，搜索时隐藏空分区。后续接入需同步明确怪物条目键、稀有度来源、详情与搜索归属。
 
 [CombactViewer.vue](../../../apps/web/src/CombactViewer.vue) 默认进入玩法速览，选择技能后再显示解读、动作、状态和联动四个分区。按 SkillPatchTable.SkillPatchDataBundle.level 选择等级，复用 combat-groups.js 的组说明、描述数值和条件版本。等级对照仅比较无条件面板行。全局搜索在 search-index.js 登记当前依赖，在 search-data.js 的 combactTargets 沿角色、组成员、天赋和潜能精确回到角色，Json 文件内容不在文本检索范围内。
 

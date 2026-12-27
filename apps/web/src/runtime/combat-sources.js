@@ -1,4 +1,5 @@
 import { sharedLoad } from './shared-request.js'
+import { visibleCombatSkill } from './combat-entries.js'
 import { describeBuff } from './combact-buffs.js'
 import { createBuffReader } from './combat-links.js'
 import { gamePlainText } from './game-text.js'
@@ -52,9 +53,7 @@ export function childSource(path, parent, link) {
     return JSON.stringify({ root: parts.root, via: [...parts.via, [parent, link.path]] });
 }
 
-export function visibleCombatSkill(item, hidden) {
-    return !!item?.id && (hidden || !item.hidden) && !/^(?:chr_9000_endmin|eny_0057_dog)(?:_|$)/i.test(item.id);
-}
+export { visibleCombatSkill }
 
 export function visibleCombatBuff(item, hidden) {
     return !!item?.id && (hidden || !item.hidden) && !/^buff_(?:chr_9000_endmin|eny_0057_dog)(?:_|$)/i.test(item.id);

@@ -1,5 +1,8 @@
 # 正式站与测试站
 
+- **战斗目录与干员直达（1.5.2-combact-pre3，2026-12-27，`combact` 未提交）**　上一轮 `pre2` 已单独提交为 `efd7c7c6`。[战斗目录](modules/combact/SKILL.md)通过 `CombactDirectory.vue`、`runtime/combact.js` 和 CatalogList 按对象分组，干员按星级降序、同星级按原序排列，竖线取 CharacterTable 或 CharGrowthTable 的稀有度。怪物仅预留标题，搜索时隐藏空组。联动示例仍按原序。`runtime/character.js` 在技能标题栏的全等级开关左侧加「查看战斗机制」，与全站搜索、目录共用 `combat-entries.js` 的收录判断，沿用原 Skill 可见性规则。同步 `combat-sources.js`、搜索索引、中英文文案、主题、[干员](modules/character/SKILL.md)及[导航说明](modules/misc/SKILL.md)和版本。
+  - `plugin/manifest.json` 将战斗排在「战斗与挑战」首位，危机合约后依次为 Skill、Buff，不改常用设置。静态核对清单升序、本地角色和成长表、路由及 Git 差异。未跑测试、构建或浏览器，窄栏、手机抽屉及跨页选中效果待实测。
+
 - **战斗玩法速览、技能与状态解析（1.5.2-combact-pre2，2026-12-27，`combact` 本地提交）**　先将 `beta` 的 `1.5.2-pre10`（`0d123d1d`）合入 `combact`（`fc2be5c9`），再迁入 E 盘独立副本基于 `89bea3bd` 的 `1.4.5-combact-pre2` 改动。保留新网站基线和战斗分支的 pre2 标识。为解决动作分散、触发条件难读和跨状态传参丢失的问题，按真实表关联和启用的动作还原连携条件、教学、技能配合、主控收益、养成变化与可调试算。详见[战斗](modules/combact/SKILL.md)、[Skill](modules/skill/SKILL.md)、[Buff](modules/buff/SKILL.md)。主要改动在 `apps/web/src/Combact*.vue`、SkillPage 和 BuffPage、`runtime/combact*.js`、`combat-*.js`、`skill*.js`、`buff*.js`、搜索依赖、公共主题、中英文文案和 `apps/web/tests/combat.test.mjs`。12 级陈千语普攻面板 317%、逐击 318%，两者并列。小刻战技 0 至 3 层全中为 300% 至 600%，潜能 3 满层为 660%。赛希战技意志 400 时单次治疗 628。
   - 以下结果来自迁移前的独立副本。56 项合成测试、10 项原有浏览器测试、构建及中英文键核对通过。两个语言各检查 37 条干员记录、148 组技能的全部 1,776 个等级组合和 2,448 次试算，改写 7,816 个标识后的对照及去文案检查通过。实测三主题、窄屏、切级、重试、节点跳转、来源重放和离线导入。12 级仍有 63 组含局部静态未知项，8 条天赋说明缺参数，未实测游戏内最终伤害。离线预览及复验材料仅在副本的 `analysis/交付`，不随网站构建发布。
   - 合并时将战斗入口接入「战斗与挑战」分类，保留 Skill、Buff 的目录链接和来源参数，全局搜索同时支持 TextTable 与 CharBattleTagTable 的行级文本。副本 46 个文件与交付补丁逐个核对，合并后只审阅本地数据和 Git 差异，未复跑测试、构建或浏览器，未发布。仍缺完整实战伤害与循环模拟、最优连招和配队推导，缺失引用及未知分支保留诊断。

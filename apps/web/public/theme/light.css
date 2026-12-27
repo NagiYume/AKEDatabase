@@ -10441,6 +10441,21 @@ img.ake-ui-detail-icon { width: 112px; height: 112px; object-fit: contain; paddi
     font-size: inherit;
 }
 /* Character detail content */
+#character-skills > .ake-ui-section__header { flex-wrap: wrap; gap: var(--ake-ui-space-2); }
+#character-skills > .ake-ui-section__header > .ake-ui-section__title { flex: 1 0 max-content; }
+.character-skill-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--ake-ui-space-2);
+    margin-inline-start: auto;
+}
+.character-skill-actions a.ake-ui-disclosure-button {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent-color);
+}
 .ake-ui-detail[data-detail-kind="character"] .character-progression-grid {
     min-width: 0;
     display: grid;
@@ -15499,6 +15514,15 @@ html:not(.ake-show-hidden) :is(.ake-version-configuration,.ake-version-config-li
 }
 
 /* Operator skill groups */
+#combactList .ake-ui-tree__section-header { margin-block-end: var(--ake-ui-space-2); }
+.ake-sidebar-compact #combactList .ake-ui-tree__section-header { justify-content: center; overflow-wrap: anywhere; }
+.ake-sidebar-compact #combactList .ake-ui-tree__section-header span:last-child { display: none; }
+.ake-sidebar-compact #combactList .ake-ui-directory__item[data-layout="entity"] {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding-inline: 8px 2px;
+}
+.ake-sidebar-compact #combactList .ake-ui-directory__item-copy { display: none; }
 .combact { min-width: 0; overflow-wrap: anywhere; line-height: 1.65; container-type: inline-size; }
 .combact :is(h4, p, dl) { margin-block: var(--ake-ui-space-2); }
 .combact code { display: block; font-size: .78rem; color: var(--control-muted); white-space: pre-wrap; }

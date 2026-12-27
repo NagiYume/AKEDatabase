@@ -27,6 +27,8 @@ description: 维护 AKEDatabase 的干员模块（v3_character）。目录由 Ch
 
 ## 修改与排查
 
+正式干员的「技能」标题栏在全等级开关左侧显示「查看战斗机制」。`normalizeV2ToLegacy` 将当前干员键和 `CharGrowthTable` 记录交给 [combactEntryIssue](../../../apps/web/src/runtime/combat-entries.js)，仅在[战斗目录](../combact/SKILL.md)可收录时用 `AKEUI.entryLinkHtml` 跳转 `/?plugin=combact&id=<charId>`。入口独立于等级折叠设置。各技能卡片仍按动作 ID 跳转 Skill。
+
 查漏收或前瞻条目先读 characterManifest、characterDetail；页面分支在 renderForesightCharacterDetail 与 renderDetail。回礼由 characterGiftRewardIds 定位 RewardTable，然后展开物品，通用赠礼物品表不能替代回礼来源。
 
 560 px 及以下使用紧凑关联条目网格显示回礼和武器推荐。相邻的单项回礼阶段可并排，多项阶段占满一行，并在阶段内按可用宽度排列物品。武器条目在各自适配分组内排列。

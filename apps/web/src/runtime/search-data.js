@@ -1,6 +1,6 @@
 import { waitForShared as wait } from './shared-request.js';
 import { trainingFor, trainingTables } from './combat-training.js';
-import { visibleCombatSkill } from './combat-sources.js';
+import { combactEntryIssue, visibleCombatSkill } from './combat-entries.js';
 import { skillReference } from './combat-groups.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
 import { arsenalShopIndex, gachaEntryId, gachaGifts } from './gacha-periods.js';
@@ -199,10 +199,9 @@ export default function initialize() {
 
         const owners = await once('combactCharacters', async () => {
             const [growth, characters] = await Promise.all([table('CharGrowthTable'), table('CharacterTable')]);
-            const hidden = window.akeData.getConfig().showHidden === true;
             const index = new Map();
             for (const [id, info] of entries(growth)) {
-                if (!visibleCombatSkill({ id }, hidden) || !Object.keys(info.skillGroupMap || {}).length) continue;
+                if (combactEntryIssue(id, info)) continue;
                 const primary = plain(characters[id]?.name);
                 index.set(id, { info, character: characters[id], name: primary || plain(info.name), nameSource: primary ? 'CharacterTable' : 'CharGrowthTable' });
             }

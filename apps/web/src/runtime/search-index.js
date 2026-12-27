@@ -231,6 +231,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/combat-prose.js",
       "apps/web/src/runtime/combat-effects.js",
       "apps/web/src/runtime/combat-sources.js",
+      "apps/web/src/runtime/combat-entries.js",
       "apps/web/src/runtime/skill-data.js",
       "apps/web/src/runtime/buff.js",
       "apps/web/src/pages/BuffPage.vue"
@@ -256,6 +257,7 @@ window.AKESearchIndex = {
     ],
     "sources": [
       "apps/web/src/pages/CombactPage.vue",
+      "apps/web/src/CombactDirectory.vue",
       "apps/web/src/CombactViewer.vue",
       "apps/web/src/CombactBrief.vue",
       "apps/web/src/CombactSummary.vue",
@@ -277,6 +279,7 @@ window.AKESearchIndex = {
       "apps/web/src/CombactStatus.vue",
       "apps/web/src/runtime/ake-catalog.js",
       "apps/web/src/runtime/combact.js",
+      "apps/web/src/runtime/combat-entries.js",
       "apps/web/src/runtime/combact-model.js",
       "apps/web/src/runtime/combat-overview.js",
       "apps/web/src/runtime/combact-data.js",
@@ -327,6 +330,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/combat-range.js",
       "apps/web/src/runtime/ake-action-graph-layout.js",
       "apps/web/src/runtime/combat-sources.js",
+      "apps/web/src/runtime/combat-entries.js",
       "apps/web/src/runtime/combat-effects.js",
       "apps/web/src/runtime/combat-overview.js",
       "apps/web/src/runtime/buff-title.js",
@@ -1030,6 +1034,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/runtime/ake-advanced-links.js",
       "apps/web/src/runtime/character.js",
+      "apps/web/src/runtime/combat-entries.js",
       "apps/web/src/runtime/table-data.js#character",
       "apps/web/src/pages/CharacterPage.vue"
     ]
