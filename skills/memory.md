@@ -1,5 +1,10 @@
 # 正式站与测试站
 
+- **AKEData 1.5.4 发版准备与全站搜索（2026-12-28，`beta` 未提交）**　以 `main` 的 1.5.3（`45f1f913`）为基线，和 `beta` 的 `afac9d9f` 文件一致。将 1.5.3-pre1 的搜索改动归入 1.5.4，更新 `version.json`、`README.md`、CH 与 EN 的 `tip.md`，保留两份「特别说明」。`apps/web/src/about/history.json` 新增正式版节点，配图使用图鉴放大镜 `wiki_magnifying_glass.png`。表名到 Hash 列表的压缩方案仅评估，保留已发布的完整路径索引。
+  - 按用户要求移除第三方搜索 API。桌面、流式上传共用 `ake_tool/release.py`，服务器在 `ake_server/storage.py` 提交清单后调用独立的同流程生成器。仅上传 R2 最新版时在内存生成 `public/search/references.json`，文件索引 `searchData` 只记大小和 MD5，不回填历史或标记文本版本。见[生成与维护](akedatabase-development/references/search.md)。
+  - 手动比对 R2 latest `1.7.2@12641590-7` 与本地 799 张表，全部大小、MD5 一致。已上传并从 R2 与数据域名回读，14,658,830 字节，MD5 `78b799834527156bcbe9a2561bbe644c`，319 张表、169,999 个 ID、173,823 处引用。根 manifest 未改，资产索引其余数据未变。
+  - [全站搜索](modules/search/SKILL.md)的 `search-local.js`、`search-worker.js` 和 `search-data.js` 复用文本映射、引用路径和条目归属，更新缓存清理、翻译与 e2e 用例。只核对源码与 Git 差异并执行上述实际上传和回读，未运行测试、构建、浏览器或部署。新版本自动发布、页面检索、多语言切换及大量命中的响应时间待实测。
+
 - **AKEData 1.5.3 发版准备（2026-12-27，`beta` 未提交）**　以 `main` 的 1.5.2（`2496475c`）为基线，核对至 `b07dfa1a` 及工作区的任务剧情与语音。修改 `apps/web/public/plugin/manifest.json`，将 [任务](modules/mission/SKILL.md) 设为默认可见，优先级从 102 调为 10.5，在「玩法与任务」中排在活动和寻访之前。保留已有固定及自定义顺序，技术标识仍按隐藏开关控制。同步[模块索引](modules/index.md)和[导航说明](modules/misc/SKILL.md)。
   - 更新 `version.json`、`README.md` 和 `apps/web/public/public` 的 CH、EN 两份 `tip.md`。介绍任务、战斗、寻访、首页互动和多语言调整，保留两份「特别说明」。`apps/web/src/about/history.json` 补入寻访卡池详情、战斗分支试算和 1.5.3 任务与战斗开放，配图分别为莱万汀头像、陈千语战技和「谷地重启」首句广播的陈千语通讯头像。
   - 静态核对菜单、搜索、版本记录、配图和 Git 差异。`apps/web/e2e/mission.spec.js` 补充默认可见与搜索归属用例。`navigation.spec.js` 改用现有移动菜单搜索框，覆盖键盘进入任务和桌面、移动分栏首位，替换之前失效的 `#sidebarSearchInput`。未运行测试、构建或浏览器，未提交、推送、打标签或部署。发版提交需包含此前新增的 `apps/web/src/runtime/mission-voice.js`。

@@ -155,10 +155,14 @@ test('mission search works by default and still respects the hidden flag on a pr
     const texts = {shared: {id:'1', text:'office'}, objective_e9m2_11_001: {id:'2', text:'talk'}}
     window.AKEV3 = {table: async () => texts, text: value => value?.text || ''}
     window.akeAssetIndex = {listJsonFiles: async () => ['e9m1','e9m5','e9m9'].map(id => ({id, missionName:{key:'shared'}}))}
-    window.akeFetch = async () => Response.json([
-      {Table:'TextTable', Path:'$.shared', Id:1},
-      {Table:'TextTable', Path:'$.objective_e9m2_11_001.text', Id:2}
-    ])
+    const refs = JSON.stringify({1: [['TextTable','shared']], 2: [['TextTable','objective_e9m2_11_001']]})
+    const maps = {localized:{1:'office',2:'office talk'},chinese:{}}
+    window.AKEV3.preloadTextTable = async () => maps
+    window.akeDataSource = {getState:()=>({baseUrl:location.origin})}
+    window.akeAssetIndex.ready = {searchData:{root:'public/search',files:{
+      'references.json':{size:refs.length,md5:'a'.repeat(32)}
+    }}}
+    window.akeFetch = async () => new Response(refs)
     initialize()
     const search = async () => (await window.AKESearchData.search('office')).results.map(row => row.targets.map(target => target.id))
     const shown = await search()
@@ -293,13 +297,20 @@ test('exact search uses the recorded instance, reading content and choice keys',
     window.AKESearchIndex = {v3_mission:{tables:Object.keys(tables)}}
     window.AKEV3 = {table:async name=>tables[name],text:value=>value?.text || ''}
     window.akeAssetIndex = {listJsonFiles:async()=>['e6m1','e6m1d5','e1m3','gm02m27'].map((id,i)=>({id, missionName:{key:'abcd'[i]}}))}
-    window.akeFetch = async () => Response.json([
-      {Table:'DialogTextTable',Path:'$.dlg_e6m1_9_013.dialogText',Id:1},
-      {Table:'DialogTextTable',Path:'$.dlg_missing_1_001.dialogText',Id:2},
-      {Table:'DialogOptionTable',Path:'$.option_dlg_e6m1_9_1_002.optionText',Id:3},
-      {Table:'RichContentTable',Path:'$.text_e1m3_2.contentList[0].content',Id:4},
-      {Table:'SNSDialogTable',Path:'$.sns_gm02m27_1.dialogContentData.5.content',Id:5}
-    ])
+    const refs = JSON.stringify({
+      1:[['DialogTextTable','dlg_e6m1_9_013','dialogText']],
+      2:[['DialogTextTable','dlg_missing_1_001','dialogText']],
+      3:[['DialogOptionTable','option_dlg_e6m1_9_1_002','optionText']],
+      4:[['RichContentTable','text_e1m3_2','contentList',0,'content']],
+      5:[['SNSDialogTable','sns_gm02m27_1','dialogContentData','5','content']]
+    })
+    const maps = {localized:{1:'sample',2:'sample unknown',3:'sample response',4:'sample file',5:'sample chat'},chinese:{}}
+    window.AKEV3.preloadTextTable = async () => maps
+    window.akeDataSource = {getState:()=>({baseUrl:location.origin})}
+    window.akeAssetIndex.ready = {searchData:{root:'public/search',files:{
+      'references.json':{size:refs.length,md5:'a'.repeat(32)}
+    }}}
+    window.akeFetch = async () => new Response(refs)
     initialize()
     return (await window.AKESearchData.search('sample')).results.map(row=>row.targets.map(target=>target.id))
   })

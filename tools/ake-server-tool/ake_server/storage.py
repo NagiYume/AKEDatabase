@@ -17,6 +17,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .common import now, read_json
+from .vendor.search_index import publish_search
 
 
 ASSET_INDEX_KEY = "asset-sync-index.json"
@@ -350,7 +351,14 @@ class Storage:
                 "upload_concurrency": concurrency,
                 "upload_seconds": round(time.monotonic() - started, 3)}
 
-    def commit(self, plan, token, replay=False):
+    def commit(self, plan, token, *, table_root, replay=False):
+        manifest = self._commit_manifest(plan, token, replay)
+        if manifest["latest"] == plan["version"]:
+            self.emit("commit", "正在同步全站搜索反向索引 / Publishing search references")
+            publish_search(self.client, self.bucket, table_root, plan["version"], self.table_record(plan), token)
+        return manifest
+
+    def _commit_manifest(self, plan, token, replay):
         self.emit("commit", "正在提交版本清单 / Committing version manifest")
         index_record = {plan["version"]: self.table_record(plan)}
         index_committed = False

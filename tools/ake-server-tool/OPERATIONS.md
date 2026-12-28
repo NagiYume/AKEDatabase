@@ -8,8 +8,9 @@
 - TableCfg 输出虽然使用 JSON 格式，但不涉及游戏 Json 区块或 `public/Json`。
 - 默认每次检查完成后等待 5 秒；登录后可设置 1–86400 秒的整数间隔。失败时退避到最多 300 秒，成功后恢复所设置的间隔。
 - 自动监听轮询官方版本。已完成且解析器未变化的版本复用持久完成记录，启动或恢复监听时仅核对远端版本清单。新版本、未完成任务或解析器变化时，根据导出计划核对远端缺失对象。
-- 自动写入限于 `akedatabase/public/<game>/<hotfix>/TableCfg/**`、根 `asset-sync-index.json` 的 `tableCfgData.versions` 与索引修订，以及根 `manifest.json` 的版本记录、latest、updatedAt。TableCfg 文件上传并核验后，先提交逐表索引，再提交版本清单。根清单的 sharedRevision 和共享索引的其他数据集原样保留。
-- 现存文件不同则拒绝覆盖。缺失文件使用 `If-None-Match: *` 上传；清单使用 ETag / `If-Match` 条件提交，防止丢失并发修改。历史版本已有清单记录时不抢占 latest。
+- 自动写入包括 `akedatabase/public/<game>/<hotfix>/TableCfg/**`、`public/search/references.json`、根 `asset-sync-index.json` 的 `tableCfgData.versions`、`searchData` 与索引修订，以及根 `manifest.json` 的版本记录、latest、updatedAt。TableCfg 文件上传并核验后，先提交逐表索引，再提交版本清单。根清单的 sharedRevision 和共享索引的其他数据集原样保留。
+- 仅在 R2 发布的版本为 latest 时，`Storage.commit` 调用 `vendor/search_index.py` 在内存中生成反向索引，条件写入唯一的搜索文件并登记大小与 MD5。失败后可重试同一版本。普通校验、逐表索引回填与历史版本补传不生成搜索文件。此模块与桌面工具 `ake_tool/search_index.py` 同步维护。
+- 现存 TableCfg 文件不同则拒绝覆盖。缺失文件使用 `If-None-Match: *` 上传；清单使用 ETag / `If-Match` 条件提交，防止丢失并发修改。历史版本已有清单记录时不抢占 latest。
 - 图片、Json 和 Map 的对象及索引由各自发布流程管理。TableCfg 服务没有远端删除流程。
 - 写入和提交前重新核对官方版本。发生变化时停止旧清单提交并进入下一轮。任务中途崩溃可以复用下载文件、已保存的导出计划和远端已上传文件。
 - 解包时用写出的字节生成文件大小、MD5 和 SHA-256。导出成功后直接按计划上传，省去逐表回读、JSON 根节点和必需表检查。上传保留路径、文件大小、Content-MD5 和条件写入约束。内容格式或缺表问题不再由独立校验阶段拦截。

@@ -82,12 +82,53 @@ test('search keeps source order and every distinct archive owner', async ({page}
       PrtsAllItem: {a: {id: 'first'}, b: {id: 'second', contentId: 'text'}, c: {id: 'third', contentId: 'text'}}
     }
     window.AKEV3 = {table: async name => tables[name], text: value => value?.text || ''}
-    window.akeFetch = async () => Response.json([{Table: 'PrtsReading', Path: '$.book.list[0].name', Id: 1}])
+    const refs = JSON.stringify({1: [['PrtsReading', 'book', 'list', 0, 'name']]})
+    const maps = {localized: {1: 'Title'}, chinese: {}}
+    window.AKEV3.preloadTextTable = async () => maps
+    window.akeDataSource = {getState: () => ({baseUrl: location.origin})}
+    window.akeAssetIndex = {ready: {searchData: {root: 'public/search', files: {
+      'references.json': {size: refs.length, md5: 'a'.repeat(32)}
+    }}}}
+    window.akeFetch = async url => {
+      if (url !== location.origin + '/public/search/references.json?v=' + 'a'.repeat(32)) throw new Error(url)
+      return new Response(refs)
+    }
     initialize()
     const {results} = await window.AKESearchData.search('title')
     return results[0].targets.map(target => target.id)
   })
   expect(targets).toEqual(['first', 'second', 'third'])
+})
+
+test('local search preserves signed IDs, all paths and unmapped text without sending queries', async ({page}) => {
+  await openFixture(page)
+  const result = await page.evaluate(async () => {
+    const {default: initialize} = await import('/src/runtime/search-data.js')
+    const id = '-8604254710766028328'
+    const maps = {localized: {[id]: 'Needle', 2: '', 3: 'unrelated'}, chinese: {2: 'Needle fallback'}}
+    const refs = JSON.stringify({[id]: [['CharacterTable', 'a.b', 'name'], ['CharacterTable', 'c', 'name']]})
+    const rows = {'a.b': {name: {id, text: 'Needle'}}, c: {name: {id: '9', text: 'changed'}}}
+    const requests = []
+    window.akeI18n = {getLanguageInfo: () => ({table: 'EN'})}
+    window.akeData = {getModules: () => [{id: 'v3_character'}], isTokenUnlocked: () => true}
+    window.AKESearchIndex = {v3_character: {tables: ['CharacterTable']}}
+    window.AKEV3 = {table: async () => rows, text: value => value?.text || '', preloadTextTable: async () => maps}
+    window.akeDataSource = {getState: () => ({baseUrl: location.origin})}
+    window.akeAssetIndex = {ready: {searchData: {root: 'public/search', files: {
+      'references.json': {size: refs.length, md5: 'b'.repeat(32)}
+    }}}}
+    window.akeFetch = async url => { requests.push(new URL(url).pathname); return new Response(refs) }
+    initialize()
+    const {results} = await window.AKESearchData.search('needle')
+    const empty = await window.AKESearchData.search('absent')
+    return {requests, empty: empty.results.length, matches: results.map(hit =>
+      [hit.Id, hit.status, hit.targets.map(target => target.id)])}
+  })
+  expect(result).toEqual({requests: ['/public/search/references.json'], empty: 0, matches: [
+    ['-8604254710766028328', 'resolved', ['a.b']],
+    ['-8604254710766028328', 'versionMismatch', []],
+    ['2', 'unresolved', []]
+  ]})
 })
 
 test('a cancelled subscriber and a late failure cannot evict another load', async () => {

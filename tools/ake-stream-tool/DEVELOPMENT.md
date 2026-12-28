@@ -4,6 +4,8 @@ Windows 流式工具当前只开放 TableCfg、标准图片和完整图片。Jso
 
 ## 桌面界面
 
+TableCfg 上传共用 AKE Data Tool 的 `ReleaseManager.upload_table_cfg`。仅当本次为 R2 的 latest 时，在内存中生成唯一的 `public/search/references.json`，同步 `asset-sync-index.json` 的 `searchData` 后才记录上传完成。解包和发布到本地 public 均不生成反向索引。
+
 双击 [run-gui.bat](run-gui.bat) 或在本目录运行 `python -m ake_stream gui`。使用安装桌面工具依赖的 Python 环境，另需安装本目录 [requirements.txt](requirements.txt) 中的 zstandard。
 
 两套工具从云端 `tool-config.json` 读取共享参数，从 `asset-sync-index.json` 的 `imageParsingConfigs` 读取标准和完整图片正则。工具配置页提供同步共享设置和重新读取选项，图片页可单独同步当前档案。机器路径、连接信息、发布授权、自动清理等开关保存在本机。网络失败使用本地配置后备。默认工作根为 `E:\AKEImageWork`，流式任务独立存放在 `ake-stream` 子目录。

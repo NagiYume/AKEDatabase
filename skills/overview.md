@@ -18,7 +18,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 | 游戏表、补充配置、素材各在哪里？ | [数据源](../apps/web/src/runtime/ake-data-source.js)、[公共加载器](../apps/web/src/runtime/ake-data-loader.js)、[资产索引](../apps/web/src/runtime/ake-asset-index.js)、[数据调用指南](../DATA_API.md) | 数据域根清单选出游戏版本及 Hotfix 的 TableCfg 目录；共享资产索引记录这些版本的逐表文件，也索引 Json 与图片。表外数据如危机合约指标需核对专用文件与索引。 |
 | 为什么换版本或刷新后看见旧内容？ | [网站版本清单](../version.json)、[缓存实现](../apps/web/src/runtime/ake-cache.js)、[Service Worker](../apps/web/public/ake-sw.js) | [强制刷新](modules/settings/SKILL.md)清理本站缓存，仅网站版本、数据源根清单和资产索引追加刷新时间戳。网站模块、脚本和 CSS 使用网站版本。游戏 Hotfix、根清单 sharedRevision、资产索引 revision 各有独立语义。首页 CDN 缓存另见开发规则。 |
 | 怎样复用请求与目录？ | [共享请求](../apps/web/src/runtime/shared-request.js)、[目录索引](../apps/web/src/runtime/ake-asset-index.js) | 公共加载器统一缓存表与文本映射。取消只停止当前订阅，失败只清除原请求。目录随每份完整清单动态建立，不能按当前文件数或目录名单限制收录。网站清缓存后下次查询重新取清单。 |
-| 搜索结果如何落到正确条目？ | [模块用表索引](../apps/web/src/runtime/search-index.js)、[归属与跳转](../apps/web/src/runtime/search-data.js)、[模块内搜索](../apps/web/src/runtime/ake-module-search.js) | 全站检索先找到文本，再由业务关联生成模块与条目深链。模块内拼音筛选有独立实现。 |
+| 搜索结果如何落到正确条目？ | [反向索引发布](akedatabase-development/references/search.md)、[浏览器检索](../apps/web/src/runtime/search-local.js)、[归属与跳转](../apps/web/src/runtime/search-data.js)、[模块内搜索](../apps/web/src/runtime/ake-module-search.js) | 全站搜索在浏览器中匹配语言表，通过最新反向索引取得来源，再按业务关联生成深链。模块内拼音筛选独立。 |
 
 ## 业务与维护入口
 
