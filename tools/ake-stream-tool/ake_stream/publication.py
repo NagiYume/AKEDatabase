@@ -106,6 +106,7 @@ def publish(config, latest, result, steps, token, progress, stage, resume=False)
             remote = f'{config.r2_remote}:{config.r2_bucket}'
             plan.append(f'全量上传 {remote}/public/{game}/{main}/TableCfg')
             plan.append('发布后设为 latest' if promote else '保留已有 latest')
+            plan.append('仅当本版为 latest 时同步 public/search/references.json 和资产索引')
         progress(ProgressEvent('publish', '\n'.join(plan)))
         token.raise_if_cancelled()
         marker = work / 'table-release.json'

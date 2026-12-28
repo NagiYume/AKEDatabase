@@ -1,3 +1,4 @@
+import { clearSearch, matchText } from './search-local.js';
 import { waitForShared as wait } from './shared-request.js';
 import { trainingFor, trainingTables } from './combat-training.js';
 import { combactEntryIssue, visibleCombatSkill } from './combat-entries.js';
@@ -11,8 +12,6 @@ import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId,
 export default function initialize() {
     'use strict';
     if (window.AKESearchData) return;
-    const endpoint = 'https://endfield-assets.fffdan.com/i18n/search/all/';
-    const responses = new Map();
     const own = (object, key) => object != null && Object.prototype.hasOwnProperty.call(object, key);
     const entries = object => Object.entries(object || {});
     const plain = value => window.AKEV3.text(value).replace(/<[^>]*>/g, '').trim();
@@ -22,45 +21,8 @@ export default function initialize() {
 
     function contextKey() {
         const state = window.akeDataSource?.getState?.();
-        return JSON.stringify([endpoint, state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
+        return JSON.stringify(['local', state?.baseUrl, state?.selected?.id, state?.selected?.hotfixVersion,
             state?.manifest?.sharedRevision, window.akeI18n.getLanguageInfo().table]);
-    }
-
-    function parseResponse(raw) {
-        // Match complete JSON strings first, so numbers inside Path/string values are untouched.
-        // The service uses uppercase Id, unlike the lowercase TableCfg text reference field.
-        const protectedText = raw.replace(/("(?:\\.|[^"\\])*")|(-?\d{16,})(?=\s*[,}\]])/g,
-            (token, string, integer) => string || `"${integer}"`);
-        const data = JSON.parse(protectedText);
-        if (!Array.isArray(data)) throw new Error('Invalid search response: expected an array');
-        return data;
-    }
-
-    function pathParts(path, table) {
-        if (typeof path !== 'string' || path[0] !== '$') return null;
-        const parts = [];
-        let offset = 1;
-        while (offset < path.length) {
-            const rest = path.slice(offset);
-            const dot = /^\.([^.[\]]+)/.exec(rest);
-            const index = /^\[(\d+)\]/.exec(rest);
-            const quoted = /^\[("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\]/.exec(rest);
-            let key, length;
-            if (dot) { key = dot[1]; length = dot[0].length; }
-            else if (index) { key = index[1]; length = index[0].length; }
-            else if (quoted) {
-                try {
-                    key = quoted[1][0] === '"' ? JSON.parse(quoted[1])
-                        : quoted[1].slice(1, -1).replace(/\\(['\\])/g, '$1');
-                } catch { return null; }
-                length = quoted[0].length;
-            } else return null;
-            if (['__proto__', 'prototype', 'constructor'].includes(key) || key === '*') return null;
-            parts.push(key); offset += length;
-        }
-        // Both tables store text references directly at the row key.
-        const rowReference = table === 'TextTable' || table === 'CharBattleTagTable';
-        return parts.length >= (rowReference ? 1 : 2) ? parts : null;
     }
 
     function atPath(value, parts) {
@@ -71,20 +33,31 @@ export default function initialize() {
         return value;
     }
 
-    async function request(query, signal, refresh) {
-        const key = `${contextKey()}|${query}`;
-        const cached = responses.get(key);
-        if (!refresh && cached && Date.now() - cached.time < 120000) return cached.data;
-        const response = await (window.akeFetch || fetch)(endpoint + encodeURIComponent(query), {
-            signal, akeProgress: false, cache: refresh ? 'reload' : 'default'
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = parseResponse(await response.text());
-        abortCheck(signal);
-        responses.delete(key);
-        responses.set(key, { time: Date.now(), data });
-        while (responses.size > 8) responses.delete(responses.keys().next().value);
-        return data;
+    function collectHits(matches, diagnostics) {
+        const seen = new Set(), hits = [];
+        for (const [Id, paths] of matches) {
+            if (!/^-?\d+$/.test(Id)) { diagnostics.invalid++; continue; }
+            if (paths === null) {
+                hits.push({ Id, Table: '', Path: '', parts: null });
+                continue;
+            }
+            if (!Array.isArray(paths) || !paths.length) { diagnostics.invalid++; continue; }
+            for (const path of paths) {
+                if (!Array.isArray(path) || path.length < 2 || typeof path[0] !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(path[0])
+                    || path.some(part => typeof part !== 'string' && !Number.isSafeInteger(part))) {
+                    diagnostics.invalid++; continue;
+                }
+                const [Table, ...keys] = path;
+                const Path = '$' + keys.map(key => typeof key === 'string' && /^\w+$/.test(key)
+                    ? '.' + key : '[' + JSON.stringify(key) + ']').join('');
+                const identity = JSON.stringify([Table, Path, Id]);
+                if (seen.has(identity)) { diagnostics.duplicates++; continue; }
+                seen.add(identity);
+                hits.push({ Id, Table, Path, parts: keys.map(String) });
+            }
+        }
+        diagnostics.received = hits.length + diagnostics.invalid + diagnostics.duplicates;
+        return hits;
     }
 
     // These are entry routes, not table dependency declarations. Each relationship mirrors
@@ -837,11 +810,11 @@ export default function initialize() {
 
     async function search(query, { signal, refresh = false, onProgress } = {}) {
         abortCheck(signal);
-        const raw = await wait(request(query, signal, refresh), signal);
+        const { matches, maps } = await matchText(query, signal, refresh);
         const visible = new Set((window.akeData.getModules?.() || []).filter(module => !module.disabled && !module.special
             && (!module.hidden || window.akeData.getConfig().showHidden === true)
             && window.akeData.isTokenUnlocked(module.token)).map(module => module.id));
-        const diagnostics = { received: raw.length, duplicates: 0, invalid: 0, issues: [], context: contextKey() };
+        const diagnostics = { received: 0, duplicates: 0, invalid: 0, issues: [], context: contextKey() };
         // Cache per query: all workers share one build, never across versions or visibility changes.
         const loads = new Map();
         const once = (key, build) => {
@@ -868,30 +841,16 @@ export default function initialize() {
                 period: cashShopSalePeriod(goods[id], { times, cashGoodsMeta })
             };
         }
-        let textMaps;
-        const fallbackText = async id => {
-            textMaps ||= window.AKEV3.preloadTextTable();
-            const maps = await wait(textMaps, signal);
-            return maps.localized?.[id] || maps.chinese?.[id] || '';
-        };
-        const seen = new Set(), hits = [];
-        for (const rawHit of raw) {
-            if (!rawHit || typeof rawHit.Table !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(rawHit.Table)
-                || typeof rawHit.Path !== 'string' || !(typeof rawHit.Id === 'string' || Number.isSafeInteger(rawHit.Id))
-                || !/^-?\d+$/.test(String(rawHit.Id))) {
-                diagnostics.invalid++; continue;
-            }
-            const hit = { Table: rawHit.Table, Path: rawHit.Path, Id: String(rawHit.Id) };
-            const identity = JSON.stringify([hit.Table, hit.Path, hit.Id]);
-            if (seen.has(identity)) { diagnostics.duplicates++; continue; }
-            seen.add(identity); hits.push(hit);
-        }
+        const hits = collectHits(matches, diagnostics);
         const results = new Array(hits.length);
-        let cursor = 0, completed = 0;
+        let cursor = 0, completed = 0, pause;
+        let nextYield = performance.now() + 16;
         async function worker() {
-            while (cursor < hits.length) {
+            while (true) {
+                if (pause) await pause;
                 abortCheck(signal);
-                const index = cursor++, hit = hits[index];
+                if (cursor >= hits.length) return;
+                const index = cursor++, { parts, ...hit } = hits[index];
                 const candidates = byTable.get(hit.Table) || [];
                 const result = { ...hit, candidates, targets: [], text: '', name: '', status: 'unresolved', field: '' };
                 // A current text hit cannot establish membership in a two-version additions report.
@@ -901,18 +860,14 @@ export default function initialize() {
                     return definition?.tables.includes(hit.Table)
                         ? [{ module, entryId: definition.entryId, reason: definition.coverage }] : [];
                 });
-                const parts = pathParts(hit.Path, hit.Table);
                 try {
-                    if (!parts) result.status = 'unsupportedPath';
-                    else {
+                    if (parts) {
                         const source = await table(hit.Table);
                         const row = own(source, parts[0]) ? source[parts[0]] : undefined;
-                        let value = atPath(source, parts);
-                        // Some indexers point at the nested text member rather than its reference object.
-                        if (value !== undefined && parts.at(-1) === 'text') value = atPath(source, parts.slice(0, -1));
+                        const value = atPath(source, parts);
                         result.field = parts[1]; result.name = title(row);
                         const referenceId = value && typeof value === 'object' ? value.id : undefined;
-                        if (value === undefined || (referenceId !== undefined && String(referenceId) !== hit.Id)) result.status = 'versionMismatch';
+                        if (referenceId === undefined || String(referenceId) !== hit.Id) result.status = 'versionMismatch';
                         else {
                             result.text = window.AKEV3.text(value);
                             if (hit.Table === 'CashShopGoodsTable' || hit.Table === 'CashShopHintTextTable') {
@@ -927,13 +882,18 @@ export default function initialize() {
                     result.status = 'loadFailed';
                     diagnostics.issues.push({ ...hit, message: error.message });
                 }
-                if (!result.text) {
-                    try { result.text = await fallbackText(hit.Id); }
-                    catch (error) { diagnostics.issues.push({ ...hit, message: error.message }); result.status = 'loadFailed'; }
-                }
+                result.text ||= maps.localized[hit.Id] || maps.chinese[hit.Id] || '';
                 abortCheck(signal);
                 results[index] = result;
-                onProgress?.(++completed, hits.length);
+                completed++;
+                if (!pause && performance.now() >= nextYield) {
+                    onProgress?.(completed, hits.length);
+                    pause = new Promise(resolve => setTimeout(() => {
+                        nextYield = performance.now() + 16;
+                        pause = null;
+                        resolve();
+                    }, 0));
+                } else if (completed === hits.length) onProgress?.(completed, hits.length);
             }
         }
         await Promise.all(Array.from({ length: Math.min(4, hits.length) }, worker));
@@ -948,5 +908,5 @@ export default function initialize() {
         diagnostics.missingModuleDefinitions = [...visible].filter(id => !window.AKESearchIndex[id]);
         return { results, diagnostics };
     }
-    window.AKESearchData = { search, contextKey };
+    window.AKESearchData = { search, contextKey, clear: clearSearch };
 }

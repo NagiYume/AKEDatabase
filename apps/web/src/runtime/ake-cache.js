@@ -759,6 +759,7 @@ export default function initialize() {
             idbWriteQueue.length = 0;
             window.akeDataLoader?.clear();
             window.akeAssetIndex?.clear();
+            window.AKESearchData?.clear();
             const { db } = await databasePromise;
             if (!db) return false;
             try {

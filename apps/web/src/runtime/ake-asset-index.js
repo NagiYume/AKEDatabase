@@ -94,10 +94,12 @@ export default function initialize(metadataTimestamp) {
         const state = await window.akeDataSource.ready;
         const base = requestedBase || (state.debugMode ? productionBase : state.baseUrl);
         const cacheKey = JSON.stringify([base, state.manifest?.sharedRevision]);
+        if (options?.refresh) sharedPromises.delete(cacheKey);
         const pending = sharedLoad(sharedPromises, cacheKey, async () => {
             const url = new URL(`${base}/asset-sync-index.json`);
-            if (metadataTimestamp) url.searchParams.set('t', metadataTimestamp);
-            const response = await fetch(url.href, { cache: metadataTimestamp ? 'no-store' : 'no-cache' });
+            const timestamp = options?.refresh ? Date.now() : metadataTimestamp;
+            if (timestamp) url.searchParams.set('t', timestamp);
+            const response = await fetch(url.href, { cache: timestamp ? 'no-store' : 'no-cache' });
             if (!response.ok) throw new Error(`无法加载远端资产索引 (HTTP ${response.status})`);
             return Object.freeze(await validateIndex(await response.json()));
         });

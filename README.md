@@ -4,11 +4,10 @@ AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。
 
 **在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.5.3 更新
+## 1.5.4 更新
 
-- [任务](https://www.akedata.wiki/?plugin=v3_mission)默认排在「玩法与任务」首位。按剧情顺序阅读 94 个分 P 的对白，逐句播放中、日、英、韩语音，或切换到「全部任务」查看前置条件、步骤和奖励。
-- [战斗](https://www.akedata.wiki/?plugin=combact)按干员整理连携条件和技能配合。可切换技能等级、调整参数试算，并追溯效果来源。
-- 在[寻访](https://www.akedata.wiki/?plugin=v3_gacha)日历中选择卡池，即可查看干员、关联武器、保底与赠礼。
+- [全站搜索](https://www.akedata.wiki/?plugin=search)改用 AKEData 自有索引，浏览器直接匹配游戏文本，不再向第三方搜索服务发送关键词。
+- 按 `Ctrl + K` 或 `⌘ + K`，输入物品名、任务目标或一段台词，即可按模块筛选结果，跳转到已关联的条目。
 
 [完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 

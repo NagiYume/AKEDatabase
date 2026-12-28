@@ -1003,7 +1003,7 @@ class ReleaseManager:
         if not isinstance(datasets, dict):
             raise ValidationError("asset-sync-index.json 缺少 datasets，无法汇总资产大小")
         all_datasets = list(datasets.values())
-        for key in ('dumpData', 'prefabData'):
+        for key in ('dumpData', 'prefabData', 'searchData'):
             if isinstance(asset_index.get(key), dict):
                 all_datasets.append(asset_index[key])
         for dataset in all_datasets:
@@ -2314,6 +2314,12 @@ class ReleaseManager:
         if not self.metadata.write("manifest.json", manifest, etag):
             raise ValidationError("远端 manifest.json 已变化，请重试 TableCfg 操作")
 
+    def _publish_search(self, table_root, version, record):
+        from .search_index import publish_search
+
+        self.progress(ProgressEvent("upload", "正在生成并上传全站搜索反向索引"))
+        publish_search(self.metadata.client, self.metadata.bucket, table_root, version, record, self.token)
+
     def upload_table_cfg(
         self,
         latest: LatestInfo,
@@ -2364,8 +2370,10 @@ class ReleaseManager:
         ):
             record = existing_record or self.metadata.table_record(version_id, table_path)
             self._commit_table_cfg_index(version_id, record)
+            if current_latest == version_id:
+                self._publish_search(table_root, version_id, record)
             pending_marker.unlink(missing_ok=True)
-            self.progress(ProgressEvent("upload", f"R2 版本已完整存在，跳过重复上传：{version_id}", 1, 1))
+            self.progress(ProgressEvent("upload", f"R2 版本已完整存在，跳过重复上传原表：{version_id}", 1, 1))
             return self._upload_result(
                 version_id,
                 table_remote,
@@ -2441,6 +2449,8 @@ class ReleaseManager:
             for item in verification.get("versions", [])
         ):
             raise ValidationError(f"R2 manifest.json 校验失败：缺少版本 {version_id}")
+        if actual_latest == version_id:
+            self._publish_search(table_root, version_id, record)
         pending_marker.unlink(missing_ok=True)
         latest_message = "并设为 latest" if actual_latest == version_id else f"；latest 为 {actual_latest}"
         self.progress(ProgressEvent("upload", f"R2 发布完成：{version_id} {latest_message}", 1, 1))

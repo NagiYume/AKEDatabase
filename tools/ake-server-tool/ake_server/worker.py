@@ -489,7 +489,7 @@ class Worker:
             return
         # A successfully reconciled identity no longer expires on a timer.
         cached = getattr(self, "remote_checked", None)
-        if not force and cached == identity(latest):
+        if not force and not publish and cached == identity(latest):
             return
         manifest, _ = self.storage.manifest()
         self.token.raise_if_cancelled()
@@ -519,7 +519,7 @@ class Worker:
             metrics = self.storage.publish(plan, table, self.token, missing=missing, manifest=manifest)
             if identity(self.client.get_latest()) != identity(latest):
                 raise ValueError("Official version changed; manifest commit deferred")
-        manifest = self.storage.commit(plan, self.token)
+        manifest = self.storage.commit(plan, self.token, table_root=table)
         if missing or not entry:
             self.emit("published", "TableCfg published and manifest verified",
                       remote_latest=manifest.get("latest"), remote_published_at=latest_publication_time(manifest),

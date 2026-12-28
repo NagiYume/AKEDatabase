@@ -6,6 +6,12 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.5.4
+
+- Sitewide search now uses AKEData’s own index. Your browser matches keywords locally, so queries are no longer sent to a third-party search service. The first search loads the index and game text. Later searches on the same page reuse that data.
+- Search uses your selected language and falls back to Simplified Chinese for untranslated text. Enter a line of dialogue or a mission objective and select a linked result to open the entry. Matches without a confirmed link still appear under “Unconfirmed module”.
+- The search index tracks the latest game data. When you select an older version, you can still search its text, but some results may lack a direct link to the original entry.
+
 ### v1.5.3
 
 - Missions is now visible by default at the top of Gameplay & Missions. Your pins and custom order are preserved. Sitewide search can open a mission from its name, objective text, or a linked line of dialogue.

@@ -412,7 +412,7 @@ def validate_asset_index(value: Any, allow_v1: bool = True) -> dict[str, Any]:
     cc_data = result.get("ccData")
     if "tableCfgData" in result:
         validate_table_cfg_data(result["tableCfgData"])
-    for key, root in (('dumpData', 'public/Dump'), ('prefabData', 'public/Prefab')):
+    for key, root in (('dumpData', 'public/Dump'), ('prefabData', 'public/Prefab'), ('searchData', 'public/search')):
         dataset = result.get(key)
         if dataset is None:
             continue
@@ -422,7 +422,7 @@ def validate_asset_index(value: Any, allow_v1: bool = True) -> dict[str, Any]:
             path = validate_relative_path(raw_path, f'{key} 索引路径')
             if (not isinstance(record, dict) or type(record.get('size')) is not int or record['size'] < 0
                     or not MD5_PATTERN.fullmatch(str(record.get('md5', '')))
-                    or not ASSET_VERSION_PATTERN.fullmatch(str(record.get('version', '')))):
+                    or (key != 'searchData' and not ASSET_VERSION_PATTERN.fullmatch(str(record.get('version', ''))))):
                 raise ValidationError(f'{key} 索引记录无效：{path}')
     if cc_data is not None:
         if not isinstance(cc_data, dict) or cc_data.get("root") != "public" or not isinstance(cc_data.get("files"), dict):

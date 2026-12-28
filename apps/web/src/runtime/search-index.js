@@ -27,7 +27,7 @@ window.AKESearchIndex = {
     "sources": [
       "apps/web/src/pages/SearchPage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "tech_tree": {
     "baselineTables": true,
@@ -186,14 +186,14 @@ window.AKESearchIndex = {
       "apps/web/src/pages/SettingsPage.vue",
       "apps/web/src/pages/SettingsPage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "hidden-example": {
     "tables": [],
     "sources": [
       "apps/web/src/pages/HiddenExamplePage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "model-viewer": {
     "tables": [],
@@ -202,7 +202,7 @@ window.AKESearchIndex = {
       "apps/web/public/plugin/js/ake-renderer.js",
       "apps/web/src/pages/ModelViewerPage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "v3_buff": {
     "tables": [
@@ -357,7 +357,7 @@ window.AKESearchIndex = {
       "apps/web/src/pages/AboutPage.vue",
       "apps/web/src/pages/AboutPage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "asset": {
     "tables": [],
@@ -365,7 +365,7 @@ window.AKESearchIndex = {
       "apps/web/src/pages/AssetPage.vue",
       "apps/web/src/runtime/asset.js"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "research": {
     "tables": [],
@@ -373,7 +373,7 @@ window.AKESearchIndex = {
       "apps/web/src/runtime/module-overview.js",
       "apps/web/src/pages/ResearchPage.vue"
     ],
-    "coverage": "No primary TableCfg text entries; site content, assets, or remote search."
+    "coverage": "No primary TableCfg text entries; site content, assets, or search."
   },
   "model-viewer": {
     "tables": [],

@@ -113,7 +113,7 @@ def main():
             checkpoint=checkpoint, skip_names=set(completed))
         if identity(worker.client.get_latest()) != identity(latest):
             raise ValueError("Official version changed before replay commit")
-        worker.storage.commit(plan, worker.token, replay=True)
+        worker.storage.commit(plan, worker.token, table_root=table, replay=True)
         after, _ = worker.storage.manifest()
         before = read_json(root / "manifest-before.json")
         def without_replay_timestamps(value):
