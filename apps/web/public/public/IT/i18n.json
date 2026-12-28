@@ -2,6 +2,9 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "replay": "Rivedi il tutorial"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,6 +311,7 @@
             "collapseExtraLevels": "Hide extra levels"
         },
         "dashboard": {
+            "settings": "Impostazioni",
             "mascotAction": "Gioca con Gilberta"
         },
         "home": {
@@ -324,88 +328,112 @@
             "export": "Export long image"
         },
         "settings": {
-            "title": "Global settings",
-            "heading": "Global Settings",
-            "language": "Language:",
-            "theme": "Theme:",
-            "themes": {
-                "light": "Light",
-                "yellow": "Warm",
-                "dark": "Dark"
+            "moduleMenu": {
+                "title": "Navigazione tra i moduli",
+                "pin": "Fissa nei preferiti",
+                "reset": "Ripristina il layout predefinito",
+                "updates": "Ricevi notifiche sugli aggiornamenti dei moduli"
             },
-            "showHidden": "Show hidden modules:",
-            "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "Keep URL synchronized with navigation:",
-            "reset": "Restore defaults",
+            "title": "Impostazioni generali",
+            "language": "Lingua:",
+            "theme": "Tema:",
+            "themes": {
+                "light": "Chiaro (nuovo)",
+                "classic": "Chiaro (classico)",
+                "yellow": "Colori caldi",
+                "dark": "Scuro"
+            },
+            "showHomeMascot": "Mostra la mascotte nella home:",
+            "showHidden": "Mostra moduli nascosti:",
+            "showExport": "Mostra pulsante di esportazione:",
+            "showConfigurationChanges": "Mostra modifiche ai file di configurazione:",
+            "showVersionChanges": "Mostra le differenze tra le versioni dei dati:",
+            "openEntriesInNewTab": "Apri le voci in una nuova scheda:",
+            "keepUrlSync": "Aggiorna l’URL durante la navigazione:",
+            "reset": "Ripristina tutte le impostazioni",
+            "comparisonBaseline": "Versione di riferimento",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "Ambito del contrassegno «Nuovo»",
+                "major": "Per versione principale del gioco",
+                "hotfix": "Per versione della correzione",
+                "none": "Nascondi il contrassegno «Nuovo»"
             },
             "dataSource": {
-                "title": "dati di gioco",
+                "title": "Dati di gioco",
                 "version": "Versione dei dati:",
-                "baseUrl": "Richiedi nome dominio:",
-                "reset": "Ripristino delle origini dati di produzione",
-                "fixedVersions": "versione fissa",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "Manifesto della versione caricato dal servizio dati",
-                "fallback": "Attualmente utilizza una configurazione di versione compatibile",
-                "debugLocal": "La modalità debug è abilitata, l'ultima utilizza i dati correnti del server locale",
-                "debugFixed": "La versione fissa nel servizio dati viene utilizzata in modalità debug"
+                "baseUrl": "Dominio di origine:",
+                "reset": "Ripristina la fonte dati di produzione",
+                "latest": "Versione più recente",
+                "fixedVersions": "Versioni fisse",
+                "cached": "È in uso l’elenco delle versioni scaricato di recente.",
+                "stale": "Servizio non disponibile. È in uso l’ultimo elenco delle versioni salvato.",
+                "online": "Elenco delle versioni caricato dal servizio dati.",
+                "fallback": "È in uso la configurazione di compatibilità.",
+                "debugLocal": "Modalità debug attiva. Sono in uso i dati locali.",
+                "invalidUrl": "Inserisci un indirizzo HTTP o HTTPS valido.",
+                "manifestUnavailable": "Impossibile recuperare l’elenco delle versioni da {origin}. Nessuna copia disponibile nella cache."
+            },
+            "preload": {
+                "start": "Precarica i preferiti",
+                "stop": "Interrompi caricamento",
+                "retry": "Riprova",
+                "idle": "Il precaricamento riguarda solo le pagine dei preferiti e i relativi dati TableCfg. Sono esclusi Json, Prefab e immagini. Potrebbe servire molta memoria e il consumo di dati potrebbe essere elevato.",
+                "preparing": "Preparazione dei moduli preferiti e delle tabelle di testo…",
+                "running": "Elementi elaborati: {done} su {total}. Errori: {failed}.",
+                "complete": "Pagine caricate: {pages}. Tabelle dati caricate: {tables}.",
+                "partial": "Elementi non caricati: {failed}. I dati già caricati restano disponibili.",
+                "stopped": "Caricamento interrotto. Elementi elaborati: {done} su {total}.",
+                "empty": "Nessuna pagina da caricare nei preferiti.",
+                "error": "Impossibile preparare il precaricamento. Riprova più tardi."
             },
             "cache": {
-                "forceRefresh": "Forza l'aggiornamento della cache web",
-                "description": "A causa di ritardi nei dati del server, se la pagina visualizzata non contiene i dati più recenti, puoi fare clic su questo pulsante per ottenere i dati più recenti.",
-                "refreshing": "Pulizia della cache..."
+                "forceRefresh": "Svuota la cache e ricarica",
+                "description": "Svuota la cache del sito e ricarica la pagina corrente. Le impostazioni e la cronologia di navigazione vengono conservate.",
+                "refreshing": "Svuotamento della cache…"
             },
             "levels": {
-                "title": "Default Level Display",
-                "enabled": "Enable:",
-                "hint": "Enter levels to display, separated by commas.",
-                "character": "Character levels:",
-                "weapon": "Weapon levels:",
-                "enemy": "Enemy levels:",
-                "skill": "Character skill levels:",
-                "levelPlaceholder": "e.g. 80 or 10,20,30,80",
-                "skillPlaceholder": "e.g. 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "title": "Livelli mostrati per impostazione predefinita",
+                "enabled": "Attiva:",
+                "hint": "Inserisci i livelli da mostrare separandoli con virgole.",
+                "character": "Livelli degli operatori:",
+                "weapon": "Livelli delle armi:",
+                "enemy": "Livelli dei nemici:",
+                "skill": "Livelli delle abilità degli operatori:",
+                "levelPlaceholder": "Es. 80 o 10,20,30,80",
+                "skillPlaceholder": "Es. 1,9,10,11,12",
+                "reset": "Ripristina i livelli predefiniti"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "Attributi predefiniti dei nemici",
+                "enabled": "Attiva:",
+                "hint": "Alcuni attributi sono obsoleti o non ancora attivi. Verifica i valori degli attributi che non sono selezionati per impostazione predefinita.",
+                "loading": "Caricamento degli attributi…",
+                "loadFailed": "Impossibile caricare gli attributi. Riprova più tardi.",
+                "reset": "Ripristina gli attributi predefiniti"
             },
             "tokens": {
-                "title": "Access Tokens",
-                "hint": "Enter tokens to unlock protected modules and content. Separate multiple tokens with commas.",
-                "label": "Token:",
-                "placeholder": "Enter an access token",
-                "submit": "Submit",
-                "clear": "Clear all tokens",
-                "empty": "No tokens entered",
-                "count": "{count} tokens entered",
-                "enterPrompt": "Enter a token",
-                "added": "Added {count} token(s)",
-                "duplicate": "These tokens already exist",
-                "noneSaved": "There are no saved tokens",
-                "cleared": "Cleared {count} token(s)"
+                "title": "Token di accesso",
+                "hint": "Inserisci i token per sbloccare i moduli e i contenuti protetti. Separa più token con virgole.",
+                "label": "Token di accesso:",
+                "placeholder": "Inserisci un token di accesso",
+                "submit": "Invia",
+                "clear": "Elimina tutti i token",
+                "empty": "Nessun token inserito.",
+                "count": "Token inseriti: {count}",
+                "enterPrompt": "Inserisci un token.",
+                "added": "Token aggiunti: {count}",
+                "duplicate": "Questi token sono già salvati.",
+                "noneSaved": "Nessun token salvato.",
+                "cleared": "Token eliminati: {count}"
             }
         },
         "version": {
-            "loading": "Caricamento delle informazioni sull'aggiornamento...",
-            "unavailable": "Le informazioni sull'aggiornamento non sono disponibili",
-            "appLine": "AKEData · Version {version}",
-            "gameLine": "Game version {version}",
-            "hotfixLine": "Hotfix version {version}",
-            "updatedLine": "Last updated: {updatedAt}{updatedBy}",
+            "loading": "Caricamento delle informazioni sull’aggiornamento…",
+            "unavailable": "Informazioni sull’aggiornamento non disponibili",
+            "appLine": "AKEData · Versione {version}",
+            "gameLine": "Versione del gioco: {version}",
+            "hotfixLine": "Versione della correzione: {version}",
+            "updatedLine": "Ultimo aggiornamento: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "Tempo al prossimo aggiornamento dei dati: {time}",
             "updateReason": "Motivo dell'aggiornamento: {desc}"
@@ -415,6 +443,7 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
+            "noEarlier": "Nessuna correzione precedente disponibile",
             "group": "Differenze di versione · Rispetto a {version}",
             "foresightGroup": "前瞻版本差异",
             "added": "Nuovo",
@@ -425,7 +454,7 @@
         },
         "errors": {
             "load": "Failed to load: {message}",
-            "startup": "Application startup failed: {message}",
+            "startup": "Avvio dell’applicazione non riuscito: {message}",
             "notFoundTitle": "Page not found",
             "notFoundDesc": "The requested module or entry does not exist",
             "returnHome": "Return home",
@@ -522,7 +551,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "Tenuta di Yuanyuan",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +587,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "Arena dei giochi"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +753,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "Cerca",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +807,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "Giochi di carte",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +896,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "Chiudi",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1072,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "Albero tecnologico",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1093,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "Dijiang",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1132,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "Tutorial"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "Manuale di esplorazione"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "Catalogo degli impianti industriali"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "Poligono di tiro con l'arco di Typhoeus",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1179,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "Echi di guerra",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1245,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "Monumento d'ombra",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1408,7 @@
                     "allRegions": "Tutte le regioni",
                     "allTypes": "Tutti i tipi"
                 },
-                "title": "Archives",
+                "title": "Archivi",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1501,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "Generatore di note di aggiornamento"
+                },
+                "guideImageGenerator": {
+                    "title": "Generatore di guide Tutou (orizz./vert.)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1480,7 +1515,7 @@
                     "durationDays": "{count} 天",
                     "ended": "已结束",
                     "notStarted": "尚未开放",
-                    "title": "Weekly Tasks",
+                    "title": "Missioni settimanali",
                     "eyebrow": "Compiti periodici",
                     "summary": "Visualizza gruppi di attività settimanali, punti di transazione e premi per traguardi.",
                     "weekLabel": "settimana missionaria",
@@ -1500,7 +1535,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "Protocol Pass Tasks",
+                    "title": "Missioni del Pass protocollare",
                     "eyebrow": "passaggio del protocollo",
                     "summary": "Visualizza le missioni del pass, l'esperienza e i premi di livello per stagione e batch aperto.",
                     "season": "stagione",
@@ -1529,13 +1564,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "Simulation Training Tasks"
+                    "title": "Missioni degli Algoritmi di prova"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Missioni Contratto"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks"
+                    "title": "Missioni del Regno"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1582,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Missioni di avanzamento della Mega Arena",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1564,7 +1599,7 @@
                     "events": "赛事项目"
                 },
                 "characterIconGenerator": {
-                    "title": "Character Icon Generator",
+                    "title": "Generatore di icone operatore",
                     "administratorMale": "Administrator (Male)",
                     "administratorFemale": "Administrator (Female)",
                     "character": "Character",
@@ -1607,7 +1642,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "Generatore di schede abilità",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1673,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "Decodificatore di filigrane",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1710,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "Sposta e usa lo zoom",
-                    "title": "配方流程查看器",
+                    "title": "Diagrammi di produzione",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1810,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "Combattimento",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2634,14 +2669,14 @@
                 }
             },
             "hidden": {
-                "title": "Hidden Module",
+                "title": "Moduli nascosti",
                 "testTitle": "Hidden feature test"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "Anteprima biglietto da visita"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "Anteprima modelli",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2674,17 +2709,14 @@
                 }
             },
             "settings": {
-                "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "title": "Impostazioni",
+                "basicTitle": "Impostazioni di base"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "Characters",
+                "title": "Operatori",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -2886,7 +2918,7 @@
             "weapon": {
                 "exchangePeriod": "武库限时兑换",
                 "featuredPeriod": "武库推荐时段",
-                "title": "Weapons",
+                "title": "Armi",
                 "search": "Search weapons (name/ID)",
                 "loading": "Loading weapon data...",
                 "select": "Select a weapon",
@@ -2972,7 +3004,7 @@
                 }
             },
             "enemy": {
-                "title": "Enemies",
+                "title": "Nemici",
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
@@ -3060,7 +3092,7 @@
             "equip": {
                 "trialEquipmentReward": "试用活动奖励",
                 "trialEquipmentPreview": "试用奖励装备预览",
-                "title": "Equipment",
+                "title": "Equipaggiamento",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3139,7 +3171,7 @@
                 "viewBusinessCardPreview": "查看预览",
                 "unownedVisible": "未获得时的展示时段",
                 "giftPopular": "礼物流行时段",
-                "title": "Items",
+                "title": "Oggetti",
                 "search": "Search items (name/ID)",
                 "loading": "Loading item data...",
                 "select": "Select an item",
@@ -3211,7 +3243,7 @@
                 }
             },
             "shop": {
-                "title": "Shop",
+                "title": "Bottega",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
                 "groupList": "Shop group list",
@@ -3326,7 +3358,7 @@
                 "unlockSchedule": "关卡开放",
                 "seriesStart": "随系列开放",
                 "seriesOffset": "系列开放 {hours} 小时后",
-                "title": "Dungeons",
+                "title": "Dungeon",
                 "search": "Search dungeon series (name/ID)",
                 "loading": "Loading dungeon data...",
                 "select": "Select dungeon series",
@@ -3414,6 +3446,15 @@
                     "category": "Type"
                 }
             },
+            "energy_point": {
+                "title": "Sedimento energetico"
+            },
+            "gacha": {
+                "title": "Caccia ai talenti"
+            },
+            "mission": {
+                "title": "Missioni"
+            },
             "activity": {
                 "unnamedActivity": "未命名活动",
                 "stageNumber": "关卡 {index}",
@@ -3432,7 +3473,7 @@
                     "trial": "干员试用",
                     "featured": "武库置顶"
                 },
-                "title": "Events",
+                "title": "Eventi",
                 "search": "Search events (name/ID)",
                 "loading": "Loading event data...",
                 "select": "Select an event",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "Sviluppo regionale",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3629,7 +3670,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "achievement": {
-                "title": "Medals",
+                "title": "Medaglie",
                 "search": "Search medal categories (name/ID)",
                 "loading": "Loading medal data...",
                 "select": "Select a category",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "Contingency Contract",
+                "title": "Contratto di emergenza",
                 "search": "Search contracts (ID/name)",
                 "loading": "Loading contract data...",
                 "select": "Select contract season",
@@ -3834,7 +3875,7 @@
                 }
             },
             "research": {
-                "title": "Research",
+                "title": "Ricerca",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
                 "select": "Select document",
@@ -3858,7 +3899,7 @@
                 }
             },
             "about": {
-                "title": "About",
+                "title": "Informazioni",
                 "introduction": {
                     "tagline": "《明日方舟：终末地》非官方数据查询与研究站",
                     "overview": "查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。",

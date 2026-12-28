@@ -6,6 +6,16 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.5.3
+
+- Missions is now visible by default at the top of Gameplay & Missions. Your pins and custom order are preserved. Sitewide search can open a mission from its name, objective text, or a linked line of dialogue.
+- Story order covers 251 mission segments across 94 video parts. Open the Dialogue timeline to search by keyword or timestamp, step through matches, and select a timestamp to jump to the original video. Continue conversations across parts. Times refer to the recording, and scenes with an uncertain mission step are marked.
+- Play individual lines of dialogue, radio transmissions, calls, and voice messages. The language setting is shared with operator voices and supports Chinese, Japanese, English, and Korean. When both recordings are available, the male Endministrator is selected by default. Switching versions also updates the corresponding lines and portrait.
+- In All missions, filter by chapter or type to see how to start a mission, its prerequisites, branches, objectives, and rewards. Expand or collapse all steps, jump to a specific step, or try different replies in supported chats.
+- Open Combat under Combat & Challenges or select “View combat mechanics” on an operator’s page. Explore combo skill triggers and skill interactions, compare levels, and adjust inputs to estimate effects. Follow links to Skill and Buff to trace actions and status effects. Estimates use game data and may differ from damage in battle.
+- Select a banner in the Headhunting calendar to see its full operator lineup and the linked Arsenal lineup. Open “Guarantees and rewards” to see milestones by pull or issue count and learn how Urgent Recruitment, dossiers, and reruns work.
+- Gilberta has new expressions on the home page. She turns to follow the pointer while hovering and nods off when idle. Turn off “Show homepage mascot” in Global settings to hide her. More languages now have translations for settings, module names, and enemy attributes.
+
 ### v1.5.2
 
 - The About page now has a Development timeline. It opens at the latest release. Scroll, drag sideways, or use the arrow keys to explore past updates. Select “Latest” to return to the end.

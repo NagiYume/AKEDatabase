@@ -54,7 +54,9 @@ AKE Data Tool 和 AKE Stream Tool 共用 `image_config_cloud.py` 和 `release.py
 - **TableCfg 文件索引**　`asset-sync-index.json → tableCfgData.versions[版本ID]` 以对应清单的 `tableCfgPath` 为 root，以相对文件路径为键保存 size、md5、version。根清单继续决定已发布版本和 latest。桌面 `release.py` 与 Linux `storage.py` 均在表文件核对后以 ETag 条件写入共享索引，再发布根清单。桌面删除先移除根清单记录，再移除逐表索引和远端数据；索引阶段失败时按原 pending 重试。桌面 `r2_metadata.py` 用现有 rclone 远端配置和 boto3 提交共享索引；更新已有工具环境时运行 `setup-venv.bat` 安装依赖。Linux 可用 `index-tablecfg` 回填已发布版本，具体命令见[服务运维](../../../tools/ake-server-tool/OPERATIONS.md)。
 - **清理触发与统计**　`export_history.py::prune_exports()` 按目录修改时间保留历史；有保护引用时优先保留，保护数量超过上限时不会强删。TableCfg 在下载或解析阶段处理 `jobs`，单位是版本任务，`keep_job_files=false` 仍可在发布后移除当前任务；图片/Json 由 `run_steps()` 的 finally 调用 `_prune_export_history()`，仅选择对应解析步骤才触发，失败尝试也参与保留。Json 有当前输出时保留 2 个历史、无当前输出时保留 3 个；旧验证目录须含 `data` 或 `output/data` 才纳入，另纳入旧诊断 `output`。启动 GUI 本身不触发；图片/Json 清理异常会记录日志待下次解析重试。需要证明磁盘已清理时，应读取日志及实际目录，不能只凭代码已合入或解析成功推断。
 
-## 明确保留的例外
+## 数据来源与历史映射
+
+后续游戏内容解析只使用根 `public/` 及其派生索引。仅[任务模块的剧情阅读顺序](../../modules/mission/SKILL.md#顺序对照的唯一例外)允许硬编码对照、与 B 站视频交叉核对及按 URL 跳转。以下记录用于识别已有实现及其局限，不授权新增或扩展硬编码。维护时优先追回 `public/` 中的真实关联，无法确定的保留缺口。
 
 - 环境文本 ID 和颜色：来自现有四环境显示映射，`FactoryEnvDisplayTable` 本身没有名称/颜色字段。本轮只合并实现，不将特效资源名视为颜色证据。适用于已映射的 GenEnv 1-4；未知值显示 `gasEnv ID`，标记 `unmapped`，不排除配方。
 - 商店每日轮换：现有 21 日排期、2026-01-22 起点及刷新偏移是沿用的历史排期，不声称由 TableCfg 推导或已获当前版本验证。商品列表仍由商店/奖励表枚举；排期未覆盖商品进入诊断，不能按表中顺序编造日期。周轮换使用独立的国服配置窗口；按显式时段或带版本及周号的商品编号绑定。1.0 使用武器编号的老商品按 sortId 两件一周关联 time_weapon_shop_week_1_0_N。完整表从 2026-01-22 起按每七个日历日排一行，周武器的悬停时间从对应配置读取。未定位到期次的商品保留在周商店。

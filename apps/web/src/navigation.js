@@ -17,6 +17,7 @@ export const navigation = shallowReactive({
   active: null,
   home: null,
   homeActions: null,
+  showHomeMascot: true,
   ready: false,
   error: '',
   open: null,

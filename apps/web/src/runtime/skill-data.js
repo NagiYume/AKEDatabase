@@ -1,3 +1,6 @@
+import { environmentOnly, projectileSlots } from './combat-links.js'
+import { combatValues } from './combat-values.js'
+
 export default function initialize() {
 (function (global) {
     'use strict';
@@ -22,8 +25,11 @@ export default function initialize() {
         return Number.isFinite(number) ? number : null;
     }
 
+    const typeNames = new Map();
+
     function formatActionType(type) {
         if (!type) return 'UnknownAction';
+        if (typeNames.has(type)) return typeNames.get(type);
         const qualifiedName = String(type).split(',')[0].trim();
         const ownerName = qualifiedName.split('+')[0].trim();
         const parts = ownerName.split('.').filter(Boolean);
@@ -38,7 +44,9 @@ export default function initialize() {
                 ? parentName
                 : typeName.replace(/Data$/i, '');
         }
-        return typeName.trim() || 'UnknownAction';
+        const name = typeName.trim() || 'UnknownAction';
+        if (typeof type === 'string' && typeNames.size < 1024) typeNames.set(type, name);
+        return name;
     }
 
     function blackboardScalar(entry) {
@@ -216,9 +224,8 @@ export default function initialize() {
 
     function resolveValue(value, blackboard) {
         const isReference = isObject(value)
-            && hasOwn(value, 'useBlackboardKey')
-            && hasOwn(value, 'blackboardKey')
-            && hasOwn(value, 'value');
+            && typeof value.useBlackboardKey === 'boolean'
+            && (hasOwn(value, 'value') || value.useBlackboardKey && !value.$type && hasOwn(value, 'blackboardKey'));
 
         if (!isReference) {
             return {
@@ -271,14 +278,16 @@ export default function initialize() {
         if (/^(check|compare)/.test(normalized)
             || normalized.includes('effectfindtarget')
             || normalized.includes('raycasteffect')) return false;
-        return normalized.includes('animation')
+        return ['IgniteBuffTextAction', 'NotifyCharPassiveUIAction'].includes(type)
+            || normalized.includes('animation')
             || normalized.includes('animator')
             || normalized.includes('animevent')
             || normalized.includes('hurtanim')
             || normalized.includes('dashanim')
             || normalized.includes('dodgeanim')
             || normalized.includes('playanim')
-            || normalized.includes('effect')
+            || ['EffectAction', 'EffectControlAction', 'HideEffectOnTargetExceptTagAction',
+                'SetSkinEffectKeyAction', 'EffectLineCenterAction'].includes(type)
             || normalized.includes('playsound')
             || normalized.includes('voice')
             || normalized.includes('camera')
@@ -304,7 +313,10 @@ export default function initialize() {
             || /RootMotion|Teleport/i.test(normalized);
     }
 
-    function isActionNode(value) {
+    function isActionNode(value, path = '') {
+        // Sequence membership identifies an action even in leaner exports
+        // that omit scheduling defaults. Embedded calculations are not actions.
+        if (isObject(value) && typeof value.$type === 'string' && value.$type && /(?:^|\.)actionData\[\d+\]$/.test(path)) return true;
         return isObject(value) && !!value.$type
             && hasOwn(value, 'isEnable')
             && hasOwn(value, 'priorityLevel')
@@ -347,9 +359,9 @@ export default function initialize() {
             || normalized.includes('markcaninterrupt') || normalized.includes('markcandash')
             || normalized.includes('blockmoveinterrupt')) return 'cancel';
         if (normalized.includes('hitstop') || normalized.includes('timedilation')
-            || normalized.includes('channeling') || normalized.includes('tickinterval')
+            || normalized.includes('channeling') || normalized.includes('tickinterval') || normalized === 'executeintervalaction'
             || normalized === 'jumptoaction' || normalized.includes('pausecomboskilltime')) return 'timing';
-        if (normalized.includes('buff') || normalized.includes('aura') || normalized.includes('weakness')
+        if (normalized.includes('buff') || normalized.includes('aura') || normalized === 'delaytriggeraction' || normalized.includes('weakness')
             || normalized.includes('tagaction') || normalized.includes('dispel')) return 'buff';
         if (normalized.includes('projectile') || normalized.includes('castskill')
             || normalized.includes('spawnabilityentity') || normalized.includes('spawnenemy')) return 'spawn';
@@ -370,7 +382,7 @@ export default function initialize() {
             || normalized.includes('repeataction') || normalized.includes('doonce')) return 'logic';
         if (normalized.includes('findtarget') || normalized.includes('picktarget')
             || normalized.includes('mergetarget') || normalized.includes('targetpostprocessor')
-            || normalized.includes('converttotarget')) return 'targeting';
+            || normalized.includes('converttotarget') || ['setmaintargetaction', 'getcharbysquadslot', 'forcetargetinfightaction'].includes(normalized)) return 'targeting';
         return 'other';
     }
 
@@ -406,6 +418,7 @@ export default function initialize() {
             selectionHints: [],
             targetSearches: [],
             impactVolumes: [],
+            pulls: [],
             persistentFields: [],
             collisionVolumes: [],
             relations: [],
@@ -414,7 +427,7 @@ export default function initialize() {
             pendingReferences: []
         };
         const spatialWarningKeys = new Set();
-        const spatialMutations = [];
+        const spatialMutations = new Map();
         const spawnReferences = [];
         const consumedSpatialKeys = new Set();
         const scopeId = String(metaContext._spatialScope || data.skillId || 'unknown');
@@ -434,6 +447,7 @@ export default function initialize() {
             if (value.includes('multiply') || value === 'mul') return 'Multiply';
             if (value.includes('divide') || value === 'div') return 'Divide';
             if (value.includes('add') || value === 'plus') return 'Add';
+            if (value === 'floor') return 'Floor';
             return operation ? String(operation) : 'Unknown';
         };
 
@@ -526,13 +540,27 @@ export default function initialize() {
             return items.length === 1 ? items[0] : { type: 'all', items };
         };
 
+        // Conditions are immutable after an event is created. A single
+        // conditional write can be compared against many descendants and
+        // variants. Cache structural information, never a computed operand.
+        // A new analysis (including a new summon scope) gets fresh caches.
+        const itemCache = new WeakMap();
+        const constraintCache = new WeakMap();
+        const signatureCache = new WeakMap();
         const conditionItems = condition => {
             if (!condition) return [];
-            if (Array.isArray(condition)) return condition.flatMap(conditionItems);
-            if (condition.type === 'all' && Array.isArray(condition.items)) {
-                return condition.items.flatMap(conditionItems);
-            }
-            return [condition];
+            if (typeof condition !== 'object') return [condition];
+            const cached = itemCache.get(condition);
+            if (cached) return cached;
+            const children = Array.isArray(condition) ? condition : condition.type === 'all' ? condition.items : null;
+            const items = Array.isArray(children) ? children.flatMap(conditionItems) : [condition];
+            itemCache.set(condition, items);
+            return items;
+        };
+        const conditionKey = condition => {
+            if (!condition || typeof condition !== 'object') return JSON.stringify(condition);
+            if (!signatureCache.has(condition)) signatureCache.set(condition, JSON.stringify(condition));
+            return signatureCache.get(condition);
         };
 
         const branchControllerKey = condition => (
@@ -540,12 +568,15 @@ export default function initialize() {
         );
 
         const branchConstraints = conditions => {
+            const cached = constraintCache.get(conditions);
+            if (cached) return cached;
             const result = new Map();
             conditionItems(conditions).forEach(condition => {
                 if (condition?.type !== 'branch' || condition.controllerEventIndex === undefined
                     || condition.controllerEventIndex === null || !condition.outcome) return;
                 result.set(branchControllerKey(condition), String(condition.outcome));
             });
+            if (conditions && typeof conditions === 'object') constraintCache.set(conditions, result);
             return result;
         };
 
@@ -563,15 +594,18 @@ export default function initialize() {
             if (!requiredItems.length) return true;
             if (requiredItems.some(condition => condition?.type !== 'branch')) return false;
             const actual = branchConstraints(actualConditions);
-            const required = branchConstraints(requiredItems);
-            return [...required].every(([controller, outcome]) => actual.get(controller) === outcome);
+            const required = branchConstraints(requiredConditions);
+            for (const [controller, outcome] of required) {
+                if (actual.get(controller) !== outcome) return false;
+            }
+            return true;
         };
 
         const mergeConditionItems = (left, right) => {
             const merged = [];
             const seen = new Set();
             conditionItems(left).concat(conditionItems(right)).forEach(condition => {
-                const key = JSON.stringify(condition);
+                const key = conditionKey(condition);
                 if (seen.has(key)) return;
                 seen.add(key);
                 merged.push(condition);
@@ -580,7 +614,7 @@ export default function initialize() {
         };
 
         const conditionSignature = conditions => conditionItems(conditions)
-            .map(condition => JSON.stringify(condition))
+            .map(conditionKey)
             .sort()
             .join('|');
 
@@ -589,6 +623,7 @@ export default function initialize() {
             const left = finiteNumber(current);
             const right = finiteNumber(operand);
             if (left === null || right === null) return { value: null, resolved: false };
+            if (operation === 'Floor') return { value: Math.floor(left), resolved: true };
             if (operation === 'Add') return { value: left + right, resolved: true };
             if (operation === 'Subtract') return { value: left - right, resolved: true };
             if (operation === 'Multiply') return { value: left * right, resolved: true };
@@ -660,9 +695,8 @@ export default function initialize() {
                 variants.push(externalState);
             });
 
-            const applicableMutations = spatialMutations
-                .filter(mutation => mutation.key === key
-                    && !!flowId
+            const applicableMutations = (spatialMutations.get(key) || [])
+                .filter(mutation => !!flowId
                     && mutation.flowId === flowId
                     && mutation.eventIndex <= limit
                     && conditionsCompatible(mutation.conditions, activeConditions));
@@ -717,12 +751,13 @@ export default function initialize() {
                                         || !requiredBranches.has(branchControllerKey(condition))
                                     ));
                                     const groupKey = unrelated
-                                        .map(condition => JSON.stringify(condition))
+                                        .map(conditionKey)
                                         .sort()
                                         .join('|');
-                                    const score = [...branchConstraints(candidate.condition)]
-                                        .filter(([controller, outcome]) => requiredBranches.get(controller) === outcome)
-                                        .length;
+                                    let score = 0;
+                                    for (const [controller, outcome] of branchConstraints(candidate.condition)) {
+                                        if (requiredBranches.get(controller) === outcome) score++;
+                                    }
                                     const previous = candidateGroups.get(groupKey);
                                     if (!previous || score > previous.score) {
                                         candidateGroups.set(groupKey, Object.assign({ score }, candidate));
@@ -779,9 +814,8 @@ export default function initialize() {
                 const dedupe = JSON.stringify([
                     variant.value,
                     variant.resolved,
-                    variant.operation,
-                    variant.condition
-                ]);
+                    variant.operation
+                ]) + '|' + conditionKey(variant.condition ?? null);
                 if (seenVariants.has(dedupe)) return false;
                 seenVariants.add(dedupe);
                 return true;
@@ -1160,7 +1194,7 @@ export default function initialize() {
         }
 
         const addLink = (kind, id, relation, event, details) => {
-            if (id === undefined || id === null || id === '') return;
+            if (typeof id !== 'number' && (typeof id !== 'string' || !id)) return;
             const normalizedId = String(id);
             const dedupeKey = `${kind}|${normalizedId}|${relation}|${event.path}`;
             if (linkKeys.has(dedupeKey)) return;
@@ -1207,7 +1241,7 @@ export default function initialize() {
                 values[key] = resolveField(rawValue, `${path}.assignItems[${itemIndex}]`);
             });
 
-            let buffId = buff?.buffId ?? '';
+            let buffId = typeof buff === 'string' ? buff : buff?.buffId ?? '';
             if (buff?.readIdFromBlackboard && buff?.buffIdKey) {
                 buffId = resolveField({
                     useBlackboardKey: true,
@@ -1235,9 +1269,8 @@ export default function initialize() {
         const summaryFieldLimit = 32;
 
         const isBlackboardReference = value => isObject(value)
-            && hasOwn(value, 'useBlackboardKey')
-            && hasOwn(value, 'blackboardKey')
-            && hasOwn(value, 'value');
+            && typeof value.useBlackboardKey === 'boolean'
+            && (hasOwn(value, 'value') || value.useBlackboardKey && !value.$type && hasOwn(value, 'blackboardKey'));
 
         const countActionNodes = (value, depth) => {
             const currentDepth = Number(depth) || 0;
@@ -1452,11 +1485,15 @@ export default function initialize() {
                     event.conditions,
                     event.flowId
                 );
-                const operation = normalizedBlackboardOperation(action.operation ?? action.operationType);
+                const op = normalizedBlackboardOperation(action.operation ?? action.operationType);
+                // Floor is unambiguous only when both fields refer to
+                // the same value. Other encodings still need a diagnosis.
+                const operation = op === 'Floor' && !(action.directValue === true && rawOperand?.useBlackboardKey
+                    && rawOperand.blackboardKey === key) ? 'Unknown' : op;
                 event.details = { key, operation, operand };
                 if (key) {
-                    spatialMutations.push({
-                        key,
+                    if (!spatialMutations.has(key)) spatialMutations.set(key, []);
+                    spatialMutations.get(key).push({
                         operation,
                         operand,
                         eventIndex: event.index,
@@ -1465,7 +1502,7 @@ export default function initialize() {
                         conditions: event.conditions.slice()
                     });
                 }
-                if (!['Assign', 'Add', 'Subtract', 'Multiply', 'Divide'].includes(operation)) {
+                if (!['Assign', 'Add', 'Subtract', 'Multiply', 'Divide', 'Floor'].includes(operation)) {
                     addSpatialWarning(
                         'SPATIAL_UNSUPPORTED_BLACKBOARD_OPERATION',
                         `Unsupported spatial blackboard operation "${operation}".`,
@@ -1501,6 +1538,16 @@ export default function initialize() {
                             confidence: 'medium',
                             targetGroupKey: action.targetGroupKey ?? '',
                             targetFaction: finder.factionTarget ?? '',
+                            autoFaction: !!finder.autoSetTargetFaction,
+                            // An empty filter list on a known area finder is evidence
+                            // about selection only. It says nothing about immunity.
+                            unrestrictedSearch: finderType.includes('+HitBoxFinder+')
+                                && Array.isArray(action.selectorData.validatorData) && !action.selectorData.validatorData.length
+                                && Array.isArray(action.selectorData.postProcessorData) && !action.selectorData.postProcessorData.length
+                                && ![finder, action.selectorData, action].some(record =>
+                                    Object.keys(record).some(key => /limitMaxNum|maxNum|maxTarget|targetLimit|targetCount/i.test(key))),
+                            priority: Array.isArray(action.selectorData?.postProcessorData)
+                                ? action.selectorData.postProcessorData.at(-1) : null,
                             targetObjectType: finder.targetObjectType ?? '',
                             continuous: normalized === 'continuousfindtargetaction',
                             anchor: Object.assign({}, parsed.anchor, {
@@ -1561,6 +1608,12 @@ export default function initialize() {
                 } else {
                     event.details = { auraType: action.auraType ?? '', spatialFactId: null };
                 }
+                // A field can both define geometry and apply effects to its occupants.
+                if (Array.isArray(action.buffInput)) {
+                    event.details.buffs = action.buffInput.map((buff, index) => (
+                        normalizeBuff(buff, index, event, `${path}.buffInput[${index}]`)
+                    ));
+                }
                 return;
             }
 
@@ -1603,6 +1656,10 @@ export default function initialize() {
             if (normalized === 'damageaction' || normalized === 'channelingdamageaction') {
                 const units = Array.isArray(action.damageUnits) ? action.damageUnits : [];
                 event.details = { unitCount: units.length, targetGroupKey: action.targetSettings?.targetGroupKey ?? '' };
+                if (environmentOnly(action)) {
+                    event.details.environmentOnly = true;
+                    return;
+                }
                 addWindow('damage', event, event.details);
                 if (!units.length) {
                     addWarning('EMPTY_DAMAGE_ACTION', 'DamageAction has no damageUnits.', { path });
@@ -1713,34 +1770,22 @@ export default function initialize() {
                 return;
             }
 
-            if ((normalized === 'createbuffaction' || normalized === 'addbuffaction') && Array.isArray(action.buffs)) {
-                const buffs = (Array.isArray(action.buffs) ? action.buffs : []).map((buff, index) => (
+            if (['createbuffaction', 'addbuffaction', 'createbuffattachingskill', 'delaytriggeraction'].includes(normalized) && Array.isArray(action.buffs)) {
+                const buffs = action.buffs.map((buff, index) => (
                     normalizeBuff(buff, index, event, `${path}.buffs[${index}]`)
                 ));
                 event.details = {
                     count: resolveField(action.count, `${path}.count`),
                     buffs
                 };
-                buffs.forEach(buff => {
-                    const buffId = String(buff.buffId || '').toLowerCase();
-                    if (buffId.includes('superarmor')) {
-                        addWindow('buffSuperArmor', event, { buffId: buff.buffId, values: buff.values });
-                    }
-                    if (buffId.includes('damage_immune') || buffId.includes('damageimmune')) {
-                        addWindow('damageImmune', event, { buffId: buff.buffId, values: buff.values });
-                    }
-                });
+                // Protection is resolved from the applied status and its tags.
+                // The spelling of the ID carries no gameplay information.
                 return;
             }
 
             if (normalized.includes('launchprojectile')) {
                 const projectileId = addResolvedLink('projectile', action.projectileId, 'launch', event, `${path}.projectileId`);
-                const skillFields = [
-                    ['projectileSkillId', 'projectileHit', 'castSkillOnHit'],
-                    ['skillIdOnBlock', 'projectileBlock', 'castSkillOnBlock'],
-                    ['skillIdOnReach', 'projectileReach', 'castSkillOnReach'],
-                    ['skillIdOnFinish', 'projectileFinish', 'castSkillOnFinish']
-                ];
+                const skillFields = projectileSlots;
                 const linkedSkills = {};
                 skillFields.forEach(([key, relation, gateKey]) => {
                     if (!hasOwn(action, key)) return;
@@ -1866,7 +1911,7 @@ export default function initialize() {
 
             const containerEnabled = inherited.enabled !== false && container.isEnable !== false;
             let parentEventIndex = inherited.parentEventIndex ?? null;
-            if (isActionNode(container)) {
+            if (isActionNode(container, path)) {
                 const type = formatActionType(container.$type);
                 const summary = buildActionSummary(container, path);
                 const event = Object.assign({
@@ -1905,7 +1950,7 @@ export default function initialize() {
                 const isBranch = isNestedActionKey(key);
                 const relation = isBranch ? branchRelation(key) : inherited.relation;
                 let conditions = (Array.isArray(inherited.conditions) ? inherited.conditions : []).slice();
-                const parentType = isActionNode(container) ? formatActionType(container.$type).toLowerCase() : '';
+                const parentType = isActionNode(container, path) ? formatActionType(container.$type).toLowerCase() : '';
                 if (parentType.includes('ifelse') && (relation === 'success' || relation === 'failure')) {
                     const conditionContainer = container.conditionAction || container.condition || container.conditions;
                     conditions.push({
@@ -2041,6 +2086,42 @@ export default function initialize() {
             }));
         });
 
+        // The exported targetGroupKey is often stale for Owner, Source and
+        // Target. A nested Target gets its binding from the enclosing loop.
+        const contextGroup = (target, event) => {
+            for (let parent = events[event.parentEventIndex]; target?.targetSource === 'Target' && parent;
+                parent = events[parent.parentEventIndex]) {
+                if (parent.type === 'ChannelingAction' || parent.type === 'ChannelingActionV2') target = parent.raw.targetSettings;
+                if (parent.type === 'ForEachAction') target = parent.raw.target;
+            }
+            return target?.targetSource === 'Context' ? target.targetGroupKey : '';
+        };
+
+        // A pull moves an already selected target. Only reuse a search when
+        // the group has a unique writer in this action group or start frame.
+        events.forEach(event => {
+            if (!event.enabled || event.type !== 'PullAction') return;
+            const key = contextGroup(event.raw.targetSettings, event);
+            const writers = key ? events.filter(candidate => (
+                candidate.enabled && candidate.flowId === event.flowId
+                && candidate.index < event.index && candidate.raw.targetGroupKey === key
+                && (candidate.groupIndex === event.groupIndex || (
+                    event.source === 'timeline' && event.startFrame !== null && candidate.startFrame === event.startFrame
+                ))
+                && conditionsCompatible(candidate.conditions, event.conditions)
+            )) : [];
+            const searches = writers.length === 1
+                ? spatial.targetSearches.filter(search => search.eventIndex === writers[0].index) : [];
+            addSpatialFact(spatial.pulls, Object.assign(eventSpatialMetadata(event), {
+                semantic: 'pull',
+                targetGroupKey: key,
+                targetType: event.raw.pullTargetType,
+                destination: event.raw.destination?.targetSource,
+                attenuation: !!event.raw.attenuationBySuperArmor,
+                searchIds: searches.map(search => search.id)
+            }));
+        });
+
         const targetGroupsForConsumer = event => {
             if (!['damage', 'recovery', 'defense', 'control', 'buff'].includes(event.category)) return [];
             const candidates = [
@@ -2051,20 +2132,37 @@ export default function initialize() {
                 event.raw?.effectTarget
             ];
             return [...new Set(candidates
-                .map(candidate => candidate?.targetGroupKey)
+                .map(candidate => contextGroup(candidate, event))
                 .filter(value => value !== undefined && value !== null && value !== '')
                 .map(String))];
         };
 
+        const consumersByGroup = new Map();
+        for (const event of events) {
+            if (!event.enabled) continue;
+            for (const key of targetGroupsForConsumer(event)) {
+                if (!consumersByGroup.has(key)) consumersByGroup.set(key, []);
+                consumersByGroup.get(key).push(event);
+            }
+        }
+        const activeSearch = (search, event) => {
+            if (event.groupIndex === search.groupIndex) return true;
+            const source = events[search.eventIndex];
+            if (!search.continuous || source.source !== 'timeline' || source.parentEventIndex != null
+                || source.startFrame == null || source.endFrame == null || event.startFrame == null
+                || event.endFrame == null || source.startFrame > event.startFrame || source.endFrame < event.endFrame) return false;
+            // A second writer on an overlapping track makes the reference ambiguous.
+            return !events.some(other => other !== source && other.enabled && other.flowId === source.flowId
+                && other.index < event.index && other.raw.targetGroupKey === search.targetGroupKey
+                && other.startFrame <= event.endFrame && other.endFrame >= event.startFrame);
+        };
         spatial.targetSearches.forEach(search => {
             if (!search.targetGroupKey) return;
-            const consumers = events.filter(event => (
-                event.enabled !== false
-                && event.index >= search.eventIndex
-                && event.source === search.eventSource
-                && event.groupIndex === search.groupIndex
+            const consumers = (consumersByGroup.get(String(search.targetGroupKey)) || []).filter(event => (
+                event.index >= search.eventIndex
+                && event.flowId === search.flowId
+                && activeSearch(search, event)
                 && conditionsCompatible(search.conditions, event.conditions)
-                && targetGroupsForConsumer(event).includes(String(search.targetGroupKey))
             ));
             if (!consumers.length) return;
             const consumerGroups = new Map();
@@ -2115,9 +2213,15 @@ export default function initialize() {
             ? metaContext.loadSkillData
             : null;
 
-        const inheritedSnapshot = (eventIndex, assignItems, conditions, flowId) => {
+        const inheritedSnapshot = (reference, conditions) => {
+            const { assignItems, assignBlackboard, event: { index: eventIndex, flowId } } = reference;
             const snapshot = Object.create(null);
-            Object.keys(blackboardData.byKey).forEach(key => {
+            // An explicit transfer can rename a key. Only resolve keys the
+            // child will actually receive, and read inputs in the parent.
+            const keys = assignBlackboard ? Object.keys(blackboardData.byKey)
+                : [...new Set(assignItems.map(item => String(item?.targetKey || '')).filter(Boolean))];
+            keys.forEach(key => {
+                if (!hasOwn(blackboardData.byKey, key)) return;
                 const entry = blackboardData.byKey[key];
                 snapshot[key] = resolveSpatialField({
                     useBlackboardKey: true,
@@ -2153,7 +2257,7 @@ export default function initialize() {
 
         const mergeChildSpatial = childSpatial => {
             if (!isObject(childSpatial)) return;
-            ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'persistentFields', 'collisionVolumes']
+            ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'pulls', 'persistentFields', 'collisionVolumes']
                 .forEach(key => spatial[key].push(...(Array.isArray(childSpatial[key]) ? childSpatial[key] : [])));
             (Array.isArray(childSpatial.relations) ? childSpatial.relations : []).forEach(addSpatialRelation);
             (Array.isArray(childSpatial.warnings) ? childSpatial.warnings : []).forEach(warning => {
@@ -2240,17 +2344,7 @@ export default function initialize() {
                     inheritedSpatialConditions,
                     reference.event.conditions
                 );
-                const inherited = inheritedSnapshot(
-                    reference.event.index,
-                    reference.assignItems,
-                    spawnConditions,
-                    reference.event.flowId
-                );
-                if (!reference.assignBlackboard) {
-                    Object.keys(inherited).forEach(key => {
-                        if (!reference.assignItems.some(item => String(item?.targetKey || '') === key)) delete inherited[key];
-                    });
-                }
+                const inherited = inheritedSnapshot(reference, spawnConditions);
                 const childPatch = metaContext.tables?.patches?.[childSkillId] ?? null;
                 const childResult = await analyzeSkill(childData, childPatch, Object.assign({}, metaContext, {
                     _spatialInheritedBlackboard: inherited,
@@ -2288,12 +2382,51 @@ export default function initialize() {
             }
         }
 
+        // A parent can select a size before spawning a field. The child keeps
+        // the parent's branch references, even if its local key has a new name.
+        // Resolve the comparison only in the scope owning that controller.
+        const unlocks = metaContext.tables?.potentials?.get(data.skillId);
+        let values;
+        const spatialProfile = field => {
+            if (!unlocks?.size || !field.scenarioOnly || !field.variants?.length) return null;
+            let controller, gate;
+            const sizes = new Map();
+            for (const variant of field.variants) {
+                if (!variant.resolved || !Number.isFinite(variant.value)) return null;
+                const conditions = conditionItems(variant.condition);
+                const branches = conditions.filter(item => item.type === 'branch');
+                if (branches.length !== 1 || branches[0].controllerScope !== scopeId) return null;
+                const { controllerEventIndex, outcome } = branches[0];
+                const event = events[controllerEventIndex];
+                if (event?.type !== 'IfElseAction' || (controller && controller !== event)) return null;
+                if (!controller) {
+                    const tests = (event.raw.conditionAction?.actionData || []).filter(item => item && item.isEnable !== false);
+                    if (tests.length !== 1 || formatActionType(tests[0].$type) !== 'CompareFloat') return null;
+                    values ??= combatValues({ events, blackboard: blackboardData }, unlocks, data);
+                    controller = event;
+                    gate = values.potentialGate(tests[0], event);
+                    if (!gate) return null;
+                }
+                if (sizes.has(outcome) && sizes.get(outcome) !== variant.value) return null;
+                sizes.set(outcome, variant.value);
+            }
+            if (!sizes.has('success') || !sizes.has('failure')) return null;
+            return {
+                base: sizes.get(gate.pass ? 'failure' : 'success'),
+                upgraded: sizes.get(gate.pass ? 'success' : 'failure'),
+                level: gate.level
+            };
+        };
         const dimensionOwners = new Map();
         ['castLimits', 'selectionHints', 'targetSearches', 'impactVolumes', 'persistentFields', 'collisionVolumes']
             .forEach(collection => {
                 spatial[collection].forEach(fact => {
                     Object.entries(fact.geometry?.dimensions || {}).forEach(([dimension, value]) => {
                         if (!value?.usesBlackboard || !value.blackboardKey) return;
+                        if (!value.profile && value.scenarioOnly) {
+                            const profile = spatialProfile(value);
+                            if (profile) value.profile = profile;
+                        }
                         const key = `${fact.skillId}|${value.blackboardKey}`;
                         if (!dimensionOwners.has(key)) dimensionOwners.set(key, []);
                         dimensionOwners.get(key).push({ factId: fact.id, dimension });
@@ -2318,7 +2451,10 @@ export default function initialize() {
             }
         });
 
-        const graph = !metaContext._spatialTraversal && global.AKEActionGraph
+        // A child and its caller may have the same event index. Resolve range
+        // conditions with the data and parameters of the owning scope.
+        metaContext.onSpatialScope?.(scopeId, data, events, blackboardData);
+        const graph = !metaContext.skipGraph && !metaContext._spatialTraversal && global.AKEActionGraph
             ? global.AKEActionGraph.buildSkillGraph(data, {
                 events, links, blackboard: blackboardData, resolveValue, formatType: formatActionType,
                 sourceFile: metaContext.manifestItem?.contentFile || ''

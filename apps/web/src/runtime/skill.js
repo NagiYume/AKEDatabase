@@ -1,5 +1,17 @@
 import { closeDirectoryDrawer } from './directory-drawer.js'
-export default function initialize() {
+import { gamePlainText } from './game-text.js'
+import { combatOverview, combatEffectList } from './combat-overview.js'
+import { actionCaption, skillActionName, skillIdLabel } from './combat-groups.js'
+import { bindings, collectCombatEffects, compactConditions, conditionNames, conditionSequence,
+    definiteDamage, poiseAmount, isCombatCallback, labels as conditionWords } from './combat-effects.js'
+import { buffUrl, visibleCombatSkill, visibleCombatBuff } from './combat-sources.js'
+import { getBuffTitle, prepareBuffAttributes } from './buff-title.js'
+import { captureFormulas } from './combact-data.js'
+import { inspectorGuide } from './combact-model.js'
+import { createBuffReader } from './combat-links.js'
+import { potentialChanges, talentChanges } from './combat-values.js'
+import { combatRangeOverview } from './combat-range.js'
+export default function initialize(mountGuide) {
     'use strict';
 
     const t = window.akeI18n?.scope?.('modules.combat')
@@ -7,9 +19,8 @@ export default function initialize() {
     const commonT = window.akeI18n?.scope?.('common')
         || ((key, params, fallback) => fallback ?? key);
     const MODULE_ID = 'v3_skill';
-    const MODULE_TITLE = () => t('title', null, '战斗');
+    const MODULE_TITLE = () => t('title', null, 'Skill');
     const OTHER_ID = '__other_combat_entities__';
-    const HIDDEN_ENTITY_PATTERN = /^(?:chr_9000_endmin|eny_0057_dog)(?:_|$)/i;
     const root = document.getElementById('combatv3Module');
     if (!root || !window.AKEV3) return;
 
@@ -24,7 +35,8 @@ export default function initialize() {
     };
     if (!elements.list || !elements.detail) return;
 
-    const initialParams = new URLSearchParams(window.location.search);
+    const initialParams = new URLSearchParams(window.__deepLinkParams || window.location.search);
+    window.__deepLinkParams = null;
     const initialLevel = Number(initialParams.get('level')) || null;
     const pendingDeepLink = parseDeepLink(window.__deepLinkId || '');
     window.__deepLinkId = null;
@@ -49,8 +61,11 @@ export default function initialize() {
         analysis: emptyAnalysis(),
         analysisSource: null,
         showPerformance: false,
-        activeSection: 'graph',
+        activeSection: 'overview',
+        buffIndex: new Map(),
         timelineCollapsed: false,
+        timelinePage: 0,
+        timelineRows: [],
         graphShare: 70,
         skillCache: new Map(),
         loadToken: 0,
@@ -67,6 +82,7 @@ export default function initialize() {
     const ATTACK_ATTRIBUTE_LABELS = {
         physical: ['enums.attackAttributes.physical', '物理伤害'],
         real: ['enums.attackAttributes.real', '真实伤害'],
+        fixed: ['enums.attackAttributes.fixed', '固定伤害'],
         fire: ['enums.attackAttributes.fire', '灼热伤害'],
         pulse: ['enums.attackAttributes.pulse', '电磁伤害'],
         cryst: ['enums.attackAttributes.cryst', '寒冷伤害'],
@@ -82,7 +98,7 @@ export default function initialize() {
         offsetFrame: ['metrics.offsetRecordFrame', '续段记录帧'], offsetTime: ['metrics.offsetTime', '续段保留时间'], startupFrame: ['metrics.startupFrame', '起手'], startupFrames: ['metrics.startupFrame', '起手'],
         firstHitFrame: ['metrics.firstHitFrame', '首段命中'], lastHitFrame: ['metrics.lastHitFrame', '末段命中'], recoveryFrame: ['metrics.recoveryFrame', '收招'], recoveryFrames: ['metrics.recoveryFrame', '收招'],
         cancelFrame: ['metrics.cancelFrame', '可取消时点'], cancelFrames: ['metrics.cancelFrame', '可取消时点'], cooldown: ['metrics.cooldown', '冷却'], cooldownTime: ['metrics.cooldown', '冷却'],
-        hitCount: ['metrics.hitCount', '命中段数'], totalDamage: ['metrics.totalDamage', '总伤害倍率'], damage: ['metrics.damage', '伤害倍率'], poiseDamage: ['metrics.poiseDamage', '破韧'],
+        hitCount: ['metrics.hitCount', '伤害记录数'], totalDamage: ['metrics.totalDamage', '总伤害倍率'], damage: ['metrics.damage', '伤害倍率'], poiseDamage: ['metrics.poiseDamage', '破韧'],
         toughnessDamage: ['metrics.poiseDamage', '破韧'], atb: ['metrics.atb', '失衡值'], atbValue: ['metrics.atb', '失衡值'], superArmor: ['metrics.superArmor', '抗打断'],
         antiInterrupt: ['metrics.superArmor', '抗打断'], moveDistance: ['metrics.moveDistance', '位移距离'], displacement: ['metrics.moveDistance', '位移距离'],
         invulnerableFrame: ['metrics.invulnerableFrame', '无敌时间'], invulnerableFrames: ['metrics.invulnerableFrame', '无敌时间']
@@ -216,7 +232,7 @@ export default function initialize() {
         FinishBuffAction: ['timeline.actions.FinishBuffAction', '移除 Buff'],
         FinishBuffAdvanced: ['timeline.actions.FinishBuffAdvanced', '高级移除 Buff'],
         FinishBuffByTag: ['timeline.actions.FinishBuffByTag', '按标签移除 Buff'],
-        FinishOwnerAction: ['timeline.actions.FinishOwnerAction', '销毁持有者'],
+        FinishOwnerAction: ['timeline.actions.FinishOwnerAction', '移除发起动作的对象'],
         ForceHideHeadBarAction: ['timeline.actions.ForceHideHeadBarAction', '强制隐藏血条'],
         ForceSpellStatusAction: ['timeline.actions.ForceSpellStatusAction', '强制元素状态'],
         ForEachAction: ['timeline.actions.ForEachAction', '遍历目标'],
@@ -352,18 +368,18 @@ export default function initialize() {
         attacker: ['timeline.fields.attacker', '攻击者'],
         attackerTargetSettings: ['timeline.fields.attackerTargetSettings', '攻击者'],
         defender: ['timeline.fields.defender', '承受者'],
-        owner: ['timeline.fields.owner', '持有者'],
-        skillOwner: ['timeline.fields.skillOwner', '技能持有者'],
-        buffOwner: ['timeline.fields.buffOwner', 'Buff 持有者'],
+        owner: ['timeline.fields.owner', '自身'],
+        skillOwner: ['timeline.fields.skillOwner', '使用技能的角色'],
+        buffOwner: ['timeline.fields.buffOwner', '带有这个状态的角色'],
         healer: ['timeline.fields.healer', '治疗者'],
-        caster: ['timeline.fields.caster', '施放者'],
+        caster: ['timeline.fields.caster', '使用技能的角色'],
         auraRoot: ['timeline.fields.auraRoot', '领域中心'],
         calculationTarget: ['timeline.fields.calculationTarget', '计算目标'],
         contextKey: ['timeline.fields.contextKey', '上下文键'],
         targetContextKey: ['timeline.fields.targetContextKey', '目标上下文键'],
         targetSource: ['timeline.fields.targetSource', '目标来源'],
         selectorData: ['timeline.fields.selectorData', '目标选择器'],
-        selectorOwner: ['timeline.fields.selectorOwner', '选择器持有者'],
+        selectorOwner: ['timeline.fields.selectorOwner', '从谁的位置开始查找'],
         selectorDirection: ['timeline.fields.selectorDirection', '选择方向'],
         center: ['timeline.fields.center', '中心'],
         centerContextKey: ['timeline.fields.centerContextKey', '中心上下文'],
@@ -515,7 +531,7 @@ export default function initialize() {
         ge: ['timeline.enums.ge', '≥'], gte: ['timeline.enums.ge', '≥'], lt: ['timeline.enums.lt', '<'],
         le: ['timeline.enums.le', '≤'], lte: ['timeline.enums.le', '≤'], equal: ['timeline.enums.eq', '='],
         notequal: ['timeline.enums.ne', '≠'], greater: ['timeline.enums.gt', '>'], less: ['timeline.enums.lt', '<'],
-        owner: ['timeline.enums.owner', '持有者'], actionowner: ['timeline.enums.actionOwner', '动作持有者'],
+        owner: ['timeline.enums.owner', '自身'], actionowner: ['timeline.enums.actionOwner', '发起动作的对象'],
         source: ['timeline.enums.source', '来源'], actionsource: ['timeline.enums.actionSource', '动作来源'],
         target: ['timeline.enums.target', '目标'], context: ['timeline.enums.context', '上下文'],
         atb: ['timeline.enums.atb', 'ATB'], ultimatesp: ['timeline.enums.ultimateSp', '终结技能量'],
@@ -654,13 +670,16 @@ export default function initialize() {
         return Object.entries(value).map(([key, item]) => isObject(item) ? { __key: key, ...item } : { key, value: item });
     }
 
+    const numberFormats = new Map();
     function formatValue(value) {
         if (!isPresent(value)) return '--';
         if (typeof value === 'boolean') return value
             ? commonT('yes', null, '是')
             : commonT('no', null, '否');
         if (typeof value === 'number') {
-            return new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 4 }).format(value);
+            const locale = currentLocale();
+            if (!numberFormats.has(locale)) numberFormats.set(locale, new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }));
+            return numberFormats.get(locale).format(value);
         }
         if (typeof value === 'string') return value;
         if (isObject(value) && isPresent(value.text)) return String(value.text);
@@ -735,10 +754,6 @@ export default function initialize() {
         return window.akeData?.getConfig?.().showHidden === true;
     }
 
-    function isSuppressedEntity(id) {
-        return HIDDEN_ENTITY_PATTERN.test(String(id || ''));
-    }
-
     function groupKey(characterId, groupId) {
         return `${characterId}::${groupId}`;
     }
@@ -746,26 +761,6 @@ export default function initialize() {
     function characterOwnerKey(id) {
         const match = String(id || '').match(/^chr_(\d+)_([^_]+)/i);
         return match ? `${Number(match[1])}:${match[2].toLowerCase()}` : '';
-    }
-
-    function normalizedCharacterSkillId(id) {
-        return String(id || '').replace(/^chr_(\d+)_([^_]+)/i,
-            (all, number, name) => `chr_${Number(number)}_${name.toLowerCase()}`).toLowerCase();
-    }
-
-    function skillSuffix(skillId, entityId) {
-        const value = String(skillId || '');
-        if (entityId && value.startsWith(`${entityId}_`)) return value.slice(String(entityId).length + 1);
-        if (characterOwnerKey(value) && characterOwnerKey(value) === characterOwnerKey(entityId)) {
-            const owner = value.match(/^chr_\d+_[^_]+/i)?.[0] || '';
-            return value.slice(owner.length + Number(value[owner.length] === '_'));
-        }
-        return value;
-    }
-
-    function skillDisplayName(item, characterId) {
-        const suffix = skillSuffix(item.id, item.ownerPrefix || characterId);
-        return suffix || item.id;
     }
 
     function skillIconPath(iconId) {
@@ -780,7 +775,7 @@ export default function initialize() {
     }
 
     function itemSearchText(item, character, group) {
-        return [item.id, item.name, skillDisplayName(item, character.id), character.name, character.engName,
+        return [item.id, item.name, item.displayName, character.name, character.engName,
             group.displayName, group.skillGroupId].filter(Boolean).join(' ').toLowerCase();
     }
 
@@ -792,27 +787,6 @@ export default function initialize() {
         return ['other_misc', t('directory.otherGroups.misc', null, '其他'), 4];
     }
 
-    function inferCharacterGroup(character, skillId) {
-        const normalizedId = normalizedCharacterSkillId(skillId);
-        if (/_plunging_attack_start(?:_|$)/i.test(normalizedId)) {
-            const normalAttackGroup = character.groups.find(group => Number(group.skillGroupType) === 0);
-            if (normalAttackGroup) return normalAttackGroup;
-        }
-        let winner = null;
-        let winnerLength = -1;
-        character.groups.forEach(group => {
-            (group.skillIdList || []).forEach(rootId => {
-                const normalizedRoot = normalizedCharacterSkillId(rootId);
-                if ((normalizedId === normalizedRoot || normalizedId.startsWith(`${normalizedRoot}_`))
-                    && normalizedRoot.length > winnerLength) {
-                    winner = group;
-                    winnerLength = normalizedRoot.length;
-                }
-            });
-        });
-        return winner;
-    }
-
     function buildDirectory(manifest, characters, growth, enemyDisplay, enemies) {
         const manifestMap = new Map(manifest.map(item => [item.id, item]));
         const assigned = new Set();
@@ -820,7 +794,7 @@ export default function initialize() {
         const characterAliases = new Map();
 
         Object.keys(characters || {}).forEach((charId, sourceOrder) => {
-            if (isSuppressedEntity(charId)) return;
+            if (!visibleCombatSkill({ id: charId }, true)) return;
             const char = characters[charId] || {};
             const grow = growth?.[charId] || {};
             records.set(charId, {
@@ -865,8 +839,9 @@ export default function initialize() {
                 || characterAliases.get(characterOwnerKey(item.id));
             if (!charId) return;
             const character = records.get(charId);
-            let group = inferCharacterGroup(character, item.id);
-            if (!group) group = character.groups.find(entry => entry.id === `${charId}__other_actions`);
+            // A matching character prefix is useful for navigation, but it
+            // cannot prove which skill group an unlisted action belongs to.
+            let group = character.groups.find(entry => entry.id === `${charId}__other_actions`);
             if (!group) {
                 group = { id: `${charId}__other_actions`, skillGroupId: `${charId}__other_actions`, order: 90,
                     displayName: t('directory.groups.otherCombatActions', null, '其他战斗动作'),
@@ -914,7 +889,7 @@ export default function initialize() {
                 };
                 enemyRecords.set(templateId, enemy);
             }
-            enemy.groups[0].skills.push({ ...item, ownerPrefix: enemyId });
+            enemy.groups[0].skills.push(item);
             assigned.add(item.id);
         });
 
@@ -940,9 +915,16 @@ export default function initialize() {
         directory.forEach(character => {
             character.groups.sort((a, b) => a.order - b.order || a.skillGroupId.localeCompare(b.skillGroupId));
             character.groups.forEach(group => {
-                group.skills.sort((a, b) => Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || a.id.localeCompare(b.id));
-                group.skills = group.skills.map(item => ({ ...item, displayName: skillDisplayName(item, character.id) }));
-                group.searchText = `${group.displayName} ${group.skillGroupId}`.toLowerCase();
+                const roots = new Map((group.skillIdList || []).map((id, index) => [id, index]));
+                group.skills.sort((a, b) => (roots.get(a.id) ?? Infinity) - (roots.get(b.id) ?? Infinity)
+                    || Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || a.id.localeCompare(b.id));
+                group.skills = group.skills.map(item => ({
+                    ...item, idLabel: skillIdLabel(item.id),
+                    displayName: actionCaption(group, item.id, skillActionName(item.id, patchesFor(item.id)))
+                }));
+                const descriptions = Object.entries(group).filter(([key]) => /^(desc|conditionPostDesc\d+)$/.test(key))
+                    .map(([, ref]) => gamePlainText(gameText(ref, '')));
+                group.searchText = [group.displayName, group.skillGroupId, ...descriptions].join(' ').toLowerCase();
                 group.skills.forEach(item => { item.searchText = itemSearchText(item, character, group); });
             });
             character.searchText = `${character.id} ${character.name} ${character.engName}`.toLowerCase();
@@ -999,9 +981,9 @@ export default function initialize() {
                     data-combatv3-action="select-skill" data-skill-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
                     data-character-id="${escapeHtml(character.id)}" data-group-id="${escapeHtml(group.id)}"
-                    aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
+                    aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(showHidden() ? item.idLabel : item.displayName)}">
                     <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
-                    <span class="ake-ui-tree__item-subtitle">SkillData</span>
+                    ${showHidden() && item.displayName !== item.idLabel ? `<span class="ake-ui-tree__item-subtitle">${escapeHtml(item.idLabel)}</span>` : ''}
                 </a>`).join('');
             const groups = characterOpen ? (character.entityKind === 'enemy'
                 ? character.groups.map(renderSkillItems).join('')
@@ -1125,6 +1107,7 @@ export default function initialize() {
                 selectionHints: collection(rawSpatial.selectionHints),
                 targetSearches: collection(rawSpatial.targetSearches),
                 impactVolumes: collection(rawSpatial.impactVolumes),
+                pulls: collection(rawSpatial.pulls),
                 persistentFields: collection(rawSpatial.persistentFields),
                 collisionVolumes: collection(rawSpatial.collisionVolumes),
                 relations: collection(rawSpatial.relations),
@@ -1157,8 +1140,12 @@ export default function initialize() {
         const entity = owner?.character || {};
         const isCharacter = entity.entityKind === 'character';
         const isEnemy = entity.entityKind === 'enemy';
+        const scopes = new Map();
         const context = {
             level: state.level,
+            onSpatialScope(scopeId, data, events, blackboard) {
+                scopes.set(scopeId, { data, events, blackboard, captions: new Map() });
+            },
             manifestItem: state.currentItem,
             entity,
             character: isCharacter ? entity : {},
@@ -1183,8 +1170,8 @@ export default function initialize() {
         }
         if (token !== state.detailToken) return;
         state.analysisSource = result;
+        state.spatialScopes = scopes;
         state.analysis = normalizeAnalysis(result);
-        graphView?.setGraph(state.analysis.graph, state.analysis);
         renderDetail();
     }
 
@@ -1199,6 +1186,7 @@ export default function initialize() {
         state.currentPatch = null;
         state.analysis = emptyAnalysis();
         state.analysisSource = null;
+        state.spatialScopes = null;
         graphView?.setGraph(null, null);
         state.showPerformance = false;
         state.expandedCharacters.add(owner.character.id);
@@ -1209,6 +1197,7 @@ export default function initialize() {
         closeDirectoryDrawer(root);
         elements.detail.innerHTML = loadingHtml(owner.item.displayName,
             t('loading.analyzing', null, '正在分析战斗数据'));
+        resetOverview();
         const token = ++state.detailToken;
         if (settings.updateUrl !== false) updateDeepLink();
         try {
@@ -1301,20 +1290,34 @@ export default function initialize() {
     }
 
     function numericPoiseSummary(groups) {
-        const values = groups.flatMap(group => group.poise.map(hit => Number(resolvedScalar(hit.poiseValue))))
-            .filter(Number.isFinite);
-        const conditional = groups.some(group => group.branchPath.length > 0);
-        return values.length && !conditional ? values.reduce((sum, value) => sum + value, 0) : undefined;
+        const hits = groups.flatMap(group => group.poise);
+        const raw = state.currentData;
+        const { events } = state.analysisSource;
+        if (!hits.length || events.some(e => e.enabled && !e.presentation && e.type === 'JumpToAction')) return;
+        const board = bindings(state.analysisSource, null, raw);
+        const frames = new Set();
+        let sum = 0;
+        for (const hit of hits) {
+            const event = events[hit.eventIndex];
+            const group = (raw.actionGroupData || raw).timelineActions?.[event?.groupIndex]?._sequenceActionData;
+            if (!event?.enabled || event.presentation || event.source !== 'timeline' || event.parentEventIndex != null
+                || !Number.isFinite(event.startFrame) || frames.has(event.startFrame) || hit.branchPath?.length
+                || group?.actionData?.[0] !== event.raw || group.onlyExecuteWhenSourceIsGuard || group.onlyExecuteWhenSourceIsMainChar
+                || hit.raw.onlyEnableForMainChar || hit.raw.damageProcessors?.length || hit.raw.reduceDamageForGuard) return;
+            frames.add(event.startFrame);
+            board.at(event);
+            const value = poiseAmount(hit.raw, board);
+            if (value == null) return;
+            sum += value;
+        }
+        return sum > 0 ? sum : undefined;
     }
 
     function superArmorSummary() {
-        const windows = state.analysis.windows.filter(item => ['superArmor', 'buffSuperArmor'].includes(item.kind));
+        const windows = state.analysis.windows.filter(item => item.kind === 'superArmor');
         if (!windows.length) return undefined;
         const summaries = windows.map(item => {
-            const buffArmor = isObject(item.values)
-                ? Object.entries(item.values).find(([key]) => /super.?armor/i.test(key))?.[1]
-                : undefined;
-            const value = resolvedScalar(item.superArmorValue ?? buffArmor);
+            const value = resolvedScalar(item.superArmorValue);
             const impact = resolvedScalar(item.impactResistance);
             const range = isPresent(item.startFrame)
                 ? (item.endFrame !== item.startFrame
@@ -1323,7 +1326,7 @@ export default function initialize() {
                     : t('units.frames', { value: formatValue(item.startFrame) }, `${formatValue(item.startFrame)} 帧`))
                 : '';
             return {
-                value: [isPresent(value) ? value : item.buffId || 'Buff', isPresent(impact) ? `${timelineFieldLabel('impactResistance')} ${impact}` : '']
+                value: [isPresent(value) ? value : '—', isPresent(impact) ? `${timelineFieldLabel('impactResistance')} ${impact}` : '']
                     .filter(Boolean).join(' · '),
                 range
             };
@@ -1347,11 +1350,11 @@ export default function initialize() {
     const SPATIAL_CENTER_KEYS = Object.freeze({
         owner: ['spatial.centers.owner', '自身'],
         self: ['spatial.centers.owner', '自身'],
-        source: ['spatial.centers.source', '来源实体'],
+        source: ['spatial.centers.source', '效果来源'],
         target: ['spatial.centers.target', '目标'],
-        contexttarget: ['spatial.centers.contextTarget', '上下文目标'],
-        contextposition: ['spatial.centers.contextPosition', '上下文位置'],
-        actionowner: ['spatial.centers.actionOwner', '动作执行者'],
+        contexttarget: ['spatial.centers.contextTarget', '技能指定的目标'],
+        contextposition: ['spatial.centers.contextPosition', '技能指定的位置'],
+        actionowner: ['spatial.centers.actionOwner', '发起动作的角色'],
         inputcenter: ['spatial.centers.inputCenter', '输入中心'],
         position: ['spatial.centers.position', '指定位置'],
         point: ['spatial.centers.position', '指定位置'],
@@ -1392,7 +1395,7 @@ export default function initialize() {
         }
         if (isUnresolvedSpatialValue(value, fact)) return {
             unresolved: true,
-            text: t('spatial.values.unresolved', null, '运行时传入/未解析')
+            text: t('spatial.values.unresolved', null, '取决于战斗情况')
         };
         let scalar = value;
         if (isObject(scalar)) {
@@ -1464,7 +1467,7 @@ export default function initialize() {
             return distance.text
                 ? (distance.unresolved ? distance.text : t('units.meters', { value: distance.text }, `${distance.text} 米`))
                 : (isUnresolvedSpatialValue(undefined, fact)
-                    ? t('spatial.values.unresolved', null, '运行时传入/未解析') : '');
+                    ? t('spatial.values.unresolved', null, '取决于战斗情况') : '');
         }
         const shape = spatialShapeLabel(geometry.shape ?? geometry.shapeType ?? fact.shape ?? fact.shapeType ?? fact.type);
         const dimensions = [
@@ -1478,7 +1481,7 @@ export default function initialize() {
         ].filter(Boolean);
         if (!dimensions.length) dimensions.push(...spatialSizeParts(fact));
         const unresolved = isUnresolvedSpatialValue(undefined, fact)
-            ? t('spatial.values.unresolved', null, '运行时传入/未解析') : '';
+            ? t('spatial.values.unresolved', null, '取决于战斗情况') : '';
         return [shape, ...dimensions, (!dimensions.length ? unresolved : '')].filter(Boolean).join(' · ');
     }
 
@@ -1501,17 +1504,40 @@ export default function initialize() {
         return entry ? t(entry[0], null, entry[1]) : formatValue(value);
     }
 
+    function spatialBranch(condition) {
+        const scope = state.spatialScopes?.get(condition.controllerScope);
+        const event = scope?.events[condition.controllerEventIndex];
+        if (event?.type !== 'IfElseAction') return '';
+        const key = event.index + '/' + condition.outcome;
+        if (!scope.captions.has(key)) {
+            const id = scope.data.skillId;
+            scope.board ??= bindings(scope, state.tables.potentials?.get(id), scope.data, state.tables.talents?.get(id));
+            scope.board.at(event);
+            const lines = conditionSequence(event.raw.conditionAction?.actionData, scope.board, state.tables.words,
+                condition.outcome === 'success');
+            scope.captions.set(key, lines.join(' · '));
+        }
+        return scope.captions.get(key);
+    }
+
     function spatialConditionText(condition, depth) {
         if (!isPresent(condition)) return '';
+        const words = state.tables.words;
         if (['string', 'number', 'boolean'].includes(typeof condition)) return formatValue(condition);
         if (Array.isArray(condition)) {
-            return condition.map(item => spatialConditionText(item, (depth || 0) + 1)).filter(Boolean)
+            return compactConditions(condition.map(item => spatialConditionText(item, (depth || 0) + 1)), words)
                 .join(t('spatial.conditions.andSeparator', null, '，'));
         }
         if (!isObject(condition) || (depth || 0) > 3) {
-            return t('spatial.conditions.runtime', null, '运行时条件');
+            return words.other;
         }
-        const direct = firstValue(condition, ['displayText', 'text', 'label', 'expression', 'description']);
+        if (condition.type === 'branch') {
+            const caption = spatialBranch(condition);
+            if (caption && (!showHidden() || caption !== words.other)) return caption;
+            if (!showHidden()) return words.other;
+        }
+        const direct = firstValue(condition, showHidden() ? ['displayText', 'text', 'label', 'expression', 'description']
+            : ['displayText', 'text', 'label', 'description']);
         if (isPresent(direct)) {
             const expression = isObject(direct)
                 ? spatialConditionText(direct, (depth || 0) + 1)
@@ -1523,11 +1549,9 @@ export default function initialize() {
             return expression;
         }
         if (String(condition.type || '').toLowerCase() === 'external' && isPresent(condition.sourceId)) {
-            const potential = String(condition.sourceId).match(/potential[_-]?(\d+)(?:\D|$)/i);
-            if (potential) {
-                return t('spatial.conditions.potentialLevel', { level: potential[1] }, `潜能 ${potential[1]}`);
-            }
-            if (!showHidden()) return window.akeI18n.t('actionGraph.spatialCards.externalCondition');
+            const upgrade = words.names.upgrades.get(condition.sourceId);
+            if (upgrade) return words.rule(upgrade.name ? 'talentLevel' : 'afterUnlock', upgrade);
+            if (!showHidden()) return words.other;
             return t('spatial.conditions.externalSource', { source: formatValue(condition.sourceId) },
                 `外部条件 ${formatValue(condition.sourceId)}`);
         }
@@ -1537,17 +1561,19 @@ export default function initialize() {
             const separator = /or|any/.test(mode)
                 ? t('spatial.conditions.orSeparator', null, ' 或 ')
                 : t('spatial.conditions.andSeparator', null, '，');
-            return children.map(item => spatialConditionText(item, (depth || 0) + 1)).filter(Boolean).join(separator);
+            const parts = children.map(item => spatialConditionText(item, (depth || 0) + 1)).filter(Boolean);
+            if (/or|any/.test(mode)) return parts.includes(words.other) ? words.other : parts.join(separator);
+            return compactConditions(parts, words).join(separator);
         }
         const left = firstValue(condition, ['left', 'key', 'blackboardKey', 'field', 'source']);
         const right = firstValue(condition, ['right', 'value', 'target', 'threshold']);
         const operator = firstValue(condition, ['compare', 'comparison', 'operator', 'op']);
-        if (isPresent(left) && isPresent(operator) && isPresent(right)) {
+        if (showHidden() && isPresent(left) && isPresent(operator) && isPresent(right)) {
             const leftText = isObject(left) ? firstValue(left, ['key', 'blackboardKey', 'name', 'value']) : left;
             const rightText = isObject(right) ? spatialScalar(right).text : formatValue(right);
             return [formatValue(leftText), spatialOperatorLabel(operator), rightText].filter(Boolean).join(' ');
         }
-        return t('spatial.conditions.runtime', null, '运行时条件');
+        return words.other;
     }
 
     function spatialTimingText(fact) {
@@ -1576,9 +1602,7 @@ export default function initialize() {
         if (isPresent(named)) return named;
         const skillId = source.skillId ?? fact?.skillId;
         if (isPresent(skillId) && skillId !== state.activeSkillId) {
-            const displayId = String(skillId).startsWith(`${state.activeSkillId}_`)
-                ? String(skillId).slice(state.activeSkillId.length + 1)
-                : formatValue(skillId);
+            const displayId = skillIdLabel(skillId);
             return t('spatial.sources.childSkill', { skillId: displayId }, `子技能：${displayId}`);
         }
         if (typeof fact?.source !== 'string') return '';
@@ -1738,9 +1762,7 @@ export default function initialize() {
         if (text.startsWith('event:')) return t('spatial.sources.skillEvent', null, '技能事件');
         if (text.startsWith('skill:')) {
             const skillId = text.slice('skill:'.length);
-            const displayId = skillId.startsWith(`${state.activeSkillId}_`)
-                ? skillId.slice(state.activeSkillId.length + 1)
-                : skillId;
+            const displayId = skillIdLabel(skillId);
             return skillId === state.activeSkillId
                 ? t('spatial.sources.currentSkill', null, '当前技能')
                 : t('spatial.sources.childSkill', { skillId: displayId }, `子技能：${displayId}`);
@@ -1774,7 +1796,7 @@ export default function initialize() {
                 from: fromText, relation: relationLabel || formatValue(relation.type), to: toText
             }, `${fromText} → ${relationLabel || formatValue(relation.type)} → ${toText}`);
         }
-        return relationLabel || t('spatial.relations.runtime', null, '运行时范围关系');
+        return relationLabel || t('spatial.relations.runtime', null, '范围随战斗情况变化');
     }
 
     function renderSpatialEffects() {
@@ -1812,7 +1834,7 @@ export default function initialize() {
         add(collection(spatial.targetSearches).filter(fact => !usedSearches.has(fact.id)), 'search');
         add(spatial.collisionVolumes, 'collision');
         add(spatial.persistentFields, 'field');
-        if (!sources.size && !spatial.warnings.length && !spatial.pendingReferences.length) return '';
+        if (!sources.size && !spatial.pulls.length && !spatial.warnings.length && !spatial.pendingReferences.length) return '';
         const isRoot = fact => !fact.origin && (!fact.skillId || fact.skillId === (state.currentData?.skillId || state.activeSkillId));
         const row = (label, content) => `<dt>${escapeHtml(label)}</dt><dd>${content}</dd>`;
         const plainRow = (label, value) => row(label, escapeHtml(value || st('unknown')));
@@ -1826,7 +1848,7 @@ export default function initialize() {
             const owner = rootSource ? state.activeOwner : ownerFor(source.fact.skillId);
             const sourceLabel = rootSource ? st('currentSkill')
                 : st('childSkill', { number: ++childNumber });
-            const sourceName = owner?.item?.displayName === source.fact.skillId && !showHidden() ? '' : owner?.item?.displayName;
+            const sourceName = owner?.item?.displayName;
             const title = [sourceLabel, sourceName].filter(Boolean).join(' · ');
             const sourceLink = !rootSource && owner ? window.AKEUI.entryLinkHtml({
                 plugin: MODULE_ID, id: source.fact.skillId, label: st('openSkill'), content: st('openSkill')
@@ -1895,8 +1917,11 @@ export default function initialize() {
         const pending = spatial.pendingReferences.length;
         const warnings = spatial.warnings.length;
         return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(st('title'))}</h2></header>
+            ${combatRangeOverview(state.analysisSource, state.currentData, state.activeOwner.character.entityKind === 'character', spatialConditionText)}
+            <details class="ake-ui-details">${disclosureSummary(t('overview.rangeDetails'))}<div class="ake-ui-details__body">
             <p class="ake-ui-section__meta">${escapeHtml(st('notice'))}</p>${sections}
             ${relations ? `<details class="ake-ui-details">${disclosureSummary(st('relations'))}<div class="ake-ui-details__body"><ul>${relations}</ul></div></details>` : ''}
+            </div></details>
             ${pending || warnings ? `<p class="combatv3-note is-warning">${escapeHtml(st('incomplete', { pending, warnings }))}</p>` : ''}</section>`;
     }
 
@@ -1917,13 +1942,13 @@ export default function initialize() {
                 ? firstValue(basic, ['offsetRecordFrame', 'offsetFrame']) ?? raw.offsetRecordFrame : undefined, true],
             ['firstHitFrame', metricLabel('firstHitFrame', '首段命中'), firstValue(basic, ['firstHitFrame', 'startupFrame', 'startupFrames']) ?? (hitFrames.length ? Math.min(...hitFrames) : undefined), true],
             ['lastHitFrame', metricLabel('lastHitFrame', '末段命中'), firstValue(basic, ['lastHitFrame']) ?? (hitFrames.length ? Math.max(...hitFrames) : undefined), false],
-            ['hitCount', metricLabel('hitCount', '命中段数'), firstValue(basic, ['hitCount']) ?? hitGroups.length, true],
-            ['runtimeCooldown', t('metrics.runtimeCooldown', null, '运行时冷却'), hasNonZeroValue(runtimeCooldown) ? runtimeCooldown : undefined, false],
+            ['hitCount', t('overview.directCount'), hitGroups.length || undefined, true],
+            ['runtimeCooldown', t('metrics.runtimeCooldown', null, '战斗中的冷却'), hasNonZeroValue(runtimeCooldown) ? runtimeCooldown : undefined, false],
             ['costCommitFrame', t('metrics.costCommitFrame', null, '资源提交帧'), runtimeCast.startCdFrame ?? raw.castData?.startCdFrame, false],
             ['attackRangeType', t('metrics.attackRangeType', null, '攻击距离类型'), targeting.attackRangeType, false],
             ['confirmedPoiseDamage', t('metrics.confirmedPoiseDamage', null, '确定路径总削韧'), numericPoiseSummary(hitGroups), false],
             ['patchCost', t('metrics.patchCost', null, '等级配置消耗'), hasNonZeroValue(patch.costValue) ? `${costTypeLabel(patch.costType)} ${formatValue(patch.costValue)}` : undefined, false],
-            ['runtimeCost', t('metrics.runtimeCost', null, '运行时消耗'), hasNonZeroValue(runtimeCast.costValue) ? `${costTypeLabel(runtimeCast.costType)} ${formatValue(resolvedScalar(runtimeCast.costValue))}` : undefined, false],
+            ['runtimeCost', t('metrics.runtimeCost', null, '战斗中的消耗'), hasNonZeroValue(runtimeCast.costValue) ? `${costTypeLabel(runtimeCast.costType)} ${formatValue(resolvedScalar(runtimeCast.costValue))}` : undefined, false],
             ['skillSuperArmor', t('metrics.skillSuperArmor', null, '技能抗打断'), superArmorSummary(), true],
             ['canMove', t('metrics.canMove', null, '可移动施放'), mobility.canMove === true ? true : undefined, false],
             ['canCastInAir', t('metrics.canCastInAir', null, '可空中施放'), mobility.canCastInAir === true ? true : undefined, false],
@@ -1946,7 +1971,6 @@ export default function initialize() {
     function renderIdentity() {
         const owner = state.activeOwner;
         const raw = state.currentData || {};
-        const basic = state.analysis.basic;
         const patch = state.currentPatch || {};
         const icon = skillIconPath(patch.iconId || owner.group.icon) || owner.character.icon || '';
         const entityLabel = owner.character.entityKind === 'enemy'
@@ -1955,20 +1979,26 @@ export default function initialize() {
                 ? t('directory.entityKinds.character', null, '角色')
                 : t('directory.entityKinds.category', null, '归类'));
         const isEnemy = owner.character.entityKind === 'enemy';
-        const title = gameText(patch.skillName,
-            firstValue(basic, ['name', 'skillName', 'title']) || raw.skillName || owner.item.displayName);
+        const primary = owner.group.skillIdList?.includes(owner.item.id);
+        const actionName = skillActionName(owner.item.id, [patch], raw);
+        const groupHeading = primary && owner.group.skillIdList.length === 1 && actionName === skillIdLabel(owner.item.id)
+            && owner.group.displayName && !showHidden();
+        const title = groupHeading ? owner.group.displayName : actionCaption(owner.group, owner.item.id, actionName);
+        const groupTitle = [...new Set([localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]),
+            owner.group.displayName].filter(Boolean))].join(' · ');
         const levels = [...new Set(patchesFor(owner.item.id).map(item => Number(item.level)))].sort((a, b) => a - b);
         const options = (levels.length ? levels : [state.level]).map(level =>
             `<option value="${escapeHtml(level)}"${Number(level) === Number(state.level) ? ' selected' : ''}>${escapeHtml(t('units.level', { value: level }, `等级 ${level}`))}</option>`).join('');
         const tags = [
             enumValueLabel('castTypes', raw.castType),
-            enumValueLabel('skillSpecifications', raw.skillSpecification),
-            enumValueLabel('passiveSkillTypes', raw.passiveSkillType)
+            raw.skillSpecification !== 'Default' && enumValueLabel('skillSpecifications', raw.skillSpecification),
+            (showHidden() || raw.castType === 'Passive') && enumValueLabel('passiveSkillTypes', raw.passiveSkillType)
         ].filter(Boolean);
-        const displayId = raw.skillId || owner.item.id;
-        const code = displayId !== owner.item.id
-            ? window.AKEUI.element('code', 'ake-ui-detail-id', owner.item.id) : null;
-        if (code) code.title = owner.item.id;
+        const displayId = skillIdLabel(raw.skillId || owner.item.id);
+        const fileLabel = owner.item.idLabel;
+        const code = showHidden() && displayId !== fileLabel && title !== fileLabel
+            ? window.AKEUI.element('code', 'ake-ui-detail-id', fileLabel) : null;
+        if (code) code.title = fileLabel;
         const ownerPlugin = owner.character.entityKind === 'character' ? 'v3_character'
             : (owner.character.entityKind === 'enemy' ? 'v3_enemy' : '');
         const ownerLink = ownerPlugin
@@ -1977,9 +2007,10 @@ export default function initialize() {
         const detailHeader = window.AKEUI.detailHeader({
             icon: icon ? { src: icon } : null,
             beforeTitle: ownerLink,
-            eyebrow: isEnemy ? entityLabel : owner.group.displayName,
+            eyebrow: groupHeading ? localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]) : primary ? groupTitle
+                : isEnemy ? entityLabel : owner.group.displayName,
             title,
-            subtitle: displayId,
+            subtitle: showHidden() && title !== displayId ? displayId : '',
             after: null
         });
         const contextBar = `<div class="combatv3-context-bar"><div class="combatv3-context-row">
@@ -1996,10 +2027,10 @@ export default function initialize() {
             label: t('tabs.sections', null, '战斗信息分区'),
             attributes: { class: 'ake-ui-tabs combatv3-section-switcher' },
             items: [
-                ['core', 'coreSection'], ['graph', 'graphSection'], ['key', 'keySection'], ['debug', 'debugSection']
+                ['overview'], ['core', 'coreSection'], ['key', 'keySection'], ['graph', 'graphSection'], ['debug', 'debugSection']
             ].map(([id, label]) => ({
                 id: `combatv3SectionButton-${id}`,
-                label: window.akeI18n?.t(`actionGraph.${label}`),
+                label: id === 'overview' ? t('overview.tab') : window.akeI18n?.t(`actionGraph.${label}`),
                 active: state.activeSection === id,
                 controls: `combatv3Section-${id}`,
                 attributes: { 'data-combatv3-action': 'select-section', 'data-section': id }
@@ -2058,12 +2089,16 @@ export default function initialize() {
         return Number.isFinite(value) ? value : null;
     }
 
+    const timelineBounds = new WeakMap();
     function timelineMax() {
-        const values = [Number(state.currentData?.durationFrame), Number(firstValue(state.analysis.basic, ['durationFrame', 'durationFrames', 'totalFrames']))];
+        if (timelineBounds.has(state.analysis)) return timelineBounds.get(state.analysis);
+        let max = Math.max(1, Number(state.currentData?.durationFrame) || 0,
+            Number(firstValue(state.analysis.basic, ['durationFrame', 'durationFrames', 'totalFrames'])) || 0);
         [...state.analysis.windows, ...state.analysis.hits, ...state.analysis.events].forEach(item => {
-            values.push(frameOf(item, ['frame', 'startFrame', 'start', 'from']), frameOf(item, ['endFrame', 'end', 'to']));
+            max = Math.max(max, frameOf(item, ['frame', 'startFrame', 'start', 'from']) || 0, frameOf(item, ['endFrame', 'end', 'to']) || 0);
         });
-        return Math.max(1, ...values.filter(Number.isFinite));
+        timelineBounds.set(state.analysis, max);
+        return max;
     }
 
     function windowKind(item) {
@@ -2242,17 +2277,22 @@ export default function initialize() {
         return formatValue(firstValue(hit, paths));
     }
 
-    function hitScale(hit) {
-        const value = resolvedScalar(hit.atkScale);
-        if (typeof value === 'number') {
-            const amount = formatValue(value * 100);
-            return t('units.atkPercent', { value: amount }, `${amount}% ATK`);
+    function hitScale(hit, board) {
+        board.at(state.analysisSource.events[hit.eventIndex]);
+        if (!hit.simpleCalculation && hit.atkCalculationType !== 'AtkScaleCalculation') {
+            const amount = definiteDamage(hit.raw, board);
+            return amount == null ? t('prose.nonRatio') : t('prose.directValue', { n: formatValue(amount) });
         }
-        return resolvedLabel(hit.atkScale);
+        const value = board.value(hit.atkScale);
+        if (!Number.isFinite(value)) return t('prose.varies');
+        const amount = formatValue(+(value * 100).toFixed(3));
+        return t('units.atkPercent', { value: amount }, `${amount}% ATK`);
     }
 
-    function hitPoise(hit) {
-        return resolvedLabel(hit.poiseValue);
+    function hitPoise(hit, board) {
+        board.at(state.analysisSource.events[hit.eventIndex]);
+        const value = poiseAmount(hit.raw, board);
+        return value == null ? t('prose.variesPoise') : formatValue(value);
     }
 
     function hitResources(group) {
@@ -2263,6 +2303,11 @@ export default function initialize() {
 
     function renderHits() {
         const hits = groupedHits();
+        const board = bindings(state.analysisSource, null, state.currentData);
+        const linked = state.analysis.links.some(link => isCombatCallback(link) && state.analysis.events[link.eventIndex]?.enabled);
+        const heading = linked ? t('overview.directLedger') : t('sections.hitLedger', null, '伤害记录（含不同情况）');
+        const hint = linked ? `<p class="combatv3-overview-note">${escapeHtml(t('overview.indirect'))}
+            <button type="button" class="ake-ui-button ake-ui-button--secondary" data-combatv3-action="open-overview">${escapeHtml(t('overview.tab'))}</button></p>` : '';
         const hitTiming = hit => {
             if (!isPresent(hit.startFrame)) return '--';
             return hit.endFrame !== hit.startFrame
@@ -2273,14 +2318,14 @@ export default function initialize() {
         const body = hits.map((hit, index) => `<tr><td>${escapeHtml(index + 1)}</td>
             <td>${escapeHtml(hitTiming(hit))}</td>
             <td>${escapeHtml([...hit.damageTypes].map(attackAttributeLabel).join(' / ') || '--')}</td>
-            <td>${escapeHtml(hit.hp.map(hitScale).join(' / ') || '--')}</td>
-            <td>${escapeHtml(hit.poise.map(hitPoise).join(' / ') || '--')}</td>
+            <td>${escapeHtml(hit.hp.map(row => hitScale(row, board)).join(' / ') || '--')}</td>
+            <td>${escapeHtml(hit.poise.map(row => hitPoise(row, board)).join(' / ') || '--')}</td>
             <td data-column="logic">${escapeHtml(hitResources(hit) || '--')}</td>
-            <td data-column="note">${escapeHtml([hit.branchPath.join(' → '), hit.targetGroupKey].filter(Boolean).join(' · ') || '--')}</td></tr>`).join('');
-        return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(t('sections.hitLedger', null, '命中账本'))}</h2>
-            <span class="ake-ui-section__meta">${escapeHtml(t('counts.hits', { count: hits.length }, `${hits.length} 段`))}</span></header>
+            <td data-column="note">${escapeHtml([hit.branchPath.join(' → '), showHidden() && hit.targetGroupKey].filter(Boolean).join(' · ') || '--')}</td></tr>`).join('');
+        return `<section class="ake-ui-section"><header class="ake-ui-section__header"><h2 class="ake-ui-section__title">${escapeHtml(heading)}</h2>
+            ${hits.length ? `<span class="ake-ui-section__meta">${escapeHtml(t('counts.hits', { count: hits.length }, `${hits.length} 条记录`))}</span>` : ''}</header>${hint}
             ${hits.length ? `<div class="ake-ui-table-shell"><table class="combatv3-ledger"><thead><tr><th>${escapeHtml(t('columns.hits.index', null, '#'))}</th><th>${escapeHtml(t('columns.hits.time', null, '时点'))}</th><th>${escapeHtml(t('columns.hits.type', null, '类型'))}</th><th>${escapeHtml(t('columns.hits.damage', null, '倍率/伤害'))}</th><th>${escapeHtml(t('columns.hits.poise', null, '破韧/失衡'))}</th><th>${escapeHtml(t('columns.hits.resource', null, '资源/异常'))}</th><th>${escapeHtml(t('columns.hits.note', null, '条件/目标'))}</th></tr></thead><tbody>${body}</tbody></table></div>`
-                : `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noHits', null, '未识别到命中结算'))}</div>`}</section>`;
+                : linked ? '' : `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noHits', null, '未识别到命中结算'))}</div>`}</section>`;
     }
 
     function isPerformanceEvent(event) {
@@ -2297,9 +2342,22 @@ export default function initialize() {
             || t('events.named', { index: index + 1 }, `事件 ${index + 1}`);
     }
 
-    function renderTimeline() {
-        const events = state.showPerformance ? state.analysis.events : state.analysis.events.filter(event => !isPerformanceEvent(event));
-        const rows = events.map((event, index) => ({ ...event, label: eventLabel(event, index) }));
+    const timelinePageSize = 64;
+    function renderTimeline(focusIndex) {
+        const events = state.timelineRows;
+        if (Number.isInteger(focusIndex)) {
+            const index = events.findIndex(event => event.index === focusIndex);
+            if (index >= 0) state.timelinePage = Math.floor(index / timelinePageSize);
+        }
+        const last = Math.max(0, Math.ceil(events.length / timelinePageSize) - 1);
+        state.timelinePage = Math.max(0, Math.min(state.timelinePage, last));
+        const start = state.timelinePage * timelinePageSize;
+        const rows = events.slice(start, start + timelinePageSize)
+            .map((event, index) => ({ ...event, label: eventLabel(event, start + index) }));
+        const pageButton = (step, key) => `<button type="button" class="ake-ui-button ake-ui-button--secondary"
+            data-combatv3-action="timeline-page" data-step="${step}" ${state.timelinePage + step < 0 || state.timelinePage + step > last ? 'disabled' : ''}>${escapeHtml(t('overview.' + key))}</button>`;
+        const paging = last ? `<div class="combatv3-timeline-paging">${pageButton(-1, 'prev')}${pageButton(1, 'next')}
+            <span>${start + 1}–${start + rows.length} / ${events.length}</span></div>` : '';
         const performanceLabel = t('buttons.showPerformance', null, '含表现事件');
         return `<div class="combatv3-editor__timeline-tools"><h3 class="ake-ui-section__title" id="combatv3TimelineTitle">${escapeHtml(t('tabs.timeline', null, '战斗时间轴'))}</h3>
             <label class="combatv3-timeline-filter"><span>${escapeHtml(performanceLabel)}</span>
@@ -2307,7 +2365,7 @@ export default function initialize() {
             <span class="ake-ui-section__meta">${escapeHtml(t('counts.filteredEvents', {
                 visible: events.length,
                 total: state.analysis.events.length
-            }, `${events.length} / ${state.analysis.events.length} 项`))}</span></div>
+            }, `${events.length} / ${state.analysis.events.length} 项`))}</span>${paging}</div>
             ${renderWindowStage(rows, t('empty.noTimelineEvents', null, '分析器未返回战斗时间轴事件'))}`;
     }
 
@@ -2387,7 +2445,13 @@ export default function initialize() {
         if (elements.detail.hasPointerCapture(pointerId)) elements.detail.releasePointerCapture(pointerId);
     }
 
-    function renderWorkspace() {
+    function refreshTimelineRows() {
+        state.timelineRows = state.showPerformance ? state.analysis.events
+            : state.analysis.events.filter(event => !isPerformanceEvent(event));
+    }
+
+    function renderWorkspace(focusIndex) {
+        refreshTimelineRows();
         const timelineToggle = window.AKEUI.disclosureButton({
             expanded: !state.timelineCollapsed,
             expandLabel: window.akeI18n?.t('actionGraph.expandTimeline'),
@@ -2406,7 +2470,7 @@ export default function initialize() {
                 ${timelineToggle.outerHTML}
             </div>
             <section class="ake-ui-section combatv3-editor__timeline" id="combatv3TimelineRegion" aria-labelledby="combatv3TimelineTitle">
-                <div id="combatv3TimelinePanel">${renderTimeline()}</div>
+                <div id="combatv3TimelinePanel">${renderTimeline(focusIndex)}</div>
             </section>
             <aside class="ake-ui-detail-aside combatv3-editor__inspector" id="combatv3InspectorPanel" hidden
                 aria-label="${escapeHtml(window.akeI18n?.t('actionGraph.parameters'))}">
@@ -2425,15 +2489,137 @@ export default function initialize() {
             '当前 SkillData 使用共享最新数据，角色与等级表使用所选历史版本；跨版本字段仅供对照。'))}</div>`;
     }
 
+    let releaseGuide;
+    let overviewRequest;
+    function resetOverview() {
+        overviewRequest?.abort();
+        overviewRequest = null;
+        releaseGuide?.();
+        releaseGuide = null;
+    }
+
+    async function loadOverviewEffects(panel) {
+        resetOverview();
+        overviewRequest = new AbortController();
+        const { signal } = overviewRequest;
+        const token = state.detailToken;
+        const isCurrent = () => !signal.aborted && token === state.detailToken && elements.detail.contains(panel);
+        panel.dataset.loaded = 'true';
+        panel.setAttribute('aria-busy', 'true');
+        try {
+            state.tables.buffAttributes ??= prepareBuffAttributes().catch(() => undefined);
+            await state.tables.buffAttributes;
+            if (!isCurrent()) return;
+            const loadBuff = createBuffReader(state.buffIndex, signal);
+            const { character, group } = state.activeOwner;
+            const item = { id: state.activeSkillId, raw: state.currentData, analysis: state.analysisSource, patch: state.currentPatch };
+            const rootSkills = new Set(state.activeOwner.character.groups.flatMap(group => group.skillIdList || []));
+            const result = await collectCombatEffects({
+                loadBuff, rootSkills, skillId: item.id, raw: item.raw, analysis: item.analysis,
+                onScope: captureFormulas(item), includeChecks: true,
+                level: state.level, patches: state.tables.patches, isCurrent,
+                potentials: state.tables.potentials, talents: state.tables.talents, names: state.tables.words.names,
+                character: state.activeOwner.character.entityKind === 'character',
+                loadSkill: id => {
+                    const owner = ownerFor(id);
+                    return owner ? fetchSkill(owner.item) : null;
+                },
+                analyzeSkill: window.AKEV3SkillData.analyzeSkill
+            });
+            if (!isCurrent()) return;
+            const labels = {
+                number: formatValue, damage: attackAttributeLabel, cost: costTypeLabel,
+                action: actionLabel, level: state.level, hidden: showHidden(),
+                buffs: state.buffIndex, skills: state.skillIndex, names: state.tables.words.names
+            };
+            item.effects = result.effects;
+            const filtered = { ...result, effects: result.effects.filter(row => row.kind !== 'check') };
+            panel.innerHTML = '<div data-skill-guide></div>' + combatEffectList(filtered, labels);
+            const host = panel.querySelector('[data-skill-guide]');
+            const tables = {
+                CharacterTable: state.tables.characters, CharacterPotentialTable: state.tables.unlocks,
+                PotentialTalentEffectTable: state.tables.potentialTalents
+            };
+            const failed = () => {
+                const retry = document.createElement('button');
+                retry.className = 'ake-ui-button ake-ui-button--secondary';
+                retry.type = 'button';
+                retry.dataset.combatv3Action = 'retry-effects';
+                retry.textContent = t('overview.moreEffects');
+                panel.append(retry);
+            };
+            let guide;
+            try {
+                guide = await inspectorGuide(item, { group, tables, row: character, signal, loadBuff,
+                    character: character.entityKind === 'character', level: state.level,
+                    issue() { /* The failed instance is reported below. */ }
+                }, labels.names);
+                if (!isCurrent()) return;
+                releaseGuide = mountGuide?.(host, guide);
+                if (guide.failed) failed();
+            } catch {
+                if (!isCurrent()) return;
+                failed();
+            }
+            panel.setAttribute('aria-busy', 'false');
+            // Reuse the file but resolve each application separately. Only
+            // identical parameters and target can share a preview.
+            const previews = new Map();
+            for (const node of panel.querySelectorAll('[data-buff-preview]')) {
+                const id = node.dataset.buffPreview;
+                if (!previews.has(id)) previews.set(id, []);
+                previews.get(id).push(node);
+            }
+            const ids = [...previews.keys()];
+            let cursor = 0;
+            async function preview() {
+                while (isCurrent() && cursor < ids.length) {
+                    const id = ids[cursor++];
+                    try {
+                        const raw = await loadBuff(id);
+                        if (!isCurrent()) return;
+                        for (const node of previews.get(id)) {
+                            const effect = filtered.effects[node.dataset.effect];
+                            const model = guide?.instances.get(effect);
+                            const first = model?.highlights?.length === 1 && model.highlights[0];
+                            const detail = first?.measurable && !first.conditions?.length
+                                ? [first.trigger, first.line].filter(Boolean).join(t('prose.comma')) : model?.title || getBuffTitle(raw);
+                            const timing = model?.briefTiming;
+                            const parts = [detail, timing && !detail.includes(timing) && timing, model?.example];
+                            node.textContent = ' · ' + parts.filter(Boolean).join(' · ');
+                        }
+                    } catch { /* A numbered entry remains available for inspection. */ }
+                }
+            }
+            await Promise.all(Array.from({ length: Math.min(3, ids.length) }, preview));
+        } catch {
+            if (!isCurrent()) return;
+            panel.setAttribute('aria-busy', 'false');
+            panel.innerHTML = `<button class="ake-ui-button" type="button" data-combatv3-action="retry-effects">${escapeHtml(t('overview.retry'))}</button>`;
+        }
+    }
+
     function renderDetail() {
         if (!state.currentData || !state.activeOwner) return;
         stopTimelineResize();
         graphView?.unmount();
         hideTooltip();
+        state.timelinePage = 0;
+        state.timelineRows = [];
+        const levels = [...new Set(patchesFor(state.activeSkillId).map(p => Number(p.level)))].sort((a, b) => a - b);
+        const overview = combatOverview({
+            group: state.activeOwner.group, skillId: state.activeSkillId, level: state.level,
+            range: combatRangeOverview(state.analysisSource, state.currentData, state.activeOwner.character.entityKind === 'character', spatialConditionText),
+            levels, patches: state.tables.patches,
+            metrics: patchMetrics().filter(([key]) => key !== 'level').map(([key, label, rawValue]) => ({
+                label, value: metricValue(key, rawValue).value
+            }))
+        });
         const sections = [
-            ['core', 'coreSection', renderCore()],
-            ['graph', 'graphSection', renderWorkspace()],
-            ['key', 'keySection', `${renderWindows()}${renderHits()}`],
+            ['overview', '', overview],
+            ['core', 'coreSection', ''],
+            ['graph', 'graphSection', '<div data-combat-workspace></div>'],
+            ['key', 'keySection', ''],
             ['debug', 'debugSection', '<div data-combatv3-debug-content></div>']
         ];
         elements.detail.innerHTML = `<div class="combatv3-page-identity">${renderIdentity()}${renderSourceWarning()}</div>
@@ -2442,13 +2628,18 @@ export default function initialize() {
                 <div class="combatv3-section__body" id="combatv3Section-${id}">${content}</div>
             </section>`).join('')}</div>`;
         window.AKEUI.refreshSelect(elements.detail.querySelector('#combatv3LevelSelect'));
-        updateTimelineLayout();
-        graphView?.mount(elements.detail.querySelector('#combatv3Workspace'));
         setSection(state.activeSection);
     }
 
-    function setSection(id) {
+    function setSection(id, focusIndex) {
         stopTimelineResize();
+        if (id === 'graph' && state.activeSection === id && Number.isInteger(focusIndex)
+            && elements.detail.querySelector('#combatv3Workspace')) {
+            const item = state.analysis.events.find(row => row.index === focusIndex);
+            hideTooltip();
+            if (item) graphView?.selectPath(item.path);
+            return;
+        }
         state.activeSection = id;
         hideTooltip();
         elements.detail.querySelectorAll('[data-combatv3-section]').forEach(section => {
@@ -2461,6 +2652,26 @@ export default function initialize() {
             button.classList.toggle('is-active', active);
             button.tabIndex = active ? 0 : -1;
         });
+        if (id === 'core' || id === 'key') {
+            const body = elements.detail.querySelector(`#combatv3Section-${id}`);
+            if (body && !body.dataset.loaded) {
+                body.innerHTML = id === 'core' ? renderCore() : renderWindows() + renderHits();
+                body.dataset.loaded = 'true';
+            }
+        }
+        const workspace = elements.detail.querySelector('[data-combat-workspace]');
+        if (id === 'graph' && workspace) graphView?.setGraph(state.analysis.graph, state.analysis);
+        if (id === 'graph' && Number.isInteger(focusIndex)) {
+            const item = state.analysis.events.find(row => row.index === focusIndex);
+            if (item) graphView?.selectPath(item.path);
+        }
+        if (id === 'graph' && workspace) {
+            workspace.outerHTML = renderWorkspace(focusIndex);
+            updateTimelineLayout();
+            graphView?.mount(elements.detail.querySelector('#combatv3Workspace'));
+        }
+        const effects = elements.detail.querySelector('[data-combat-effects]');
+        if (id === 'overview' && effects && !effects.dataset.loaded) void loadOverviewEffects(effects);
         const debug = elements.detail.querySelector('[data-combatv3-debug-content]');
         if (id === 'debug' && debug && !debug.dataset.loaded) {
             debug.innerHTML = renderDebug();
@@ -2470,9 +2681,21 @@ export default function initialize() {
 
     const graphView = window.AKEActionGraphView?.create({
         escape: escapeHtml, actionLabel, fieldLabel: timelineFieldLabel, enumLabel: timelineEnumLabel, showHidden,
-        resourceLink(reference) {
+        resourceLink(reference, node) {
             const owner = reference.kind === 'skill' ? ownerFor(reference.id) : null;
-            if (!owner && !(showHidden() && reference.kind === 'buff')) return null;
+            if (!owner && !(reference.kind === 'buff' && state.buffIndex.has(reference.id))) return null;
+            if (reference.kind === 'buff') {
+                const index = reference.path?.match(/\.(?:buffs|buffInput)\[(\d+)\]\.buffId$/)?.[1];
+                const event = state.analysis.events.find(row => row.index === node.eventIndex);
+                const buff = event?.details?.buffs?.[index];
+                if (event?.enabled && ['timeline', 'passive'].includes(event.source)
+                    && buff?.buffId === reference.id && !buff.raw?.readIdFromBlackboard) {
+                    return {
+                        href: buffUrl(reference.id, state.activeSkillId, state.level, event.path, index),
+                        label: t('overview.openBuff')
+                    };
+                }
+            }
             const plugin = reference.kind === 'skill' ? MODULE_ID : 'v3_buff';
             const url = new URL(window.location.href);
             url.search = '';
@@ -2491,7 +2714,8 @@ export default function initialize() {
             updateTimelineLayout();
             if (isPerformanceEvent(item) && !state.showPerformance) {
                 state.showPerformance = true;
-                elements.detail.querySelector('#combatv3TimelinePanel').innerHTML = renderTimeline();
+                refreshTimelineRows();
+                elements.detail.querySelector('#combatv3TimelinePanel').innerHTML = renderTimeline(eventIndex);
             }
             highlightTimeline(eventIndex, true);
             const row = elements.detail.querySelector(`#combatv3TimelinePanel [data-graph-event-index="${eventIndex}"]`);
@@ -2504,18 +2728,30 @@ export default function initialize() {
     function highlightTimeline(eventIndex, reveal = false) {
         const timeline = elements.detail.querySelector('#combatv3TimelinePanel');
         if (!timeline) return;
-        timeline.querySelectorAll('[data-graph-event-index]').forEach(row => {
-            const selected = Number(row.dataset.graphEventIndex) === eventIndex;
-            row.classList.toggle('is-selected', selected);
-            row.querySelector('button')?.setAttribute('aria-pressed', String(selected));
-            if (selected && reveal) {
-                const scroll = row.closest('.combatv3-window-scroll');
-                if (scroll) {
-                    const offset = row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
-                    scroll.scrollTop += offset - scroll.clientHeight / 2 + row.clientHeight / 2;
-                }
+        const selector = Number.isInteger(eventIndex) ? `[data-graph-event-index="${eventIndex}"]` : '';
+        let row = selector && timeline.querySelector(selector);
+        if (!row && selector && reveal && state.timelineRows.some(event => event.index === eventIndex)) {
+            timeline.innerHTML = renderTimeline(eventIndex);
+            row = timeline.querySelector(selector);
+        }
+        const previous = timeline.querySelector('.combatv3-window-lane.is-selected');
+        if (previous && previous !== row) {
+            previous.classList.remove('is-selected');
+            previous.querySelector('button')?.setAttribute('aria-pressed', 'false');
+        }
+        if (!row) return;
+        if (previous !== row) {
+            row.classList.add('is-selected');
+            row.querySelector('button')?.setAttribute('aria-pressed', 'true');
+        }
+        if (reveal && !state.timelineCollapsed) {
+            const scroll = row.closest('.combatv3-window-scroll');
+            if (!scroll) return;
+            const offset = row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+            if (offset < 0 || offset + row.clientHeight > scroll.clientHeight) {
+                scroll.scrollTop += offset - scroll.clientHeight / 2 + row.clientHeight / 2;
             }
-        });
+        }
     }
 
     function setQuery(value) {
@@ -2558,7 +2794,8 @@ export default function initialize() {
                     .find(item => item.dataset.characterId === characterId && item.dataset.groupId === groupId)
             });
         } else if (action === 'select-skill') {
-            selectSkill(button.dataset.skillId, { characterId, groupId, updateUrl: true });
+            const sameGroup = state.activeOwner?.character.id === characterId && state.activeOwner.group.id === groupId;
+            selectSkill(button.dataset.skillId, { characterId, groupId, level: sameGroup ? state.level : null, updateUrl: true });
         }
     }
 
@@ -2566,9 +2803,42 @@ export default function initialize() {
         if (graphView?.click(event.target)) return;
         const control = event.target.closest('[data-combatv3-action]');
         const action = control?.dataset.combatv3Action;
+        if (action === 'open-overview') {
+            setSection('overview');
+            elements.detail.querySelector('#combatv3SectionButton-overview')?.focus({ preventScroll: true });
+            return;
+        }
+        if (action === 'group-action') {
+            if (control.getAttribute('aria-current') === 'true') return;
+            const { character, group } = state.activeOwner;
+            const next = control.dataset.skillId;
+            selectSkill(next, {
+                characterId: character.id, groupId: group.id, level: state.level, updateUrl: true
+            }).then(() => {
+                if (state.activeSkillId !== next || state.activeSection !== 'overview') return;
+                const actions = elements.detail.querySelector('.combatv3-group-actions');
+                actions?.scrollIntoView({ block: 'nearest' });
+                actions?.querySelector('[aria-current]')?.focus({ preventScroll: true });
+            });
+            return;
+        }
+        if (action === 'retry-effects') {
+            const panel = control.closest('[data-combat-effects]');
+            if (panel && panel.getAttribute('aria-busy') !== 'true') void loadOverviewEffects(panel);
+            return;
+        }
         if (action === 'locate-spatial') {
-            setSection('graph');
-            graphView?.selectPath(control.dataset.actionPath);
+            const index = state.analysis.events.find(item => item.path === control.dataset.actionPath)?.index;
+            setSection('graph', index);
+            if (index == null) graphView?.selectPath(control.dataset.actionPath);
+            return;
+        }
+        if (action === 'timeline-page') {
+            state.timelinePage += Number(control.dataset.step);
+            const timeline = elements.detail.querySelector('#combatv3TimelinePanel');
+            timeline.innerHTML = renderTimeline();
+            const next = timeline.querySelector(`[data-step="${control.dataset.step}"]:not(:disabled)`);
+            (next || timeline.querySelector('[data-step]:not(:disabled)'))?.focus({ preventScroll: true });
             return;
         }
         if (action === 'toggle-timeline') {
@@ -2582,9 +2852,7 @@ export default function initialize() {
             return;
         }
         if (action === 'locate-graph') {
-            setSection('graph');
-            const item = state.analysis.events.find(row => row.index === Number(control.dataset.eventIndex));
-            if (item) graphView?.selectPath(item.path);
+            setSection('graph', Number(control.dataset.eventIndex));
             return;
         }
     }
@@ -2592,6 +2860,7 @@ export default function initialize() {
     async function onDetailChange(event) {
         if (event.target.dataset.combatv3Action === 'toggle-performance') {
             state.showPerformance = event.target.checked;
+            refreshTimelineRows();
             elements.detail.querySelector('#combatv3TimelinePanel').innerHTML = renderTimeline();
             graphView?.refreshSelection();
             return;
@@ -2601,6 +2870,7 @@ export default function initialize() {
         state.level = Number(event.target.value);
         state.currentPatch = selectedPatch(state.activeSkillId, state.level);
         updateDeepLink();
+        resetOverview();
         const token = ++state.detailToken;
         elements.detail.innerHTML = loadingHtml(state.currentItem?.displayName || state.activeSkillId,
             t('loading.switchingLevel', null, '正在切换技能等级'));
@@ -2692,28 +2962,35 @@ export default function initialize() {
 
     async function load(options) {
         graphView?.unmount();
+        resetOverview();
+        state.detailToken++;
         const preserve = options?.preserve === true;
         const token = ++state.loadToken;
         if (!preserve) elements.detail.innerHTML = loadingHtml(MODULE_TITLE(),
             t('loading.buildingDirectory', null, '正在建立角色与技能目录'), true);
         try {
             if (window.configLoaded) await window.configLoaded;
-            const [manifest, characters, growth, patches, enemyDisplay, enemies, potentialTalents] = await Promise.all([
+            const [manifest, characters, growth, patches, enemyDisplay, enemies, potentialTalents, unlocks, buffs] = await Promise.all([
                 fetchManifest(),
                 window.AKEV3.table('CharacterTable'),
                 window.AKEV3.table('CharGrowthTable'),
                 window.AKEV3.table('SkillPatchTable'),
                 window.AKEV3.table('EnemyTemplateDisplayInfoTable'),
                 window.AKEV3.table('EnemyTable'),
-                optionalTable('PotentialTalentEffectTable')
+                optionalTable('PotentialTalentEffectTable'),
+                optionalTable('CharacterPotentialTable'),
+                window.akeAssetIndex.listJsonFiles('BuffData', { hidden: showHidden() }).catch(() => [])
             ]);
             if (token !== state.loadToken) return;
             const previousId = preserve ? state.activeSkillId : '';
             const previousLevel = preserve ? state.level : null;
             state.rawManifest = manifest;
-            state.manifest = manifest.filter(item => !isSuppressedEntity(item.id) && (showHidden() || !item.hidden))
+            state.buffIndex = new Map(buffs.filter(item => visibleCombatBuff(item, showHidden())).map(item => [item.id, item]));
+            state.manifest = manifest.filter(item => visibleCombatSkill(item, showHidden()))
                 .sort((a, b) => Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || String(a.id).localeCompare(String(b.id)));
-            state.tables = { characters, growth, patches, enemyDisplay, enemies, potentialTalents };
+            state.tables = { characters, growth, patches, enemyDisplay, enemies, potentialTalents, unlocks,
+                words: conditionWords(conditionNames(growth, unlocks, potentialTalents)),
+                potentials: potentialChanges(unlocks, potentialTalents), talents: talentChanges(growth, potentialTalents) };
             state.skillCache.clear();
             state.directory = buildDirectory(state.manifest, characters, growth, enemyDisplay, enemies);
             rebuildSkillIndex();
@@ -2730,8 +3007,9 @@ export default function initialize() {
                 const existsButHidden = state.rawManifest.some(item => item.id === deepId);
                 window.__akeRouter?.onDeepLinkNotFound?.(deepId, existsButHidden);
             }
-            const firstCharacter = state.directory.find(character => !character.isOther) || state.directory[0];
-            const firstOwner = firstCharacter && firstCharacter.groups[0]?.skills[0];
+            const firstGroup = state.directory.find(character => character.groups.some(group => group.skillIdList?.length))
+                ?.groups.find(group => group.skillIdList?.length) || state.directory[0]?.groups[0];
+            const firstOwner = firstGroup?.skills[0];
             if (firstOwner) await selectSkill(firstOwner.id, { level: state.level, updateUrl: true });
             else elements.detail.innerHTML = errorHtml(
                 t('errors.emptyTitle', null, '没有可展示的数据'),
@@ -2774,6 +3052,7 @@ export default function initialize() {
         stopTimelineResize();
         graphView?.destroy();
         state.loadToken += 1;
+        resetOverview();
         state.detailToken += 1;
         elements.list.removeEventListener('click', onDirectoryClick);
         elements.search?.removeEventListener('input', onSearchInput);

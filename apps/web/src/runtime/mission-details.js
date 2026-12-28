@@ -6,7 +6,7 @@ function vector(point, separator = ', ') {
     return coords.every(Number.isFinite) ? coords.map(v => Number(v.toFixed(2))).join(separator) : '';
 }
 
-export function missionDetails({ row, flow, state, auxiliary, t, escapeHtml: esc, missionPeriod }) {
+export function missionDetails({ row, flow, state, auxiliary, t, storyText, escapeHtml: esc, missionPeriod }) {
     const mode = row.meta?.acceptMode;
     const info = mode?.modeInfo;
     const code = id => state.showHidden && id ? ` <code>${esc(id)}</code>` : '';
@@ -159,6 +159,13 @@ export function missionDetails({ row, flow, state, auxiliary, t, escapeHtml: esc
             <div class="mission-objective__meta">${t('uncertain')}</div>${content.join('')}</div></details>`;
     }
 
+    const resolve = ref => state.textTable[ref?.key]?.text || ref?.text || '';
+    function stepTitle({ quest, objectives }) {
+        return objectives.map(o => resolve(o.description)).find(Boolean) ||
+            (quest.overrideMissionDesc && resolve(quest.descriptionOverride)) ||
+            (objectives.length ? t('conditionStep') : t('transition'));
+    }
+
     function stepHtml(step, open, extras) {
         const { quest, objectives, marker, index } = step;
         const badges = [];
@@ -166,17 +173,19 @@ export function missionDetails({ row, flow, state, auxiliary, t, escapeHtml: esc
         if (quest.questType && quest.questType !== 'Normal') badges.push(t('kind.' + quest.questType, {}, quest.questType));
         if (quest.showMode === 'AlwaysHide') badges.push(t('hidden'));
         if (step.previous.length > 1) badges.push(t('join'));
-        const resolve = ref => state.textTable[ref?.key]?.text || ref?.text || '';
+        if (step.parallel) badges.push(storyText('parallel'));
         const description = quest.overrideMissionDesc ? resolve(quest.descriptionOverride) : '';
         const titles = objectives.map(o => resolve(o.description));
-        const summary = titles.find(Boolean) || description || (objectives.length ? t('conditionStep') : t('transition'));
+        const summary = stepTitle(step);
         const lines = [
             description && description !== summary ? `<div class="mission-description">${gameTextHtml(description)}</div>` : '',
             ...titles.map((title, i) => {
                 const label = objectives.length > 1 ? t('objective', { value: i + 1 }) : t('objectiveText');
-                return title ? field(label, gameTextHtml(title)) : '';
+                return title && (title !== summary || objectives.length > 1) ? field(label, gameTextHtml(title)) : '';
             }),
-            '<div data-mission-lines></div>',
+            '<div data-mission-lines></div>'
+        ];
+        const conditions = [
             field(t('previous'), step.previous.map(stepLink).join(' ')),
             field(t('next'), step.next.map(stepLink).join(' ')),
             ...objectives.map((o, i) => {
@@ -188,8 +197,10 @@ export function missionDetails({ row, flow, state, auxiliary, t, escapeHtml: esc
         return `<details class="mission-quest" data-mission-step="${index}"${open ? ' open' : ''}>
             <summary><span class="mission-objective__index">${marker}</span><span class="mission-quest__desc">
                 ${badges.map(tag).join(' ')} ${gameTextHtml(summary)}</span></summary>
-            <div class="mission-quest__body">${lines.join('')}${extras}</div></details>`;
+            <div class="mission-quest__body">${lines.join('')}
+                ${conditions.some(Boolean) ? `<details class="mission-conditions"><summary>${storyText('details')}</summary>
+                    ${conditions.join('')}</details>` : ''}${extras}</div></details>`;
     }
 
-    return { acceptance, fillLocations, scriptChecks, stepHtml };
+    return { acceptance, fillLocations, scriptChecks, stepTitle, stepHtml };
 }

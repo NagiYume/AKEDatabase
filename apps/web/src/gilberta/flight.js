@@ -176,7 +176,7 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
         const y = mix(298, near ? 293.5 : 290.6, s.raise) - 1.35 * lift
         const side = sin(flex) * sin(near ? .19 : .24), down = cos(flex)
         const angle = mix(near ? -16 : 0, (near ? 3.6 : 9.3) - .68 * s.pitch, s.raise) + Math.atan2(side, down) / rad
-        scope(c, x, y, angle, () => {
+        scope(c, x, y, angle + s.swing * s.raise * (near ? .78 : 1), () => {
             c.translate(-223, -298)
             drawBoot(c, 17 * Math.hypot(side, down))
         })
@@ -282,8 +282,9 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
         shine(c, end + 2, 294, 5.2 + 1.3 * cos(a * 6), 1, 6)
     }
 
-    return (c, s, progress, tilt, yaw, trail) => {
+    return (c, s, progress, yaw, trail) => {
         const u = progress, t = s.time
+        const tilt = s.tilt
         const kick = .025 * pulse(u, .04, .3) - .035 * pulse(u, .72, .2)
         const turn = ease(.18, .765, u)
         const sitDown = ease(.37, .87, u)
@@ -308,7 +309,6 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
         s.rightReach = mix(.04, s.rightReach, sitDown) + tuck * .39 - .05 * settle
         s.liftFar = s.liftFar * sitDown + tuck * 1.28
         s.raise = sitDown
-        s.eyeX += .17 * tilt
         s.eyeY += tuck * 1.25
         const sit = seat(s, turn)
         // Foreshorten the two exposed ends as the pole turns into depth.
@@ -317,8 +317,8 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
         const spin = mix(.33 * sin(pi * t / 2) + 2.6 * s.look, s.pitch, sitDown) + tilt - 6.7 * swish + 1.35 * settle
         scope(c, 310, 160, spin, () => {
             c.translate(-239, -149)
-            if (u > .55 && yaw < .75) {
-                perch(c, sit, () => trail.draw(end, ease(.55, .88, u) * (1 - smooth(yaw / .75))))
+            if (u > .55 && yaw < .75 && s.sleep < 1) {
+                perch(c, sit, () => trail.draw(end, ease(.55, .88, u) * (1 - smooth(yaw / .75)) * (1 - s.sleep)))
             }
             tail(c, s)
             coat(c, s)
@@ -328,7 +328,7 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
             })
             uniform(c, s)
             jacket(c, s)
-            scope(c, 236 + s.back * .77 - 1.5 * s.look, 230 - 1.7 * s.breath - 1.6 * s.look + 2.7 * settle, s.head, () => {
+            scope(c, 236 + s.back * .77 - 1.5 * s.look, 230 - 1.7 * s.breath - 1.6 * s.look + 2.7 * settle + s.nod, s.head, () => {
                 c.translate(-234, -231)
                 drawHead(c, s)
             })
@@ -342,7 +342,11 @@ export function createFlightPainter({ coat: jacketArt, staff, tail: tailArt, hem
                 if (u > .44 && yaw < .35) {
                     c.save()
                     c.globalAlpha *= ease(.44, .82, u) * (1 - yaw / .35)
-                    magic(c, s, sit.grip, end)
+                    if (s.sleep) aura(c, end, 294, 11, .52 * s.sleep)
+                    if (s.sleep < 1) {
+                        c.globalAlpha *= 1 - s.sleep
+                        magic(c, s, sit.grip, end)
+                    }
                     c.restore()
                 }
             })

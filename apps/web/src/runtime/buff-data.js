@@ -1,3 +1,5 @@
+import { callbackSlots, environmentOnly } from './combat-links.js'
+
 export default function initialize() {
 (function (global) {
     'use strict';
@@ -78,9 +80,8 @@ export default function initialize() {
 
     function isBlackboardReference(value) {
         return isObject(value)
-            && hasOwn(value, 'useBlackboardKey')
-            && hasOwn(value, 'blackboardKey')
-            && hasOwn(value, 'value');
+            && typeof value.useBlackboardKey === 'boolean'
+            && (hasOwn(value, 'value') || value.useBlackboardKey && !value.$type && hasOwn(value, 'blackboardKey'));
     }
 
     function lookupContainer(container, key) {
@@ -95,6 +96,10 @@ export default function initialize() {
 
     function findBlackboardEntry(blackboard, key) {
         if (!blackboard || !key) return null;
+        // A specific CreateBuff call supplies named inputs, even when the Buff
+        // declares a default for the same key. Never overwrite the raw defaults.
+        const input = lookupContainer(blackboard.skillInputs, key);
+        if (input !== undefined) return { entry: input, scope: 'skill-input' };
         const localContainer = isObject(blackboard) && isObject(blackboard.byKey)
             ? blackboard.byKey
             : blackboard;
@@ -164,15 +169,17 @@ export default function initialize() {
         const found = findBlackboardEntry(blackboard, key);
         if (found) {
             const entry = found.entry;
+            const supplied = found.scope === 'skill-input';
+            const resolved = !supplied || (entry?.resolved === true && entry.value != null);
             return {
-                value: blackboardScalar(entry),
+                value: !resolved ? undefined : supplied ? entry.value : blackboardScalar(entry),
                 fallbackValue,
                 usesBlackboard: true,
                 blackboardKey: key,
-                resolved: true,
-                status: found.scope,
+                resolved,
+                status: resolved ? found.scope : 'unresolved-input',
                 source: found.scope,
-                dynamic: found.scope === 'external-key' || !!entry?.isDynamic
+                dynamic: supplied ? !!entry.dynamic : found.scope === 'external-key' || !!entry?.isDynamic
             };
         }
         return {
@@ -187,7 +194,8 @@ export default function initialize() {
         };
     }
 
-    function isActionNode(value) {
+    function isActionNode(value, path = '') {
+        if (isObject(value) && typeof value.$type === 'string' && value.$type && /(?:^|\.)actionData\[\d+\]$/.test(path)) return true;
         return isObject(value) && !!value.$type
             && ACTION_META_KEYS.every(key => hasOwn(value, key));
     }
@@ -222,14 +230,17 @@ export default function initialize() {
         if (/^(check|compare)/.test(normalized)
             || normalized.includes('effectfindtarget')
             || normalized.includes('raycasteffect')) return false;
-        return normalized.includes('animation')
+        return ['IgniteBuffTextAction', 'NotifyCharPassiveUIAction'].includes(type)
+            || /UI(?:Action|Event)$/.test(type)
+            || normalized.includes('animation')
             || normalized.includes('animator')
             || normalized.includes('animevent')
             || normalized.includes('hurtanim')
             || normalized.includes('dashanim')
             || normalized.includes('dodgeanim')
             || normalized.includes('playanim')
-            || normalized.includes('effect')
+            || ['EffectAction', 'EffectControlAction', 'HideEffectOnTargetExceptTagAction',
+                'SetSkinEffectKeyAction', 'EffectLineCenterAction'].includes(type)
             || normalized.includes('vfx')
             || normalized.includes('playsound')
             || normalized.includes('soundaction')
@@ -262,7 +273,7 @@ export default function initialize() {
             || normalized.includes('vulnerable') || normalized.includes('weakness')) return 'buff';
         if (normalized.includes('pausebufftime') || normalized.includes('setbuffduration')
             || normalized.includes('savebufflifetime') || normalized.includes('hitstop')
-            || normalized.includes('timedilation') || normalized.includes('tickinterval')) return 'timing';
+            || normalized.includes('timedilation') || normalized.includes('tickinterval') || normalized === 'executeintervalaction') return 'timing';
         if (normalized.includes('attribute') || normalized.includes('modifier')) return 'modifier';
         if (normalized.includes('spellinfliction') || normalized.includes('interrupt')
             || normalized.includes('crush') || normalized.includes('fracture')
@@ -409,6 +420,7 @@ export default function initialize() {
         const blackboard = {
             entries: blackboardEntries,
             byKey: localByKey,
+            skillInputs: metaContext.skillInputs,
             externalByKey,
             dependencies,
             localCount: blackboardEntries.length,
@@ -578,10 +590,11 @@ export default function initialize() {
         });
 
         const addLink = (kind, id, relation, event, path, resolvedId, details) => {
-            const normalizedId = id === undefined || id === null ? '' : String(id);
+            const normalizedId = typeof id === 'string' || typeof id === 'number' ? String(id) : '';
             const blackboardKey = resolvedId?.blackboardKey || '';
             if (!normalizedId && !blackboardKey) return;
-            if (kind === 'buff' && normalizedId && !/^buff_/i.test(normalizedId)) return;
+            // Explicit fields carry their own identity. New statuses need not
+            // share today's filename prefix. Non-ID metadata is ignored below.
             const eventIndex = event?.index ?? null;
             const dedupeKey = `${kind}|${normalizedId}|${blackboardKey}|${relation}|${path}|${eventIndex}`;
             if (linkKeys.has(dedupeKey)) return;
@@ -600,8 +613,13 @@ export default function initialize() {
         };
 
         const addBuffLinkValue = (rawValue, relation, event, path, parent) => {
+            if (isObject(rawValue) && hasOwn(rawValue, 'buffId')) {
+                parent = rawValue;
+                rawValue = rawValue.buffId;
+            }
             let value = rawValue;
-            if (parent?.readIdFromBlackboard === true && parent.buffIdKey) {
+            if (parent?.readIdFromBlackboard === true) {
+                if (!parent.buffIdKey) return;
                 value = {
                     useBlackboardKey: true,
                     value: rawValue,
@@ -631,6 +649,12 @@ export default function initialize() {
         };
 
         const extractActionLinks = (action, event) => {
+            for (const [field, kind, gate] of callbackSlots(event.type, action)) {
+                if (!hasOwn(action, field) || gate && action[gate] === false) continue;
+                const path = event.path + '.' + field;
+                const resolved = resolveField(action[field], path);
+                addLink('skill', resolved.value, kind, event, path, resolved, { gate });
+            }
             const relation = relationForAction(event.type);
             const allowTagQuery = relation === 'finish' || relation === 'extend' || relation === 'inherit'
                 || relation === 'dispel' || relation === 'condition';
@@ -641,22 +665,26 @@ export default function initialize() {
                 if (depth > 16 || visited > 10000 || value === undefined || value === null) return;
                 const normalizedKey = String(key || '').toLowerCase();
                 const nextInsideBuffInput = insideBuffInput || normalizedKey === 'buffinput';
-                const nextInsideTagQuery = insideTagQuery || normalizedKey === 'query' || normalizedKey === 'tags';
+                const nextInsideTagQuery = insideTagQuery || normalizedKey === 'query' || normalizedKey === 'tagquery' || normalizedKey === 'tags';
 
+                if (normalizedKey === 'childbuffid' && parent?.overrideChildBuffId === true) {
+                    addBuffLinkValue(value, 'create', event, path, parent);
+                    return;
+                }
                 if (normalizedKey === 'buffid' || normalizedKey === 'targetbuffid') {
                     addBuffLinkValue(value, relation, event, path, parent);
                     return;
                 }
                 if (normalizedKey === 'buffids' || normalizedKey === 'buffidlist') {
                     const values = Array.isArray(value) ? value : [value];
-                    values.forEach((item, index) => addBuffLinkValue(item, relation, event, `${path}[${index}]`, parent));
+                    values.forEach((item, index) => addBuffLinkValue(item?.buffId ?? item, relation, event, `${path}[${index}]`, item?.buffId != null ? item : parent));
                     return;
                 }
                 if (allowTagQuery && nextInsideTagQuery && normalizedKey === 'tagid') {
                     addTagLink(value, relation, event, path);
                     return;
                 }
-                if (nextInsideBuffInput && (typeof value === 'string' || isBlackboardReference(value))) {
+                if (normalizedKey === 'buffinput' && (typeof value === 'string' || isBlackboardReference(value))) {
                     addBuffLinkValue(value, relation === 'reference' ? 'buffInput' : relation, event, path, parent);
                     return;
                 }
@@ -739,8 +767,9 @@ export default function initialize() {
                         entries.push({
                             index: entries.length,
                             buffId: resolveField(rawId, `${event.path}.buffInput[${index}]`),
-                            assignBlackboard: false,
-                            assignments: []
+                            assignBlackboard: !!item?.assignBlackboard,
+                            assignments: (Array.isArray(item?.assignItems) ? item.assignItems : []).map((entry, n) =>
+                                normalizeAssignment(entry, `${event.path}.buffInput[${index}].assignItems[${n}]`))
                         });
                     }
                 });
@@ -763,6 +792,8 @@ export default function initialize() {
                         index,
                         damageType: unit?.damageType ?? '',
                         damageAttributeType: unit?.damageAttributeType ?? '',
+                        onlyEnableForMainChar: !!unit?.onlyEnableForMainChar,
+                        poiseCalculation: unit?.poiseCalculation,
                         atkScale: resolveField(effectiveAtkScale, `${path}.damageUnits[${index}].atkScale`),
                         atkCalculationType: atkCalculation ? formatActionType(atkCalculation.$type) : '',
                         poiseValue: resolveField(
@@ -780,11 +811,12 @@ export default function initialize() {
                     targetGroupKey: action.targetSettings?.targetGroupKey ?? '',
                     units
                 };
-                if (!units.length) addWarning('emptyDamageAction', { path });
+                if (environmentOnly(action)) event.details.environmentOnly = true;
+                else if (!units.length) addWarning('emptyDamageAction', { path });
                 return;
             }
 
-            if (normalized.includes('createbuff') || normalized.includes('addbuff') || normalized.includes('aura')) {
+            if (normalized.includes('createbuff') || normalized.includes('addbuff') || normalized.includes('aura') || normalized === 'delaytriggeraction') {
                 const buffs = normalizeCreatedBuffs(action, event);
                 event.details = {
                     buffs,
@@ -841,8 +873,9 @@ export default function initialize() {
                 return;
             }
 
+            const enabled = inherited.enabled !== false && container.isEnable !== false;
             let parentEventIndex = inherited.parentEventIndex ?? null;
-            if (isActionNode(container)) {
+            if (isActionNode(container, path)) {
                 if (events.length >= MAX_EVENTS) {
                     traversalStopped = true;
                     addWarning('actionEventLimit', { path, limit: MAX_EVENTS });
@@ -858,7 +891,10 @@ export default function initialize() {
                     category: classifyAction(type),
                     presentation: isPresentationType(type),
                     synthetic: false,
-                    enabled: container.isEnable !== false,
+                    enabled,
+                    raw: container,
+                    targetSource: container.targetSettings?.targetSource ?? container.target?.targetSource
+                        ?? container.checkTarget?.targetSource ?? '',
                     serverActionIndex: container.serverActionIndex ?? null,
                     priorityLevel: container.priorityLevel ?? null,
                     priorityOffset: container.priorityOffset ?? null,
@@ -886,7 +922,7 @@ export default function initialize() {
                 if (!child || typeof child !== 'object') return;
                 const isBranch = isNestedActionKey(key);
                 walkContainer(child, Object.assign({}, inherited, {
-                    parentEventIndex,
+                    parentEventIndex, enabled,
                     relation: isBranch ? branchRelation(key) : inherited.relation,
                     branchPath: isBranch ? inherited.branchPath.concat(branchName(key)) : inherited.branchPath
                 }), `${path}.${key}`, depth + 1);
@@ -915,7 +951,7 @@ export default function initialize() {
                 wrappers.forEach((wrapper, sequenceIndex) => {
                     walkContainer(
                         wrapper,
-                        baseInherited(source, kind, eventName, groupIndex, sequenceIndex),
+                        { ...baseInherited(source, kind, eventName, groupIndex, sequenceIndex), enabled: item?.isEnable !== false },
                         `${eventField === 'buffEvent' ? 'buffEventAction' : (eventField === 'abilityEvent' ? 'abilityEventAction' : 'igniteEventAction')}[${groupIndex}].actions[${sequenceIndex}]`,
                         0
                     );
@@ -930,7 +966,7 @@ export default function initialize() {
                     buffEvent: kind === 'buff' ? eventName : null,
                     abilityEvent: kind === 'ability' ? eventName : null,
                     igniteType: kind === 'ignite' ? eventName : null,
-                    finishAfterIgnited: kind === 'ignite' ? !!item?.finishAfterIgnited : false,
+                    finishAfterIgnited: kind === 'ignite' && item?.isEnable !== false && !!item?.finishAfterIgnited,
                     wrapperCount: wrappers.length,
                     actionIndices,
                     actionCount: actionIndices.length,
@@ -1000,6 +1036,7 @@ export default function initialize() {
                 type: descriptor?.$type ? formatActionType(descriptor.$type) : String(descriptor?.type ?? ''),
                 side: descriptor?.side ?? descriptor?.modifyTargetSide ?? '',
                 zoneName: descriptor?.zoneName ?? '',
+                valueField: valueField || '',
                 modifyType: descriptor?.modifyType ?? '',
                 formulaItem: descriptor?.formulaItem ?? descriptor?.modifier?.formulaItem ?? '',
                 attributeType: descriptor?.attributeType ?? descriptor?.modifier?.attributeType ?? '',

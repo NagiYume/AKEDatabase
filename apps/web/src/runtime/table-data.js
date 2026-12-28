@@ -1760,6 +1760,9 @@ export default function initialize() {
                         longTerm: pools.filter(pool => pool.run?.longTerm).map(pool => pool.poolId),
                         missingShopGoods: pools.filter(pool => pool.type === 'weapon' && !pool.shopEntries.length).map(pool => pool.poolId),
                         missingPoolContents: pools.filter(pool => pool.number && !pool.members?.length).map(pool => pool.poolId),
+                        incompleteRewards: pools.flatMap(pool => pool.poolRewards
+                            .filter(step => step.kind === 'unknown' || !step.items.length || step.items.some(item => !item.id || !item.icon))
+                            .map(step => ({ pool: pool.poolId, kind: step.kind, reward: step.rewardId }))),
                         offRate: pools.flatMap(pool => pool.offRate.map(item => ({
                             pool: pool.poolId, character: item.character.id, firstUp: item.sourceId, step: item.step
                         }))),

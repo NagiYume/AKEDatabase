@@ -5,6 +5,9 @@ import { smooth } from './motion.js'
 const radians = Math.PI / 180
 const width = 408
 const height = 336
+// A 4 px gutter separates the 48 × 72 eye from the column of 24 × 18
+// mouths to prevent color bleed when the head tilts.
+const mouthRows = { smile: 0, open: 20, small: 40 }
 
 function layer(w = width, h = height) {
     const canvas = document.createElement('canvas')
@@ -166,7 +169,7 @@ function animateHead(head) {
 
 // Pre-cut at the original coordinates. The left ponytail continues behind
 // the upright staff so rotating it away doesn't reveal a missing strip.
-export function createSprite({ head, coat, staff }) {
+export function createSprite({ head, expressions, coat, staff }) {
     const plate = layer()
     plate.drawImage(head, 82, 27)
     const hairAndEyes = animateHead(plate)
@@ -174,7 +177,14 @@ export function createSprite({ head, coat, staff }) {
 
     function drawHead(context, pose) {
         context.drawImage(hairAndEyes(pose), 0, 0)
-        if (pose.blink) context.drawImage(lashes[pose.blink - 1], 180, 164)
+        if (pose.blink) {
+            context.drawImage(lashes[pose.blink - 1], 180, 164)
+        } else if (pose.squint) {
+            // Use the existing in-between lids on one side. The other eye keeps tracking.
+            if (pose.squint < 3) context.drawImage(lashes[pose.squint - 1], 0, 0, 48, 52, 180, 164, 48, 52)
+            else context.drawImage(expressions, 0, 0, 48, 72, 178, 146, 48, 72)
+        }
+        if (pose.mouth) context.drawImage(expressions, 52, mouthRows[pose.mouth], 24, 18, 222, 209, 24, 18)
     }
 
     function peek(context, pose) {

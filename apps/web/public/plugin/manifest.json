@@ -88,7 +88,7 @@
   {
     "id": "v3_buff",
     "title": "modules.buff.title",
-    "priority": 19.6,
+    "priority": 24.2,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/bufficon/icon_battle_affix_physical_enhance.png",
     "navIconScale": 0.93,
     "hidden": false,
@@ -97,9 +97,20 @@
     "category": "combat"
   },
   {
+    "id": "combact",
+    "title": "modules.combact.title",
+    "priority": 6,
+    "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/achievement/achv_type_battle.png",
+    "navIconScale": 0.77,
+    "hidden": false,
+    "disabled": false,
+    "page": "CombactPage",
+    "category": "combat"
+  },
+  {
     "id": "v3_skill",
     "title": "modules.combat.title",
-    "priority": 19.5,
+    "priority": 24.1,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/bufficon/icon_battle_buff_atk_up.png",
     "navIconScale": 1.18,
     "hidden": false,
@@ -186,7 +197,7 @@
   },
   {
     "id": "season_tower",
-    "title": "战争回响",
+    "title": "modules.seasonTower.title",
     "priority": 23.5,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_week_raid.png",
     "navIconScale": 1.16,
@@ -272,11 +283,11 @@
   },
   {
     "id": "v3_mission",
-    "title": "任务",
-    "priority": 102,
+    "title": "modules.mission.title",
+    "priority": 10.5,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/mainhud/btn_mission.png",
     "navIconScale": 1.02,
-    "hidden": true,
+    "hidden": false,
     "page": "MissionPage",
     "category": "play"
   },
@@ -373,7 +384,7 @@
   },
   {
     "id": "update_copy",
-    "title": "更新文案生成",
+    "title": "modules.misc.updateCopy.title",
     "priority": 5,
     "navIcon": "/public/images/assets/beyond/arts/ui/sprites/common/state/btn_icon_commom_copy.png",
     "navIconScale": 1.04,
@@ -483,7 +494,7 @@
   },
   {
     "id": "guide_image_generator",
-    "title": "兔头攻略图生成器（横/竖版）",
+    "title": "modules.misc.guideImageGenerator.title",
     "priority": 85,
     "navIcon": "/public/images/assets/beyond/dynamicassets/gameplay/ui/sprites/interactoptionicon/btn_interact_painting_icon.png",
     "navIconScale": 0.95,

@@ -735,7 +735,11 @@ export default function initialize() {
 
     window.akeLoadMaps = function () {
         const directory = window.akeI18n?.getLanguageInfo?.().directory || 'CH';
-        return window.akeDataLoader.loadJson(`/public/${directory}/maps.json`, { priority: 'dependency' });
+        return window.akeDataLoader.loadJson(`/public/${directory}/maps.json`, {
+            priority: 'dependency',
+            revalidate: import.meta.env.DEV,
+            cache: import.meta.env.DEV ? 'no-store' : undefined
+        });
     };
 
     window.addEventListener('globalConfigChanged', () => {

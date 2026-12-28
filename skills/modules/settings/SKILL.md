@@ -15,7 +15,15 @@ apps/web/src/themes.js 提供 App.vue 全局弹窗、Home.vue 教程和 Settings
 
 开关只影响 entryRouteFromTarget 识别的站内条目的普通左键。目录左键保持页内选择。右键菜单、中键和组合键使用[原生条目链接](../misc/SKILL.md)，不受开关影响。
 
-侧栏和移动底栏的设置入口由 index-app.js 打开。App.vue 的全局设置和网站公告共用 MobileDrawer，窄屏贴底滑入，宽屏居中。设置关闭前沿用 index-app.js 的校验和保存流程。独立 SettingsPage.vue 页面绑定主题与隐藏开关。模块固定、布局恢复和更新提醒由 module-menu-preferences.js 持久化。
+侧栏和移动底栏的设置入口由 index-app.js 打开。App.vue 的全局设置和网站公告共用 MobileDrawer，窄屏贴底滑入，宽屏居中。设置关闭前沿用 index-app.js 的校验和保存流程。独立 SettingsPage.vue 页面绑定主题、首页小人和隐藏模块开关。模块固定、布局恢复和更新提醒由 module-menu-preferences.js 持久化。
+
+「显示首页小人」在全局弹窗和独立设置页共用 navigation.showHomeMascot。index-app.js 在加载首页前读取 `akedata-showHomeMascot`，切换时立即保存，默认和重置后开启。Home.vue 通过 HomeWordmark.vue 的 showMascot 同时控制桌面互动和静态图，保留字标交互。
+
+设置文案在 apps/web/public/public 下的 14 份 i18n.json 同步维护。除 `settings.*` 和 `modules.settings.*`，核对侧栏 `dashboard.settings`、抽屉 `modules.catalog.close`、`tutorial.replay`、`versionDiff.noEarlier`、`errors.startup` 和版本信息。下拉框通过 aria-labelledby 关联翻译后的标签。版本选项只翻译显示名称，保存值仍为 `latest`。窄屏同时检查弹窗和独立设置页的长按钮、版本号及开关。
+
+「固定到常用」和侧栏共用 `navigation.configurable` 的模块名。维护 [manifest.json](../../../apps/web/public/plugin/manifest.json) 的 `title` 及各语言包对应的 `modules.*.title`，不在设置页另存译名。固定状态按模块 ID 保存，隐藏和令牌权限仍按清单过滤。
+
+怪物属性通过 `akeLoadMaps()` 读取当前语言的 `maps.json`。各语言的 `ATTR_MAP` 按属性编号维护显示名，`ATTR_MAP_EN` 是计算与反查用的技术枚举，跨语言保持一致。对照 `AttributeShowConfigTable[编号].list` 中 `attributeModifier = 9` 的 `name.id` 和同版本的 `I18nTextTable_*` 核对用词。多个编号可能共用游戏文本，保留承伤系数、抗性系数、抗性和减免的语义区别。未找到名称时保留编号和已有枚举。开发环境刷新页面时重新读取映射，发布环境沿用网站版本缓存。
 
 ## 从哪里开始
 
@@ -46,6 +54,6 @@ apps/web/src/themes.js 提供 App.vue 全局弹窗、Home.vue 教程和 Settings
 
 全局设置弹窗底部的「重读新手教程」由 App.vue 提供，index-app.js 走既有设置保存流程后返回首页并启动 onboarding.js。根 `version.json` 的 `tutorial` 布尔值控制教程，false 时隐藏重读入口并阻止教程启动。首次完成或跳过状态记录在 `akedata-tutorial-v1`。教程中设置项仍使用现有控件、保存及数据版本切换流程，临时展示隐藏的长图导出入口使用独立的界面标记。
 
-属性勾选异常时核对 modalEnemyAttrEnabled 和下游怪物渲染。页面共用的抽屉外壳在 MobileDrawer.vue，设置表单在 App.vue。
+属性列表首次展开时由 `loadEnemyAttrOptions` 创建，临时收起时保留勾选，加载失败时可再次展开重试。关闭设置时只从加载完成的列表读取勾选编号，避免空列表覆盖已保存的选择。单项和全局重置共用 `resetLevelSettings` 与 `resetEnemyAttrSettings`。属性重置先更新配置，再回填控件，确保稍后完成的加载也使用默认值。属性勾选异常时核对 modalEnemyAttrEnabled 和下游怪物渲染。页面共用的抽屉外壳在 MobileDrawer.vue，设置表单在 App.vue。
 
 [模块索引](../index.md) · [项目记忆](../../memory.md)

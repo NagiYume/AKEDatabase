@@ -1,5 +1,48 @@
 # 正式站与测试站
 
+- **AKEData 1.5.3 发版准备（2026-12-27，`beta` 未提交）**　以 `main` 的 1.5.2（`2496475c`）为基线，核对至 `b07dfa1a` 及工作区的任务剧情与语音。修改 `apps/web/public/plugin/manifest.json`，将 [任务](modules/mission/SKILL.md) 设为默认可见，优先级从 102 调为 10.5，在「玩法与任务」中排在活动和寻访之前。保留已有固定及自定义顺序，技术标识仍按隐藏开关控制。同步[模块索引](modules/index.md)和[导航说明](modules/misc/SKILL.md)。
+  - 更新 `version.json`、`README.md` 和 `apps/web/public/public` 的 CH、EN 两份 `tip.md`。介绍任务、战斗、寻访、首页互动和多语言调整，保留两份「特别说明」。`apps/web/src/about/history.json` 补入寻访卡池详情、战斗分支试算和 1.5.3 任务与战斗开放，配图分别为莱万汀头像、陈千语战技和「谷地重启」首句广播的陈千语通讯头像。
+  - 静态核对菜单、搜索、版本记录、配图和 Git 差异。`apps/web/e2e/mission.spec.js` 补充默认可见与搜索归属用例。`navigation.spec.js` 改用现有移动菜单搜索框，覆盖键盘进入任务和桌面、移动分栏首位，替换之前失效的 `#sidebarSearchInput`。未运行测试、构建或浏览器，未提交、推送、打标签或部署。发版提交需包含此前新增的 `apps/web/src/runtime/mission-voice.js`。
+
+- **任务剧情顺序、阅读与语音（1.5.2-pre13，2026-12-27，`beta` 未提交）**　此前目录、跨分 P 接读、并行步骤、实例关联、聊天及逐条定位已在 `0d123d1d` 提交。此次修正 P3「谷地重启」阶段错位。脚本 `2100060023` 只检查激活传送点已完成，旧逻辑将未定位广播一并插在救援对白前。按用户画面把 19:34 至 19:52 的四句定位到 `e1m2_q#12`。三处救援广播按目标所需的场景脚本与同脚本对白交叉定位。专注模式开场与未确认步骤分开显示。修改 `runtime/mission.js`、`mission-actions.js`、`mission-story.js`、`mission-recording.js`、两份剧情 JSON、中英文文案、light 主题、`e2e/mission*.spec.js`、[任务 skill](modules/mission/SKILL.md)和版本。合并战斗分支后版本文件仍留分支标识，按 `57043d6e` 的 pre11 续为 pre12。
+  - **逐句语音（pre13）**　`MissionPage.vue`、`runtime/mission-voice.js`、`mission-messages.js`、`mission.js`、`mission-story.js`、`mission-recording.js` 接入角色共用的 `ake-voice-player.js`。剧情、全部任务和分 P 时间轴共用中日英韩切换与 fffdan 音源。详情和时间轴分开停止播放。按用户要求，按钮只取决于本地 `AudioDialog.path` 能否匹配，不按时长过滤，不预查语音站。双版本默认男管理员，切换时同步对应台词、管理员头像及时间轴预览。补充 `search-index.js` 依赖、中英界面、light 主题、`mission.spec.js` 和[任务说明](modules/mission/SKILL.md#任务语音)。
+  - **语音数据**　当前普通对白、广播、通讯三表共 20,349 条原名匹配、1,410 条男女双版本。按 94 个分 P 的引用计，含重复出场的 18,408 次台词能匹配，其中 1,277 次有双版本。P3 的四句广播均有原名记录。另支持聊天语音节点的首个资源键，界面音效不冒充台词。
+  - **来源限制**　[项目开发规则](akedatabase-development/SKILL.md)及[数据规则](akedatabase-development/references/table-data.md)明确，只有任务模块的剧情阅读顺序允许硬编码对照、与 [B 站录像](https://www.bilibili.com/video/BV1shzFBzESw/) 交叉核对及 URL 跳转。其余解析只用根 `public/` 和同源索引。移除录像昵称和 P65 00:38 无表键的手录正文，该处只留时间与缺失提示。
+  - **顺序核对**　从前次保存的 86 个分 P 的菜单画面分析关闭前光标，复看换行、跨菜单和淡出等样本。P75 在 02:02 返回后，02:03.5 重新打开上层菜单。对照 Git 原记录，增加一次折返，保留原有时间和引用。94 个分 P、251 段、3,712 个连续片段、24,715 个时间点。其中 1,166 次普通多选焦点均有匹配的选项表键，436 次焦点在非首项。焦点不等于实际选择。另有 15 次未标，短暂和被遮挡字幕待复核。
+  - **证据边界**　250 段有定位，含 10 段共用和 1 段推定。P13 办公室接取先后及 `e9m7` 独立画面未确认。P14 复核两段副本和两段专注模式，保留场景阅读区间。P65 的 00:38 找到音频条目，缺对白文本。P87 将 09:59 阅读文件与 10:08 推定取件分开。
+  - **验证范围**　前序授权下曾核对 591 个任务、5,314 步和 4,472 条前置，浏览器对照到 24,706 条的早期快照。更早的构建和 3 项任务回归通过，全站 16 项中 15 项通过，`navigation.spec.js` 仍引用旧的 `#sidebarSearchInput`。阶段修复审阅源码、现有画面、本地数据和 Git 差异。语音按本地表和剧情引用核对，用户明确只依本地记录前曾查看首句广播的 fffdan 响应头，未试听。新增回归用例未执行，未运行 Node、构建或浏览器，未发布。
+
+- **战斗目录与干员直达（1.5.2-combact-pre3，2026-12-27，`combact` 未提交）**　上一轮 `pre2` 已单独提交为 `efd7c7c6`。[战斗目录](modules/combact/SKILL.md)通过 `CombactDirectory.vue`、`runtime/combact.js` 和 CatalogList 按对象分组，干员按星级降序、同星级按原序排列，竖线取 CharacterTable 或 CharGrowthTable 的稀有度。怪物仅预留标题，搜索时隐藏空组。联动示例仍按原序。`runtime/character.js` 在技能标题栏的全等级开关左侧加「查看战斗机制」，与全站搜索、目录共用 `combat-entries.js` 的收录判断，沿用原 Skill 可见性规则。同步 `combat-sources.js`、搜索索引、中英文文案、主题、[干员](modules/character/SKILL.md)及[导航说明](modules/misc/SKILL.md)和版本。
+  - `plugin/manifest.json` 将战斗排在「战斗与挑战」首位，危机合约后依次为 Skill、Buff，不改常用设置。静态核对清单升序、本地角色和成长表、路由及 Git 差异。未跑测试、构建或浏览器，窄栏、手机抽屉及跨页选中效果待实测。
+
+- **战斗玩法速览、技能与状态解析（1.5.2-combact-pre2，2026-12-27，`combact` 本地提交）**　先将 `beta` 的 `1.5.2-pre10`（`0d123d1d`）合入 `combact`（`fc2be5c9`），再迁入 E 盘独立副本基于 `89bea3bd` 的 `1.4.5-combact-pre2` 改动。保留新网站基线和战斗分支的 pre2 标识。为解决动作分散、触发条件难读和跨状态传参丢失的问题，按真实表关联和启用的动作还原连携条件、教学、技能配合、主控收益、养成变化与可调试算。详见[战斗](modules/combact/SKILL.md)、[Skill](modules/skill/SKILL.md)、[Buff](modules/buff/SKILL.md)。主要改动在 `apps/web/src/Combact*.vue`、SkillPage 和 BuffPage、`runtime/combact*.js`、`combat-*.js`、`skill*.js`、`buff*.js`、搜索依赖、公共主题、中英文文案和 `apps/web/tests/combat.test.mjs`。12 级陈千语普攻面板 317%、逐击 318%，两者并列。小刻战技 0 至 3 层全中为 300% 至 600%，潜能 3 满层为 660%。赛希战技意志 400 时单次治疗 628。
+  - 以下结果来自迁移前的独立副本。56 项合成测试、10 项原有浏览器测试、构建及中英文键核对通过。两个语言各检查 37 条干员记录、148 组技能的全部 1,776 个等级组合和 2,448 次试算，改写 7,816 个标识后的对照及去文案检查通过。实测三主题、窄屏、切级、重试、节点跳转、来源重放和离线导入。12 级仍有 63 组含局部静态未知项，8 条天赋说明缺参数，未实测游戏内最终伤害。离线预览及复验材料仅在副本的 `analysis/交付`，不随网站构建发布。
+  - 合并时将战斗入口接入「战斗与挑战」分类，保留 Skill、Buff 的目录链接和来源参数，全局搜索同时支持 TextTable 与 CharBattleTagTable 的行级文本。副本 46 个文件与交付补丁逐个核对，合并后只审阅本地数据和 Git 差异，未复跑测试、构建或浏览器，未发布。仍缺完整实战伤害与循环模拟、最优连招和配队推导，缺失引用及未知分支保留诊断。
+
+- **寻访卡池标题（1.5.2-pre9，2026-12-27，`beta` 未提交）**　apps/web/public/public 下 CH、EN 的 i18n.json 将寻访详情和全部记录共用的标题简化为「卡池内容」和「Pool contents」，保留数量。同步 version.json，静态核对三个引用位置，未运行测试、构建或浏览器。
+
+- **寻访头像和赠礼节点（1.5.2-pre8，2026-12-27，`beta` 未提交）**　apps/web/src/GachaCalendar.vue、GachaRewards.vue 与 runtime/gacha-periods.js 统一圆头像、按次数排列赠礼图标，区分特许、特殊、重构及武库申领。同步 runtime/search-data.js、search-index.js、table-data.js、light.css、中英文 i18n、[寻访说明](modules/gacha/SKILL.md) 和 version.json。按本地 21 角色池和 25 武库池、TextTable、用户提供的三份公告及图标文件静态核对。重构保留 90 次加急招募，每 240 次给信物。武库每次 10 件，保底为 4 和 8 次申领，首个周期赠礼的确切申领次数未确认。已审阅差异，未跑测试、构建或浏览器，窄屏换行待实测。
+
+- **寻访当前及选中卡池详情（1.5.2-pre6，2026-12-25，`beta` 未提交）**　当前开放区跟随点击选择的卡池显示角色池内容、关联武库池内容及各自赠礼，未选择时显示所有当前开放池。角色和武器通过 `AKEUI.materialItem` 方形物品样式按星级着色。补充 `hardGuarantee` 与 `testimonialPullCount → testimonialRewardItemId`，展示 120 抽硬保底与 60 抽下一期寻访凭证。涉及 GachaCalendar.vue、runtime/gacha-periods.js、寻访模块说明、CH/EN i18n、light.css 与 version.json。按本地表静态核对字段和关联，未运行测试、构建或浏览器。
+
+- **寻访保底与赠礼显示（1.5.2-pre5，2026-12-25，`beta` 未提交）**　按角色/武库池主表与各自 PoolType 表的类型键解析 `bonusRewardIdEveryPull`、`intervalAutoRewardIds`、一次性及累计奖励和免费十连抽数节点；RewardTable 奖励包关联 ItemTable 名称和数量。比如特许角色池类型的免费十连节点为 30 抽，武库池周期奖励配置为从 20 抽起每 80 抽。扩展寻访完整记录用表，卡池详情加入「保底与赠礼」折叠项，中英文文案与维护说明已更新。静态核对所有当前奖励 ID 均能匹配 RewardTable，未运行测试、构建或浏览器。
+
+- **寻访卡池内容字段冲突修正（1.5.2-pre4，2026-12-25，`beta` 未提交）**　修复卡池内容写入 `lineup` 后被 `prepareCalendar` 的当期干员列表覆盖，角色池只剩 UP 干员且星级参数为空的问题。apps/web/src/runtime/gacha-periods.js 改存 `poolItems`，GachaCalendar.vue 用该字段展示并搜索完整名单。根据用户截图定位；静态检查调用字段和差异，未运行测试、构建或浏览器。
+
+- **寻访卡池内容展示（1.5.2-pre3，2026-12-25，`beta` 未提交）**　静态核对当前 `public/TableCfg` 快照的 GachaCharPoolTable / GachaCharPoolContentTable 共 21 对、GachaWeaponPoolTable / GachaWeaponPoolContentTable 共 25 对；内容分别为 444 名单项和 950 武器项，目标均能关联到角色或物品名称。寻访模块现可展开查看全池名单与星级，按主表 UP 数组标识 UP，条目链接角色／武器详情；干员和物品搜索可定位包含该条目的池。涉及 apps/web/src/runtime/gacha-periods.js、search-data.js、search-index.js、GachaCalendar.vue、CH/EN i18n、[寻访说明](modules/gacha/SKILL.md) 与 version.json。只做静态表关联和差异审阅，未运行测试、构建或浏览器，界面效果待实测。
+
+- **首页小人开关与设置多语言（1.5.2-pre2，2026-12-25，`beta` 未提交）**　基于 `f54adcd0`，更新根 version.json 与[全局设置维护说明](modules/settings/SKILL.md)。以下路径相对 apps/web。
+  - src 下的 App.vue、pages/SettingsPage.vue、navigation.js、Home.vue 和 runtime/index-app.js 共用「显示首页小人」偏好 `akedata-showHomeMascot`，默认及重置后开启。关闭时桌面互动小人和移动端静态图都隐藏，字标仍可操作。
+  - public/public 下 14 份 i18n.json 对齐 93 个设置相关键。public/plugin/manifest.json 共 49 个可翻译标题，另两个入口保留 AKEBluePrint 和 Baker。设置、侧栏和搜索复用模块译名。移除旧演示介绍和废弃键，修正下拉框读屏标签、数据源地址校验及 src/runtime/ake-data-source.js 的清单错误提示。public/theme/light.css 处理长按钮、版本号、模块名、属性和窄屏表单换行。
+  - 以简中 maps.json 为基准，补齐其余 13 份的 108 个属性及技术枚举。按游戏 `1.7.2@12641590-7` 的 AttributeShowConfigTable 和各语言文本表核对术语，区分同名的承伤系数、抗性与减免。编号 110 仅见于属性元数据，未找到显示名或敌人模板引用，暂未加入。src/runtime/ake-cache.js 在开发环境刷新时重新读取映射，发布环境仍按网站版本缓存。
+  - 怪物属性首次展开才创建选项。前两轮用内置浏览器在桌面 1440 px 和手机 320、360、390 px 分组核对 14 种语言，实测固定和取消固定、切换语言后保留属性、收起重开、重置与长文案显示。权限受限的模块标题仅静态核对，侧栏分类等其他文案未纳入。
+  - 收尾统一等级和属性的重置逻辑，避免加载未完成或失败时重置后恢复旧选择。设置模板的默认文字与简中语言包对齐。已静态核对调用、旧文本、键名、占位符、属性编号和 Git 差异。本次收尾未重跑浏览器或整站构建，加载中重置的时序仍待实测。
+
+- **首页洁尔佩塔表情、悬浮跟随与打盹（1.5.2-pre1，2026-12-25，`beta` 未提交）**　基于 `7d80f8a2`，更新根 version.json。以下路径相对 apps/web/src。
+  - HomeGilberta.vue 与 gilberta/motion.js、sprite.js 共用 7 种表情。日常为常态微笑、好奇小嘴、惊讶张嘴和自然闭眼。首次点按为单眼笑，之后与开心大笑、星星眼、抖耳轮换，每轮不重复，跨轮避免连着触发同一动作。抖耳沿用常态脸。取消弧线单眼眨眼和点按连续眨眼，保留自然眨眼及眼皮过渡。gilberta/expressions.png 只保留单眼笑的眼形和 3 种嘴型，眼形和嘴型间留 4 px 防止歪头时串色。大笑和星星眼仍按需加载活动原帧。
+  - gilberta/ride.js、motion.js、flight.js 让坐杖时的视线跟随鼠标，指针在身后停留时转身。按拖动速度和惯性调整身体、头发、尾巴与腿。gilberta/rest.js 共用探头和悬浮的打盹逻辑，静置 12 秒开始点头，约 16 秒后降到每秒 6 帧。靠近可唤醒，直接拖起熟睡的小人只张嘴一次。移动端和减少动态效果时仍使用静态图。
+  - 清理首次拖动时重复的布局测量、重绘请求和探头打盹时无效的视线计算。核对 15 张 PNG 和字标、小人相关样式均有调用。本地 Vue 编译与 Canvas 模拟覆盖三轮点按、靠近、自然眨眼、两种姿态的睡醒、拖动、滚动后校准和归位。清理前后 1,271 帧的画布像素校验值与位置一致。未运行整站构建或浏览器实测，实际设备帧率待确认。
+
 - **AKEData 1.5.2 发版准备与关于页开发时间轴（2026-12-24，`beta` 未提交）**　以 `main` 的 1.5.1 为基线，核对首页字标与洁尔佩塔互动提交 `7a8cd9f0`、`3e34df93` 和工作区的开发时间轴，更新根 version.json、README.md 及 apps/web/public/public 下 CH、EN 的 tip.md。两份特别说明保留原文。
   - [关于](modules/about/SKILL.md) 在数据调用前接入 `apps/web/src/about/DevelopmentTimeline.vue`，配套 AboutPage.vue、CH/EN 的 i18n.json、light.css。居中横轴，上下交错卡片，默认定位最新。TimelineGuide.vue 复用首页洁尔佩塔分层 PNG，固定在右端，前进朝右、回看朝左。卡片从向导身后展开，支持反向收回及减少动态效果。主轴与月份栏复用 `bindTimelinePan`，每年首个开发月显示年份，单行最多可见十格，可横滚。点击平滑跳转并保持目标高亮。
   - 同目录 history.json 共 148 个双语节点，history.js 按日期稳定排序。用户指定本轮预发布记录留空配图，保留字标互动和拖动悬浮两次进展，pre3 至 pre6 的时间轴迭代合并到 1.5.2 正式版，配图 `gilberta-stars` 使用首页 stars-1.png。已移除生成的 SVG 插图和主侧栏导航图标，7 张活动横图使用 `banner` 右对齐裁切。
@@ -79,6 +122,10 @@
 - **全量预加载与资产检索、批量下载（1.4.6-pre1 至 pre6，2026-12-14，`9183f9a1`）**　[全局设置](modules/settings/SKILL.md)将页面与表任务交错派发，预加载与公共请求队列均为八并发。文本映射与表同时启动并复用缓存。[资产](modules/asset/SKILL.md)按文件名条件交集、路径和扩展名实时筛选，右侧分页显示完整命中。目录和搜索均可打包 ZIP，按索引估算文件数和字节数。pre2 的批量下载最多八个文件并发，目录包含所有层级的子目录，下载失败会取消当前批次并报告失败路径。pre3 显式居中确认框，拦截超过 100 个文件或 200 MB 的下载，八路并行读取完整响应后再打包。pre4 目录打包以当前目录为包根，保留子目录相对层级，搜索打包使用完整路径区分同名文件。pre5 将单次下载上限调整到 1000 个文件和 500 MB，超限提示列出数据合作 QQ 群和邮箱。pre6 按目录名或搜索结果标题及北京时间日期生成 ZIP 默认文件名。更新资产页模板、控制器、样式、双语词条、依赖锁与网站版本。已静态核对源码、已安装的 zip.js 接口和差异。按仓库约定未运行构建、测试或浏览器，加载耗时和大包下载待实测。
 
 - **1.4.6 正式发版（2026-12-14，`beta` → `main`）**　从正式站 `1.4.5-1` 汇总当前 `beta` 快照 `0991019d`（`1.4.5-1-pre23`），包括站标、移动端、工业设施图鉴、物品与敌人索引、关卡和任务、数据加载与仓库工具。核对 `main` 与分叉点的文件树一致，合并预览的文件树与 `beta` 一致。版本号、README 和中英文更新日志同步更新，保留公告中的「特别说明」。发布沿用分支推送触发的 Cloudflare 构建及 EdgeOne 入口验证。[部署说明](akedatabase-development/references/vue-deploy.md)
+
+- **按干员技能组查看战斗机制（1.4.5-combact-pre1，2026-12-14，`combact` 分支）**　原 `v3_skill` 改名 [Skill](modules/skill/SKILL.md)，单动作入口和来源参数不变。新增[战斗](modules/combact/SKILL.md)主菜单 `combact`，以干员 ID 定位，按技能组选等级、看连段、输入窗口、投射物回调及内联状态。角色联动按需比对各组和天赋潜能。默认展示技能解读，分列面板、命中计算、可调攻击力示例、范围与控制、施法保护、触发条件和解锁变化。新增 CombactGuide.vue 和 combact-guide.js、combact-range.js、combact-scaling.js。按洁尔佩塔配置静态核对普攻第四段 37% × 3 与面板 112% 的差异、战技牵引和爆炸、连携治疗条件、终结技破防层数与潜能变化。主要文件为 CombactPage.vue、CombactViewer.vue、CombactStatus.vue、runtime/combact*.js、combat-effects.js、combat-overview.js、buff.js，以及清单、搜索、侧栏、中英文文案、主题和维护索引。保留分支已有改动。静态核对了提弗洛斯投射物复用、两批命中标记及浮空状态和萤石第四段分支。未运行构建、测试、Node、浏览器或截图。待实机核对跨组传参、网络重试、三主题及窄屏。配置顺序不能证明实战命中次数或检查失败后的运行逻辑。
+
+- **战斗与 Buff 机制概览（1.4.5-1-pre25 至 pre30，2026-12-13，随 `combact` 分支的 1.4.5-combact-pre1 一并收录）**　[Skill](modules/skill/SKILL.md) 展示技能组说明、等级对比、术语、作用对象与范围图，按等级补丁、潜能解锁和动作顺序计算倍率。聚怪卡片列出选敌数量限制、基础半径和潜能半径，跟踪生成物继承的范围分支。归并互斥分支与连续攻击，保留逐条定位。大型节点图采用分层布局，按视口补充细节，时间轴分页。[Buff](modules/buff/SKILL.md) 复查来源技能、等级和调用路径，归纳属性、持续、叠加与触发。反查限定所选干员的直接施加记录。两页共用触发条件说明，直接显示目标数、生命值、距离和状态层数，按成长表与天赋效果表还原天赋解锁要求和分级治疗量。提弗洛斯「风矢穿林」的 8 个动作均无独立名称。目录、详情、搜索及 Buff 来源分开显示组名和动作，动作缺名时仅显示去掉角色前缀的动作 ID，关联和跳转保留完整 ID。移除首项数值标题代替动作名的逻辑。同步调整中英文、窄屏、搜索映射和入口参数。仅静态审阅源码、差异与本地数据，未运行构建、测试或浏览器，跳转耗时未实测。
 
 - **原版 B「斜切矩阵」站标（1.4.5-1-pre22，2026-12-13，`beta` 工作区未提交）**　为改善小尺寸辨识度，将[定稿与应用规范](../apps/web/brand/B-Vector)置于 Vite 源码目录。首页入口 `apps/web/index.html` 根据浏览器配色选用 SVG 图标，保留 PNG 回退。同步更新 `apps/web/public/icon_AKEData*.png` 兼容旧链接。侧栏 `App.vue` 和[关于页](modules/about/SKILL.md)通过 `BrandArtwork.vue` 使用原版 SVG。三份主题样式控制显隐和颜色。pre23 按用户要求恢复 HomeWordmark.vue 和 light.css 的原有飞行字形、字号和动画，未更改其他站标与设计素材。已查看设计稿和应用规范并静态审阅源码与差异，未运行构建、测试或浏览器，窄屏排版、主题切换和拖甩效果待实测。
 

@@ -4,6 +4,7 @@ import { contains, prepareCalendar, waitingOperators } from './runtime/gacha-cal
 import { useGachaScroll } from './runtime/gacha-scroll.js'
 import { formatCnRange, formatCnRangeParts, formatCnTime } from './runtime/game-time.js'
 import { gamePlainText, gameTextHtml } from './runtime/game-text.js'
+import GachaRewards from './GachaRewards.vue'
 
 const props = defineProps({ records: Array, showHidden: Boolean })
 const root = ref(null)
@@ -27,6 +28,14 @@ const selectedPool = computed(() => {
     return visible.periods.includes(pool) || visible.lanes.some(lane => lane.pools.includes(pool)) ? pool : null
 })
 const current = computed(() => model.banners.filter(pool => contains(pool, now.value)))
+const selectedRecord = computed(() => model.entries.get(focused.value)?.row || null)
+const detailGroups = computed(() => {
+    const selected = selectedRecord.value
+    if (!selected) return current.value.map(pool => ({ pool, weapons: pool.weapons }))
+    if (selected.type === 'character') return [{ pool: selected, weapons: selected.weapons }]
+    const parents = [...new Set(selected.links.map(link => model.entries.get('character:' + link.poolId)?.row).filter(Boolean))]
+    return parents.length ? parents.map(pool => ({ pool, weapons: [selected] })) : [{ pool: null, weapons: [selected] }]
+})
 const asset = '/public/images/assets/beyond/dynamicassets/gameplay/ui/'
 const pad = n => String(n).padStart(2, '0')
 const date = time => formatCnTime(time).slice(0, 10)
@@ -35,12 +44,12 @@ const poolName = pool => pool.name || (props.showHidden ? pool.poolId : t('unnam
 const name = target => target.name || (props.showHidden ? target.id : t('unnamedItem'))
 const matches = text => window.AKEModuleSearch.matches(text, query.value.trim())
 const label = pool => pool.number ? tr('number', { n: pad(pool.number) })
-    : pool.run.timeId.startsWith('time_joint_') ? tr('special')
-    : pool.run.timeId.startsWith('time_rerun_') ? tr('rerun') : t('pool.character')
+    : pool.run?.timeId.startsWith('time_joint_') ? tr('special')
+    : pool.run?.timeId.startsWith('time_rerun_') ? tr('rerun') : t('pool.character')
 const role = step => step ? tr('off', { n: step }) : tr('up')
 const period = pool => pool.run ? formatCnRange(pool.start, pool.end) : t('periods.unknown')
 const summary = pool => gamePlainText(poolName(pool)) + ' · ' + period(pool)
-const image = target => asset + 'sprites/' + (target.id.startsWith('chr_') ? 'charicon/icon_' + encodeURIComponent(target.id) : 'itemiconbig/' + encodeURIComponent(target.icon)) + '.png'
+const image = target => window.AKEV3.icon(target.type, target.id, target.icon)
 function cover(pool) {
     const first = pool.targets[0]
     return first.poster ? asset + 'textures/spaceship/imageposter/largesize/' + encodeURIComponent(first.poster) + '.png' : image(first)
@@ -63,6 +72,12 @@ function tickTitle(tick) {
     return tick.events.map(({ pool, kind, time }) =>
         gamePlainText(poolName(pool)) + ' · ' + t('pool.' + kind) + ' ' + formatCnTime(time)).join('\n')
 }
+function poolMaterialHtml(target, weapon = false) {
+    const attributes = window.__akeRouter.entryAttributes(weapon ? 'v3_weapon' : 'v3_character', target.id,
+        gamePlainText(name(target)))
+    return window.AKEUI.materialItem({ element: 'a', attributes, variant: 'square',
+        name: gamePlainText(name(target)), icon: image(target), rarity: target.starLevel })?.outerHTML || ''
+}
 function today() {
     query.value = ''
     focusEntry('')
@@ -70,6 +85,8 @@ function today() {
 }
 function poolMatch(pool) {
     return matches(poolName(pool)) || pool.targets.some(target => matches(name(target)))
+        || pool.poolItems?.some(target => matches(name(target)))
+        || pool.poolRewards.some(step => step.items.some(item => item.name && matches(item.name)))
 }
 const filteredGroups = computed(() => !query.value.trim() ? model.groups : model.groups.filter(group =>
     poolMatch(group) || group.weapons.some(poolMatch)))
@@ -256,11 +273,12 @@ onBeforeUnmount(stopClock)
       <p v-if="!visibleRows.length" class="ake-ui-state">{{ tr('empty') }}</p>
       <section class="gc-detail" aria-live="polite">
         <header>
-          <strong>{{ tr('lineup', { date: formatCnTime(now) }) }}</strong>
-          <small>{{ tr('limitedOnly') }}</small>
+          <strong>{{ selectedRecord ? tr('selectedBanner', { name: gamePlainText(poolName(selectedRecord)) }) : tr('lineup', { date: formatCnTime(now) }) }}</strong>
+          <small v-if="!selectedRecord">{{ tr('limitedOnly') }}</small>
         </header>
-        <p v-if="!current.length">{{ tr('none') }}</p>
-        <div v-for="pool in current" :key="pool.entryId" class="gc-pool">
+        <p v-if="!detailGroups.length">{{ selectedRecord ? tr('noPoolDetails') : tr('none') }}</p>
+        <div v-for="({ pool, weapons }, groupIndex) in detailGroups" :key="pool?.entryId || weapons[0]?.entryId || groupIndex" class="gc-pool">
+          <template v-if="pool">
           <div class="gc-pool-title">
             <b><a v-bind="poolLink(pool)" v-html="gameTextHtml(poolName(pool))"></a></b>
             <span :class="pool.number ? 'gc-up' : 'gc-extra'">{{ label(pool) }}</span>
@@ -286,6 +304,28 @@ onBeforeUnmount(stopClock)
             </div>
           </div>
           <small v-if="pool.number && !pool.members?.length">{{ tr('missingContent') }}</small>
+          <section v-if="pool.poolItems?.length" class="gc-pool-detail-block">
+            <strong>{{ tr('contents', { n: pool.poolItems.length }) }}</strong>
+            <span class="ake-ui-material__items">
+              <span v-for="target in pool.poolItems" :key="target.id" v-html="poolMaterialHtml(target)"></span>
+            </span>
+          </section>
+          <GachaRewards :pool="pool" :show-hidden="showHidden" />
+          </template>
+          <template v-for="weapon in weapons" :key="weapon.entryId">
+            <div class="gc-pool-title">
+              <b><a v-bind="poolLink(weapon, weapon.shopEntries[0])" v-html="gameTextHtml(poolName(weapon))"></a></b>
+              <span>{{ t('pool.weapon') }}</span>
+              <small>{{ period(weapon) }}</small>
+            </div>
+            <section v-if="weapon.poolItems?.length" class="gc-pool-detail-block">
+              <strong>{{ tr('contents', { n: weapon.poolItems.length }) }}</strong>
+              <span class="ake-ui-material__items">
+                <span v-for="target in weapon.poolItems" :key="target.id" v-html="poolMaterialHtml(target, true)"></span>
+              </span>
+            </section>
+            <GachaRewards :pool="weapon" :show-hidden="showHidden" />
+          </template>
         </div>
       </section>
       <p class="gc-note">{{ tr('rule') }}</p>
@@ -346,6 +386,17 @@ onBeforeUnmount(stopClock)
                   </template>
                   <a v-bind="link(target, row.type === 'weapon')" v-html="gameTextHtml(name(target))"></a>
                 </div>
+                <details v-if="row.poolItems?.length" class="gc-pool-contents">
+                  <summary>{{ tr('contents', { n: row.poolItems.length }) }}</summary>
+                  <ul>
+                    <li v-for="target in row.poolItems" :key="target.id">
+                      <span>{{ tr('rarity', { n: target.starLevel }) }}</span>
+                      <a v-bind="link(target, row.type === 'weapon')" v-html="gameTextHtml(name(target))"></a>
+                      <span v-if="target.rateUp"> · {{ tr('up') }}</span>
+                    </li>
+                  </ul>
+                </details>
+                <GachaRewards :pool="row" :show-hidden="showHidden" collapsible />
               </td>
               <td>
                 <span v-if="!row.periods.length">{{ t('periods.unknown') }}</span>

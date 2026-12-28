@@ -1,6 +1,9 @@
 import { waitForShared as wait } from './shared-request.js';
+import { trainingFor, trainingTables } from './combat-training.js';
+import { combactEntryIssue, visibleCombatSkill } from './combat-entries.js';
+import { skillReference } from './combat-groups.js';
 import { cashShopSalePeriod } from './shop-sale-periods.js';
-import { arsenalShopIndex, gachaEntryId } from './gacha-periods.js';
+import { arsenalShopIndex, gachaEntryId, gachaGifts } from './gacha-periods.js';
 import { enemyDropRelations } from './enemy-drop-data.js';
 import { equipmentSuitIds, factoryItemEntries } from './item-entry-links.js';
 import { energyPointFromJump, energyPointHandbookDrops, energyPointRewardItemId, energyPointStages, handbookItemIds, TERM_FIELDS } from './energy-point-data.js';
@@ -33,7 +36,7 @@ export default function initialize() {
         return data;
     }
 
-    function pathParts(path) {
+    function pathParts(path, table) {
         if (typeof path !== 'string' || path[0] !== '$') return null;
         const parts = [];
         let offset = 1;
@@ -55,7 +58,9 @@ export default function initialize() {
             if (['__proto__', 'prototype', 'constructor'].includes(key) || key === '*') return null;
             parts.push(key); offset += length;
         }
-        return parts.length >= 2 ? parts : null;
+        // Both tables store text references directly at the row key.
+        const rowReference = table === 'TextTable' || table === 'CharBattleTagTable';
+        return parts.length >= (rowReference ? 1 : 2) ? parts : null;
     }
 
     function atPath(value, parts) {
@@ -166,7 +171,94 @@ export default function initialize() {
         return index;
     }
 
-    async function targetsFor(hit, row, parts, { table, visible, signal, once }) {
+    // The mechanism viewer routes to a character, even when a shared action
+    // or upgrade is referenced by more than one character.
+    async function combactTargets(source, row, parts, { table, once }, add) {
+        // targetsFor receives the original path, including a possible .text.
+        // Only route text references whose ID has been checked by the worker.
+        const path = parts.at(-1) === 'text' ? parts.slice(0, -1) : parts;
+        const [key, field, slot, member] = parts;
+        const group = field === 'skillGroupMap' && row.skillGroupMap?.[slot];
+        const condition = /^condition(?:Name|Desc|PostDesc)(\d+)$/.exec(member);
+        const groupText = group && path.length === 4 && (['name', 'desc'].includes(member)
+            || (condition && group[`conditionId${condition[1]}`]));
+        const talentName = field === 'talentNodeMap' && member === 'passiveSkillNodeInfo'
+            && path.length === 5 && parts[4] === 'name' && row.talentNodeMap?.[slot]?.passiveSkillNodeInfo?.talentEffectId;
+        const bySkill = source === 'SkillPatchTable' && field === 'SkillPatchDataBundle'
+            && member === 'subDescDataList' && path.length === 6 && ['name', 'desc'].includes(parts[5]);
+        const byEffect = source === 'PotentialTalentEffectTable' && field === 'desc' && path.length === 2;
+        const characterName = field === 'name' && path.length === 2;
+        const byTag = source === 'CharBattleTagTable' && path.length === 1;
+        const byIntro = source === 'DungeonTable' && field === 'dungeonDesc' && path.length === 2;
+        const byStep = source === 'DungeonCharTutorialStepTable' && ['iconDesc', 'stepDesc'].includes(field) && path.length === 2;
+        if (!(bySkill || byEffect || byTag || byIntro || byStep || (source === 'CharacterTable' && characterName)
+            || (source === 'CharGrowthTable' && (groupText || talentName || characterName))
+            || (source === 'CharacterPotentialTable' && field === 'potentialUnlockBundle' && member === 'name'
+                && path.length === 4 && row.potentialUnlockBundle?.[slot]?.potentialEffectId))) return;
+        if (atPath(row, path.slice(1))?.id == null) return;
+
+        const owners = await once('combactCharacters', async () => {
+            const [growth, characters] = await Promise.all([table('CharGrowthTable'), table('CharacterTable')]);
+            const index = new Map();
+            for (const [id, info] of entries(growth)) {
+                if (combactEntryIssue(id, info)) continue;
+                const primary = plain(characters[id]?.name);
+                index.set(id, { info, character: characters[id], name: primary || plain(info.name), nameSource: primary ? 'CharacterTable' : 'CharGrowthTable' });
+            }
+            return index;
+        });
+        if (byTag || byIntro || byStep) {
+            const refs = await once('combactTraining', async () => {
+                const tables = Object.fromEntries(await Promise.all(trainingTables.map(async name => [name, await table(name, true)])));
+                tables.CharacterTable = Object.fromEntries([...owners].map(([id, owner]) => [id, owner.character]));
+                const index = new Map();
+                for (const [id] of owners) {
+                    const data = trainingFor(id, tables);
+                    for (const tag of data.tags) append(index, 'tag/' + tag.key, id);
+                    if (data.intro) append(index, 'intro/' + data.dungeon, id);
+                    for (const stage of data.stages) for (const step of stage.steps) {
+                        if (!step.missing) for (const ref of step.refs) append(index, 'step/' + ref, id);
+                    }
+                }
+                return index;
+            });
+            for (const id of refs.get((byTag ? 'tag/' : byIntro ? 'intro/' : 'step/') + key) || []) add('combact', id, owners.get(id).name);
+            return;
+        }
+        if (!bySkill && !byEffect) {
+            const owner = owners.get(key);
+            if (owner && (!characterName || owner.nameSource === source)) add('combact', key, owner.name);
+            return;
+        }
+        const references = await once(`combactOwners:${source}`, async () => {
+            const index = new Map();
+            const patches = bySkill && await table('SkillPatchTable');
+            const potentials = byEffect && await table('CharacterPotentialTable', true);
+            for (const [id, { info }] of owners) {
+                if (bySkill) {
+                    for (const skillGroup of Object.values(info.skillGroupMap)) {
+                        // combat-groups uses a group patch only if no member has level patches.
+                        const ids = (skillGroup.skillIdList || []).filter(skill => patches[skill]?.SkillPatchDataBundle?.length);
+                        if (!ids.length && skillGroup.skillGroupId) ids.push(skillGroup.skillGroupId);
+                        for (const skill of ids) append(index, skill, id);
+                    }
+                } else {
+                    for (const node of Object.values(info.talentNodeMap || {})) {
+                        const effect = node.passiveSkillNodeInfo?.talentEffectId;
+                        if (effect) append(index, effect, id);
+                    }
+                    for (const unlock of potentials[id]?.potentialUnlockBundle || []) {
+                        if (unlock.potentialEffectId) append(index, unlock.potentialEffectId, id);
+                    }
+                }
+            }
+            return index;
+        });
+        for (const id of references.get(key) || []) add('combact', id, owners.get(id).name);
+    }
+
+    async function targetsFor(hit, row, parts, context) {
+        const { table, visible, signal, once } = context;
         const results = new Map();
         const key = parts[0], source = hit.Table, field = parts[1];
         const add = (module, id, label) => {
@@ -243,11 +335,28 @@ export default function initialize() {
                 const character = source === 'CharacterTable';
                 const pools = await once('gacha:' + source, async () => {
                     const index = new Map();
-                    const data = await table(character ? 'GachaCharPoolTable' : 'GachaWeaponPoolTable');
-                    for (const [id, pool] of entries(data)) {
-                        const entry = { id: gachaEntryId(character ? 'character' : 'weapon', id), title: title(pool) };
-                        const targets = character ? pool.upCharIds : pool.upWeaponIds;
-                        for (const target of targets || []) append(index, target, entry);
+                    const rewards = character ? null : await table('RewardTable');
+                    for (const type of character ? ['character'] : ['weapon', 'character']) {
+                        const prefix = type === 'character' ? 'GachaCharPool' : 'GachaWeaponPool';
+                        const members = character === (type === 'character');
+                        const [data, contents, types] = await Promise.all([
+                            table(prefix + 'Table'), members && table(prefix + 'ContentTable', true),
+                            !character && table(prefix + 'TypeTable')
+                        ]);
+                        for (const [id, pool] of entries(data)) {
+                            const entry = { id: gachaEntryId(type, id), title: title(pool) };
+                            const targets = new Set();
+                            if (members) {
+                                for (const target of (character ? pool.upCharIds : pool.upWeaponIds) || []) targets.add(target);
+                                for (const item of contents[id]?.list || []) targets.add(character ? item.charId : item.itemId);
+                            }
+                            if (!character) {
+                                for (const gift of gachaGifts(pool, types[pool.type] || {}, rewards)) {
+                                    for (const item of gift.items) targets.add(item.id);
+                                }
+                            }
+                            for (const target of targets) if (target) append(index, target, entry);
+                        }
                     }
                     return index;
                 });
@@ -469,6 +578,31 @@ export default function initialize() {
                 if ((skills.skillList || []).some(skill => skill.skillId === key)) await from('CharacterTable', id, 'v3_character');
             }
         }
+        if (has('combact')) await combactTargets(source, row, parts, context, add);
+        if (has('v3_skill') && ((source === 'CharGrowthTable' && field === 'skillGroupMap' &&
+            /^(name|desc|condition(Name|Desc|PostDesc)\d+)$/.test(parts[3])) ||
+            (source === 'SkillPatchTable' && parts.includes('subDescDataList')))) {
+            const skills = await once('combatSkillEntries', async () => {
+                const hidden = window.akeData?.getConfig?.().showHidden === true;
+                const files = await window.akeAssetIndex.listJsonFiles('SkillData', { hidden });
+                const ids = new Set(files.filter(file => visibleCombatSkill(file, hidden)).map(file => file.id));
+                const bySkill = new Map();
+                for (const character of Object.values(await table('CharGrowthTable'))) {
+                    for (const group of Object.values(character.skillGroupMap || {})) {
+                        for (const id of group.skillIdList || []) {
+                            if (ids.has(id)) append(bySkill, id, group);
+                        }
+                    }
+                }
+                return bySkill;
+            });
+            const group = source === 'CharGrowthTable' ? row.skillGroupMap?.[parts[2]] : null;
+            for (const id of group?.skillIdList || (source === 'SkillPatchTable' ? [key] : [])) {
+                for (const entry of skills.get(id) || []) {
+                    if (!group || group === entry) add('v3_skill', id, skillReference(entry, id));
+                }
+            }
+        }
         if (source === 'SkillPatchTable') {
             if (has('v3_character')) for (const [id, growth] of entries(await table('CharGrowthTable'))) {
                 if (Object.values(growth.skillGroupMap || {}).some(group => group.skillGroupId === key || (group.skillIdList || []).includes(key))) {
@@ -623,22 +757,21 @@ export default function initialize() {
             }
         }
         if (source === 'SNSDialogTable' && has('baker')) add('baker', row.dialogId || key, title((await table('SNSChatTable'))[row.chatId]));
-        if (has('v3_mission') && window.akeAssetIndex &&
-            ((source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
-             (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc'))) {
-            const ids = source === 'MissionExtraInfoTable' ? [key] :
-                [row.relatedMissionId, ...Object.values(row.dialogContentData || {}).map(node => node.linkMissionId)].filter(Boolean);
-            if (ids.length) {
-                const missions = await once('missionEntries', async () => new Map(
-                    (await wait(window.akeAssetIndex.listJsonFiles('MissionRuntimeAsset'), signal))
-                        .filter(entry => entry.missionName?.key).map(entry => [entry.id, entry.missionName.key])
-                ));
-                const texts = await table('TextTable');
-                for (const id of new Set(ids)) {
-                    const name = texts[missions.get(id)];
-                    if (name?.text) add('v3_mission', id, name);
-                }
-            }
+        if (has('v3_mission') && window.akeAssetIndex && (
+            source === 'TextTable' || (source === 'MissionExtraInfoTable' && field === 'extraInfoDesc') ||
+            (source === 'SNSDialogTable' && field === 'dialogContentData' && parts[3] === 'content') ||
+            (source === 'RadioTable' && field === 'radioSingleDataList' && ['actorName', 'radioText'].includes(parts[3])) ||
+            (source === 'RemoteCommonTable' && field === 'remoteCommSingleDataList' && ['actorName', 'remoteCommText'].includes(parts[3])) ||
+            (source === 'DialogTextTable' && ['actorName', 'dialogText', 'hint'].includes(field)) ||
+            (source === 'Dialog2DTextTable' && ['dialog2dTitle', 'dialog2dText'].includes(field)) ||
+            (source === 'DialogOptionTable' && field === 'optionText') ||
+            (source === 'SNSDialogOptionTable' && field === 'optionDesc') ||
+            (source === 'ReadingPopUpTable' && field === 'title') ||
+            (source === 'PrtsRecord' && field === 'name') ||
+            (source === 'RichContentTable' && (field === 'title' || (field === 'contentList' && parts[3] === 'content')))
+        )) {
+            const { missionSearchTargets } = await import('./mission-search.js');
+            await missionSearchTargets(source, row, parts, { table, signal, once }, { add, append, entries, wait });
         }
         if (source === 'SNSChatTable' && has('baker')) {
             const dialogs = entries(await table('SNSDialogTable')).filter(([, dialog]) => dialog.chatId === key);
@@ -768,7 +901,7 @@ export default function initialize() {
                     return definition?.tables.includes(hit.Table)
                         ? [{ module, entryId: definition.entryId, reason: definition.coverage }] : [];
                 });
-                const parts = pathParts(hit.Path);
+                const parts = pathParts(hit.Path, hit.Table);
                 try {
                     if (!parts) result.status = 'unsupportedPath';
                     else {

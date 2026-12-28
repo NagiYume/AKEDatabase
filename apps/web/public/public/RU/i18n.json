@@ -2,6 +2,9 @@
     "language": "EN",
     "tableLanguage": "EN",
     "messages": {
+        "tutorial": {
+            "replay": "Пройти обучение заново"
+        },
         "gameTime": {
             "from": "{time} 起",
             "until": "截至 {time}",
@@ -308,6 +311,7 @@
             "collapseExtraLevels": "Hide extra levels"
         },
         "dashboard": {
+            "settings": "Настройки",
             "mascotAction": "Поиграть с Гилбертой"
         },
         "home": {
@@ -324,88 +328,112 @@
             "export": "Export long image"
         },
         "settings": {
-            "title": "Global settings",
-            "heading": "Global Settings",
-            "language": "Language:",
-            "theme": "Theme:",
-            "themes": {
-                "light": "Light",
-                "yellow": "Warm",
-                "dark": "Dark"
+            "moduleMenu": {
+                "title": "Навигация по модулям",
+                "pin": "Закрепить в избранном",
+                "reset": "Восстановить исходный вид",
+                "updates": "Получать уведомления об обновлениях модулей"
             },
-            "showHidden": "Show hidden modules:",
-            "showExport": "Show export button:",
-            "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "在新标签页打开条目：",
-            "keepUrlSync": "Keep URL synchronized with navigation:",
-            "reset": "Restore defaults",
+            "title": "Общие настройки",
+            "language": "Язык:",
+            "theme": "Тема:",
+            "themes": {
+                "light": "Светлая (новая)",
+                "classic": "Светлая (классическая)",
+                "yellow": "Тёплые тона",
+                "dark": "Тёмная"
+            },
+            "showHomeMascot": "Показывать талисман на главной странице:",
+            "showHidden": "Показывать скрытые модули:",
+            "showExport": "Показывать кнопку экспорта:",
+            "showConfigurationChanges": "Показывать изменения в файлах конфигурации:",
+            "showVersionChanges": "Показывать различия между версиями данных:",
+            "openEntriesInNewTab": "Открывать записи в новой вкладке:",
+            "keepUrlSync": "Обновлять адрес при переходах:",
+            "reset": "Сбросить все настройки",
+            "comparisonBaseline": "Версия для сравнения",
             "newTagScope": {
-                "title": "新增标签数据范围",
-                "major": "基于大版本号",
-                "hotfix": "基于热更新版本号",
-                "none": "不显示新增标签"
+                "title": "Что отмечать как «Новое»",
+                "major": "Изменения в основной версии игры",
+                "hotfix": "Изменения в версии исправления",
+                "none": "Не показывать метку «Новое»"
             },
             "dataSource": {
-                "title": "данные игры",
+                "title": "Игровые данные",
                 "version": "Версия данных:",
-                "baseUrl": "Запросить доменное имя:",
-                "reset": "Восстановление производственных источников данных",
-                "fixedVersions": "фиксированная версия",
-                "cached": "正在使用最近获取的版本清单",
-                "stale": "数据服务暂时不可用，正在使用上次的版本清单",
-                "online": "Манифест версии загружен из службы данных.",
-                "fallback": "В настоящее время используется совместимая конфигурация версии",
-                "debugLocal": "Режим отладки включен, последняя версия использует текущие данные локального сервера.",
-                "debugFixed": "Фиксированная версия в службе передачи данных используется в режиме отладки."
+                "baseUrl": "Домен источника:",
+                "reset": "Восстановить основной источник данных",
+                "latest": "Последняя версия",
+                "fixedVersions": "Фиксированные версии",
+                "cached": "Используется недавно загруженный список версий.",
+                "stale": "Сервис данных недоступен. Используется последний сохранённый список версий.",
+                "online": "Список версий загружен из сервиса данных.",
+                "fallback": "Используются настройки совместимости.",
+                "debugLocal": "Включён режим отладки. Используются локальные данные.",
+                "invalidUrl": "Введите корректный адрес HTTP или HTTPS.",
+                "manifestUnavailable": "Не удалось загрузить список версий с {origin}. В кеше нет сохранённой копии."
+            },
+            "preload": {
+                "start": "Загрузить избранное заранее",
+                "stop": "Остановить загрузку",
+                "retry": "Повторить",
+                "idle": "Загружаются только страницы из избранного и их данные TableCfg. Файлы Json, Prefab и изображения не загружаются. Может потребоваться много трафика и памяти.",
+                "preparing": "Подготовка избранных модулей и таблиц текстов…",
+                "running": "Обработано: {done} из {total}. Ошибок: {failed}.",
+                "complete": "Загружено страниц: {pages}. Таблиц данных: {tables}.",
+                "partial": "Не удалось загрузить: {failed}. Уже загруженные данные доступны.",
+                "stopped": "Загрузка остановлена. Обработано: {done} из {total}.",
+                "empty": "В избранном нет страниц для загрузки.",
+                "error": "Не удалось подготовить загрузку. Повторите попытку позже."
             },
             "cache": {
-                "forceRefresh": "Принудительное обновление веб-кэша",
-                "description": "Из-за задержек в передаче данных с сервера, если на отображаемой странице нет последних данных, вы можете нажать эту кнопку, чтобы получить последние данные.",
-                "refreshing": "Очистка кэша..."
+                "forceRefresh": "Очистить кеш и обновить",
+                "description": "Очищает кеш сайта и перезагружает текущую страницу. Настройки и история просмотров сохраняются.",
+                "refreshing": "Очистка кеша…"
             },
             "levels": {
-                "title": "Default Level Display",
-                "enabled": "Enable:",
-                "hint": "Enter levels to display, separated by commas.",
-                "character": "Character levels:",
-                "weapon": "Weapon levels:",
-                "enemy": "Enemy levels:",
-                "skill": "Character skill levels:",
-                "levelPlaceholder": "e.g. 80 or 10,20,30,80",
-                "skillPlaceholder": "e.g. 1,9,10,11,12",
-                "reset": "恢复等级默认设置"
+                "title": "Уровни по умолчанию",
+                "enabled": "Включить:",
+                "hint": "Укажите через запятую уровни, которые нужно показывать.",
+                "character": "Уровни оперативников:",
+                "weapon": "Уровни оружия:",
+                "enemy": "Уровни врагов:",
+                "skill": "Уровни навыков оперативников:",
+                "levelPlaceholder": "Например, 80 или 10,20,30,80",
+                "skillPlaceholder": "Например, 1,9,10,11,12",
+                "reset": "Сбросить настройки уровней"
             },
             "enemyAttrs": {
-                "title": "默认显示怪物属性设置",
-                "enabled": "激活设置：",
-                "hint": "部分属性已被弃用或尚未被启用，在勾选未默认选择的参数后请谨慎甄别",
-                "loading": "正在加载属性列表...",
-                "loadFailed": "属性列表加载失败，请稍后重试",
-                "reset": "恢复怪物属性默认设置"
+                "title": "Характеристики врагов по умолчанию",
+                "enabled": "Включить:",
+                "hint": "Некоторые характеристики устарели или ещё не используются. Проверяйте значения характеристик, которые не выбраны по умолчанию.",
+                "loading": "Загрузка характеристик…",
+                "loadFailed": "Не удалось загрузить характеристики. Повторите попытку позже.",
+                "reset": "Сбросить выбор характеристик"
             },
             "tokens": {
-                "title": "Access Tokens",
-                "hint": "Enter tokens to unlock protected modules and content. Separate multiple tokens with commas.",
-                "label": "Token:",
-                "placeholder": "Enter an access token",
-                "submit": "Submit",
-                "clear": "Clear all tokens",
-                "empty": "No tokens entered",
-                "count": "{count} tokens entered",
-                "enterPrompt": "Enter a token",
-                "added": "Added {count} token(s)",
-                "duplicate": "These tokens already exist",
-                "noneSaved": "There are no saved tokens",
-                "cleared": "Cleared {count} token(s)"
+                "title": "Токены доступа",
+                "hint": "Введите токены, чтобы открыть защищённые модули и материалы. Разделяйте токены запятыми.",
+                "label": "Токен:",
+                "placeholder": "Введите токен доступа",
+                "submit": "Отправить",
+                "clear": "Удалить все токены",
+                "empty": "Токены ещё не введены.",
+                "count": "Введено токенов: {count}",
+                "enterPrompt": "Введите токен.",
+                "added": "Добавлено токенов: {count}",
+                "duplicate": "Эти токены уже сохранены.",
+                "noneSaved": "Нет сохранённых токенов.",
+                "cleared": "Удалено токенов: {count}"
             }
         },
         "version": {
-            "loading": "Загрузка информации об обновлении...",
-            "unavailable": "Информация об обновлении недоступна",
-            "appLine": "AKEData · Version {version}",
-            "gameLine": "Game version {version}",
-            "hotfixLine": "Hotfix version {version}",
-            "updatedLine": "Last updated: {updatedAt}{updatedBy}",
+            "loading": "Загрузка сведений об обновлении…",
+            "unavailable": "Сведения об обновлении недоступны",
+            "appLine": "AKEData · Версия {version}",
+            "gameLine": "Версия игры: {version}",
+            "hotfixLine": "Версия исправления: {version}",
+            "updatedLine": "Последнее обновление: {updatedAt}{updatedBy}",
             "homeLine": "AKEData {app} · {game}",
             "countdown": "До следующего обновления данных: {time}",
             "updateReason": "Причина обновления: {desc}"
@@ -415,6 +443,7 @@
             "hint": "Select a card to view full details"
         },
         "versionDiff": {
+            "noEarlier": "Нет более ранней версии исправления",
             "group": "Различия версий · По сравнению с {version}",
             "foresightGroup": "前瞻版本差异",
             "added": "Новый",
@@ -425,7 +454,7 @@
         },
         "errors": {
             "load": "Failed to load: {message}",
-            "startup": "Application startup failed: {message}",
+            "startup": "Не удалось запустить приложение: {message}",
             "notFoundTitle": "Page not found",
             "notFoundDesc": "The requested module or entry does not exist",
             "returnHome": "Return home",
@@ -522,7 +551,7 @@
             "inn": {
                 "limitedSchedule": "{name} · 限时经营",
                 "openSchedule": "{name} · 长期经营",
-                "title": "缘缘庄",
+                "title": "Поместье Юаньюань",
                 "price": "售价",
                 "production": "制作与售价",
                 "seconds": "制作时间 {value} 秒",
@@ -558,7 +587,7 @@
                 "title": "农牧生产"
             },
             "gamble": {
-                "title": "百趣演武"
+                "title": "Игровая арена"
             },
             "life": {
                 "eventSchedule": "活动总览",
@@ -724,7 +753,7 @@
                 }
             },
             "search": {
-                "title": "搜索",
+                "title": "Поиск",
                 "keyword": "关键词",
                 "placeholder": "输入名称或一段文本",
                 "submit": "搜索",
@@ -778,7 +807,7 @@
                     "other": "活动提醒"
                 },
                 "unnamedOffers": "缺少名称与说明的商品 × {count}",
-                "title": "牌局",
+                "title": "Карточные игры",
                 "blackjack": "巫数乱斗",
                 "doudizhu": "环带斗牌",
                 "multiplayer": "多人房间",
@@ -867,7 +896,7 @@
                 "count": "{count} / {total} 条",
                 "search": "搜索名称与说明",
                 "groupFilter": "分类",
-                "close": "关闭",
+                "close": "Закрыть",
                 "loading": "正在读取数据…",
                 "loadFailed": "数据加载失败，请重试。",
                 "retry": "重试",
@@ -1043,7 +1072,7 @@
                 }
             },
             "tech_tree": {
-                "title": "科技树",
+                "title": "Древо технологий",
                 "planDetails": "计划详情",
                 "search": "搜索科技节点（全部计划）",
                 "locate": "定位下一个",
@@ -1064,7 +1093,7 @@
                 "missingIcons": "部分图标不可用，节点仍可查看。"
             },
             "spaceship": {
-                "title": "帝江号",
+                "title": "Дицзян",
                 "skills": {
                     "title": "后勤技能筛选",
                     "effectType": "效果类型",
@@ -1103,19 +1132,19 @@
                 }
             },
             "tutorial": {
-                "title": "教学百科"
+                "title": "Обучение"
             },
             "adventure": {
-                "title": "探索手册"
+                "title": "Справочник по исследованию"
             },
             "factory": {
-                "title": "工业设施图鉴"
+                "title": "Каталог промышленных объектов"
             },
             "typhoeaArchery": {
                 "limitedTasks": "限时试炼任务",
                 "permanentRange": "常驻靶场",
                 "eventWindow": "靶场活动",
-                "title": "提弗洛斯的靶场",
+                "title": "Стрельбище Тифеи",
                 "eyebrow": "提弗洛斯",
                 "summary": "记录靶场等级效果、训练关卡、芯片和词缀组合。",
                 "loading": "正在读取提弗洛斯的靶场数据",
@@ -1150,7 +1179,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "seasonTower": {
-                "title": "战争回响",
+                "title": "Эхо войны",
                 "normal": "普通",
                 "hard": "困难",
                 "brutal": "残酷",
@@ -1216,7 +1245,7 @@
                 "close": "关闭"
             },
             "monument": {
-                "title": "影拓丰碑",
+                "title": "Сумрачный монумент",
                 "firstHalf": "上半期",
                 "secondHalf": "下半期",
                 "phase": "第 {number} 期",
@@ -1379,7 +1408,7 @@
                     "allRegions": "Все регионы",
                     "allTypes": "Все типы"
                 },
-                "title": "Archives",
+                "title": "Архив",
                 "search": {
                     "label": "Search archives",
                     "placeholder": "Search by archive name, content, or ID"
@@ -1472,6 +1501,12 @@
                 }
             },
             "misc": {
+                "updateCopy": {
+                    "title": "Генератор описаний обновлений"
+                },
+                "guideImageGenerator": {
+                    "title": "Генератор гайдов Tutou (гор./верт.)"
+                },
                 "weeklyTasks": {
                     "activityPeriod": "活动时段 {time}",
                     "nextReset": "{time} 切换（剩余 {remaining}）",
@@ -1480,7 +1515,7 @@
                     "durationDays": "{count} 天",
                     "ended": "已结束",
                     "notStarted": "尚未开放",
-                    "title": "Weekly Tasks",
+                    "title": "Еженедельные миссии",
                     "eyebrow": "Периодические задачи",
                     "summary": "Просматривайте еженедельные пакеты задач, баллы транзакций и награды за этапы.",
                     "weekLabel": "миссионерская неделя",
@@ -1500,7 +1535,7 @@
                     "unknownTime": "时间未知",
                     "taskCategory": "任务类别",
                     "allWeeks": "全部周次",
-                    "title": "Protocol Pass Tasks",
+                    "title": "Миссии протопропуска",
                     "eyebrow": "пропуск протокола",
                     "summary": "Просматривайте миссии пропуска, награды за опыт и уровни по сезонам и открытым партиям.",
                     "season": "сезон",
@@ -1529,13 +1564,13 @@
                     "unlimitedPeriod": "无限模式开放",
                     "taskPeriod": "任务开放",
                     "missingTime": "活动时间不可用。",
-                    "title": "Simulation Training Tasks"
+                    "title": "Миссии алгоритмов испытания"
                 },
                 "contingencyContractTasks": {
-                    "title": "Contingency Contract Tasks"
+                    "title": "Миссии контракта"
                 },
                 "racingDungeonTasks": {
-                    "title": "Racing Dungeon Tasks"
+                    "title": "Задания царства"
                 },
                 "taskPeriods": {
                     "unknown": "时间未知",
@@ -1547,7 +1582,7 @@
                     "untitled": "未命名活动"
                 },
                 "takestwoCompletionTasks": {
-                    "title": "Tournament Completion Tasks",
+                    "title": "Миссии прогресса на Мега-арене",
                     "stageNumber": "阶段 {number}",
                     "activity": "活动",
                     "state": "状态",
@@ -1564,7 +1599,7 @@
                     "events": "赛事项目"
                 },
                 "characterIconGenerator": {
-                    "title": "Character Icon Generator",
+                    "title": "Генератор значков оперативников",
                     "administratorMale": "Administrator (Male)",
                     "administratorFemale": "Administrator (Female)",
                     "character": "Character",
@@ -1607,7 +1642,7 @@
                     }
                 },
                 "characterSkillPopupGenerator": {
-                    "title": "角色技能弹窗生成器",
+                    "title": "Генератор окон навыков",
                     "administratorMale": "管理员（男）",
                     "administratorFemale": "管理员（女）",
                     "character": "角色",
@@ -1638,7 +1673,7 @@
                     }
                 },
                 "watermarkDecoder": {
-                    "title": "图片水印解析器",
+                    "title": "Декодер водяных знаков",
                     "eyebrow": "频域水印",
                     "summary": "读取角色技能弹窗图片中的隐蔽定位水印。",
                     "inputTitle": "选择图片",
@@ -1675,7 +1710,7 @@
                 },
                 "recipeFlowViewer": {
                     "touchControls": "Перемещение и масштаб",
-                    "title": "配方流程查看器",
+                    "title": "Схемы производства",
                     "searchPlaceholder": "输入物品名称或 ID",
                     "searchItem": "搜索物品",
                     "searchResults": "搜索结果",
@@ -1775,7 +1810,7 @@
                     "attribute": "配置属性",
                     "source": "取值来源"
                 },
-                "title": "Combat",
+                "title": "Бой",
                 "aria": {
                     "sidebar": "Combat skill list",
                     "directory": "Characters, monsters, and skills",
@@ -2634,14 +2669,14 @@
                 }
             },
             "hidden": {
-                "title": "Hidden Module",
+                "title": "Скрытые модули",
                 "testTitle": "Hidden feature test"
             },
             "businesscard": {
-                "title": "名片预览"
+                "title": "Просмотр визитки"
             },
             "modelViewer": {
-                "title": "模型预览",
+                "title": "Просмотр моделей",
                 "character": "角色",
                 "load": "加载",
                 "loadingModel": "正在加载模型...",
@@ -2674,17 +2709,14 @@
                 }
             },
             "settings": {
-                "title": "Settings",
-                "basicTitle": "Basic Settings",
-                "aboutTitle": "About",
-                "aboutBody": "AKEData dynamic module demo · version 1.0",
-                "aboutTheme": "Theme files are stored in the theme/ folder and can be extended."
+                "title": "Настройки",
+                "basicTitle": "Основные настройки"
             },
             "character": {
                 "trialPeriod": "干员试用时间",
                 "featuredPools": "概率提升寻访",
                 "giftEvent": "干员赠送活动",
-                "title": "Characters",
+                "title": "Оперативники",
                 "search": "Search characters (name/ID)",
                 "element": "Element:",
                 "profession": "Class:",
@@ -2886,7 +2918,7 @@
             "weapon": {
                 "exchangePeriod": "武库限时兑换",
                 "featuredPeriod": "武库推荐时段",
-                "title": "Weapons",
+                "title": "Оружие",
                 "search": "Search weapons (name/ID)",
                 "loading": "Loading weapon data...",
                 "select": "Select a weapon",
@@ -2972,7 +3004,7 @@
                 }
             },
             "enemy": {
-                "title": "Enemies",
+                "title": "Враги",
                 "search": "Search enemies (name/ID)",
                 "loading": "Loading enemy data...",
                 "select": "Select an enemy",
@@ -3060,7 +3092,7 @@
             "equip": {
                 "trialEquipmentReward": "试用活动奖励",
                 "trialEquipmentPreview": "试用奖励装备预览",
-                "title": "Equipment",
+                "title": "Снаряжение",
                 "search": "Search equipment sets (name/ID)",
                 "loading": "Loading equipment data...",
                 "select": "Select equipment set",
@@ -3139,7 +3171,7 @@
                 "viewBusinessCardPreview": "查看预览",
                 "unownedVisible": "未获得时的展示时段",
                 "giftPopular": "礼物流行时段",
-                "title": "Items",
+                "title": "Предметы",
                 "search": "Search items (name/ID)",
                 "loading": "Loading item data...",
                 "select": "Select an item",
@@ -3211,7 +3243,7 @@
                 }
             },
             "shop": {
-                "title": "Shop",
+                "title": "Лавка",
                 "groupHint": "Browse by shop group",
                 "search": "Search shops or goods (name/ID)",
                 "groupList": "Shop group list",
@@ -3326,7 +3358,7 @@
                 "unlockSchedule": "关卡开放",
                 "seriesStart": "随系列开放",
                 "seriesOffset": "系列开放 {hours} 小时后",
-                "title": "Dungeons",
+                "title": "Подземелья",
                 "search": "Search dungeon series (name/ID)",
                 "loading": "Loading dungeon data...",
                 "select": "Select dungeon series",
@@ -3414,6 +3446,15 @@
                     "category": "Type"
                 }
             },
+            "energy_point": {
+                "title": "Аллювий энергии"
+            },
+            "gacha": {
+                "title": "Наем"
+            },
+            "mission": {
+                "title": "Миссии"
+            },
             "activity": {
                 "unnamedActivity": "未命名活动",
                 "stageNumber": "关卡 {index}",
@@ -3432,7 +3473,7 @@
                     "trial": "干员试用",
                     "featured": "武库置顶"
                 },
-                "title": "Events",
+                "title": "События",
                 "search": "Search events (name/ID)",
                 "loading": "Loading event data...",
                 "select": "Select an event",
@@ -3558,7 +3599,7 @@
                     "unknownAction": "未识别效果（{type}）",
                     "unknownUpgrade": "未识别升级类别（{type}）"
                 },
-                "title": "地区建设",
+                "title": "Развитие региона",
                 "search": "搜索地区（名称/ID）",
                 "loading": "正在读取地区建设数据",
                 "select": "选择地区",
@@ -3629,7 +3670,7 @@
                 "loadFailed": "读取失败：{message}"
             },
             "achievement": {
-                "title": "Medals",
+                "title": "Медали",
                 "search": "Search medal categories (name/ID)",
                 "loading": "Loading medal data...",
                 "select": "Select a category",
@@ -3679,7 +3720,7 @@
                     "unavailableValue": "数值未解析",
                     "incomplete": "数据不完整：缺少 {tags} 条指标记录、{terms} 条指标效果参数、{groups} 个任务组配置。指标选择仅供组合与计分预览；敌人属性不包含缺失参数的指标效果，不能作为最终战斗数值。"
                 },
-                "title": "Contingency Contract",
+                "title": "Чрезвычайный контракт",
                 "search": "Search contracts (ID/name)",
                 "loading": "Loading contract data...",
                 "select": "Select contract season",
@@ -3834,7 +3875,7 @@
                 }
             },
             "research": {
-                "title": "Research",
+                "title": "Исследования",
                 "search": "Search documents",
                 "loading": "Loading research documents...",
                 "select": "Select document",
@@ -3858,7 +3899,7 @@
                 }
             },
             "about": {
-                "title": "About",
+                "title": "О проекте",
                 "introduction": {
                     "tagline": "《明日方舟：终末地》非官方数据查询与研究站",
                     "overview": "查阅角色、武器、敌人、装备、物品、活动、副本、商店与档案，也可浏览游戏机制研究和实用工具。",
@@ -4377,7 +4418,7 @@
                         "externalNotice": "External Blackboard keys require runtime source context and are not treated as parse errors."
                     }
                 },
-                "title": "Buff",
+                "title": "Усиления",
                 "search": "Search effects (ID/name)",
                 "loading": "Loading effect data...",
                 "select": "Select an effect",
