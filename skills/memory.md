@@ -1,5 +1,7 @@
 # 正式站与测试站
 
+- **终末地 2.0 更新前排查准备（2026-12-29，`main` 未提交）**　以 `f902254c` 与本机前瞻数据为依据，新增[首轮维护文档](akedatabase-development/references/endfield-2.0-maintenance.md)。记录装扮与前瞻转正式、装备多来源、白垩洲工业、周常和通行证等风险及四个新入口的边界。只读汇总 799 份 TableCfg，摘要 `analysis/endfield-2.0/tablecfg-before.json` 仅保存在本机，不随 Git 分发。尚无 2.0 正式全量数据，嵌套变化与玩法外键待复查。仅更新文档、记忆和 `version.json` 时间，网站仍为 1.5.5。未运行项目测试、构建或浏览器。
+
 - **AKEData 1.5.5 本地发版准备（2026-12-29，`main` 未提交）**　以 1.5.4（`658fb917`）为基线，汇总工作区 1.5.4-pre1 至 pre5 的条目跳转、预加载、任务分类与场景切换、Skill 和 Buff 标识及前瞻武器词条。更新 `version.json`、`README.md`、CH 与 EN 的 `tip.md` 和 `apps/web/src/about/history.json`，时间轴使用「烛光」的 `itemiconbig/wpn_sword_0028.png`。保留两份特别说明和数据预告。仅核对源码、文案、配图及 Git 差异。按用户要求仅更新本地发版文件，未运行测试、构建或浏览器，未提交、推送、打标签或部署。
 
 - **前瞻武器新词条（1.5.4-pre5，2026-12-29，`main` 未提交）**　`1.7.2@13078852-8` 两张前瞻表中烛光的第三项为 `consume`，`GemTable` 未登记，中文技能名为「未知」。[武器](modules/weapon/SKILL.md)的 `runtime/table-data.js`、`weapon.js` 自 pre4 保留缺失项，详情与筛选共用清单，收录检查增加待补词条。中文表中两处完整的「不息」只关联照片。pre5 按用户指定为简繁中文词条和 `sk_wpn_sword_0028` 暂补「不息」，正式名称优先。同步 CH、EN 语言包和 `version.json`。只读核对 8 条前瞻记录、71 组正式武器组合的已知槽位、文本引用、源码与差异。未运行测试、构建或浏览器，筛选交互待实测。
