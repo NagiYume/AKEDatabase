@@ -447,7 +447,6 @@ export default function initialize() {
                 title: t('overview.title'), description: t('overview.description'),
                 variant: 'character',
                 group: char => ({ id: char.profession || 'unknown', name: char.profession || t('unknownProfession') }),
-                onReset: () => { activeCharId = null; },
                 onSelect: char => { activeCharId = char.charId; renderCharacterList(); },
                 sidebarSelector: char => `.ake-ui-directory__item[data-char-id="${CSS.escape(char.charId)}"]`,
                 items: items.map(char => ({ ...char, id: char.charId, cornerTag: char.isForesight ? t('foresight.badge') : '',
@@ -1972,7 +1971,7 @@ export default function initialize() {
             if (!list || !detail) return;
             directoryLanguage = window.akeI18n.getLanguage();
             const showHidden = window.akeData?.getConfig().showHidden ?? false;
-            const chars = await loadCharacterManifest(showHidden);
+            const [chars] = await Promise.all([loadCharacterManifest(showHidden), mapsReady, window.configLoaded]);
             allCharacters = chars;
             generateFilterButtons();
             renderCharacterList();
@@ -1981,7 +1980,6 @@ export default function initialize() {
         async function initModule() {
             if (isInitialized) return;
             isInitialized = true;
-            await Promise.all([window.configLoaded, loadMaps()]);
 
             const settings = window.akeData?.getLevelSettings?.() || {};
             if (settings.enabled) {
@@ -2044,9 +2042,19 @@ export default function initialize() {
             await refreshModule();
         }
 
+        const mapsReady = loadMaps();
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailGeneration;
+            disposeModelViewer?.();
+            disposeModelViewer = null;
+            document.getElementById('v2characterDetail')?.__akeCharacterDetailNavCleanup?.();
+            activeCharId = null;
+            renderCharacterList();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector('v3_character', id => allCharacters.find(entry => entry.charId === id), entry => {
             activeCharId = entry.charId;
             closeDirectoryDrawer(document.getElementById('v2characterList'));
             loadCharacterDetail(entry, document.getElementById('v2characterDetail'));
-        }, initModule());
+        }, ready);
     }

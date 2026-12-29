@@ -1,5 +1,5 @@
 import { changeTypes } from './version-changes.js';
-import { blockAttribute, compareRowChanges, pageChanges, paint, selectLabel, showChanges, taskBadge, taskRank } from './section-changes.js';
+import { blockAttribute, compareRowChanges, loadPageTables, paint, selectLabel, showChanges, taskBadge, taskRank } from './section-changes.js';
 import { passLevels, passName, passRewards } from './play-views.js';
 import { cnRange, cnTimestamp } from './game-time.js';
 import { taskDateRange } from './misc-task-periods.js';
@@ -351,11 +351,10 @@ export default function createController(context) {
 
         try {
             const names = ['BattlePassSeasonTable', 'BattlePassTaskLabelTable', 'BattlePassTaskSubLabelMapTable', 'BattlePassTaskGroupTable', 'BattlePassTaskTable', 'BattlePassConditionTable', 'BattlePassLevelTable', 'BattlePassOverrideLevelTable', 'BattlePassTrackTable', 'TimeRangeTable', 'RewardTable', 'ItemTable'];
-            const values = await Promise.all(names.map(name => context.table(name)));
+            const page = await loadPageTables('protocol_pass_tasks', names, { signal: context.signal });
             if (context.signal.aborted) return;
-            tables = Object.fromEntries(names.map((name, index) => [name, values[index] || {}]));
-            changes = await pageChanges('protocol_pass_tasks', tables);
-            if (context.signal.aborted) return;
+            changes = page.changes;
+            tables = page.tables;
             tables = {
                 seasons: tables.BattlePassSeasonTable, labels: tables.BattlePassTaskLabelTable,
                 subLabelMap: tables.BattlePassTaskSubLabelMapTable,

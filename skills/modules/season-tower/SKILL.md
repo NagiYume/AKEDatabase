@@ -9,6 +9,7 @@ SeasonTowerTable.weeks.includeGameIdList → SeasonTowerGameGroupTable.stars.gam
 
 ## 从哪里开始
 
+- season-tower.js 用 loadPageTables 并行准备赛季用表和可选基线，同时读取映射。首屏通过 SeasonTowerDungeonTable 与 DungeonTable 取关卡，无需额外读取 DungeonSeriesTable。
 - 注册入口 `/?plugin=season_tower`，普通入口。页面在[SeasonTowerPage.vue](../../../apps/web/src/pages/SeasonTowerPage.vue)。
 - 相关脚本包括 [table-data.js](../../../apps/web/src/runtime/table-data.js)、[ake-stats.js](../../../apps/web/src/runtime/ake-stats.js)、[ake-combat-data.js](../../../apps/web/src/runtime/ake-combat-data.js)、[ake-enemy-renderer.js](../../../apps/web/src/runtime/ake-enemy-renderer.js)、[season-tower.js](../../../apps/web/src/runtime/season-tower.js)。
 

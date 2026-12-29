@@ -348,7 +348,12 @@
             "showExport": "顯示匯出按鈕：",
             "showConfigurationChanges": "顯示設定檔變更：",
             "showVersionChanges": "顯示不同版本間的資料變更：",
-            "openEntriesInNewTab": "在新分頁開啟條目：",
+            "entryOpenMode": "新條目的開啟方式：",
+            "entryTabs": {
+                "never": "一律不在新分頁開啟",
+                "crossModule": "僅在跨模組時於新分頁開啟",
+                "always": "一律在新分頁開啟"
+            },
             "keepUrlSync": "切換頁面時同步更新網址：",
             "reset": "還原所有預設值",
             "comparisonBaseline": "比較基準版本",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "預先載入常用資料",
+                "startAll": "預先載入全部資料",
                 "stop": "停止載入",
                 "retry": "重新載入",
-                "idle": "預先載入常用模組的頁面和 TableCfg 資料，不含 JSON、Prefab 和圖片。可能耗用較多流量與記憶體。",
-                "preparing": "正在準備常用模組和文字對照表…",
+                "idle": "載入常用或所有可用模組的頁面和 TableCfg 資料，不含 JSON、Prefab 和圖片。全部載入也包含共用索引，可能耗用較多流量與記憶體。",
+                "preparing": "正在準備模組和文字對照表…",
                 "running": "已處理 {done} / {total} 項，失敗 {failed} 項",
                 "complete": "已載入 {pages} 個頁面和 {tables} 張資料表",
                 "partial": "有 {failed} 項載入失敗，已載入的資料仍可使用。",
                 "stopped": "已停止，已處理 {done} / {total} 項",
                 "empty": "常用清單中沒有可載入的頁面",
+                "emptyAll": "沒有可載入的模組",
                 "error": "無法準備預先載入的資料，請稍後再試。"
             },
             "cache": {

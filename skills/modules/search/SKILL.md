@@ -24,6 +24,8 @@ search.js 管输入与结果视图，search-index.js 声明模块可能使用的
 
 ## 修改与排查
 
+设置中「预加载全部数据」通过 `AKESearchData.prepare` 复用 [search-local.js](../../../apps/web/src/runtime/search-local.js) 的 `prepareSearch`。读取资产索引、文本映射与搜索引用索引，收到 Worker 的初始化回执后才计为成功。预加载不发送查询，不读取 Json 目录。首次查询复用同一 Worker，清缓存仍调用 `AKESearchData.clear`。
+
 活动阶段、解锁任务和启用的推送标题按所属活动归入详情，牌局使用的预告标题可定位开放时间页。通行证赛季名称通过主题外键定位名片。纯日期字段没有本地化文本 ID，无需为 TimeRangeTable 的每个键建立搜索条目。
 
 任务模块可见时，`MissionExtraInfoTable.extraInfoDesc` 按任务 ID、SNS 内容按 `relatedMissionId` 和 `dialogContentData[].linkMissionId` 关联任务。只为当前 `MissionRuntimeAsset` 清单中存在且可读取标题的条目提供跳转。

@@ -5,13 +5,15 @@ import { importPageModule } from './pages.js'
 
 const PRELOAD_CONCURRENCY = 8
 
-// Use the same permission-filtered menu as the sidebar, including entry shortcuts.
+const internal = module => module.page && !module.externalUrl
+const all = computed(() => [...navigation.configurable, ...navigation.top, ...navigation.bottom].filter(internal))
 const primary = computed(() => {
   const ids = new Set(navigation.primary.map(entry => entry.moduleId || entry.id))
-  return navigation.configurable.filter(module => ids.has(module.id) && module.page && !module.externalUrl)
+  return navigation.configurable.filter(module => ids.has(module.id) && internal(module))
 })
 
-export const preload = reactive({phase: 'idle', done: 0, total: 0, failed: 0, pages: 0, tables: 0})
+const targets = {primary, all}
+export const preload = reactive({scope: 'primary', phase: 'idle', done: 0, total: 0, failed: 0, pages: 0, tables: 0})
 let current = null
 
 export function stopPreload() {
@@ -21,18 +23,24 @@ export function stopPreload() {
   preload.phase = 'stopped'
 }
 
-watch(() => JSON.stringify(primary.value.map(module => module.id).sort()), () => {
-  if (current) stopPreload()
-  else preload.phase = 'idle'
-})
+for (const [scope, modules] of Object.entries(targets)) {
+  watch(() => JSON.stringify(modules.value.map(module => module.id).sort()), () => {
+    if (scope !== preload.scope) return
+    if (current) stopPreload()
+    else preload.phase = 'idle'
+  })
+}
 
-export async function preloadPrimary() {
+export const preloadPrimary = () => preloadModules('primary')
+export const preloadAll = () => preloadModules('all')
+
+async function preloadModules(scope) {
   if (current) return
-  const modules = primary.value
+  const modules = targets[scope].value
   const controller = new AbortController()
   current = controller
   const {signal} = controller
-  Object.assign(preload, {phase: 'preparing', done: 0, total: 0, failed: 0, pages: 0, tables: 0})
+  Object.assign(preload, {scope, phase: 'preparing', done: 0, total: 0, failed: 0, pages: 0, tables: 0})
   try {
     if (!modules.length) {
       preload.phase = 'empty'
@@ -43,7 +51,9 @@ export async function preloadPrimary() {
     initIndex()
     const pages = new Set()
     const tables = new Set()
-    const baseline = state.comparison?.baseline
+    const comparison = (window.akeDataSource.getState?.() ?? state).comparison
+    const showChanges = window.akeData?.getConfig().showVersionChanges === true
+    const baseline = (showChanges || comparison?.showAdded !== false) && comparison?.baseline
     const comparisonTables = new Set()
     for (const module of modules) {
       pages.add(module.page)
@@ -55,21 +65,35 @@ export async function preloadPrimary() {
         continue
       }
       for (const name of names) tables.add(name)
-      if (baseline && (!sectionModules.includes(module.id) || window.akeData.getConfig().showVersionChanges)) {
+      if (baseline && (!sectionModules.includes(module.id) || showChanges)) {
         const previous = definition.baselineTables === true ? names : definition.baselineTables || []
         for (const name of previous) comparisonTables.add(name)
       }
     }
     const options = {signal, priority: 'prefetch', strict: true, reportMissing: false, akeProgress: false}
     const pageTasks = [...pages].map(page => () => importPageModule(page))
+    const tasks = []
+    if (scope === 'all') {
+      tasks.push(() => window.akeLoadMaps(options))
+      if (modules.some(module => module.id === 'search')) {
+        tasks.push(async () => {
+          const {default: initSearchData} = await import('./runtime/search-data.js')
+          if (signal.aborted) return
+          initSearchData()
+          await window.AKESearchData.prepare(signal)
+        })
+      } else {
+        tasks.push(() => window.akeAssetIndex.ready)
+      }
+    }
     const tableTasks = []
     for (const [names, version] of [[tables, undefined], [comparisonTables, baseline]]) {
       for (const name of names) tableTasks.push(async () => {
-        const data = await window.AKEV3.table(name, version, options)
+        const data = await window.AKEV3.table(name, version,
+          name === 'RichTextStyleTable' ? {...options, hydrate: false} : options)
         if (data.__akeIncompleteText) throw new Error(name)
       })
     }
-    const tasks = []
     for (let i = 0; i < Math.max(pageTasks.length, tableTasks.length); i++) {
       if (pageTasks[i]) tasks.push(pageTasks[i])
       if (tableTasks[i]) tasks.push(tableTasks[i])
@@ -86,7 +110,7 @@ export async function preloadPrimary() {
         } catch (error) {
           if (signal.aborted) return
           preload.failed++
-          console.warn('Primary module preload failed:', error)
+          console.warn('Module preload failed:', error)
         }
         if (!signal.aborted) preload.done++
       }
@@ -101,7 +125,7 @@ export async function preloadPrimary() {
   } catch (error) {
     if (signal.aborted) return
     preload.phase = 'error'
-    console.warn('Unable to prepare primary modules:', error)
+    console.warn('Unable to prepare modules:', error)
   } finally {
     if (current === controller) current = null
   }

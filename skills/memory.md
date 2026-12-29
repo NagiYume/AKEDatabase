@@ -1,5 +1,18 @@
 # 正式站与测试站
 
+- **AKEData 1.5.5 本地发版准备（2026-12-29，`main` 未提交）**　以 1.5.4（`658fb917`）为基线，汇总工作区 1.5.4-pre1 至 pre5 的条目跳转、预加载、任务分类与场景切换、Skill 和 Buff 标识及前瞻武器词条。更新 `version.json`、`README.md`、CH 与 EN 的 `tip.md` 和 `apps/web/src/about/history.json`，时间轴使用「烛光」的 `itemiconbig/wpn_sword_0028.png`。保留两份特别说明和数据预告。仅核对源码、文案、配图及 Git 差异。按用户要求仅更新本地发版文件，未运行测试、构建或浏览器，未提交、推送、打标签或部署。
+
+- **前瞻武器新词条（1.5.4-pre5，2026-12-29，`main` 未提交）**　`1.7.2@13078852-8` 两张前瞻表中烛光的第三项为 `consume`，`GemTable` 未登记，中文技能名为「未知」。[武器](modules/weapon/SKILL.md)的 `runtime/table-data.js`、`weapon.js` 自 pre4 保留缺失项，详情与筛选共用清单，收录检查增加待补词条。中文表中两处完整的「不息」只关联照片。pre5 按用户指定为简繁中文词条和 `sk_wpn_sword_0028` 暂补「不息」，正式名称优先。同步 CH、EN 语言包和 `version.json`。只读核对 8 条前瞻记录、71 组正式武器组合的已知槽位、文本引用、源码与差异。未运行测试、构建或浏览器，筛选交互待实测。
+
+- **条目打开方式、模块内切换与并发加载（1.5.4-pre3，2026-12-29，`main` 未提交）**　[设置](modules/settings/SKILL.md)的 `App.vue`、`SettingsPage.vue`、`navigation.js`、`runtime/index-app.js`、引导、主题和各语言包将开关换成「页面样式」下的三档选择。桌面、窄屏使用独立新键，初始均为仅跨模块新开。站内条目按已挂载模块判断，保留技能等级与 Buff 来源。修复 `module-controller.js` 选择方法挂错对象及 `module-overview.js` 直达详情后返回概览依赖整页导航的问题，各模块注册本地概览入口。
+  - [任务](modules/mission/SKILL.md)的 `mission-story.js` 生成场景链接，`mission.js` 原先只监听按钮，导致浏览器跟随链接刷新。改为本地选择并防止慢响应覆盖新场景。任务、元数据、对白和关卡配置分组并发，共用请求队列与台词索引。`ake-data-loader.js`、`ake-data-worker.js`、`table-data.js`、`section-changes.js` 及相关页面按需并发解析、加载当前表和比较表，优化商店、档案、地区、危机合约和生成器等页面的独立请求。
+  - 更新 `version.json`、维护说明和 `apps/web/e2e/` 下的 navigation、mission、data-runtime 用例。仅静态审阅源码、本地数据与 Git 差异，未运行测试、构建或浏览器。跨模块跳转、快速切换、实际耗时和内存峰值待实测，缺少完整任务到脚本索引时仍需读取整个场景的脚本。
+
+- **分类调整与手动预加载（1.5.4-pre2，2026-12-29，`main` 未提交）**　`apps/web/public/plugin/manifest.json` 将[任务](modules/mission/SKILL.md)移到「任务与档案」默认首位，保留自定义顺序与常用偏好，原玩法分类更名「玩法与活动」。更新语言包、`light.css`、模块索引及相关维护说明。首页未发现批量导入其他模块。移除 `runtime/index-app.js` 的独立文本预取，富文本配置延至打开模块时加载，保留首页内容所需请求。
+  - [设置](modules/settings/SKILL.md)的 `PrimaryPreload.vue`、`primary-preload.js` 及 `navigation.js` 新增全部可访问站内页面预加载。复用登记表、比较基线、语言映射和 `ake-cache.js`，不下载 Json 目录、Prefab 或图片。`search-data.js`、`search-local.js`、`search-worker.js` 共用资产及搜索索引并等待解析回执。更新 `version.json` 与 `apps/web/e2e/` 下的 data-runtime、mission 和 navigation 用例。仅核对源码、清单和 Git 差异，未运行测试、构建或浏览器，首屏请求与全量加载内存占用待实测。
+
+- **Buff 与 Skill 恢复完整 ID（1.5.4-pre1，2026-12-29，工作区从 `beta` 切换到 `main`，两分支涉及文件基线一致，未提交）**　`efd7c7c6` 引入了 Buff 目录异步改名和 Skill 动作序号。按用户要求在 `apps/web/src/runtime/` 的 `buff.js`、`skill.js`、`combat-overview.js`、`combat-sources.js` 中直接显示完整条目 ID，覆盖目录、详情、同组切换、来源技能与可跳转的关联项。去掉仅为生成标题而读取 BuffData 的逻辑，保留效果与数值说明。更新 `apps/web/public/theme/light.css` 的长 ID 换行、[Buff](modules/buff/SKILL.md)与[Skill](modules/skill/SKILL.md)维护说明和 `version.json`。仅核对源码、历史与 Git 差异，未运行测试、构建或浏览器，换行和跳转待实测。
+
 - **AKEData 1.5.4 发版准备与全站搜索（2026-12-28，`beta` 未提交）**　以 `main` 的 1.5.3（`45f1f913`）为基线，和 `beta` 的 `afac9d9f` 文件一致。将 1.5.3-pre1 的搜索改动归入 1.5.4，更新 `version.json`、`README.md`、CH 与 EN 的 `tip.md`，保留两份「特别说明」。`apps/web/src/about/history.json` 新增正式版节点，配图使用图鉴放大镜 `wiki_magnifying_glass.png`。表名到 Hash 列表的压缩方案仅评估，保留已发布的完整路径索引。
   - 按用户要求移除第三方搜索 API。桌面、流式上传共用 `ake_tool/release.py`，服务器在 `ake_server/storage.py` 提交清单后调用独立的同流程生成器。仅上传 R2 最新版时在内存生成 `public/search/references.json`，文件索引 `searchData` 只记大小和 MD5，不回填历史或标记文本版本。见[生成与维护](akedatabase-development/references/search.md)。
   - 手动比对 R2 latest `1.7.2@12641590-7` 与本地 799 张表，全部大小、MD5 一致。已上传并从 R2 与数据域名回读，14,658,830 字节，MD5 `78b799834527156bcbe9a2561bbe644c`，319 张表、169,999 个 ID、173,823 处引用。根 manifest 未改，资产索引其余数据未变。

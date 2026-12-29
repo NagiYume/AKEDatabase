@@ -3,7 +3,7 @@ import { sharedLoad } from './shared-request.js'
 import { conditioned, phraseList } from './combat-prose.js'
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { buffUrl, childSource, combatUrl, findBuffSources, getBuffSource, visibleCombatBuff, visibleCombatSkill } from './combat-sources.js'
-import { getBuffTitle, prepareBuffAttributes, tagNames } from './buff-title.js'
+import { prepareBuffAttributes, tagNames } from './buff-title.js'
 import { conditionNames } from './combat-effects.js'
 import {
     buffT, combatT, t, overview, EFFECT_GROUPS, isObject, collection, isPresent, splitIdentifier,
@@ -29,7 +29,7 @@ export default function initialize(mountScale) {
     if (!elements.directory || !elements.detail) return;
 
     const pendingDeepId = String(window.__deepLinkId || '');
-    const initialParams = new URLSearchParams(window.__deepLinkParams || window.location.search);
+    const initialParams = window.__deepLinkParams;
     window.__deepLinkParams = null;
     window.__deepLinkId = null;
     root.dataset.moduleId = MODULE_ID;
@@ -139,16 +139,6 @@ export default function initialize(mountScale) {
         return 'other';
     }
 
-    function shortBuffName(item, owner) {
-        const id = String(item.id || '');
-        const prefixes = [owner?.sourcePrefix, owner?.id].filter(Boolean);
-        for (const prefix of prefixes) {
-            const marker = `buff_${prefix}_`;
-            if (id.toLowerCase().startsWith(marker.toLowerCase())) return id.slice(marker.length);
-        }
-        return String(item.name || id.replace(/^buff_/, '') || id);
-    }
-
     function buildDirectory(manifest, characters, growth, enemyDisplay, enemies) {
         const entities = new Map();
         const charAliases = new Map();
@@ -166,7 +156,6 @@ export default function initialize(mountScale) {
             const grow = growth?.[charId] || {};
             entities.set(`character:${charId}`, {
                 id: charId,
-                sourcePrefix: charId,
                 entityKind: 'character',
                 sectionId: 'characters',
                 sectionName: t('groups.characters', null, '角色'),
@@ -201,7 +190,7 @@ export default function initialize(mountScale) {
                     const prefix = inferredOwnerPrefix(item.id, 'chr');
                     const key = `character:${prefix || alias || 'unknown'}`;
                     if (!otherEntities.has(key)) otherEntities.set(key, {
-                        id: prefix || alias || 'chr_unknown', sourcePrefix: prefix,
+                        id: prefix || alias || 'chr_unknown',
                         entityKind: 'character', sectionId: 'characters', sectionName: t('groups.characters', null, '角色'),
                         sectionOrder: 0, name: prefix || item.id, secondaryName: '', icon: '', rarity: 0,
                         sourceOrder: 999999, items: []
@@ -215,7 +204,7 @@ export default function initialize(mountScale) {
                 const display = enemyDisplay?.[templateId] || enemyDisplay?.[sourcePrefix] || {};
                 const key = `enemy:${templateId || sourcePrefix}`;
                 if (!otherEntities.has(key)) otherEntities.set(key, {
-                    id: templateId || sourcePrefix || 'eny_unknown', sourcePrefix,
+                    id: templateId || sourcePrefix || 'eny_unknown',
                     entityKind: 'enemy', sectionId: 'monsters', sectionName: t('groups.monsters', null, '怪物'),
                     sectionOrder: 10, name: gameText(display.name, templateId || sourcePrefix || item.id),
                     secondaryName: gameText(display.nickname, ''),
@@ -228,7 +217,7 @@ export default function initialize(mountScale) {
                 const definition = CATEGORY_DEFINITIONS[category];
                 const key = `category:${category}`;
                 if (!otherEntities.has(key)) otherEntities.set(key, {
-                    id: key, sourcePrefix: '', entityKind: 'category', sectionId: category,
+                    id: key, entityKind: 'category', sectionId: category,
                     sectionName: t(definition.key, null, definition.fallback), sectionOrder: definition.order,
                     name: t(definition.key, null, definition.fallback), secondaryName: '', icon: '', rarity: 0,
                     sourceOrder: definition.order, items: []
@@ -236,8 +225,7 @@ export default function initialize(mountScale) {
                 owner = otherEntities.get(key);
             }
 
-            item.displayName = state.conditionNames?.statuses?.get(item.id) || shortBuffName(item, owner);
-            item.searchText = [item.id, item.name, item.displayName, owner.id, owner.name, owner.secondaryName]
+            item.searchText = [item.id, item.name, state.conditionNames?.statuses?.get(item.id), owner.id, owner.name, owner.secondaryName]
                 .filter(Boolean).join(' ').toLowerCase();
             owner.items.push(item);
         });
@@ -246,7 +234,6 @@ export default function initialize(mountScale) {
         directory.forEach(owner => {
             owner.items.sort((a, b) => Number(a.priority ?? 999999) - Number(b.priority ?? 999999)
                 || String(a.id).localeCompare(String(b.id), 'en'));
-            owner.items.forEach((item, i) => { item.ordinal = t('reading.entry', { n: i + 1 }); });
             owner.searchText = [owner.id, owner.name, owner.secondaryName, owner.sectionName].filter(Boolean).join(' ').toLowerCase();
         });
         directory.sort((a, b) => a.sectionOrder - b.sectionOrder
@@ -272,47 +259,7 @@ export default function initialize(mountScale) {
         }).filter(owner => owner.items.length);
     }
 
-    // Fetch descriptions for visible entries only, with a small shared
-    // queue. Directory search retains both the original key and the summary.
-    const pendingLabels = new Map();
-    let waiting = 0;
-    const observer = window.IntersectionObserver && new IntersectionObserver(entries => {
-        for (const { isIntersecting, target } of entries) {
-            if (!isIntersecting) pendingLabels.delete(target);
-            else pendingLabels.set(target, target.dataset.buffId);
-        }
-        pumpLabels();
-    });
-    function pumpLabels() {
-        while (!state.disposed && waiting < 2 && pendingLabels.size) {
-            const [node, id] = pendingLabels.entries().next().value;
-            pendingLabels.delete(node);
-            observer.unobserve(node);
-            const item = state.buffIndex.get(id)?.item;
-            if (!node.isConnected || !item) continue;
-            waiting++;
-            fetchBuff(item).then(raw => {
-                if (!state.disposed && node.isConnected) applyTitle(item, raw, node);
-            }).catch(() => {
-                // Keep the directory label. Opening this entry will retry.
-            }).finally(() => { waiting--; pumpLabels(); });
-        }
-    }
-    function applyTitle(item, raw, node) {
-        const label = state.conditionNames?.statuses?.get(item.id) || getBuffTitle(raw);
-        if (!item.reading && label) {
-            item.reading = label;
-            item.searchText += ' ' + label.toLowerCase();
-        }
-        if (!node || !item.reading) return;
-        node.title = showHidden() ? item.id : item.reading;
-        node.querySelector('.ake-ui-tree__item-title').textContent = item.reading;
-        node.querySelector('.ake-ui-tree__item-subtitle').textContent = showHidden() ? item.displayName : item.ordinal;
-    }
-
     function renderDirectoryNode(target, directory) {
-        pendingLabels.clear();
-        observer?.disconnect();
         if (!target) return;
         if (!directory.length) {
             target.innerHTML = `<div class="ake-ui-state" data-state="empty" data-density="compact">${escapeHtml(t('empty.noMatches', null, '没有匹配的 Buff'))}</div>`;
@@ -335,9 +282,8 @@ export default function initialize(mountScale) {
                     class="ake-ui-tree__item${item.id === state.activeBuffId ? ' is-active' : ''}"
                     data-buffv3-action="select-buff" data-buff-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
-                    aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(showHidden() ? item.id : item.reading || item.displayName)}">
-                    <span class="ake-ui-tree__item-title">${escapeHtml(item.reading || item.displayName)}</span>
-                    <span class="ake-ui-tree__item-subtitle">${escapeHtml(showHidden() && item.reading ? item.displayName : item.ordinal)}</span>
+                    aria-current="${item.id === state.activeBuffId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
+                    <span class="ake-ui-tree__item-title">${escapeHtml(item.id)}</span>
                 </a>`).join('') : '';
             const icon = owner.icon
                 ? `<img class="ake-ui-tree__group-icon" src="${escapeHtml(owner.icon)}" alt="">`
@@ -356,10 +302,6 @@ export default function initialize(mountScale) {
     function renderDirectories() {
         const directory = filteredDirectory();
         renderDirectoryNode(elements.directory, directory);
-        for (const node of elements.directory?.querySelectorAll('[data-buff-id]') || []) {
-            const { item } = state.buffIndex.get(node.dataset.buffId) || {};
-            if (item && !item.reading && node.dataset.buffId !== state.activeBuffId) observer?.observe(node);
-        }
         const buffCount = directory.reduce((sum, owner) => sum + owner.items.length, 0);
         if (elements.meta) elements.meta.textContent = t('list.summary', { count: buffCount }, `${buffCount} 条 BuffData`);
     }
@@ -407,7 +349,6 @@ export default function initialize(mountScale) {
             if (state.disposed || token !== state.detailToken) return;
             if (files) state.skillIds = new Set(files.filter(item => visibleCombatSkill(item, showHidden())).map(item => item.id));
         }
-        applyTitle(state.currentItem, state.currentRaw, elements.directory?.querySelector('[data-buff-id][aria-current="true"]'));
         renderDetail();
     }
 
@@ -434,7 +375,7 @@ export default function initialize(mountScale) {
         renderDirectories();
         closeDirectoryDrawer(root, { restoreFocus: false });
         clearScale();
-        elements.detail.innerHTML = loadingHtml(record.item.displayName, t('common.loadingDetail', null, '正在解析 BuffData'));
+        elements.detail.innerHTML = loadingHtml(record.item.id, t('common.loadingDetail', null, '正在解析 BuffData'));
         elements.detail.scrollTop = 0;
         if (settings.focusDetail !== false) elements.detail.focus({ preventScroll: true });
         const token = ++state.detailToken;
@@ -453,7 +394,7 @@ export default function initialize(mountScale) {
             await analyzeCurrent(token);
         } catch (error) {
             if (token !== state.detailToken) return true;
-            elements.detail.innerHTML = errorHtml(record.item.displayName,
+            elements.detail.innerHTML = errorHtml(record.item.id,
                 t('common.loadFailed', { message: error.message || error }, `加载失败：${error.message || error}`), true);
         }
         return true;
@@ -493,6 +434,7 @@ export default function initialize(mountScale) {
     }
 
     function reflectSource(params) {
+        if (window.akeData?.getConfig().keepUrlSync === false || !root.isConnected) return;
         const url = new URL(window.location.href);
         if (url.searchParams.get('plugin') !== MODULE_ID || url.searchParams.get('id') !== state.activeBuffId) return;
         for (const key of ['fromSkill', 'fromLevel', 'fromPath', 'fromIndex']) {
@@ -524,7 +466,7 @@ export default function initialize(mountScale) {
         }
         const buttons = [...groups.values()].map((group, i) => {
             const { index, row } = group[0];
-            const title = overview('result', { index: i + 1, name: row.name, level: row.level });
+            const title = overview('result', { index: i + 1, name: row.skillId, level: row.level });
             if (group.length === 1) return sourceButton('use-source', phraseList([title, sourceContext(row)]), `data-index="${index}"`);
             const choices = group.map(({ row, index }, j) => sourceButton('use-source',
                 t('reading.way', { n: j + 1, text: conditioned(row.conditions, sourceContext(row)) }), `data-index="${index}"`));
@@ -569,7 +511,7 @@ export default function initialize(mountScale) {
         const levels = source?.levels?.length ? source.levels : [source?.level];
         const selection = source ? `<div class="buffv3-source-bar">
             <span>${escapeHtml(overview('appliedBy'))}</span>
-            <a href="${escapeHtml(source.href)}">${escapeHtml(source.name)}</a>
+            <a href="${escapeHtml(source.href)}">${escapeHtml(source.skillId)}</a>
             <span>${escapeHtml(sourceContext(source))}</span>
             <select class="ake-ui-control ake-ui-control--select" data-buffv3-action="source-level" aria-label="${escapeHtml(overview('level'))}">
                 ${levels.map(level => `<option value="${escapeHtml(level)}"${level === source.level ? ' selected' : ''}>${escapeHtml(overview('levelN', { level }))}</option>`).join('')}
@@ -986,7 +928,7 @@ export default function initialize(mountScale) {
                 if (dynamic || !visibleCombatSkill({ id }, showHidden())) return `<span>${escapeHtml(label)} · ${escapeHtml(t('values.dynamic'))}</span>`;
                 if (!state.skillIds?.has(id)) return `<span>${escapeHtml(label)} · ${escapeHtml(t('reading.missingSkill'))}</span>`;
                 const href = combatUrl('v3_skill', id, { level: state.source?.level });
-                return `<a class="ake-ui-button ake-ui-button--secondary" href="${escapeHtml(href)}">${escapeHtml(label)} · ${escapeHtml(showHidden() ? id : t('reading.skillLink'))}</a>`;
+                return `<a class="ake-ui-button ake-ui-button--secondary" href="${escapeHtml(href)}">${escapeHtml(label)} · ${escapeHtml(id)}</a>`;
             }
             const target = !dynamic ? state.buffIndex.get(id) : null;
             const relation = link.relation ? t(`relations.${enumKey(link.relation)}`, null, splitIdentifier(link.relation, false)) : t('values.directReference', null, '直接引用');
@@ -994,13 +936,13 @@ export default function initialize(mountScale) {
             const technicalId = dynamic && blackboardKey
                 ? `@${blackboardKey}${id && !id.startsWith('@') ? ` -> ${id}` : ''}`
                 : id;
-            const label = state.conditionNames?.statuses?.get(id) || target?.item.reading || (showHidden() ? (target?.item.displayName || id) : t('header.buffData', null, 'BuffData 条目'));
+            const label = target ? id : t('header.buffData', null, 'BuffData 条目');
             const application = state.applications.findIndex(item => item.id === id && item.path === link.path);
             const card = window.AKEUI.card({
                 density: 'compact', interactive: Boolean(target),
                 header: {
                     title: label,
-                    subtitle: showHidden() ? technicalId : '',
+                    subtitle: !target && showHidden() ? technicalId : '',
                     badges: [
                         { label: relation, tone: 'muted' },
                         dynamic ? { label: t('values.dynamic', null, '动态值'), tone: 'muted' } : null
@@ -1221,8 +1163,7 @@ export default function initialize(mountScale) {
             layout: 'showcase',
             icon: buffIcon ? { src: buffIcon } : null,
             beforeTitle: window.AKEUI.fragment(`<div class="ake-ui-detail-meta">${ownerChip}<span>BuffData</span></div>`),
-            title: state.conditionNames?.statuses?.get(item.id) || getBuffTitle(state.currentRaw) || item.displayName,
-            id: showHidden() ? item.id : '',
+            title: item.id,
             after: showHidden() ? window.AKEUI.fragment(`<aside class="ake-ui-detail-aside"><strong class="ake-ui-detail-aside__title">${escapeHtml(t('header.ownerHint', null, '归属提示'))}</strong><span class="ake-ui-detail-aside__body">${escapeHtml(t('header.prefixNotice', null, '目录归属由 ID 前缀推断，不代表运行时来源。'))}</span></aside>`) : null
         });
         const facts = overviewRows(state, true, true);
@@ -1424,9 +1365,7 @@ export default function initialize(mountScale) {
         destroy() {
             state.disposed = true;
             clearScale();
-            observer?.disconnect();
             previewObserver?.disconnect();
-            pendingLabels.clear();
             state.buffCache.clear();
             cancelSourceSearch();
             state.detailToken += 1;
@@ -1438,5 +1377,13 @@ export default function initialize(mountScale) {
         }
     };
 
-    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectBuff(id, { updateUrl: false }), initialize());
+    const ready = initialize();
+    window.AKEModuleOverview.registerHome(() => {
+        const first = state.directory[0]?.items?.[0];
+        if (!first) return;
+        state.query = elements.search.value = '';
+        state.expandedOwners.clear();
+        selectBuff(first.id, { focusDetail: false });
+    }, ready);
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, (id, params) => selectBuff(id, { updateUrl: false, params }), ready);
 }

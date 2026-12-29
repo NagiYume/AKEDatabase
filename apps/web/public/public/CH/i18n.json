@@ -38,7 +38,7 @@
             "export": "想保存或分享当前页面时，可以用「导出长图」把正文导出为一张长图。",
             "settings": "点击「全局设置」，看看还可以调整哪些浏览习惯。",
             "hidden": "这里可以选择隐藏模块的开启或关闭，开启后可以在各模块中看到一些游戏中的隐藏参数，这些参数可以帮助你更好地掌握游戏机制",
-            "newTab": "该开关开启后，每次点开新条目会打开新页面而不是在原有页面更新，这会更方便你进行数据比对，但也很容易导致你的浏览器标签页爆满！",
+            "newTab": "默认只在跨模块查看条目时打开新标签页。你也可以选择从不打开或一直打开新标签页。",
             "version": "在这里可以选择查看旧版本游戏数据",
             "levels": "这里可以决定默认显示哪些等级。例如，经常对比 80 级和 89 级干员的属性，可以在干员等级里填入 80,89。多个等级用英文逗号隔开。",
             "enemies": "想自己挑选敌人页面默认展示的属性吗？打开「激活设置」，就可以勾选想看的项目。也可以沿用目前的设置，跳过这一步。",
@@ -202,8 +202,8 @@
             "categories": {
                 "combat": "战斗与挑战",
                 "industry": "工业与建设",
-                "play": "玩法与任务",
-                "archive": "档案与世界观",
+                "play": "玩法与活动",
+                "archive": "任务与档案",
                 "tools": "资源与工具",
                 "more": "更多"
             },
@@ -223,7 +223,13 @@
             "title": "全局设置", "language": "语言/Language：", "theme": "页面样式：",
             "themes": { "light": "亮色模式（新版）", "classic": "亮色模式（旧版）", "yellow": "护眼模式", "dark": "暗色模式" },
             "showHomeMascot": "显示首页小人：",
-            "showHidden": "显示隐藏模块：", "showExport": "显示导出按钮：", "showConfigurationChanges": "显示配置文件改动：", "showVersionChanges": "显示版本间数据改动：", "openEntriesInNewTab": "在新标签页打开条目：", "keepUrlSync": "保持 URL 完整（地址栏随导航更新）：", "reset": "恢复全部默认设置",
+            "showHidden": "显示隐藏模块：", "showExport": "显示导出按钮：", "showConfigurationChanges": "显示配置文件改动：", "showVersionChanges": "显示版本间数据改动：", "entryOpenMode": "新条目的打开方式：",
+            "entryTabs": {
+                "never": "从不在新标签页打开",
+                "crossModule": "只有跨模块时在新标签页打开",
+                "always": "一直在新标签页打开"
+            },
+            "keepUrlSync": "保持 URL 完整（地址栏随导航更新）：", "reset": "恢复全部默认设置",
             "comparisonBaseline": "用于比较的基准版本",
             "newTagScope": { "title": "新增标签数据范围", "major": "基于大版本号", "hotfix": "基于热更新版本号", "none": "不显示新增标签" },
             "dataSource": {
@@ -243,15 +249,17 @@
             },
             "preload": {
                 "start": "预加载常用数据",
+                "startAll": "预加载全部数据",
                 "stop": "停止加载",
                 "retry": "重新加载",
-                "idle": "当前常用列表的页面和 TableCfg 数据。不含 Json、Prefab 和图片，可能占用较多流量和内存。",
-                "preparing": "正在准备常用模块和文本映射…",
+                "idle": "加载常用或全部可用模块的页面和 TableCfg 数据。全部加载还包括共享索引，流量和内存占用较大。不含 Json、Prefab 和图片。",
+                "preparing": "正在准备模块和文本映射…",
                 "running": "已处理 {done} / {total} 项，失败 {failed} 项",
                 "complete": "已加载 {pages} 个页面和 {tables} 张数据表",
                 "partial": "有 {failed} 项未能加载，已加载的数据仍可使用。",
                 "stopped": "已停止，已处理 {done} / {total} 项",
                 "empty": "当前常用列表中没有可加载的页面",
+                "emptyAll": "没有可加载的模块",
                 "error": "无法准备预加载数据，请稍后重试。"
             },
             "cache": { "forceRefresh": "强制刷新网页缓存", "description": "清除本站的网页缓存并重新加载当前页面。设置和浏览记录会保留。", "refreshing": "正在清理缓存..." },
@@ -2412,7 +2420,7 @@
                 },
                 "foresight": {
                     "badge": "前瞻", "unnamed": "未命名武器", "materials": "前瞻培养材料", "stage": "阶段 {stage}",
-                    "targetLevel": "目标等级", "gemTags": "武器词条", "skillNames": "技能名称", "unknownMaterial": "材料暂无获取途径"
+                    "targetLevel": "目标等级", "gemTags": "武器词条", "newTag": "新词条", "skillNames": "技能名称", "unknownMaterial": "材料暂无获取途径"
                 }
             },
             "enemy": {

@@ -133,11 +133,6 @@ export default function initialize(root) {
             showSummary: true,
             items,
             group: categoryFor,
-            onReset() {
-                clearArticle();
-                options.items = filteredDocs();
-                syncDirectories(options.items);
-            },
             onSelect: selectDocument,
             sidebarSelector: doc => '#researchList ' + documentSelector(doc.id)
         };
@@ -291,6 +286,7 @@ export default function initialize(root) {
         if (activeDocId) syncDirectories();
         else showOverview();
     });
+    overview.registerHome(() => showOverview());
     root.querySelector('#researchHome').addEventListener('click', () => {
         showOverview(true);
         router.updateUrl('research');
@@ -310,9 +306,10 @@ export default function initialize(root) {
 
     async function init() {
         ui.setState(directory, { state: 'loading', density: 'compact', message: t('loading') });
-        await window.configLoaded;
         try {
-            const response = await (window.akeFetch || fetch)('/public/CH/research/manifest.json');
+            const [response] = await Promise.all([
+                (window.akeFetch || fetch)('/public/CH/research/manifest.json'), window.configLoaded
+            ]);
             if (!response.ok) throw new Error('HTTP ' + response.status);
             docs = (await response.json()).sort((first, second) =>
                 (first.categoryOrder ?? 999) - (second.categoryOrder ?? 999)

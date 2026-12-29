@@ -28,6 +28,8 @@ description: 维护 AKEDatabase 的角色图标生成器模块（character_icon_
 
 造型错位或拉伸从 getOutputDimensions、imageDimensions 到 renderPreview 查目标画布与素材原始比例；缺图先看 loadUiAsset / loadOptionalUiAsset 的实际路径。
 
+renderPreview 并行读取头像、图标、装饰和背景。loadSkillBackground 仅在启用属性线条或颜色时读取技能数据，再按所选图层读取素材。切换角色或构图后旧请求不能覆盖新画布。
+
 自定义宽高可以非正方形，保持构图比例并居中。技能类型与伤害属性决定不同背景图层，开关、预览与 downloadPng 要操作同一构图。
 
 [模块索引](../../index.md) · [项目记忆](../../../memory.md)

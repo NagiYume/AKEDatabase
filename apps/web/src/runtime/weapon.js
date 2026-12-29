@@ -75,9 +75,9 @@ export default function initialize() {
         });
     }
 
-    function weaponTagLabel(value) {
-        const source = allWeapons.find(weapon => weapon.weaponTagMeta?.[value]);
-        return source?.weaponTagMeta?.[value]?.label || value;
+    function weaponTagLabel(value, meta) {
+        if (meta?.pending && getCurrentShowHidden()) return `${meta.label} (${value})`;
+        return meta?.label || t('unknown');
     }
 
     function generateFilterButtons() {
@@ -135,8 +135,8 @@ export default function initialize() {
                 if (!values.has(value)) values.set(value, meta);
             }));
             container.innerHTML = '';
-            [...values.entries()].sort((a, b) => Number(a[1].sort || 0) - Number(b[1].sort || 0) || a[0].localeCompare(b[0])).forEach(([value]) => container.appendChild(window.AKEUI.filterButton({
-                label: weaponTagLabel(value), attributes: { 'data-ake-filter-value': value }, pressed: selectedTagDimensions[index].has(value), onChange: pressed => {
+            [...values.entries()].sort((a, b) => Number(a[1].sort || 0) - Number(b[1].sort || 0) || a[0].localeCompare(b[0])).forEach(([value, meta]) => container.appendChild(window.AKEUI.filterButton({
+                label: weaponTagLabel(value, meta), attributes: { 'data-ake-filter-value': value }, pressed: selectedTagDimensions[index].has(value), onChange: pressed => {
                     pressed ? selectedTagDimensions[index].add(value) : selectedTagDimensions[index].delete(value);
                     updateFilterSummary(); renderWeaponList();
                 }
@@ -182,10 +182,6 @@ export default function initialize() {
         window.AKEModuleOverview.render(container, {
             title: t('overview.title'), description: t('overview.description'),
             group: item => ({ id: String(item.weaponType), name: getWeaponTypeName(item.weaponType, 'unknownType'), order: Number(item.weaponType) }),
-            onReset: () => {
-                activeWeaponId = null;
-                detailRequest++;
-            },
             onSelect: item => { activeWeaponId = item.weaponId; renderWeaponList(); },
             sidebarSelector: item => `.ake-ui-directory__item[data-weapon-id="${CSS.escape(item.weaponId)}"]`,
             items: items.map(item => ({ ...item, id: item.weaponId, image: item.icon, fallback: t('overview.fallback'), cornerTag: item.isForesight ? t('foresight.badge') : '' }))
@@ -588,7 +584,7 @@ export default function initialize() {
             ui.filterBadge('v2wpnRarityFilter', weapon.rarity, { label: commonT('rarityStars', { rarity: weapon.rarity }) }),
             ui.filterBadge('v2wpnTypeFilter', weapon.weaponType, { label: getWeaponTypeName(weapon.weaponType) }),
             ...weaponTagValues(weapon).flatMap((values, index) => [...values].map(value =>
-                ui.filterBadge('v2wpnTagFilter' + index, value, { label: weaponTagLabel(value) })))
+                ui.filterBadge('v2wpnTagFilter' + index, value, { label: weaponTagLabel(value, weapon.weaponTagMeta[value]) })))
         ].filter(Boolean);
         const headerContent = ui.element('div', 'weapon-detail-intro', ui.fragment(`
             <div class="ake-ui-detail-badges">${tags.map(tag => tag.outerHTML).join('')}</div>
@@ -625,19 +621,16 @@ export default function initialize() {
 
     function renderForesightWeaponDetail(data, weapon) {
         const ui = window.AKEUI;
-        const row = data.foresightweapontable || {};
-        const wishlist = data.foresightweaponwishlisttable || {};
         const header = ui.detailHeader({
             className: 'weapon-preview-header',
             icon: { src: weapon.icon || '' },
             title: weapon.name
         });
 
-        const gemLabels = Object.values(data.foresightgemtable || {})
-            .map(gem => gem.tagName?.text || gem.tagName || gem.tagId).filter(Boolean);
         const gemBadges = ui.element('div', 'ake-ui-card__badges');
-        gemLabels.forEach(label => {
-            const badge = ui.badge(label);
+        weapon.weaponTags.forEach(value => {
+            const meta = weapon.weaponTagMeta[value];
+            const badge = ui.filterBadge('v2wpnTagFilter' + meta.dimension, value, { label: weaponTagLabel(value, meta) });
             if (badge) gemBadges.appendChild(badge);
         });
         const gems = ui.section({
@@ -645,10 +638,9 @@ export default function initialize() {
             content: gemBadges.childElementCount ? gemBadges : null
         });
 
-        const skillLabels = row.skNames || wishlist.skNames || wishlist.skillNames || [];
         const skills = ui.section({
             title: t('foresight.skillNames'),
-            content: ui.fragment(gameTextHtml(skillLabels.map(skill => skill?.text || skill).filter(Boolean).join(' / ')))
+            content: ui.fragment(gameTextHtml(weapon.previewSkillNames.filter(Boolean).join(' / ')))
         });
         const stages = trainingMaterialsHtml(data.trainingmaterials, data.itemtable || {}, t('foresight.materials'));
         return `<article class="ake-ui-detail" data-detail-kind="weapon">${header.outerHTML}${gems?.outerHTML || ''}${skills?.outerHTML || ''}${stages}</article>`;
@@ -706,7 +698,7 @@ export default function initialize() {
         const detail = document.getElementById('v2wpnDetail');
         if (!list || !detail) return;
         const showHidden = getCurrentShowHidden();
-        allWeapons = await loadWeaponManifest(showHidden);
+        [allWeapons] = await Promise.all([loadWeaponManifest(showHidden), window.configLoaded]);
         generateFilterButtons();
         renderWeaponList();
     }
@@ -714,7 +706,6 @@ export default function initialize() {
     async function initModule() {
         if (isInitialized) return;
         isInitialized = true;
-        if (window.configLoaded) await window.configLoaded;
         const settings = window.akeData?.getLevelSettings?.() || {};
         if (settings.enabled) {
             weaponLevelsToShow = parseLevelInput(settings.weaponLevels, 90);
@@ -753,6 +744,12 @@ export default function initialize() {
         await refreshModule();
     }
 
+    const ready = initModule();
+    window.AKEModuleOverview.registerHome(() => {
+        ++detailRequest;
+        activeWeaponId = null;
+        renderWeaponList();
+    }, ready);
     window.__akeRouter?.registerDirectoryEntrySelector('v3_weapon', id => allWeapons.find(entry => entry.weaponId === id), entry => {
         activeWeaponId = entry.weaponId;
         const list = document.getElementById('v2wpnListItems');
@@ -760,5 +757,5 @@ export default function initialize() {
         const item = list?.querySelector(`[data-weapon-id="${CSS.escape(entry.weaponId)}"]`);
         if (item) window.AKEUI.setDirectoryItemActive(list, item);
         loadWeaponDetail(entry, document.getElementById('v2wpnDetail'));
-    }, initModule());
+    }, ready);
 }

@@ -1864,9 +1864,8 @@ export default function initialize() {
         const token = ++state.loadToken;
         elements.content.innerHTML = loadingHtml();
         try {
-            if (window.configLoaded) await window.configLoaded;
             const comparison = window.akeDataSource?.getState?.()?.comparison;
-            const baselinePromise = comparison?.baseline
+            const baselinePromise = comparison?.baseline && (comparison.showAdded !== false || window.akeData.getConfig().showVersionChanges)
                 ? Promise.all([
                     Promise.all(['PrtsFirstLv', 'PrtsAllItem', 'PrtsReading', 'DialogTextTable']
                         .map(name => window.AKEV3.table(name, comparison.baseline)))
@@ -1892,13 +1891,15 @@ export default function initialize() {
                     RichContentTable: extra[2]
                 } : null)
                 : Promise.resolve(null);
-            if (!window.akeAssetIndex?.ready) {
+            const assetRequest = window.akeAssetIndex?.ready;
+            if (!assetRequest) {
                 throw new Error(t('mapText.indexUnavailable', null, '统一资产索引服务不可用'));
             }
             const [loaded, baselineRaw, assetIndex] = await Promise.all([
                 Promise.all(TABLE_NAMES.map(name => window.AKEV3.table(name))),
                 baselinePromise,
-                window.akeAssetIndex.ready
+                assetRequest,
+                window.configLoaded
             ]);
             if (state.disposed || token !== state.loadToken) return;
             const raw = Object.fromEntries(TABLE_NAMES.map((name, index) => [name, loaded[index]]));

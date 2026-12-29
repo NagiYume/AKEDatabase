@@ -182,7 +182,8 @@ export default function initialize() {
         const request = sharedLoad(shared, key, () => tableLoader({ name, version, options, cacheKey: key, language }),
             options.signal, value => value?.__akeIncompleteText);
         return request.then(value => {
-            window.akeMissingData.resolved(`/public/TableCfg/${name}.json`, scope);
+            // A historical response cannot repair the current version's missing table.
+            if (!version) window.akeMissingData.resolved(`/public/TableCfg/${name}.json`, scope);
             return value;
         }).catch(error => {
             if (version || !scope || !window.akeMissingData.isRequestFailure(error)) throw error;

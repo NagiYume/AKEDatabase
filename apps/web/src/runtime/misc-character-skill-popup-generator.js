@@ -1400,13 +1400,14 @@ export default function createController(context) {
                         ? renderDocument.backgroundSource
                         : dataResourceUrl(renderDocument.backgroundSource))
                     : portraitPath(character.id);
-                const [background, ...uiImages] = await Promise.all([
+                const [background, richTextImages, ...uiImages] = await Promise.all([
                     backgroundEnabled
                         ? loadImage(backgroundSource).catch(error => {
                             console.warn(`技能弹窗角色背景加载失败：${character.id}`, error);
                             return null;
                         })
                         : Promise.resolve(null),
+                    loadRichTextImages(renderDocument.description),
                     ...uiNames.map(name => loadImage(uiAssetPath(name)).catch(error => {
                         console.warn(`技能弹窗 UI 素材加载失败：${name}`, error);
                         return null;
@@ -1414,10 +1415,9 @@ export default function createController(context) {
                 ]);
                 if (disposed || context.signal.aborted || generation !== renderGeneration) return;
                 const ui = Object.fromEntries(uiNames.map((name, index) => [name, uiImages[index]]));
-                const richTextImages = await loadRichTextImages(renderDocument.description);
-                if (disposed || context.signal.aborted || generation !== renderGeneration) return;
                 drawPopup(background, ui, renderDocument, richTextImages);
-                await applyCanvasWatermark(character, group, patch, renderDocument);
+                await applyCanvasWatermark(character, group, patch, renderDocument, generation);
+                if (disposed || context.signal.aborted || generation !== renderGeneration) return;
                 renderReady = true;
                 downloadButton.disabled = false;
                 setStatus('ready', '已就绪', 'ready');
@@ -1531,12 +1531,13 @@ export default function createController(context) {
             };
         }
 
-        async function applyCanvasWatermark(character, group, patch, renderDocument) {
+        async function applyCanvasWatermark(character, group, patch, renderDocument, generation) {
             if (!editorEnabled) return;
             if (!window.AKEWatermark) throw new Error('频域水印模块未加载');
             const metadata = buildWatermarkMetadata(character, group, patch, renderDocument);
             const imageData = canvasContext.getImageData(0, 0, canvas.width, canvas.height);
             const result = await window.AKEWatermark.embedAsync(imageData, metadata);
+            if (disposed || context.signal.aborted || generation !== renderGeneration) return;
             if (!result.ok) {
                 const capacity = result.reason === 'tile-capacity' && result.required && result.available
                     ? `（需要 ${result.required}，可用 ${result.available}）`

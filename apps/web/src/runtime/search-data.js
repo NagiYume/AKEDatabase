@@ -1,4 +1,4 @@
-import { clearSearch, matchText } from './search-local.js';
+import { clearSearch, matchText, prepareSearch } from './search-local.js';
 import { waitForShared as wait } from './shared-request.js';
 import { trainingFor, trainingTables } from './combat-training.js';
 import { combactEntryIssue, visibleCombatSkill } from './combat-entries.js';
@@ -908,5 +908,5 @@ export default function initialize() {
         diagnostics.missingModuleDefinitions = [...visible].filter(id => !window.AKESearchIndex[id]);
         return { results, diagnostics };
     }
-    window.AKESearchData = { search, contextKey, clear: clearSearch };
+    window.AKESearchData = { search, contextKey, prepare: prepareSearch, clear: clearSearch };
 }

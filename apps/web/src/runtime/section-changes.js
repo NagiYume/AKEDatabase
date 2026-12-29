@@ -47,24 +47,29 @@ async function projector(module) {
     }
 }
 
-async function readTables(module, version) {
+async function readBaseline(module, version, signal) {
     initIndex()
     const index = window.AKESearchIndex[module]
     const names = index.baselineTables === true ? index.tables : index.baselineTables
     const pairs = await Promise.all(names.map(async name => [name, await window.AKEV3.table(name, version, {
-        strict: true, reportMissing: false, optional: name === 'SpaceshipCommandCenterLvTable' || module === 'region' && name.startsWith('TyphoeaArchery')
+        signal, strict: true, reportMissing: false, optional: name === 'SpaceshipCommandCenterLvTable' || module === 'region' && name.startsWith('TyphoeaArchery')
     })]))
     return Object.fromEntries(pairs)
 }
 
-async function compare(module, tables) {
+async function prepareComparison(module, signal) {
+    await window.akeDataSource.ready
     const comparison = window.akeDataSource.getState()?.comparison
     const config = window.akeData.getConfig()
-    const results = new Map()
-    if (!comparison?.baseline || !config.showVersionChanges) return results
-    const [build, current, baseline] = await Promise.all([
-        projector(module), tables || readTables(module, comparison.current), readTables(module, comparison.baseline)
+    if (signal?.aborted || !comparison?.baseline || !config.showVersionChanges) return null
+    const [build, baseline] = await Promise.all([
+        projector(module), readBaseline(module, comparison.baseline, signal)
     ])
+    return { build, baseline, config }
+}
+
+function pageChanges(current, { build, baseline, config }) {
+    const results = new Map()
     if (window.akeMissingData?.hasMissing() || Object.values(current).some(table => table?.__akeIncompleteText)) {
         throw new Error('Incomplete current snapshot')
     }
@@ -116,12 +121,21 @@ async function compare(module, tables) {
     return results
 }
 
-export async function pageChanges(module, tables) {
-    try { return await compare(module, tables) }
-    catch (error) {
+// Queue current tables first. Only a failure of the optional comparison can be ignored.
+export async function loadPageTables(module, names, { optional = [], signal } = {}) {
+    const [values, comparison] = await Promise.all([
+        Promise.all(names.map(name => window.AKEV3.table(name, undefined, { signal, optional: optional.includes(name) }))),
+        module && prepareComparison(module, signal).catch(error => ({ error }))
+    ])
+    const tables = Object.fromEntries(names.map((name, index) => [name, values[index]]))
+    if (!comparison || signal?.aborted) return { tables, changes: new Map() }
+    try {
+        if (comparison.error) throw comparison.error
+        return { tables, changes: pageChanges(tables, comparison) }
+    } catch (error) {
         console.warn('Version comparison unavailable', module, error)
         window.showToast?.(changeLabel('failed'), 'warning')
-        return new Map()
+        return { tables, changes: new Map() }
     }
 }
 

@@ -1,5 +1,12 @@
 import { shallowReactive } from 'vue'
 
+export const entryOpenModes = {
+  never: 'settings.entryTabs.never',
+  'cross-module': 'settings.entryTabs.crossModule',
+  always: 'settings.entryTabs.always'
+}
+export const defaultEntryMode = 'cross-module'
+
 export const navigation = shallowReactive({
   primary: [],
   categories: [],
@@ -7,6 +14,7 @@ export const navigation = shallowReactive({
   expandCategory: null,
   configurable: [],
   top: [],
+  bottom: [],
   mobileMenuOpen: false,
   settingsOpen: false,
   announcementOpen: false,
@@ -18,6 +26,7 @@ export const navigation = shallowReactive({
   home: null,
   homeActions: null,
   showHomeMascot: true,
+  entryOpenMode: defaultEntryMode,
   ready: false,
   error: '',
   open: null,

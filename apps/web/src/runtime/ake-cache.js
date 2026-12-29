@@ -733,10 +733,10 @@ export default function initialize() {
         }
     };
 
-    window.akeLoadMaps = function () {
+    window.akeLoadMaps = function ({ signal, priority = 'dependency', akeProgress } = {}) {
         const directory = window.akeI18n?.getLanguageInfo?.().directory || 'CH';
         return window.akeDataLoader.loadJson(`/public/${directory}/maps.json`, {
-            priority: 'dependency',
+            signal, priority, akeProgress,
             revalidate: import.meta.env.DEV,
             cache: import.meta.env.DEV ? 'no-store' : undefined
         });

@@ -1,6 +1,6 @@
 import { damageEffect, healEffect, resourceEffect, phraseList, prose, triggerRoutes } from './combat-prose.js'
 import { gameTextHtml } from './game-text.js'
-import { getCombatGroup, skillIdLabel } from './combat-groups.js'
+import { getCombatGroup } from './combat-groups.js'
 import { compactConditions, labels as conditionWords } from './combat-effects.js'
 import { buffUrl, combatUrl, sourcePath } from './combat-sources.js'
 
@@ -61,7 +61,7 @@ export function combatOverview({ group, skillId, level, levels, patches, metrics
         ? note(t('groupNote', { n: owner.skillIdList.indexOf(skillId) + 1, count: owner.skillIdList.length })) +
             `<div class="combatv3-group-actions">${owner.skills.filter(item => owner.skillIdList.includes(item.id))
                 .map(item => `<button type="button" class="ake-ui-button ake-ui-button--secondary" data-combatv3-action="group-action"
-                    data-skill-id="${text(item.id)}" ${item.id === skillId ? 'aria-current="true" aria-disabled="true"' : ''}>${text(item.displayName)}</button>`)
+                    data-skill-id="${text(item.id)}" ${item.id === skillId ? 'aria-current="true" aria-disabled="true"' : ''}>${text(item.id)}</button>`)
                 .join('')}</div>` : ''
     const noGroup = !primary && !info ? note(t('standalone')) : ''
     return `<div class="combatv3-overview">
@@ -92,7 +92,7 @@ export function effectLabel(row, labels, buffNumbers) {
     if (row.kind === 'buff') {
         if (!row.buffId) return t('dynamicBuff')
         if (!buffNumbers.has(row.buffId)) buffNumbers.set(row.buffId, buffNumbers.size + 1)
-        const name = hidden ? row.buffId : t('numbered', { n: buffNumbers.get(row.buffId) })
+        const name = hidden || labels.buffs?.has(row.buffId) ? row.buffId : t('numbered', { n: buffNumbers.get(row.buffId) })
         return prose(row.target ? 'to' : 'applies', { name, target: row.target })
     }
     if (row.kind === 'heal') return healEffect(row)
@@ -225,9 +225,6 @@ export function combatEffectList(result, labels) {
             data-event-index="${text(row.originEventIndex)}">${text(title)}</button>`
     }
     const indices = new Map(result.effects.map((row, index) => [row, index]))
-    function preview(id, row) {
-        return `<span data-buff-preview="${text(id)}"${row ? ` data-effect="${indices.get(row)}"` : ''}></span>`
-    }
     // Many launch slots can resolve to an identical callback. Preserve
     // all graph locations and separate parameter sets without creating
     // hundreds of indistinguishable rows or asserting a hit count.
@@ -264,13 +261,14 @@ export function combatEffectList(result, labels) {
                 t('nodeAt', { n: index + 1, frame: item.frame }))).join('')}</div>`) : ''
         let link = ''
         if (row.buffId && buffs.has(row.buffId)) {
-            heading += preview(row.buffId, row)
+            if (row.kind === 'buff') heading += `<span data-buff-preview="${text(row.buffId)}" data-effect="${indices.get(row)}"></span>`
+            else heading += ` · ${text(row.buffId)}`
             const href = row.kind !== 'buff' || row.dynamicId ? combatUrl('v3_buff', row.buffId)
                 : buffUrl(row.buffId, row.chain[0]?.skillId || row.skillId, level, sourcePath(row), row.buffIndex)
             link = `<a href="${text(href)}">${text(t('openBuff'))}</a>`
         }
         const checks = row.checkBuffIds.filter(id => buffs.has(id)).map((id, index) =>
-            `<a href="${text(combatUrl('v3_buff', id))}">${text(t('check', { n: index + 1 }))}${preview(id)}</a>`).join('')
+            `<a href="${text(combatUrl('v3_buff', id))}">${text(t('check', { n: index + 1 }))} · ${text(id)}</a>`).join('')
         if (row.chain.length && skills.has(row.skillId)) {
             const href = combatUrl('v3_skill', row.skillId, { level })
             link += `<a href="${text(href)}">${text(t('openChild'))}</a>`
@@ -284,7 +282,7 @@ export function combatEffectList(result, labels) {
                 ${variants || ''}
                 ${more}
                 ${checks ? `<div class="combatv3-checks">${checks}</div>` : ''}
-                ${hidden && row.chain.length ? `<small>${text(skillIdLabel(row.skillId))}</small>` : ''}
+                ${row.chain.length && (hidden || skills.has(row.skillId)) ? `<small>${text(row.skillId)}</small>` : ''}
             </div><div class="combatv3-step-links">${link}${locate(row)}</div></li>`
     }).join('')
     const pending = [...unknown.values()].map(row => `<div class="combatv3-step-links">

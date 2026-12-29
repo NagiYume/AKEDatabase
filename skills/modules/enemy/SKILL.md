@@ -9,6 +9,8 @@ description: 维护 AKEDatabase 的敌人模块（v3_enemy）。目录以 EnemyT
 
 目录以 EnemyTemplateDisplayInfoTable 的模板为单位。EnemyTable.templateId 将多个变种挂到模板，变种的 attrTemplateId 再连属性模板。
 
+loadEnemyBuffData 合并当前与基线的 bornBuffs 和 poiseKnotBuffList，按 ID 去重并行读取共用的 BuffData。历史表与当前表仍分别解析。
+
 ## 从哪里开始
 
 - 注册入口 `/?plugin=v3_enemy`，普通入口。页面在[EnemyPage.vue](../../../apps/web/src/pages/EnemyPage.vue)。页面通过 AKEV3.manifest 和 AKEV3.detail 按模块及条目 ID 读取数据。

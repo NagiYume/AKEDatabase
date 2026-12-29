@@ -1,5 +1,5 @@
 import { levelEffects } from './play-views.js';
-import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
+import { changeAttributes, compareRowChanges, loadPageTables, paint, showChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { cnRange, formatCnRange } from './game-time.js';
@@ -606,17 +606,22 @@ export default function initialize() {
             typhoeaConst: 'TyphoeaArcheryConst', typhoeaLevelTable: 'TyphoeaArcheryLevelTable',
             timeRanges: 'TimeRangeTable', activityTable: 'ActivityTable'
         };
-        const values = await Promise.all(Object.entries(tableNames).map(([key, name]) =>
-            window.AKEV3.table(name, undefined, { optional: key.startsWith('typhoea') || key === 'activityTable' || key === 'timeRanges' })));
-        const tables = Object.fromEntries(Object.keys(tableNames).map((key, index) => [key, values[index]]));
-        const changes = await pageChanges('region', Object.fromEntries(Object.values(tableNames).map((name, i) => [name, values[i]])));
+        const optional = [tableNames.typhoeaConst, tableNames.typhoeaLevelTable, tableNames.activityTable, tableNames.timeRanges];
+        const [{ tables: raw, changes }] = await Promise.all([
+            loadPageTables('region', Object.values(tableNames), { optional }), window.akeAssetIndex.ready
+        ]);
+        const tables = Object.fromEntries(Object.entries(tableNames).map(([key, name]) => [key, raw[name]]));
         const currentVersion = window.akeDataSource?.getState?.()?.selected?.id || '';
+        const domainRows = Object.values(tables.domainTable || {});
+        const levelIds = new Set(domainRows.flatMap(domain => domain.levelGroup || []));
+        const filesByLevel = new Map(await Promise.all([...levelIds].map(async id =>
+            [id, await window.akeAssetIndex.listJsonFiles(`LevelData/${id}`)])));
         const entries = [];
-        for (const domain of Object.values(tables.domainTable || {})) {
+        for (const domain of domainRows) {
             const levelEntries = [];
             const factoryFiles = [];
             for (const levelId of domain.levelGroup || []) {
-                const files = await window.akeAssetIndex.listJsonFiles(`LevelData/${levelId}`);
+                const files = filesByLevel.get(levelId);
                 files.filter(file => Array.isArray(file.meta?.factoryMines)).forEach(file => levelEntries.push(file));
                 factoryFiles.push(...files.filter(file => /_lv_data(?:_sub_(?:factory[^/]*|fac))?\.json$/i.test(file.path)));
             }

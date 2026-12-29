@@ -527,7 +527,6 @@ window.AKESearchIndex = {
     "baselineTables": ["SeasonTowerTable","TimeRangeTable","GameMechanicGroupTable","SeasonTowerGameGroupTable","DungeonTable","SeasonTowerDungeonTable","GameMechanicTable","RewardTable","ItemTable","SeasonTowerRankTable","SeasonTowerConst"],
     "tables": [
       "ActivityTable",
-      "DungeonSeriesTable",
       "DungeonTable",
       "EnemyAttributeTemplateTable",
       "EnemyTable",

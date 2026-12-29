@@ -1,6 +1,7 @@
 import { changeAttributes, changeLabel, compareChanges, comparisonControls, configurationEnabled, renderSecondaryChange } from './version-changes.js';
 import { h, render as renderVue } from 'vue'
 import ModuleOverview from '../ModuleOverview.vue'
+import { closeDirectoryDrawer } from './directory-drawer.js'
 
 function configurationPanel(changes, open) {
     const panel = document.createElement('details');
@@ -109,6 +110,7 @@ export function renderVersionDiff(container, data) {
 }
 
 const roots = new WeakMap();
+const homeActions = new WeakMap();
 export default function initialize(root = document) {
     const homeIconHtml = '<span class="ake-module-home__icon" aria-hidden="true">&#8962;</span>';
     const searchSelectors = {
@@ -149,7 +151,7 @@ export default function initialize(root = document) {
 
     function render(container, options) {
         if (!container) return;
-        roots.get(container)?.dispose();
+        roots.get(container)?.();
         const items = [...(options.items || [])].sort(compareChanges);
         const groups = new Map();
         const state = window.akeDataSource.getState();
@@ -181,10 +183,11 @@ export default function initialize(root = document) {
         });
         function dispose() {
             observer.disconnect();
+            roots.delete(container);
             renderVue(null, surface);
         }
         observer.observe(container, { childList: true });
-        roots.set(container, { container, options, dispose });
+        roots.set(container, dispose);
         options.afterRender?.(root);
     }
 
@@ -192,21 +195,30 @@ export default function initialize(root = document) {
         return document.querySelector('#contentArea [data-ake-v3-module]')?.dataset.akeV3Module === module;
     }
 
-    function showRoot(module) {
-        const detailIds = {
-            v3_cc: 'v2ccDetail', research: 'researchDetail', v3_character: 'v2characterDetail',
-            v3_weapon: 'v2wpnDetail', v3_enemy: 'v2enemyDetail', v3_equip: 'v2equipDetail',
-            v3_activity: 'activityDetail', v3_item: 'v2itemDetail', v3_dungeon: 'v2dungeonDetail',
-            v3_achievement: 'achievementDetail', monument: 'v2dungeonDetail'
-        };
-        const detail = document.getElementById(detailIds[module]);
-        const entry = roots.get(detail?.querySelector('[data-ake-overview-host]') || detail);
-        if (entry?.container.isConnected) {
-            entry.options.onReset?.();
-            render(entry.container, entry.options);
-            return true;
+    // Deep links can mount a detail before any overview has been rendered.
+    // Keep the action with its page button, including across KeepAlive restores.
+    function registerHome(reset, ready) {
+        const button = root.querySelector('.ake-module-home');
+        if (!button) return;
+        homeActions.set(button, reset);
+        if (ready) {
+            button.disabled = true;
+            const enable = () => { button.disabled = false; };
+            ready.then(enable, enable);
         }
-        return false;
+    }
+
+    function showRoot(module) {
+        const host = document.getElementById('contentArea');
+        if (host?.dataset.akeModule !== module) return false;
+        const button = host.querySelector('.ake-module-home');
+        const reset = homeActions.get(button);
+        if (!reset || button.disabled) return false;
+        closeDirectoryDrawer(button);
+        const detail = button.closest('.ake-ui-directory')?.querySelector('.ake-ui-directory__content');
+        if (detail) detail.scrollTop = 0;
+        reset();
+        return true;
     }
 
     function normalizeSearchContainer(container) {
@@ -253,15 +265,11 @@ export default function initialize(root = document) {
         button.innerHTML = homeIconHtml;
         button.addEventListener('click', () => {
             window.__akeRouter?.updateUrl(module);
-            if (showRoot(module)) return;
-            const url = new URL(window.location.href);
-            url.search = '';
-            url.searchParams.set('plugin', module);
-            window.location.assign(url.href);
+            showRoot(module);
         });
         container.prepend(button);
     }
 
-    window.AKEModuleOverview = { render, isActive, showRoot, markVersionChange, renderVersionDiff };
+    window.AKEModuleOverview = { render, isActive, registerHome, showRoot, markVersionChange, renderVersionDiff };
     installHomeButton();
 }

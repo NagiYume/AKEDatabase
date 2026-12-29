@@ -27,6 +27,8 @@ buildDomain 以地区为单位聚合建设等级、据点、设施、矿点和�
 
 renderMineDetails、renderSettlementSection 与 renderFacilitySection 分别负责不同数据。日期或矿点版本问题先核对所选数据基线，再改显示。
 
+loadPageTables 与资产索引并行加载。同一轮按各地区的 levelGroup 去重查询 LevelData 文件清单，再按原地区、关卡和文件顺序组织展示。
+
 `renderItemLink` 使用紧凑物品底板展示产量、矿物、据点交易和建设奖励。数值按界面语言分组，地区总产量和单矿点产量共用每分钟格式。区域面积继续沿用既有的小数精度。
 
 基建和设施共用「花费」文案。仓储节点及选剑演武用 `costDomainMoney` 表示当前地区货币的数量，通过 `DomainDataTable.domainGoldItemId → ItemTable` 显示。环境监测、资源回收站和净水节点的等级行当前只读取数值；已核对数据版 `1.7.2@12286495-6`，对应行未提供物品外键。缺少可识别币种时保留数值，满级判断沿用各表的约定。

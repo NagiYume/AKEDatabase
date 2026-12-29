@@ -1,4 +1,4 @@
-import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
+import { changeAttributes, compareRowChanges, loadPageTables, paint, showChanges } from './section-changes.js';
 import { gameTextHtml, gamePlainText } from './game-text.js';
 import { h as vnode, render } from 'vue'
 import CatalogList from '../CatalogList.vue'
@@ -245,20 +245,16 @@ export default function initialize() {
             detail.innerHTML = `<div class="ake-ui-state" data-state="loading">${h(t('loading'))}</div>`;
             try {
                 view?.status?.('loading');
-                if (window.configLoaded) await window.configLoaded;
                 const names = [...new Set(['ItemTable', 'RewardTable', ...(spec.tables || [])])];
-                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, undefined, {
-                    optional: (spec.optional || []).includes(name),
-                    signal: abort.signal
-                })));
+                const [{ tables, changes: next }] = await Promise.all([
+                    loadPageTables(spec.snapshot ? spec.id : null, names, {
+                        optional: spec.optional, signal: abort.signal
+                    }),
+                    window.configLoaded
+                ]);
                 if (destroyed || token !== generation) return;
-                const tables = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
                 diagnostics.sources = Object.fromEntries(names.map(name => [name, Object.keys(tables[name]).length]));
-                if (spec.snapshot) {
-                    const next = await pageChanges(spec.id, tables);
-                    if (destroyed || token !== generation) return;
-                    changes = next;
-                }
+                if (spec.snapshot) changes = next;
                 ctx = context(tables, diagnostics, spec);
                 diagnostics.state = 'ready';
                 rebuild(activeId || deepId);

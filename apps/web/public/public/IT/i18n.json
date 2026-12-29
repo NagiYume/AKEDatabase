@@ -348,7 +348,12 @@
             "showExport": "Mostra pulsante di esportazione:",
             "showConfigurationChanges": "Mostra modifiche ai file di configurazione:",
             "showVersionChanges": "Mostra le differenze tra le versioni dei dati:",
-            "openEntriesInNewTab": "Apri le voci in una nuova scheda:",
+            "entryOpenMode": "Apertura delle voci:",
+            "entryTabs": {
+                "never": "Mai in una nuova scheda",
+                "crossModule": "In una nuova scheda solo quando si cambia modulo",
+                "always": "Sempre in una nuova scheda"
+            },
             "keepUrlSync": "Aggiorna l’URL durante la navigazione:",
             "reset": "Ripristina tutte le impostazioni",
             "comparisonBaseline": "Versione di riferimento",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Precarica i preferiti",
+                "startAll": "Precarica tutti i dati",
                 "stop": "Interrompi caricamento",
                 "retry": "Riprova",
-                "idle": "Il precaricamento riguarda solo le pagine dei preferiti e i relativi dati TableCfg. Sono esclusi Json, Prefab e immagini. Potrebbe servire molta memoria e il consumo di dati potrebbe essere elevato.",
-                "preparing": "Preparazione dei moduli preferiti e delle tabelle di testo…",
+                "idle": "Carica le pagine e i dati TableCfg dei preferiti o di tutti i moduli disponibili. Il caricamento completo include gli indici condivisi e può consumare molti dati e memoria. Sono esclusi Json, Prefab e immagini.",
+                "preparing": "Preparazione dei moduli e delle tabelle di testo…",
                 "running": "Elementi elaborati: {done} su {total}. Errori: {failed}.",
                 "complete": "Pagine caricate: {pages}. Tabelle dati caricate: {tables}.",
                 "partial": "Elementi non caricati: {failed}. I dati già caricati restano disponibili.",
                 "stopped": "Caricamento interrotto. Elementi elaborati: {done} su {total}.",
                 "empty": "Nessuna pagina da caricare nei preferiti.",
+                "emptyAll": "Nessun modulo da caricare.",
                 "error": "Impossibile preparare il precaricamento. Riprova più tardi."
             },
             "cache": {

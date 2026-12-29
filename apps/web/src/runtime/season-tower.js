@@ -1,6 +1,6 @@
 import { changeLabel, changeTypes } from './version-changes.js';
 import { fillParams } from './play-views.js';
-import { blockAttribute, changeAttributes, compareRowChanges, paint, showChanges, pageChanges } from './section-changes.js';
+import { blockAttribute, changeAttributes, compareRowChanges, paint, showChanges, loadPageTables } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { loadDungeonCombat } from './dungeon-combat-data.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
@@ -610,10 +610,18 @@ export default function initialize() {
 
     async function load() {
         try {
-            const names = ['SeasonTowerTable', 'SeasonTowerGameGroupTable', 'GameMechanicGroupTable', 'DungeonTable', 'GameMechanicTable', 'SeasonTowerDungeonTable', 'RewardTable', 'ItemTable', 'TimeRangeTable', 'SeasonTowerConst', 'SeasonTowerRankTable', 'DungeonSeriesTable', 'EnemyTable', 'EnemyTemplateDisplayInfoTable', 'EnemyAttributeTemplateTable', 'IntroTable', 'ActivityTable'];
-            const [seasonTable, gameGroups, mechanicGroups, allDungeons, mechanics, towerDungeons, rewards, items, times, constants, ranks, series, enemies, enemyDisplay, enemyAttrs, intros, activities, maps] = await Promise.all([
-                ...names.map(name => window.AKEV3.table(name)), window.akeLoadMaps()
+            const names = ['SeasonTowerTable', 'SeasonTowerGameGroupTable', 'GameMechanicGroupTable', 'DungeonTable', 'GameMechanicTable', 'SeasonTowerDungeonTable', 'RewardTable', 'ItemTable', 'TimeRangeTable', 'SeasonTowerConst', 'SeasonTowerRankTable', 'EnemyTable', 'EnemyTemplateDisplayInfoTable', 'EnemyAttributeTemplateTable', 'IntroTable', 'ActivityTable'];
+            const [{ tables, changes }, maps] = await Promise.all([
+                loadPageTables(MODULE_ID, names), window.akeLoadMaps()
             ]);
+            if (destroyed) return;
+            const {
+                SeasonTowerTable: seasonTable, SeasonTowerGameGroupTable: gameGroups, GameMechanicGroupTable: mechanicGroups,
+                DungeonTable: allDungeons, GameMechanicTable: mechanics, SeasonTowerDungeonTable: towerDungeons,
+                RewardTable: rewards, ItemTable: items, TimeRangeTable: times, SeasonTowerConst: constants, SeasonTowerRankTable: ranks,
+                EnemyTable: enemies, EnemyTemplateDisplayInfoTable: enemyDisplay, EnemyAttributeTemplateTable: enemyAttrs,
+                IntroTable: intros, ActivityTable: activities
+            } = tables;
             attrMap = maps.ATTR_MAP || {};
             attrNameToId = Object.fromEntries(Object.entries(maps.ATTR_MAP_EN || {}).map(([id, name]) => [name, Number(id)]));
             const towerActivities = Object.entries(activities).filter(([, row]) => row.panelId === 'ActivitySeasonTower').map(([activityId, row]) => ({ ...row, activityId }));
@@ -625,13 +633,6 @@ export default function initialize() {
             if (missingReferences.length) console.warn('SeasonTower: unresolved group/dungeon references', missingReferences);
             seasonBase = { gameGroups, mechanicGroups, allDungeons, mechanics, towerDungeons, rewards, items, constants, ranks, enemies, enemyDisplay, enemyAttrs, activity,
                 introPages: [...(intros.season_tower?.dataArray || [])].sort((a, b) => Number(a.pageIndex) - Number(b.pageIndex)) };
-            if (destroyed) return;
-            const changes = await pageChanges(MODULE_ID, {
-                SeasonTowerTable: seasonTable, SeasonTowerGameGroupTable: gameGroups, GameMechanicGroupTable: mechanicGroups,
-                DungeonTable: allDungeons, GameMechanicTable: mechanics, SeasonTowerDungeonTable: towerDungeons,
-                RewardTable: rewards, ItemTable: items, TimeRangeTable: times, SeasonTowerConst: constants, SeasonTowerRankTable: ranks
-            });
-            if (destroyed) return;
             seasons = Object.entries(seasonTable).map(([id, row]) => {
                 const weeks = Object.entries(row.weeks || {}).map(([weekId, week]) => {
                     const range = cnRange(times, `time_activity_seasontower_season_${id}_week_${weekId}`);

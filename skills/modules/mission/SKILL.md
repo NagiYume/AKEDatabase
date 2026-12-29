@@ -9,7 +9,7 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 
 ## 从哪里开始
 
-- 注册入口 `/?plugin=v3_mission`，自 1.5.3 起默认显示在「玩法与任务」首位。[模块清单](../../../apps/web/public/plugin/manifest.json) 使用 `category: "play"`、`priority: 10.5`，沿用用户的固定与排序偏好。全站搜索默认可跳转，技术标识仍需开启「显示隐藏模块」后在任务目录内勾选。页面在[MissionPage.vue](../../../apps/web/src/pages/MissionPage.vue)。
+- 注册入口 `/?plugin=v3_mission`，默认显示在「任务与档案」首位。[模块清单](../../../apps/web/public/plugin/manifest.json) 使用 `category: "archive"`、`priority: 10.5`，沿用用户的固定与排序偏好。全站搜索默认可跳转，技术标识仍需开启「显示隐藏模块」后在任务目录内勾选。页面在[MissionPage.vue](../../../apps/web/src/pages/MissionPage.vue)。
 - 相关脚本包括 [mission-story.js](../../../apps/web/src/runtime/mission-story.js)、[mission.js](../../../apps/web/src/runtime/mission.js)、[ake-asset-index.js](../../../apps/web/src/runtime/ake-asset-index.js)。
 
 ## 源码定位
@@ -68,6 +68,10 @@ loadCore 从 MissionRuntimeAsset 资产索引建立清单，再由 loadMission /
 - 前次浏览器对照的是 24,706 条的较早快照。取得验证授权后，用两个回归文件复查全量依赖、时间边界、版本缺键、搜索路由和跨 P 续接，重点看 P1 广播、P9、P13、P27、P65、P87 及窄屏目录。区分页面与索引一致、索引与原片一致两种结论。
 
 ## 修改与排查
+
+剧情概览和详情顶部的任务段共用 `mission-story.js` 的 `segment`。保留真实链接、`data-ake-entry-target="self"` 和 `data-ake-local-select`。普通点击和键盘激活由 `mission.js` 的 `installEvents` 调用 `selectMission`，修饰键和中键交给浏览器。切段时立即展示新导航，保留目录和筛选，旧请求通过 `renderToken` 排除。可用 `mission.spec.js` 中 P3 连续切段用例复查模块是否仍是原实例。
+
+任务与 `_meta` 同时以 `foreground` 进入 `akeDataLoader`，辅助表同步启动。已知场景脚本不等实例表和区域数据，实例关联补充新场景。整场脚本、敌人配置使用较低优先级，避免阻塞下一段。子场景先查候选，再分批并发查剩余清单，按清单顺序取首个匹配。刷怪数据按来源顺序合并。表组和场景的失败或不完整结果可重试，`dialogueIndex` 按对白表组对象复用台词、选项、摘要与聊天接取关联，保留角色视角和技术标识的即时渲染。
 
 任务正文由 `mission-details.js` 和 `mission.js` 分别展示。目标逐条读取 `objectiveList[].description.key → TextTable`，启用 `overrideMissionDesc` 时展示 `descriptionOverride`，示例为 `a1m10_q#3`。步骤与接取对话默认展开，保留一键展开和收起。
 

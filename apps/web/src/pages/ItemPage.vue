@@ -148,18 +148,19 @@ function updateDetail() {
   window.AKEModuleOverview.render(detail.value,{
     title:t('overview.title'), description:t('overview.description'),
     group:item => ({id:item.categoryId,name:item.categoryName || t('otherItems'),order:item.categoryOrder}),
-    onReset:() => { ++generation; selected.value = null; flowItemId.value = null },
     onSelect:select,
     sidebarSelector:item => '.ake-ui-directory__item[data-item-id="'+CSS.escape(item.itemId)+'"]',
     items:filtered.value.map(item => ({...item,id:item.itemId,image:item.icon,fallback:t('overview.fallback')}))
   })
 }
 
+const mapsRequest = window.akeLoadMaps().catch(() => null)
 async function refresh() {
   const revision = ++loadGeneration
   try {
-    const items = await window.AKEV3.manifest('item')
+    const [items, maps] = await Promise.all([window.AKEV3.manifest('item'), mapsRequest, window.configLoaded])
     if (revision !== loadGeneration) return
+    if (maps) types.value = maps.item_type_map || {}
     loaded.value = true
     all.value = items
   } catch(error) {
@@ -177,11 +178,13 @@ watch(filtered, updateDetail, {flush:'post'})
 onMounted(() => {
   initOverview()
   window.addEventListener('globalConfigChanged', configChanged)
-  const ready = (async () => {
-    const [, maps] = await Promise.all([window.configLoaded, window.akeLoadMaps().catch(() => null)])
-    types.value = maps?.item_type_map || {}
-    await refresh()
-  })()
+  const ready = refresh()
+  window.AKEModuleOverview.registerHome(() => {
+    selected.value = null
+    detail.value.style.minHeight = ''
+    updateDetail()
+    mobileOpen.value = false
+  }, ready)
   window.__akeRouter.registerEntrySelector('v3_item', id => {
     const item = rows.value.find(row => row.itemId === id)
     return item ? selectFromDirectory(item) : false

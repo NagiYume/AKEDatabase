@@ -348,7 +348,12 @@
             "showExport": "Afficher le bouton d’exportation :",
             "showConfigurationChanges": "Afficher les modifications des fichiers de configuration :",
             "showVersionChanges": "Afficher les différences entre les versions des données :",
-            "openEntriesInNewTab": "Ouvrir les fiches dans un nouvel onglet :",
+            "entryOpenMode": "Ouverture des fiches :",
+            "entryTabs": {
+                "never": "Jamais dans un nouvel onglet",
+                "crossModule": "Dans un nouvel onglet uniquement en changeant de module",
+                "always": "Toujours dans un nouvel onglet"
+            },
             "keepUrlSync": "Mettre à jour l’URL pendant la navigation :",
             "reset": "Tout réinitialiser",
             "comparisonBaseline": "Version de référence",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Précharger les favoris",
+                "startAll": "Précharger toutes les données",
                 "stop": "Arrêter le chargement",
                 "retry": "Réessayer",
-                "idle": "Seules les pages des favoris et leurs données TableCfg sont préchargées. Les fichiers Json, les Prefab et les images sont exclus. Le préchargement peut consommer beaucoup de bande passante et de mémoire.",
-                "preparing": "Préparation des modules favoris et des tables de texte…",
+                "idle": "Charge les pages et les données TableCfg des favoris ou de tous les modules accessibles. Le chargement complet inclut les index partagés et peut consommer beaucoup de données et de mémoire. Hors Json, Prefab et images.",
+                "preparing": "Préparation des modules et des tables de texte…",
                 "running": "Éléments traités : {done} sur {total}. Échecs : {failed}.",
                 "complete": "Pages chargées : {pages}. Tables chargées : {tables}.",
                 "partial": "Échecs : {failed}. Les données déjà chargées restent disponibles.",
                 "stopped": "Chargement arrêté. Éléments traités : {done} sur {total}.",
                 "empty": "Aucune page à charger dans les favoris.",
+                "emptyAll": "Aucun module à charger.",
                 "error": "Impossible de préparer le préchargement. Réessayez plus tard."
             },
             "cache": {

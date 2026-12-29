@@ -562,6 +562,21 @@ export default function createController(context) {
             working.height = 0;
         }
 
+        async function loadSkillBackground(group, generation) {
+            if (!isSkillAttributesLayout()) return null;
+            const showLine = isSkillAttributeLayerEnabled('skillLine');
+            const showColor = isSkillAttributeLayerEnabled('skillColor');
+            if (!showLine && !showColor) return null;
+            const skillData = await loadSkillData(group.skillId);
+            if (disposed || context.signal.aborted || generation !== renderGeneration) return null;
+            const spec = skillBackgroundSpec(group, skillData);
+            const [line, color] = await Promise.all([
+                showLine ? loadOptionalUiAsset(spec.line) : null,
+                showColor ? loadOptionalUiAsset(spec.color) : null
+            ]);
+            return { line, color, colorValue: spec.colorValue };
+        }
+
         async function renderPreview() {
             const generation = ++renderGeneration;
             const character = selectedCharacter();
@@ -575,29 +590,17 @@ export default function createController(context) {
             }
             setStatus('rendering', '正在生成', 'loading');
             try {
-                const attributesLayout = isSkillAttributesLayout();
-                const skillData = attributesLayout ? await loadSkillData(group.skillId) : null;
-                const backgroundSpec = attributesLayout ? skillBackgroundSpec(group, skillData) : null;
                 const layerEnabled = layer => isSkillAttributeLayerEnabled(layer);
-                const [portrait, skill, decoration, portraitRing, skillRing, skillLine, skillColor] = await Promise.all([
+                const [portrait, skill, decoration, portraitRing, skillRing, background] = await Promise.all([
                     layerEnabled('character') ? loadImage(avatarPath(character.id)) : Promise.resolve(null),
                     layerEnabled('skill') ? loadImage(skillPath(group.icon)) : Promise.resolve(null),
                     layerEnabled('decoration') ? loadUiAsset(UI_ASSETS.decoration) : Promise.resolve(null),
                     layerEnabled('portraitRing') ? loadUiAsset(UI_ASSETS.portraitRing) : Promise.resolve(null),
                     layerEnabled('skillRing') ? loadUiAsset(UI_ASSETS.skillRing) : Promise.resolve(null),
-                    attributesLayout && layerEnabled('skillLine')
-                        ? loadOptionalUiAsset(backgroundSpec.line)
-                        : Promise.resolve(null),
-                    attributesLayout && layerEnabled('skillColor')
-                        ? loadOptionalUiAsset(backgroundSpec.color)
-                        : Promise.resolve(null)
+                    loadSkillBackground(group, generation)
                 ]);
                 if (disposed || context.signal.aborted || generation !== renderGeneration) return;
-                drawComposite(portrait, skill, {
-                    line: skillLine,
-                    color: skillColor,
-                    colorValue: backgroundSpec?.colorValue || SKILL_DEFAULT_COLOR
-                }, { decoration, portraitRing, skillRing });
+                drawComposite(portrait, skill, background, { decoration, portraitRing, skillRing });
                 renderReady = true;
                 downloadButton.disabled = false;
                 setStatus('ready', '已就绪', 'ready');

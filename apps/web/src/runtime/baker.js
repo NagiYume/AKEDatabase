@@ -1,4 +1,4 @@
-import { changeAttributes, compareRowChanges, pageChanges, paint, showChanges } from './section-changes.js';
+import { changeAttributes, compareRowChanges, loadPageTables, paint, showChanges } from './section-changes.js';
 import { gameTextHtml } from './game-text.js';
 import { closeDirectoryDrawer } from './directory-drawer.js'
 export default function initialize() {
@@ -458,21 +458,15 @@ export default function initialize() {
 
     async function loadData() {
         if (!window.AKEV3?.table) throw new Error('TableCfg 数据读取器尚未就绪');
-        const [chats, dialogs, options, topics, items] = await Promise.all([
-            window.AKEV3.table('SNSChatTable'),
-            window.AKEV3.table('SNSDialogTable'),
-            window.AKEV3.table('SNSDialogOptionTable'),
-            window.AKEV3.table('SNSDialogTopicTable'),
-            window.AKEV3.table('ItemTable')
+        const page = await loadPageTables('baker', [
+            'SNSChatTable', 'SNSDialogTable', 'SNSDialogOptionTable', 'SNSDialogTopicTable', 'ItemTable'
         ]);
-        changes = await pageChanges('baker', {
-            SNSChatTable: chats, SNSDialogTable: dialogs, SNSDialogOptionTable: options, SNSDialogTopicTable: topics, ItemTable: items
-        });
-        state.chats = chats || {};
-        state.dialogs = dialogs || {};
-        state.options = options || {};
-        state.topics = topics || {};
-        state.items = items || {};
+        changes = page.changes;
+        state.chats = page.tables.SNSChatTable || {};
+        state.dialogs = page.tables.SNSDialogTable || {};
+        state.options = page.tables.SNSDialogOptionTable || {};
+        state.topics = page.tables.SNSDialogTopicTable || {};
+        state.items = page.tables.ItemTable || {};
         buildRows();
     }
 
@@ -483,12 +477,10 @@ export default function initialize() {
         renderContacts();
     });
 
-    elements.filters.addEventListener('click', event => {
-        const button = event.target.closest('[data-baker-type]');
-        if (!button) return;
-        state.type = button.dataset.bakerType;
+    function selectType(type) {
+        state.type = type;
         elements.filters.querySelectorAll('[data-baker-type]').forEach(item => {
-            const active = item === button;
+            const active = item.dataset.bakerType === type;
             item.classList.toggle('is-active', active);
             item.setAttribute('aria-pressed', String(active));
         });
@@ -496,6 +488,11 @@ export default function initialize() {
             summary: state.type === 'all' ? t('filter') : t('filter') + ' (1)'
         });
         renderContacts();
+    }
+
+    elements.filters.addEventListener('click', event => {
+        const button = event.target.closest('[data-baker-type]');
+        if (button) selectType(button.dataset.bakerType);
     });
 
     elements.list.addEventListener('click', event => {
@@ -531,20 +528,29 @@ export default function initialize() {
     });
 
 
+    function selectInitialChat() {
+        const initial = state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
+        if (initial) selectChat(initial, false);
+        else renderConversation();
+    }
+
     const ready = loadData().then(() => {
         renderContacts();
         if (pendingRouteId) {
             if (!selectChat(pendingRouteId, false)) window.__akeRouter?.onDeepLinkNotFound?.(pendingRouteId, false);
             return;
         }
-        const initial = state.rows.find(row => row.dialogs.length)?.id || state.rows[0]?.id;
-        if (initial) selectChat(initial, false);
-        else renderConversation();
+        selectInitialChat();
     }).catch(error => {
         console.error('Baker 模块初始化失败', error);
         elements.summary.textContent = t('readFailed');
         elements.list.innerHTML = '';
         elements.conversation.innerHTML = `<div class="ake-ui-state" data-state="error"><div><strong>${escapeHtml(t('loadFailed'))}</strong><span>${escapeHtml(error.message)}</span></div></div>`;
     });
-    window.__akeRouter?.registerEntrySelector('baker', selectChat, ready);
+    window.AKEModuleOverview.registerHome(() => {
+        state.search = elements.search.value = '';
+        selectType('all');
+        selectInitialChat();
+    }, ready);
+    window.__akeRouter?.registerEntrySelector('baker', id => selectChat(id, false), ready);
 }

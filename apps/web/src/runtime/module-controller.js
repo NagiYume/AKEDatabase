@@ -74,15 +74,6 @@ function createScope(module, entryId, host, navigate) {
 
     return {
         context,
-        get canSelectEntry() { return typeof (controller?.onRoute || controller?.select) === 'function'; },
-        async selectEntry(id) {
-            const select = controller?.onRoute || controller?.select;
-            if (!select) return false;
-            const result = await select.call(controller, id);
-            if (context.signal.aborted || result === false) return false;
-            context.routeId = id;
-            return true;
-        },
         dispose() {
             if (disposed) return;
             disposed = true;
@@ -119,6 +110,16 @@ export function createModuleController(createController, module, entryId, host, 
 
     return {
         context,
+        get canSelectEntry() { return typeof (controller?.onRoute || controller?.select) === 'function'; },
+        async selectEntry(id) {
+            const select = controller?.onRoute || controller?.select;
+            if (!select) return false;
+            const previous = context.routeId;
+            const result = await select.call(controller, id);
+            if (context.signal.aborted || result === false) return false;
+            if (context.routeId === previous) context.routeId = id;
+            return true;
+        },
         async mount() {
             const instance = await createController(context);
             if (context.signal.aborted) {

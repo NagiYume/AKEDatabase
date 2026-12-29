@@ -36,9 +36,11 @@ combat-effects.js 对明确的 DefiniteValueCalculation 失衡值按 applyScale 
 
 详情的等级选择使用通用下拉控件。renderDetail 重绘后调用 refreshSelect，选择完成后保留当前分区，并在焦点仍落在页面主体时回到新等级入口。节点检查器使用公共关闭图标。
 
+首次进入和复用页面都通过 `parseDeepLink` 解析技能键及目标链接的 `level`，兼容旧键末尾的 `@等级`、`~L等级`。关闭 URL 同步仍从路由传入的参数选择等级。返回起始页时复用已载入的目录，用 `firstSkill` 选择初始技能。
+
 默认打开技能概览。按 CharGrowthTable.skillGroupMap 中的 skillIdList 确认组内动作，按 SkillPatchDataBundle.level 取补丁。组说明、条件分支、术语和等级条目使用本地化表数据。没有明确技能组归属的角色动作放入“其他战斗动作”。不得根据文件名向动作补写技能机制，也不把多种条件下的倍率相加。
 
-动作名由 [combat-groups.js](../../../apps/web/src/runtime/combat-groups.js) 的 `skillActionName` 读取同一动作在 SkillPatch 和 SkillData 的 `skillName`。缺名或名称冲突时，`skillIdLabel` 仅移除角色 ID 前缀，完整保留动作部分。搜索匹配、关联和跳转仍用完整 ID。组名只作为归属信息，`subDescDataList.name` 只用于数值说明。搜索和 Buff 来源通过 `skillReference` 并列显示已确认的组名和动作。
+Skill 目录、详情标题、同组切换和可跳转的子技能直接显示完整 `item.id` 或 `skillId`，保留角色前缀，不随隐藏开关、语言或等级改名。组名只作为归属信息，`subDescDataList.name` 只用于数值说明。`combat-overview.js` 中可跳转的 Buff 显示完整 ID，施加参数和效果说明另行展示。全站搜索与战斗模块的命名逻辑单独维护。
 
 效果按启用的动作与实际调用位置提取，区分发起帧与子动作局部帧。[combat-effects.js](../../../apps/web/src/runtime/combat-effects.js) 限制回调深度 8 层、4,096 次调用、96 组子动作传参和 8,192 条效果。调用位置与相同配置的复用分开计数。切换技能或等级后丢弃过期结果。状态预览只缓存 Buff 配置，每个施加位置分别读取传参。进入节点图分区时才布局和挂载视图。
 

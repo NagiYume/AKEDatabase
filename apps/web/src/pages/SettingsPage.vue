@@ -1,10 +1,12 @@
 <script setup>
 import { ref, onActivated, watch } from 'vue'
 import PrimaryPreload from '../PrimaryPreload.vue'
-import { navigation } from '../navigation.js'
+import { entryOpenModes, navigation } from '../navigation.js'
 import { currentTheme, themes } from '../themes.js'
 const windowApi = window.akeData
 const themeSelect = ref(null)
+const entryModeSelect = ref(null)
+watch(() => navigation.entryOpenMode, () => window.AKEUI.refreshSelect(entryModeSelect.value), { flush: 'post' })
 const showHidden = ref(windowApi.getConfig().showHidden)
 watch(currentTheme, () => window.AKEUI.refreshSelect(themeSelect.value), { flush: 'post' })
 onActivated(() => {
@@ -20,6 +22,13 @@ onActivated(() => {
         <select ref="themeSelect" class="ake-ui-control ake-ui-control--select" id="themeSelect" aria-labelledby="settingsThemeLabel"
             :value="currentTheme" @change="windowApi.setTheme($event.target.value)">
             <option v-for="name in themes" :key="name" :value="name">{{ windowApi.t('settings.themes.' + name) }}</option>
+        </select>
+    </div>
+    <div class="ake-ui-form-row">
+        <label id="settingsEntryModeLabel" for="entryModeSelect" data-i18n="settings.entryOpenMode">新条目的打开方式：</label>
+        <select ref="entryModeSelect" class="ake-ui-control ake-ui-control--select" id="entryModeSelect" aria-labelledby="settingsEntryModeLabel"
+            :value="navigation.entryOpenMode" @change="windowApi.setEntryOpenMode($event.target.value)">
+            <option v-for="(key, mode) in entryOpenModes" :key="mode" :value="mode">{{ windowApi.t(key) }}</option>
         </select>
     </div>
     <div class="ake-ui-form-row">

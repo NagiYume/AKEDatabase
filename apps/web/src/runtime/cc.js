@@ -275,15 +275,6 @@ export default function initialize() {
             title: t('overview.title'), description: t('overview.description'),
             variant: 'landscape',
             group: item => ({ id: String(item.statusOrder ?? 3), name: t(STATUS_NAMES[item.statusOrder] || 'statuses.permanent'), order: item.statusOrder ?? 3 }),
-            onReset: () => {
-                ++detailRequestId;
-                activeGameId = null;
-                searchTerm = '';
-                document.getElementById('v2ccSearchInput').value = '';
-                renderGameList({ updateDetail: false });
-                container.scrollTop = 0;
-                closeDirectoryDrawer(document.getElementById('v2ccList'));
-            },
             onSelect: item => selectGame(item),
             sidebarSelector: item => `.ake-ui-directory__item[data-game-id="${CSS.escape(item.gameId)}"]`,
             items: items.map(item => {
@@ -389,7 +380,13 @@ export default function initialize() {
         try {
             const data = await window.AKEV3.detail('cc', game.gameId);
             if (requestId !== detailRequestId) return;
-            await attachContractValues(data, game.gameId);
+            // The dungeon only needs the game IDs. Its spawner conditions and buffs need the merged tags.
+            const [series] = await Promise.all([
+                game.dungeonSeriesId ? Promise.all([
+                    window.AKEV3.dungeonSeries(game.dungeonSeriesId, game.gameId), loadCcMaps()
+                ]).then(([value]) => ({ value }), error => ({ error })) : null,
+                attachContractValues(data, game.gameId)
+            ]);
             if (requestId !== detailRequestId) return;
             const diagnostics = getCcDiagnostics(data);
             if (diagnostics.missingTags.length || diagnostics.missingTaskGroups.length || diagnostics.unmappedTerms.length) console.warn('CC data relations', game.gameId, diagnostics);
@@ -397,13 +394,10 @@ export default function initialize() {
             let dungeonData = null;
             let dungeonError = null;
             const buffs = { ...data.buffdata };
-            if (game.dungeonSeriesId) {
+            if (series) {
                 try {
-                    const [seriesData] = await Promise.all([
-                        window.AKEV3.dungeonSeries(game.dungeonSeriesId, game.gameId), loadCcMaps()
-                    ]);
-                    if (requestId !== detailRequestId) return;
-                    const dungeon = seriesData.dungeontable?.[game.gameId];
+                    if (series.error) throw series.error;
+                    const dungeon = series.value.dungeontable?.[game.gameId];
                     if (!dungeon || dungeon.dungeonId !== game.gameId) {
                         throw new Error(window.akeI18n.t('modules.dungeon.noData'));
                     }
@@ -1837,15 +1831,13 @@ export default function initialize() {
         if (!list || !detail) return;
 
         const showHidden = getCurrentShowHidden();
-        allGames = await loadGameManifest(showHidden);
+        [allGames] = await Promise.all([loadGameManifest(showHidden), window.configLoaded]);
         renderGameList();
     }
 
     async function initModule() {
         if (isInitialized) return;
         isInitialized = true;
-        if (window.configLoaded) await window.configLoaded;
-
 
         window.addEventListener('globalConfigChanged', () => {
             searchTerm = '';
@@ -2004,6 +1996,13 @@ export default function initialize() {
         await refreshModule();
     }
 
+    const ready = initModule();
+    window.AKEModuleOverview.registerHome(() => {
+        ++detailRequestId;
+        activeGameId = null;
+        searchTerm = document.getElementById('v2ccSearchInput').value = '';
+        renderGameList();
+    }, ready);
     window.__akeRouter?.registerDirectoryEntrySelector('v3_cc', id => allGames.find(entry => entry.gameId === id),
-        entry => selectGame(entry, { updateUrl: false }), initModule());
+        entry => selectGame(entry, { updateUrl: false }), ready);
 }

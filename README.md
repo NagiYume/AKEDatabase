@@ -4,10 +4,11 @@ AKEData 是《明日方舟：终末地》的非官方数据查询与研究站。
 
 **在线入口**　[正式站](https://www.akedata.wiki/) · [测试站](https://beta.akedata.wiki/) · [1.3 旧版站](https://v1d3.akedata.wiki/)
 
-## 1.5.4 更新
+## 1.5.5 更新
 
-- [全站搜索](https://www.akedata.wiki/?plugin=search)改用 AKEData 自有索引，浏览器直接匹配游戏文本，不再向第三方搜索服务发送关键词。
-- 按 `Ctrl + K` 或 `⌘ + K`，输入物品名、任务目标或一段台词，即可按模块筛选结果，跳转到已关联的条目。
+- 在[全局设置](https://www.akedata.wiki/?plugin=settings)中选择何时用新标签页打开条目。默认仅跨模块时新开，桌面和移动端可分别设置。
+- 可按需预加载常用模块或全部可用模块的页面和表格数据。全部预加载还包括全站搜索索引，建议在网络和内存充足时使用。
+- [任务](https://www.akedata.wiki/?plugin=v3_mission)移至「任务与档案」首位，切换剧情场景时无需刷新整页。[武器](https://www.akedata.wiki/?plugin=v3_weapon)详情和筛选已补上「烛光」的第三词条「不息」。
 
 [完整更新日志](./apps/web/public/public/CH/tip.md) · [AKE Data Tool 使用说明](./tools/ake-data-tool/README.md)
 

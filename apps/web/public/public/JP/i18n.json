@@ -348,7 +348,12 @@
             "showExport": "書き出しボタンを表示：",
             "showConfigurationChanges": "設定ファイルの変更を表示：",
             "showVersionChanges": "バージョン間のデータの変更を表示：",
-            "openEntriesInNewTab": "項目を新しいタブで開く：",
+            "entryOpenMode": "項目の開き方：",
+            "entryTabs": {
+                "never": "新しいタブで開かない",
+                "crossModule": "別のモジュールに移るときだけ新しいタブで開く",
+                "always": "常に新しいタブで開く"
+            },
             "keepUrlSync": "ページ移動に合わせて URL を更新：",
             "reset": "すべての設定を初期値に戻す",
             "comparisonBaseline": "比較の基準となるバージョン",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "よく使うデータを先読み",
+                "startAll": "すべてのデータを先読み",
                 "stop": "読み込みを停止",
                 "retry": "再読み込み",
-                "idle": "「よく使う項目」のページと TableCfg データを先読みします。JSON、Prefab、画像は対象外です。通信量やメモリ使用量が増えることがあります。",
-                "preparing": "よく使うモジュールとテキストの対応表を準備中…",
+                "idle": "よく使うモジュールまたは利用可能な全モジュールのページと TableCfg データを先読みします。全件の場合は共有インデックスも含み、通信量やメモリ使用量が増えます。JSON、Prefab、画像は対象外です。",
+                "preparing": "モジュールとテキストの対応表を準備中…",
                 "running": "{done} / {total} 件を処理済み、うち {failed} 件失敗",
                 "complete": "{pages} ページと {tables} 件のデータテーブルを読み込みました",
                 "partial": "{failed} 件の読み込みに失敗しました。読み込み済みのデータは引き続き利用できます。",
                 "stopped": "停止しました（{done} / {total} 件を処理済み）",
                 "empty": "「よく使う項目」に読み込めるページがありません",
+                "emptyAll": "読み込めるモジュールがありません",
                 "error": "先読みの準備に失敗しました。しばらくしてからお試しください。"
             },
             "cache": {

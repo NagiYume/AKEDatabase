@@ -348,7 +348,12 @@
             "showExport": "Exportschaltfläche anzeigen:",
             "showConfigurationChanges": "Änderungen an Konfigurationsdateien anzeigen:",
             "showVersionChanges": "Unterschiede zwischen Datenversionen anzeigen:",
-            "openEntriesInNewTab": "Einträge in neuem Tab öffnen:",
+            "entryOpenMode": "Einträge öffnen:",
+            "entryTabs": {
+                "never": "Nie in einem neuen Tab",
+                "crossModule": "Nur beim Modulwechsel in einem neuen Tab",
+                "always": "Immer in einem neuen Tab"
+            },
             "keepUrlSync": "URL beim Navigieren aktualisieren:",
             "reset": "Alle Einstellungen zurücksetzen",
             "comparisonBaseline": "Vergleichsversion",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Favoriten vorladen",
+                "startAll": "Alle Daten vorladen",
                 "stop": "Laden stoppen",
                 "retry": "Erneut versuchen",
-                "idle": "Nur Seiten aus den Favoriten und ihre TableCfg-Daten werden vorgeladen. Json, Prefab und Bilder sind ausgenommen. Das Vorladen kann viel Datenvolumen und Arbeitsspeicher beanspruchen.",
-                "preparing": "Favoriten und Texttabellen werden vorbereitet…",
+                "idle": "Lädt Seiten und TableCfg-Daten der Favoriten oder aller verfügbaren Module. Alle Daten umfassen auch gemeinsame Indizes und können viel Datenvolumen und Speicher beanspruchen. Ohne Json, Prefab und Bilder.",
+                "preparing": "Module und Texttabellen werden vorbereitet…",
                 "running": "{done} von {total} Einträgen verarbeitet. Fehlgeschlagen: {failed}.",
                 "complete": "Geladene Seiten: {pages}. Geladene Datentabellen: {tables}.",
                 "partial": "Fehlgeschlagene Ladevorgänge: {failed}. Bereits geladene Daten bleiben verfügbar.",
                 "stopped": "Gestoppt. {done} von {total} Einträgen verarbeitet.",
                 "empty": "Keine Seiten zum Vorladen in den Favoriten.",
+                "emptyAll": "Keine Module zum Vorladen verfügbar.",
                 "error": "Das Vorladen konnte nicht vorbereitet werden. Versuchen Sie es später erneut."
             },
             "cache": {

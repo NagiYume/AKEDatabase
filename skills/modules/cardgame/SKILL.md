@@ -5,7 +5,7 @@ description: 维护牌局总览、遗物图鉴、教学、结算、商店、牌�
 
 # 牌局
 
-入口 `/?plugin=cardgame`，在「玩法与任务」中默认可见。[清单](../../../apps/web/public/plugin/manifest.json) 中归类为 `play`，不设 `hidden`。[CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 沿用 DirectoryDrawer 和 AKECatalog，数据组织和详情渲染在 [cardgame.js](../../../apps/web/src/runtime/cardgame.js)。目录搜索、分组、条目选择、隐藏开关重建、来源数据与深链由 [ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js) 管理。保留 search-index.js 用表和 search-data.js 原有精确归属。总览与图鉴只增加浏览入口，搜索仍可直达原条目。
+入口 `/?plugin=cardgame`，在「玩法与活动」中默认可见。[清单](../../../apps/web/public/plugin/manifest.json) 中归类为 `play`，不设 `hidden`。[CardgamePage.vue](../../../apps/web/src/pages/CardgamePage.vue) 沿用 DirectoryDrawer 和 AKECatalog，数据组织和详情渲染在 [cardgame.js](../../../apps/web/src/runtime/cardgame.js)。目录搜索、分组、条目选择、隐藏开关重建、来源数据与深链由 [ake-catalog.js](../../../apps/web/src/runtime/ake-catalog.js) 管理。保留 search-index.js 用表和 search-data.js 原有精确归属。总览与图鉴只增加浏览入口，搜索仍可直达原条目。
 
 ## 分组目录
 

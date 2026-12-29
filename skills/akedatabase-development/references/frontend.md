@@ -2,6 +2,7 @@
 
 - 新建 Vue 目录按[页面风格规范](../../akedatabase-ui-style/SKILL.md)接入 `DirectoryDrawer.vue`，侧栏与移动抽屉共用一份目录内容。含筛选参考物品页，仅搜索及 DOM 控制器接入参考副本与影拓丰碑。
 - 优先复用 `AKEV3.table`、`akeDataLoader`、`akeFetch`、`AKEUI`、`parseText`、`renderRawValueTip`、`AKEVoicePlayer` 和 `__akeRouter`，先查看现有调用方式。
+- 使用 [module-overview.js](../../../apps/web/src/runtime/module-overview.js) 注入返回起始页按钮的模块，在初始化时同步调用 `AKEModuleOverview.registerHome(reset, ready)`，与条目选择器共用就绪 Promise。深链可能直接进入详情，返回时由模块取消过期详情渲染并用当前目录重建概览或选择默认项。回调跟随页面按钮缓存，避免依赖旧概览或重新加载文档。任务和档案仍使用自己的返回处理。
 - 游戏文本展示使用 `gameTextHtml` 或支持富文本的 AKEUI 内容槽，属性、搜索和原生选项的纯文本回退使用 `gamePlainText`。原始文本保留在数据适配层。项目已有含原始值提示的 HTML 插值沿用 `parseText`。
 - 条目可筛选标签使用 `AKEUI.filterBadge(筛选容器 ID, 选项值, 徽章配置)`。按钮组为对应按钮提供 `data-ake-filter-value`；下拉使用原生选项值。标签触发原控件和模块的筛选回调。
 - 相同业务转换共用实现；页面只组织展示。避免另建取数、语音播放、配方解析或富文本管线。

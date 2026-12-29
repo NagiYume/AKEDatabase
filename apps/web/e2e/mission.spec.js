@@ -10,12 +10,67 @@ const transcript = JSON.parse(readFileSync('apps/web/src/runtime/mission-transcr
 const reference = JSON.parse(readFileSync('apps/web/src/runtime/mission-video.json', 'utf8'))
 const modules = JSON.parse(readFileSync('apps/web/public/plugin/manifest.json', 'utf8'))
 
-test('Missions leads Gameplay & Missions by default and stays in the category', () => {
-  const play = modules.filter(item => item.category === 'play' && !item.hidden && !item.disabled)
+test('Missions leads Missions & Archives by default and stays in the category', () => {
+  const archive = modules.filter(item => item.category === 'archive' && !item.hidden && !item.disabled)
     .sort((a, b) => a.priority - b.priority)
-  expect(play[0]).toMatchObject({id:'v3_mission', page:'MissionPage'})
-  expect(play[0].favoriteOrder).toBeUndefined()
-  expect(play[0].token).toBeFalsy()
+  expect(archive[0]).toMatchObject({id:'v3_mission', page:'MissionPage'})
+  expect(archive[0].favoriteOrder).toBeUndefined()
+  expect(archive[0].token).toBeFalsy()
+})
+
+test('story segments switch in place and request the mission and meta together', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('akedata-entryOpenMode', 'always')
+    localStorage.setItem('akedata-entryOpenMode-mobile', 'always')
+    localStorage.setItem('akedata-data-base-url', location.origin)
+    localStorage.setItem('akedata-keepUrlSync', 'true')
+  })
+  await page.route('**/manifest.json', route => {
+    if (new URL(route.request().url()).pathname !== '/manifest.json') return route.continue()
+    return route.fulfill({json: {schemaVersion: 1, latest: 'test@1',
+      versions: [{id:'test@1', gameVersion:'test', hotfixVersion:'1', tableCfgPath:'public/TableCfg'}]}})
+  })
+  await page.route('**/public/TableCfg/*.json*', route => route.fulfill({json: {}}))
+  await page.route('**/public/Json/GameplayConfig/*.json*', route => route.fulfill({json: {}}))
+  const files = {}
+  const record = {size: 1, md5: '0'.repeat(32)}
+  for (const id of ['e1m5', 'e1m6', 'e1m7']) {
+    files[`MissionRuntimeAsset/${id}.json`] = {...record, meta: {
+      missionName: {key: id}, missionType: 0, missionImportance: 1, questCount: 0, objectiveCount: 0
+    }}
+  }
+  files['MissionRuntimeAsset/e1m6_meta.json'] = record
+  await page.route('**/asset-sync-index.json*', route => route.fulfill({json: {
+    schemaVersion: 2, revision: 'test', datasets: {json: {root: 'public/Json', files}}
+  }}))
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  const requested = new Set()
+  await page.route('**/public/Json/MissionRuntimeAsset/*.json*', async route => {
+    const id = new URL(route.request().url()).pathname.split('/').pop().replace(/\.json$/, '')
+    requested.add(id)
+    if (id === 'e1m6') await pending
+    await route.fulfill({json: {missionId: id, questDic: {}, mainPathQuests: []}})
+  })
+  await page.goto('/?plugin=v3_mission')
+  const root = page.locator('#missionModule')
+  const segment = id => root.locator(`#missionDetail .mission-segment[data-ake-entry-id="${id}"]`)
+  await root.evaluate(el => { el.dataset.original = 'true' })
+  await segment('e1m5').click()
+  await expect(root.locator('#missionPanel')).toBeAttached()
+  try {
+    await segment('e1m6').click()
+    await expect.poll(() => requested.has('e1m6') && requested.has('e1m6_meta')).toBe(true)
+    await expect(segment('e1m6')).toHaveAttribute('aria-current', 'step')
+    await segment('e1m7').click()
+    await expect(root.locator('#missionPanel')).toBeAttached()
+  } finally {
+    release()
+  }
+  await page.waitForFunction(() => window.__akeMission.state.rowsById.get('e1m6').mission)
+  await expect(root).toHaveAttribute('data-original', 'true')
+  await expect(segment('e1m7')).toHaveAttribute('aria-current', 'step')
+  await expect(page).toHaveURL(/plugin=v3_mission&id=e1m7$/)
 })
 
 test('the BV1shzFBzESw snapshot preserves the recording order and distinct missions', async ({page}) => {

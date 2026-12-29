@@ -190,7 +190,6 @@ export default function initialize() {
                 title: t('overview.title'), description: t('overview.description'),
                 tagsLayout: 'overlay',
                 group: item => ({ id: item.isIndependentGroup ? 'independent' : 'suit', name: item.isIndependentGroup ? t('independentEquipment') : t('equipmentSets'), order: item.isIndependentGroup ? 1 : 0 }),
-                onReset: () => { activeSuitId = null; },
                 onSelect: item => { activeSuitId = item.suitID; renderSuitList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-suit-id="${CSS.escape(item.suitID)}"]`,
                 items: items.map(item => ({ ...item, id: item.suitID, image: item.icon, fallback: t('overview.fallback'),
@@ -730,7 +729,7 @@ export default function initialize() {
 
             const generation = ++manifestRequestGeneration;
             const showHidden = getCurrentShowHidden();
-            const suits = await loadSuitManifest(showHidden);
+            const [suits] = await Promise.all([loadSuitManifest(showHidden), mapsReady, window.configLoaded]);
             if (generation !== manifestRequestGeneration) return;
             allSuits = suits;
             tableAttributeNames = suits.flatMap(suit => suit.equipmentIndex || []).map(item => item.attributeNames || {}).reduce((merged, names) => Object.assign(merged, names), {});
@@ -780,7 +779,6 @@ export default function initialize() {
         async function initModule() {
             if (isInitialized) return;
             isInitialized = true;
-            await Promise.all([window.configLoaded, loadMaps()]);
 
             const detail = document.getElementById('v2equipDetail');
             detail?.addEventListener('click', openNarrowEquipAction, true);
@@ -803,9 +801,20 @@ export default function initialize() {
             await refreshModule();
         }
 
+        const mapsReady = loadMaps();
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailRequestGeneration;
+            activeSuitId = null;
+            if (hasEquipmentTermFilter()) {
+                selectedEquipmentAttrs.forEach(selected => selected.clear());
+                generateAttributeFilters();
+            }
+            renderSuitList();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector('v3_equip', id => allSuits.find(entry => entry.suitID === id), entry => {
             activeSuitId = entry.suitID;
             closeDirectoryDrawer(document.getElementById('v2equipList'));
             loadSuitDetail(entry, document.getElementById('v2equipDetail'));
-        }, initModule());
+        }, ready);
     }

@@ -92,7 +92,7 @@ export function storyView({ state, t, escapeHtml: esc }) {
     };
     const segment = (row, i, selected) => window.AKEUI.entryLinkHtml({
         plugin: 'v3_mission', id: row.id, label: gamePlainText(row.name), className: 'mission-segment',
-        attributes: { 'data-ake-entry-target': 'self', ...(selected ? { 'aria-current': 'step' } : {}) },
+        attributes: { 'data-ake-entry-target': 'self', 'data-ake-local-select': 'true', ...(selected ? { 'aria-current': 'step' } : {}) },
         contentHtml: `<span>${String(i + 1).padStart(2, '0')}</span><span>${gameTextHtml(row.name)}${row.storyHint
             ? `<small>${esc(gamePlainText(row.storyHint))}</small>` : ''}</span>`
     });

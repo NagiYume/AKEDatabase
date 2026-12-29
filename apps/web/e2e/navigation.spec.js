@@ -16,6 +16,72 @@ test.beforeEach(async ({page}) => {
   })
 })
 
+async function mockItem(page) {
+  await page.route('**/public/TableCfg/ItemTable.json*', route => route.fulfill({json: {
+    sample: {name: {text: 'Sample'}, type: 1, rarity: 1}
+  }}))
+}
+
+test('entry modes distinguish local selection from cross-module links and persist per layout', async ({page}) => {
+  await mockItem(page)
+  await page.setViewportSize({width: 1280, height: 800})
+  await page.addInitScript(() => {
+    window.openedLinks = []
+    window.open = url => { window.openedLinks.push(new URL(url).search); return null }
+  })
+  await page.goto('/?plugin=akegf')
+  const directory = page.locator('aside [data-pages]')
+  await expect(directory.locator('[data-page="home"]')).toHaveAttribute('aria-current', 'true')
+  await directory.evaluate(node => {
+    node.dataset.original = 'yes'
+    const links = document.createElement('div')
+    for (const [plugin, id] of [['akegf', 'standard'], ['v3_item', 'sample']]) {
+      const link = window.AKEUI.entryLink({plugin, id, label: id})
+      link.id = 'entry-' + id
+      links.append(link)
+    }
+    node.closest('.ake-ui-directory').querySelector('main').prepend(links)
+  })
+  const opened = () => page.evaluate(() => window.openedLinks)
+  await page.locator('#entry-standard').click()
+  await expect(directory.locator('[data-page="standard"]')).toHaveAttribute('aria-current', 'true')
+  await expect(directory).toHaveAttribute('data-original', 'yes')
+  await page.locator('#entry-sample').click()
+  expect(await opened()).toEqual(['?plugin=v3_item&id=sample'])
+  const select = page.locator('#modalOpenEntriesInNewTab')
+  const close = page.locator('#settingsModal > header > button')
+  await page.locator('#settingsButton').click()
+  await expect(select).toHaveValue('cross-module')
+  await expect(select.locator('option')).toHaveText(['从不在新标签页打开', '只有跨模块时在新标签页打开', '一直在新标签页打开'])
+  await select.selectOption('always', {force: true})
+  await page.setViewportSize({width: 390, height: 800})
+  await expect(select).toHaveValue('cross-module')
+  await select.selectOption('never', {force: true})
+  await page.setViewportSize({width: 1280, height: 800})
+  await expect(select).toHaveValue('always')
+  await close.click()
+  await directory.locator('[data-page="home"]').click()
+  await page.locator('#entry-standard').click()
+  expect(await opened()).toEqual(['?plugin=v3_item&id=sample', '?plugin=akegf&id=standard'])
+  await expect(directory.locator('[data-page="home"]')).toHaveAttribute('aria-current', 'true')
+  await page.setViewportSize({width: 390, height: 800})
+  await expect(select).toHaveValue('never')
+  await page.locator('#entry-sample').click()
+  await expect(page.locator('#v2itemList')).toBeAttached()
+  expect((await opened()).length).toBe(2)
+})
+
+test('returning from a deep link to the item overview keeps the mounted page', async ({page}) => {
+  await mockItem(page)
+  await page.goto('/?plugin=v3_item&id=sample')
+  const root = page.locator('[data-ake-v3-module="item"]')
+  await root.evaluate(node => { node.dataset.original = 'yes' })
+  await root.locator('.ake-module-home').click()
+  await expect(root.locator('[data-card-kind="overview"][data-ake-entry-id="sample"]')).toBeVisible()
+  await expect(root).toHaveAttribute('data-original', 'yes')
+  await expect(page).toHaveURL(/\?plugin=v3_item$/)
+})
+
 test('restores the mounted about page when returning from an empty inventory', async ({page}) => {
   await page.goto('/?plugin=about')
   const sponsors = page.locator('#sponsorGrid article')
@@ -93,7 +159,9 @@ test('reveals the active category and switches groups without leaving the page',
   const play = menu.locator('[data-menu-category="play"]')
   await expect(menu.locator('[aria-current="page"]')).toHaveAttribute('data-id', 'weekly_tasks')
   await expect(play).toHaveAttribute('aria-expanded', 'true')
-  await expect(menu.locator('#sidebar-category-play [data-id]').first()).toHaveAttribute('data-id', 'v3_mission')
+  await expect(menu.locator('#sidebar-category-play [data-id="v3_mission"]')).toHaveCount(0)
+  await menu.locator('[data-menu-category="archive"]').click()
+  await expect(menu.locator('#sidebar-category-archive [data-id]').first()).toHaveAttribute('data-id', 'v3_mission')
   await expect(menu.locator('.module-favorites [data-id]')).toHaveCount(6)
   await expect(menu.locator('.module-category')).toHaveCount(6)
   await menu.locator('[data-menu-category="industry"]').click()
@@ -176,8 +244,8 @@ test('finds public Missions from the keyboard in the mobile menu and keeps priva
   const menu = page.locator('#mobileMenuList')
   await expect(menu.locator('[data-menu-category="more"]')).toHaveAttribute('aria-expanded', 'true')
   await expect(menu.locator('[data-id="hidden-example"]')).toHaveCount(0)
-  await menu.locator('[data-menu-category="play"]').click()
-  const first = menu.locator('#mobile-category-play [data-id]').first()
+  await menu.locator('[data-menu-category="archive"]').click()
+  const first = menu.locator('#mobile-category-archive [data-id]').first()
   await expect(first).toHaveAttribute('data-id', 'v3_mission')
   const label = await first.locator('.module-name').innerText()
   const input = page.locator('#mobileModuleDialog .module-search input')

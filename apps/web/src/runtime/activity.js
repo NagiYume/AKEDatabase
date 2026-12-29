@@ -141,7 +141,6 @@ export default function initialize() {
                 title: t('overview.title'), description: `${t('overview.description')} · ${window.akeI18n.t('gameTime.zone')}`,
                 variant: 'landscape',
                 group: item => { const status = getActivityStatus(item.openTime, item.closeTime); return { id: status.class, name: status.text, order: statusOrder[status.class] }; },
-                onReset: () => { detailRequest++; activeActivityId = null; },
                 afterRender: root => {
                     clearTimeline();
                     const heading = root.querySelector('.ake-overview-heading[data-level="page"]');
@@ -467,7 +466,7 @@ export default function initialize() {
             if (!list || !detail) return;
             const request = ++manifestRequest;
             try {
-                const activities = await window.AKEV3.manifest('activity');
+                const [activities] = await Promise.all([window.AKEV3.manifest('activity'), window.configLoaded]);
                 if (request !== manifestRequest || !list.isConnected) return;
                 rawAllActivities = activities;
                 allActivities = (getCurrentShowHidden() ? activities.slice() : activities.filter(activity => !activity.hidden))
@@ -485,7 +484,6 @@ export default function initialize() {
         }
 
         async function initModule() {
-            if (window.configLoaded) await window.configLoaded;
             if (listeners.signal.aborted) return;
             const listenerOptions = { signal: listeners.signal };
             window.addEventListener('globalConfigChanged', () => {
@@ -509,6 +507,12 @@ export default function initialize() {
             await refreshModule();
         }
 
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailRequest;
+            activeActivityId = null;
+            renderActivityList();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector('v3_activity', id => allActivities.find(entry => entry.activityId === id), entry => {
             if (!filterActivities([entry]).length) {
                 resetFilters();
@@ -518,7 +522,7 @@ export default function initialize() {
             activeActivityId = entry.activityId;
             closeDirectoryDrawer(document.getElementById('activityList'));
             renderActivityList();
-        }, initModule());
+        }, ready);
         return () => {
             detailRequest++;
             listeners.abort();

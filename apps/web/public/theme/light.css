@@ -945,15 +945,25 @@ a.module-item:focus-visible {
     overflow-wrap: anywhere;
     line-height: 1.35;
 }
-#settingsModal .ake-ui-select__trigger {
+:is(#settingsModal, .ake-ui-page[data-ake-module="settings"]) .ake-ui-select__trigger {
     height: auto;
     min-height: 36px;
     padding-block: var(--ake-ui-space-1);
 }
-#settingsModal .ake-ui-select__value {
+:is(#settingsModal, .ake-ui-page[data-ake-module="settings"]) .ake-ui-select__value {
     white-space: normal;
     overflow-wrap: anywhere;
     text-wrap: balance;
+}
+.app-actions.app-preload-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-top: 0;
+}
+.app-preload-actions .ake-ui-button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 .app-section--standalone-action .app-help {
     margin-top: 10px;
@@ -6307,8 +6317,6 @@ a.module-item:focus-visible {
     #buffv3Module .ake-ui-directory__sidebar-header h1 { display: none; }
     #buffv3Module .ake-ui-tree__group-toggle,
     #buffv3Module .ake-ui-tree__item { min-height: 44px; }
-    #buffv3Module .ake-ui-tree__item-title { white-space: normal; overflow-wrap: anywhere; }
-    #buffv3Module .ake-ui-tree__item-subtitle { display: none; }
     #buffv3Detail:has(> [data-detail-kind="buff"]) { padding: 0; }
     #buffv3Detail > [data-detail-kind="buff"] { padding: var(--ake-ui-space-3) 0 var(--ake-ui-space-4); }
     [data-detail-kind="buff"] > :not(.buffv3-logic-section),
@@ -7353,6 +7361,7 @@ body { background-color: var(--ake-shell-page); color: var(--text-color); }
 .ake-ui-tree__item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; font-weight: 600; }
 .ake-ui-tree__item-subtitle { max-width: 86px; overflow: hidden; color: var(--desc-color); font-size: .6rem; text-overflow: ellipsis; white-space: nowrap; }
 .ake-ui-directory[data-ake-module="skill"] .ake-ui-tree { --ake-ui-tree-accent: var(--combatv3-accent); --ake-ui-tree-border: var(--combatv3-border); --ake-ui-tree-hover: var(--combatv3-surface-active); }
+.ake-ui-directory[data-ake-module="buff"] .ake-ui-tree__item-title,
 .ake-ui-directory[data-ake-module="skill"] .ake-ui-tree__item-title { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .ake-ui-directory[data-ake-module="buff"] .ake-ui-tree { --ake-ui-tree-accent: var(--buffv3-accent); --ake-ui-tree-border: var(--buffv3-border); --ake-ui-tree-hover: var(--buffv3-surface-active); }
 .ake-ui-directory[data-ake-module="asset"] .ake-ui-directory__sidebar-header {
@@ -13441,6 +13450,7 @@ body:has(.ake-tutorial[data-step="levels"]) .app-level-settings.is-disabled .app
         border-top: var(--ake-ui-border);
     }
     .combatv3-step-time { font-variant-numeric: tabular-nums; font-weight: 650; color: var(--combatv3-accent); }
+    .combatv3-step-effect { overflow-wrap: anywhere; }
     .combatv3-steps small { display: block; font-weight: 400; }
     .combatv3-conditions, .combatv3-step-links { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ake-ui-space-2); }
     .combatv3-conditions { margin-bottom: var(--ake-ui-space-1); }

@@ -1,5 +1,5 @@
 import { WEEKLY_ACTIVITY as ACTIVITY_ID, weeklyTarget as displayTarget } from './play-views.js';
-import { blockAttribute, compareRowChanges, pageChanges, paint, selectLabel, showChanges, taskBadge, taskRank } from './section-changes.js';
+import { blockAttribute, compareRowChanges, loadPageTables, paint, selectLabel, showChanges, taskBadge, taskRank } from './section-changes.js';
 import { cnRange, cnTimestamp, formatCnRange, formatCnTime } from './game-time.js';
 import { taskDateRange } from './misc-task-periods.js';
 
@@ -186,20 +186,15 @@ export default function createController(context) {
         }
 
         try {
-            const [tasks, milestones, activities, timeRanges, rewardTable, itemTable] = await Promise.all([
-                context.table('ActivityWeeklyTaskTable'),
-                context.table('ActivityWeeklyTaskMileStoneTable'),
-                context.table('ActivityTable'),
-                context.table('TimeRangeTable'),
-                context.table('RewardTable'),
-                context.table('ItemTable')
-            ]);
+            const page = await loadPageTables('weekly_tasks', [
+                'ActivityWeeklyTaskTable', 'ActivityWeeklyTaskMileStoneTable', 'ActivityTable', 'TimeRangeTable', 'RewardTable', 'ItemTable'
+            ], { signal: context.signal });
             if (context.signal.aborted) return;
-            changes = await pageChanges('weekly_tasks', {
+            changes = page.changes;
+            const {
                 ActivityWeeklyTaskTable: tasks, ActivityWeeklyTaskMileStoneTable: milestones, ActivityTable: activities,
                 TimeRangeTable: timeRanges, RewardTable: rewardTable, ItemTable: itemTable
-            });
-            if (context.signal.aborted) return;
+            } = page.tables;
             weeklyRows = Object.values(tasks || {}).filter(row => row.activityId === ACTIVITY_ID);
             milestoneRow = milestones?.[ACTIVITY_ID] || {};
             rewards = rewardTable || {};

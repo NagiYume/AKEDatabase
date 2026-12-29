@@ -177,14 +177,6 @@ export default function initialize(moduleRoot, closeDirectory) {
                     const name = displaySeriesCategory(item);
                     return { id: name === t('categories.other') ? 'other' : (item.gameCategory || 'other'), name, order: item.categoryOrder };
                 },
-                onReset: () => {
-                    activeSeriesId = null;
-                    searchTerm = '';
-                    searchInput.value = '';
-                    renderSeriesList({ updateDetail: false });
-                    container.scrollTop = 0;
-                    closeDirectory();
-                },
                 onSelect: item => selectSeries(item),
                 sidebarSelector: item => `.ake-ui-directory__item[data-series-id="${CSS.escape(item.templateId)}"]`,
                 afterRender: root => {
@@ -497,7 +489,7 @@ export default function initialize(moduleRoot, closeDirectory) {
         async function refreshModule() {
             const revision = ++manifestRequest;
             const showHidden = getCurrentShowHidden();
-            const series = await loadSeriesManifest();
+            const [series] = await Promise.all([loadSeriesManifest(), mapsReady, window.configLoaded]);
             if (signal.aborted || revision !== manifestRequest) return;
             rawAllSeries = series;
             const statusOrder = { closed: 0, active: 1, upcoming: 2, unknown: 3 };
@@ -514,7 +506,6 @@ export default function initialize(moduleRoot, closeDirectory) {
         }
 
         async function initModule() {
-            await Promise.all([window.configLoaded, loadMaps()]);
             if (signal.aborted) return;
 
             window.addEventListener('globalConfigChanged', () => {
@@ -544,8 +535,16 @@ export default function initialize(moduleRoot, closeDirectory) {
             await refreshModule();
         }
 
+        const mapsReady = loadMaps();
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailRequest;
+            activeSeriesId = null;
+            searchTerm = searchInput.value = '';
+            renderSeriesList();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector(routeModuleId, id => allSeries.find(entry => entry.templateId === id || entry.seriesIds?.includes(id)), entry => {
             if (!signal.aborted) selectSeries(entry, { updateUrl: false });
-        }, initModule());
+        }, ready);
         return () => listeners.abort();
     }

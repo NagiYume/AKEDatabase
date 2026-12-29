@@ -6,6 +6,60 @@ async function openFixture(page) {
   await page.goto('/index-fixture')
 }
 
+test('a late baseline response cannot hide a missing current table', async ({page}) => {
+  await openFixture(page)
+  const missing = await page.evaluate(async () => {
+    const {default: init} = await import('/src/runtime/ake-data-loader.js')
+    init()
+    window.dispatchEvent(new CustomEvent('ake:module-loading', {detail: {moduleId: 'demo'}}))
+    const loader = window.akeDataLoader
+    let release
+    const pending = new Promise(resolve => { release = resolve })
+    loader.registerTableLoader(async ({version}) => {
+      if (version) return pending
+      throw new TypeError('network error')
+    })
+    const historical = loader.loadTable('Example', {id: 'old'})
+    await loader.loadTable('Example')
+    release({row: {}})
+    await historical
+    return window.akeMissingData.hasMissing()
+  })
+  expect(missing).toBe(true)
+})
+
+test('parallel JSON parsing preserves large IDs and isolates invalid responses', async ({page}) => {
+  await openFixture(page)
+  const result = await page.evaluate(async () => {
+    const {default: init} = await import('/src/runtime/ake-data-worker.js')
+    init()
+    const {parse} = window.akeDataWorker
+    const tasks = await Promise.allSettled([
+      parse('{"id":1234567890123456789}'), parse('{'), parse('{"id":-1234567890123456789}')
+    ])
+    return tasks.map(task => task.value?.id || task.status)
+  })
+  expect(result).toEqual(['1234567890123456789', 'rejected', '-1234567890123456789'])
+})
+
+test('mounted controller routes use the live controller even without a visible directory row', async ({page}) => {
+  await openFixture(page)
+  const result = await page.evaluate(async () => {
+    const {createModuleController} = await import('/src/runtime/module-controller.js')
+    const calls = []
+    const module = createModuleController(() => ({
+      onRoute(id) { calls.push(id); return id !== 'missing' }
+    }), {id: 'demo'}, 'first', document.body, () => {})
+    await module.mount()
+    const accepted = await module.selectEntry('next')
+    const missing = await module.selectEntry('missing')
+    const selected = module.context.routeId
+    module.destroy()
+    return {calls, accepted, missing, selected, disposed: !module.canSelectEntry}
+  })
+  expect(result).toEqual({calls: ['next', 'missing'], accepted: true, missing: false, selected: 'next', disposed: true})
+})
+
 test('primary preload respects accessible pages, shortcut owners and snapshot boundaries', async ({page}) => {
   await openFixture(page)
   const result = await page.evaluate(async () => {
@@ -39,6 +93,31 @@ test('primary preload respects accessible pages, shortcut owners and snapshot bo
     ['First', 'current', 'prefetch', false], ['Shared', 'current', 'prefetch', false],
     ['First', 'previous', 'prefetch', false]
   ]})
+})
+
+test('all preload includes unpinned and special pages and skips external and inaccessible entries', async ({page}) => {
+  await openFixture(page)
+  const result = await page.evaluate(async () => {
+    const {navigation} = await import('/src/navigation.js')
+    navigation.primary = [{id: 'locked'}]
+    navigation.configurable = [{id: 'a', page: 'AboutPage'}, {id: 'b', page: 'AboutPage'},
+      {id: 'external', page: 'ItemPage', externalUrl: 'https://example.org'}]
+    navigation.top = [{id: 'search', page: 'SearchPage'}]
+    navigation.bottom = [{id: 'settings', page: 'SettingsPage'}]
+    window.AKESearchIndex = {a: {tables: ['Shared'], baselineTables: true}, b: {tables: ['Shared', 'Other']},
+      locked: {tables: ['Locked']}, external: {tables: ['External']}, search: {tables: []}, settings: {tables: []}}
+    const calls = []
+    window.akeDataSource = {ready: Promise.resolve({comparison: {baseline: {id: 'previous'}}})}
+    window.akeDataLoader = {preloadI18n: async () => ({incomplete: false})}
+    window.AKEV3 = {table: async (name, version) => { calls.push(name + ':' + (version?.id || 'current')); return {} }}
+    window.akeLoadMaps = async () => { calls.push('maps') }
+    window.AKESearchData = {prepare: async () => { calls.push('search') }}
+    const {preloadAll, preload} = await import('/src/primary-preload.js')
+    await preloadAll()
+    return {calls: calls.sort(), phase: preload.phase, pages: preload.pages, tables: preload.tables}
+  })
+  expect(result).toEqual({phase: 'complete', pages: 3, tables: 3,
+    calls: ['Other:current', 'Shared:current', 'Shared:previous', 'maps', 'search']})
 })
 
 test('a new asset index replaces the whole directory snapshot', async ({page}) => {
@@ -119,6 +198,7 @@ test('local search preserves signed IDs, all paths and unmapped text without sen
     }}}}
     window.akeFetch = async url => { requests.push(new URL(url).pathname); return new Response(refs) }
     initialize()
+    await window.AKESearchData.prepare()
     const {results} = await window.AKESearchData.search('needle')
     const empty = await window.AKESearchData.search('absent')
     return {requests, empty: empty.results.length, matches: results.map(hit =>

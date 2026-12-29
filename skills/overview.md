@@ -8,7 +8,7 @@ AKEDatabase（站名 AKEData）是《明日方舟：终末地》的非官方静�
 
 ## 从访问入口到条目详情
 
-各模块起始页和目录使用[原生条目链接](modules/misc/SKILL.md)，浏览器右键和中键可直接打开详情。普通左键偏好与旧用户迁移见[全局设置](modules/settings/SKILL.md)。首屏主题由 Vite 注入版本的 [index.html](../apps/web/index.html) 提前加载，新旧亮色共用 light.css，设置与教程共用 [themes.js](../apps/web/src/themes.js)。App.vue 承载第一次加载进度，index-app.js 并行准备语言、清单与目标页面。首页和模块分开导入。启动时序与失败回退见[导航维护](modules/misc/SKILL.md)。
+各模块起始页和目录使用[原生条目链接](modules/misc/SKILL.md)，浏览器右键和中键可直接打开详情。普通点击默认仅跨模块时新开标签，页内切换与返回概览复用当前模块。三种打开方式见[全局设置](modules/settings/SKILL.md)。首屏主题由 Vite 注入版本的 [index.html](../apps/web/index.html) 提前加载，新旧亮色共用 light.css，设置与教程共用 [themes.js](../apps/web/src/themes.js)。App.vue 承载第一次加载进度，index-app.js 并行准备语言、清单与目标页面。首页和模块分开导入。启动时序与失败回退见[导航维护](modules/misc/SKILL.md)。
 
 | 要回答的问题 | 从哪里读 | 需要追踪的关系 |
 | --- | --- | --- |

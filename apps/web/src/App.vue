@@ -7,7 +7,7 @@ import PrimaryPreload from './PrimaryPreload.vue'
 import ModuleMenu from "./ModuleMenu.vue"
 import ModuleSearch from "./ModuleSearch.vue"
 import { createModuleMenuDrag } from "./module-menu-drag.js"
-import { navigation } from "./navigation.js"
+import { defaultEntryMode, entryOpenModes, navigation } from "./navigation.js"
 import { themes } from './themes.js'
 
 const tr = key => window.akeI18n?.t(key) ?? key
@@ -207,6 +207,12 @@ const contentDropHint = computed(() => {
                             </option>
                         </select>
                     </div>
+                    <div class="app-field">
+                        <label class="app-field-label" id="modalEntryOpenModeLabel" for="modalOpenEntriesInNewTab" data-i18n="settings.entryOpenMode">新条目的打开方式：</label>
+                        <select class="ake-ui-control ake-ui-control--select" id="modalOpenEntriesInNewTab" aria-labelledby="modalEntryOpenModeLabel">
+                            <option v-for="(key, mode) in entryOpenModes" :key="mode" :value="mode" :selected="mode === defaultEntryMode" :data-i18n="key">{{ tr(key) }}</option>
+                        </select>
+                    </div>
                     <div class="app-field app-field--toggle">
                         <label class="app-field-label" for="modalShowHomeMascot" data-i18n="settings.showHomeMascot">显示首页小人：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowHomeMascot" v-model="navigation.showHomeMascot">
@@ -218,10 +224,6 @@ const contentDropHint = computed(() => {
                     <div class="app-field app-field--toggle">
                         <label class="app-field-label" for="modalShowExportCheck" data-i18n="settings.showExport">显示导出按钮：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowExportCheck">
-                    </div>
-                    <div class="app-field app-field--toggle">
-                        <label class="app-field-label" for="modalOpenEntriesInNewTab" data-i18n="settings.openEntriesInNewTab">在新标签页打开条目：</label>
-                        <input class="ake-ui-switch" type="checkbox" id="modalOpenEntriesInNewTab">
                     </div>
                     <div class="app-field app-field--toggle">
                         <label class="app-field-label" for="modalKeepUrlSync" data-i18n="settings.keepUrlSync">保持 URL 完整（地址栏随导航更新）：</label>

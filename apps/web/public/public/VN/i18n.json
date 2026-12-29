@@ -348,7 +348,12 @@
             "showExport": "Hiện nút xuất:",
             "showConfigurationChanges": "Hiện thay đổi trong tệp cấu hình:",
             "showVersionChanges": "Hiện thay đổi giữa các phiên bản dữ liệu:",
-            "openEntriesInNewTab": "Mở mục trong thẻ mới:",
+            "entryOpenMode": "Cách mở mục:",
+            "entryTabs": {
+                "never": "Không bao giờ mở trong thẻ mới",
+                "crossModule": "Chỉ mở trong thẻ mới khi chuyển mô-đun",
+                "always": "Luôn mở trong thẻ mới"
+            },
             "keepUrlSync": "Cập nhật URL khi điều hướng:",
             "reset": "Khôi phục mọi cài đặt mặc định",
             "comparisonBaseline": "Phiên bản dùng để so sánh",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Tải trước dữ liệu yêu thích",
+                "startAll": "Tải trước tất cả dữ liệu",
                 "stop": "Dừng tải",
                 "retry": "Tải lại",
-                "idle": "Chỉ tải các trang trong mục yêu thích và dữ liệu TableCfg tương ứng. Không bao gồm tệp Json, Prefab và hình ảnh. Có thể tốn nhiều lưu lượng mạng và bộ nhớ.",
-                "preparing": "Đang chuẩn bị mô-đun yêu thích và bảng văn bản…",
+                "idle": "Tải trang và dữ liệu TableCfg của các mô-đun yêu thích hoặc tất cả mô-đun hiện có. Tải tất cả bao gồm cả chỉ mục dùng chung và có thể tốn nhiều lưu lượng mạng và bộ nhớ. Không bao gồm Json, Prefab và hình ảnh.",
+                "preparing": "Đang chuẩn bị mô-đun và bảng văn bản…",
                 "running": "Đã xử lý {done}/{total} mục. Lỗi: {failed}",
                 "complete": "Đã tải {pages} trang và {tables} bảng dữ liệu.",
                 "partial": "Không tải được {failed} mục. Bạn vẫn có thể dùng dữ liệu đã tải.",
                 "stopped": "Đã dừng. Đã xử lý {done}/{total} mục.",
                 "empty": "Không có trang nào để tải trong mục yêu thích.",
+                "emptyAll": "Không có mô-đun nào để tải.",
                 "error": "Không thể chuẩn bị tải dữ liệu. Vui lòng thử lại sau."
             },
             "cache": {

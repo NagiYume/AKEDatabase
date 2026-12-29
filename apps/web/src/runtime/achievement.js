@@ -65,13 +65,6 @@ export default function initialize(root) {
             window.AKEModuleOverview.render(detail, {
                 title: t('overview.title'), description: t('overview.description'),
                 group: () => ({ id: 'categories', name: t('overview.group'), order: 0 }),
-                onReset: () => {
-                    ++detailRequest;
-                    activeCategoryId = null;
-                    searchTerm = searchInput.value = '';
-                    renderCategoryList();
-                    detail.scrollTop = 0;
-                },
                 onSelect: selectCategory,
                 sidebarSelector: item => `.ake-ui-directory__item[data-cat-id="${CSS.escape(item.categoryId)}"]`,
                 items: allCategories.map(item => ({ ...item, id: item.categoryId, image: item.icon, fallback: t('overview.fallback'),
@@ -286,7 +279,7 @@ export default function initialize(root) {
             ++detailRequest;
             let categories;
             try {
-                categories = await window.AKEV3.manifest('achievement');
+                [categories] = await Promise.all([window.AKEV3.manifest('achievement'), window.configLoaded]);
             } catch (err) {
                 if (signal.aborted || request !== manifestRequest) return;
                 window.AKEUI.setState(detail, { state: 'error', message: t('loadFailed', { message: err.message }) });
@@ -311,7 +304,6 @@ export default function initialize(root) {
         }
 
         async function initModule() {
-            if (window.configLoaded) await window.configLoaded;
             if (signal.aborted) return;
             window.addEventListener('globalConfigChanged', () => {
                 searchTerm = searchInput.value = '';
@@ -326,8 +318,16 @@ export default function initialize(root) {
             await refreshModule(pendingRouteId);
         }
 
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailRequest;
+            activeCategoryId = null;
+            searchTerm = searchInput.value = '';
+            renderCategoryList();
+            renderAchievementOverview();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector('v3_achievement', id => allCategories.find(entry => entry.categoryId === id), entry => {
             if (!signal.aborted) selectCategory(entry, { updateUrl: false });
-        }, initModule());
+        }, ready);
         return () => listeners.abort();
     }

@@ -326,7 +326,7 @@ export function createOnboarding({
             enemies: field('modalEnemyAttrEnabled'),
             replayStep: byId('replayTutorialBtn')
         }
-        const following = { hidden: 'newTab', newTab: 'version', version: 'levels', levels: 'enemies', enemies: 'replayStep' }
+        const following = { newTab: 'hidden', hidden: 'version', version: 'levels', levels: 'enemies', enemies: 'replayStep' }
         const step = state.step
         const target = settingTargets[step]
         if (!target) return loading
@@ -383,7 +383,7 @@ export function createOnboarding({
             return controls([byId(mobile() ? 'mobileExportBtn' : 'exportButton')], 'export', 'settings', { allowed: [] })
         case 'settings':
             return navigation.settingsOpen
-                ? (go('hidden'), describe())
+                ? (go('newTab'), describe())
                 : controls([byId(mobile() ? 'mobileSettingsBtn' : 'settingsButton')], 'settings')
         default:
             return guideSettings()

@@ -2,8 +2,6 @@ import { sharedLoad } from './shared-request.js'
 import { visibleCombatSkill } from './combat-entries.js'
 import { describeBuff } from './combact-buffs.js'
 import { createBuffReader } from './combat-links.js'
-import { gamePlainText } from './game-text.js'
-import { skillActionName, skillReference } from './combat-groups.js'
 import { collectCombatEffects, compactConditions, conditionNames, labels } from './combat-effects.js'
 import { potentialChanges, talentChanges } from './combat-values.js'
 
@@ -72,11 +70,10 @@ async function sourceTables() {
     const groups = new Map();
     for (const [characterId, character] of Object.entries(growth)) {
         if (!visibleCombatSkill({ id: characterId }, hidden)) continue;
-        const characterName = gamePlainText(window.AKEV3.text(characters[characterId]?.name || character.name, ''));
         for (const group of Object.values(character.skillGroupMap || {})) {
             for (const id of group.skillIdList || []) {
                 if (!groups.has(id)) groups.set(id, []);
-                groups.get(id).push({ characterId, characterName, group });
+                groups.get(id).push(characterId);
             }
         }
     }
@@ -125,16 +122,12 @@ async function sourcesForSkill(tables, skillId, buffId, requested, signal, path 
             return Array.isArray(step) && step[0] === eventPath && step[1] === relation && step[2] === child;
         }
     });
-    const actionName = skillActionName(skillId, [patch], raw);
-    const names = (tables.groups.get(skillId) || []).map(({ characterName, group }) =>
-        [characterName, skillReference(group, skillId, actionName)].filter(Boolean).join(' · '));
-    const name = [...new Set(names)].join(' / ') || actionName;
     const rows = [];
     rows.incomplete = warnings.some(warning => ['ACTION_DEPTH_LIMIT', 'ACTION_NODE_LIMIT', 'EFFECT_LIMIT', 'LOAD_FAILED',
         'MISSING_ANALYSIS', 'TRAVERSAL_LIMIT', 'MISSING_SKILL', 'BUFF_LOAD_FAILED', 'DYNAMIC_BUFF', 'DYNAMIC_SKILL'].includes(warning.code));
     const words = labels(tables.names);
     const owners = tables.groups.get(skillId) || [];
-    const characterData = owners.length === 1 ? tables.characters[owners[0].characterId] : undefined;
+    const characterData = owners.length === 1 ? tables.characters[owners[0]] : undefined;
     const seen = new Set();
     const children = new Map();
     let budget = 4000;
@@ -152,7 +145,7 @@ async function sourcesForSkill(tables, skillId, buffId, requested, signal, path 
             if (!path && seen.has(identity)) return;
             seen.add(identity);
             rows.push({
-                skillId, level, levels, name, index, ...origin, assignments, target, character, characterData,
+                skillId, level, levels, index, ...origin, assignments, target, character, characterData,
                 actionBound, windowSeconds, conditions, href: combatUrl('v3_skill', skillId, { level }),
                 buffHref: buffUrl(buffId, skillId, level, origin.path, index)
             });
@@ -211,7 +204,7 @@ export async function getBuffSource(buffId, params) {
 export async function findBuffSources(buffId, { characterId, signal, onProgress } = {}) {
     if (!characterId) return [];
     const tables = await sourceTables();
-    const candidates = [...tables.groups].filter(([, owners]) => owners.some(owner => owner.characterId === characterId));
+    const candidates = [...tables.groups].filter(([, owners]) => owners.includes(characterId));
     const ids = candidates.map(([id]) => id).filter(id => tables.skills.has(id));
     tables.files = new Map();
     tables.readBuff = createBuffReader(tables.buffs, signal);

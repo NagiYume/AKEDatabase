@@ -9,6 +9,7 @@ description: 维护 AKEDatabase 的角色技能弹窗生成器模块（character
 
 ## 从哪里开始
 
+- renderPreview 同时读取背景、富文本插图和界面素材。applyCanvasWatermark 完成后先核对 renderGeneration 和控制器信号，再绘制结果和启用下载。
 - 注册入口 `/?plugin=character_skill_popup_generator`，默认位于「资源与工具」。页面在[CharacterSkillPopupGeneratorPage.vue](../../../../apps/web/src/pages/CharacterSkillPopupGeneratorPage.vue)。
 - 相关脚本包括 [ake-watermark.js](../../../../apps/web/src/runtime/ake-watermark.js)、[misc-character-skill-popup-generator.js](../../../../apps/web/src/runtime/misc-character-skill-popup-generator.js)。
 - 角色和技能选项与图标生成器共用 [misc-character-generator-ui.js](../../../../apps/web/src/runtime/misc-character-generator-ui.js) 的 AKEUI 卡片。技能等级、显示选项和自主编辑区使用通用下拉、开关与表单行。

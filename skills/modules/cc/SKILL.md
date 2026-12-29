@@ -32,6 +32,8 @@ ccManifest / ccDetail 按 gameId 合并合约、活动、词条、冲突、等�
 
 选指标后数值异常，依次核对当前期、当前关卡、当前敌人、服务器黑板位置及匹配 Buff。变种先于携带 Buff，同区加成相加。词条 Buff 只加载当期 `contractGroupMap` 引用的条目。切换时按请求序号一起更新关卡、指标选择和 Buff 数据。
 
+selectGame 获取详情后同时准备合约参数、副本和属性映射。刷怪条件及 Buff 等参数合并完成后再加载。副本读取失败时保留当期合约信息。
+
 每个刷怪器按 `configId` 读取自己的波次和 `ScriptBuffsBySpawner`。敌人卡片按敌人 ID、等级和完整出生 Buff 列表区分。第二期 `sc_indie_ccdg002_52200010002` 的 60 级 `eny_0113_jzogre_cc` 有两种出生 Buff 组合，应保留两张卡。关卡和脚本直接放置的敌人另行展示，避免将 Buff 叠加到同名刷怪器敌人。两类来源均无敌人时回退到 `DungeonTable.enemyIds` 和 `enemyLevels`。若 `combatIncomplete` 为真，保留已有数据并提示读取不完整。
 
 合并服务端词条后，`ccSpawnerConditions` 根据当期关卡、词条表和当期可选词条生成 `spawnerConditions[configId]`。默认主线在所有替换词条均未选中时生效。替换主线和附加刷怪分别跟随各自的词条。首次渲染和词条切换时展开生效配置，保留查看其他配置的入口，不累计互斥主线的敌人数。无关联信息的配置沿用普通折叠行为。

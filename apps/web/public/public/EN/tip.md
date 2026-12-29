@@ -6,6 +6,15 @@ Tell us about any issues in our [feedback survey](https://v.wjx.cn/vm/tU0gAXM.as
 
 # AKEData Version Changelog
 
+### v1.5.5
+
+- Choose how entries open in Global settings. By default, links open a new tab only when you switch modules. You can also choose to stay in the current tab or always open a new one. Desktop and mobile preferences are saved separately.
+- Alongside “Preload favorites”, you can now choose “Preload all data” to load pages, game tables, and shared indexes for all available modules. This can use significant bandwidth and memory. Images, Json, and Prefab assets are excluded.
+- Missions now appears first under Missions & Archives. Gameplay & Missions is now called Gameplay & Events. Switching story scenes keeps you on the page, and the last scene you select stays open even if an earlier request finishes later.
+- After following a direct link to an entry, you can return to the module overview without reloading the page. Missions, Shop, Regions, and other pages now load independent data in parallel.
+- Preview weapons keep their attributes in the details and filters even when the game’s Essence table lacks a matching entry. Candle Light’s third attribute is now available in the filter. Its Chinese attribute and skill name temporarily read “不息”.
+- Skill and Buff lists, details, and related links show full IDs again, making it easier to trace skills and status effects.
+
 ### v1.5.4
 
 - Sitewide search now uses AKEData’s own index. Your browser matches keywords locally, so queries are no longer sent to a third-party search service. The first search loads the index and game text. Later searches on the same page reuse that data.

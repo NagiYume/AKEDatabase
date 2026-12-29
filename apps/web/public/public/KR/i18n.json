@@ -348,7 +348,12 @@
             "showExport": "내보내기 버튼 표시:",
             "showConfigurationChanges": "설정 파일 변경 사항 표시:",
             "showVersionChanges": "데이터 버전 간 변경 사항 표시:",
-            "openEntriesInNewTab": "새 탭에서 항목 열기:",
+            "entryOpenMode": "항목 열기 방식:",
+            "entryTabs": {
+                "never": "새 탭에서 열지 않음",
+                "crossModule": "다른 모듈로 이동할 때만 새 탭에서 열기",
+                "always": "항상 새 탭에서 열기"
+            },
             "keepUrlSync": "페이지 이동 시 URL 업데이트:",
             "reset": "모든 설정을 기본값으로 복원",
             "comparisonBaseline": "비교 기준 버전",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "즐겨찾기 데이터 미리 불러오기",
+                "startAll": "모든 데이터 미리 불러오기",
                 "stop": "불러오기 중지",
                 "retry": "다시 불러오기",
-                "idle": "즐겨찾기 모듈의 페이지와 TableCfg 데이터를 미리 불러옵니다. JSON, Prefab, 이미지는 제외됩니다. 데이터와 메모리 사용량이 늘어날 수 있습니다.",
-                "preparing": "즐겨찾기 모듈과 텍스트 매핑을 준비하는 중…",
+                "idle": "즐겨찾기 또는 사용 가능한 모든 모듈의 페이지와 TableCfg 데이터를 미리 불러옵니다. 모두 불러오면 공유 색인도 포함되어 데이터와 메모리 사용량이 늘어납니다. JSON, Prefab, 이미지는 제외됩니다.",
+                "preparing": "모듈과 텍스트 매핑을 준비하는 중…",
                 "running": "{done} / {total}건 처리 완료, {failed}건 실패",
                 "complete": "페이지 {pages}개와 데이터 테이블 {tables}개를 불러왔습니다.",
                 "partial": "{failed}건을 불러오지 못했습니다. 이미 불러온 데이터는 계속 사용할 수 있습니다.",
                 "stopped": "불러오기를 중지했습니다. {done} / {total}건 처리 완료",
                 "empty": "즐겨찾기에 불러올 페이지가 없습니다.",
+                "emptyAll": "불러올 수 있는 모듈이 없습니다.",
                 "error": "미리 불러오기를 준비하지 못했습니다. 잠시 후 다시 시도하세요."
             },
             "cache": {

@@ -17,6 +17,7 @@ self.onmessage = ({ data }) => {
         // Keep unmatched text IDs visible as unassigned, without inventing a route.
         for (const id in localized) if (!Object.hasOwn(references, id)) append(id);
         for (const id in chinese) if (!Object.hasOwn(references, id) && !Object.hasOwn(localized, id)) append(id);
+        self.postMessage({ id: data.id });
         return;
     }
     const needle = data.query.toLocaleLowerCase();

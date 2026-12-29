@@ -7,7 +7,7 @@ description: 维护独立寻访模块（v3_gacha）的卡池时段、武库配�
 
 ## 入口与定位
 
-- [模块清单](../../../apps/web/public/plugin/manifest.json) 注册 `/?plugin=v3_gacha`，归入「玩法与任务」，默认可见。页面 [GachaPage.vue](../../../apps/web/src/pages/GachaPage.vue) 使用公共页面布局，通过 `AKEV3.tables` 加载当前版本的卡池。导航、加载、空态及日历文案位于中英文 `modules.gacha`。
+- [模块清单](../../../apps/web/public/plugin/manifest.json) 注册 `/?plugin=v3_gacha`，归入「玩法与活动」，默认可见。页面 [GachaPage.vue](../../../apps/web/src/pages/GachaPage.vue) 使用公共页面布局，通过 `AKEV3.tables` 加载当前版本的卡池。导航、加载、空态及日历文案位于中英文 `modules.gacha`。
 - [gacha-periods.js](../../../apps/web/src/runtime/gacha-periods.js) 的 `loadGachaRecords` 生成记录，[gacha-calendar.js](../../../apps/web/src/runtime/gacha-calendar.js) 的 `prepareCalendar` 为当前组件实例建立条目与分组索引。[GachaCalendar.vue](../../../apps/web/src/GachaCalendar.vue) 负责日历和完整记录。索引随页面数据重建，不跨数据版本或语言持久化。
 - `gachaEntryId` 拼接 `character:<角色池键>` 或 `weapon:<武库池键>`，保留各表原始键。[search-index.js](../../../apps/web/src/runtime/search-index.js) 登记用表，[search-data.js](../../../apps/web/src/runtime/search-data.js) 按池名、UP、全池成员和 `gachaGifts` 实际赠礼建反向索引，同一查询按来源表复用，保留跨池归属。加急招募的示意图不产生物品命中。
 - `selectEntry` 将已开角色池移入视野，高亮对应干员或专武所在行。站内直链和模块内搜索只移动视野，「当前开放」始终按当前时间计算。未开放、缺时段、无关联武库或无阵容的条目在全部记录中定位，未知键走站内未找到流程。窄屏将类型放到池名下方，时段独立一列。活动总览和活动详情由[活动](../activity/SKILL.md)单独维护。

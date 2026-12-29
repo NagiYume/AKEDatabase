@@ -9,6 +9,8 @@ description: 维护 AKEDatabase 的商店模块（v3_shop）。按商店组打�
 
 按商店组打开详情，组内可切换分店；商品经商店配置、ShopGoodsTable、RewardTable 与 ItemTable 展开。现金商店及调度渠道有自己的关联。
 
+load 同时准备当前配置和启用比较时的基线，基线请求失败时保留当前商店。直链返回起始页通过 selectInitialGroup 本地切换，原默认组不存在时按目录排序选择首个可见组。
+
 ## 从哪里开始
 
 - 注册入口 `/?plugin=v3_shop`，普通入口。页面在[ShopPage.vue](../../../apps/web/src/pages/ShopPage.vue)。

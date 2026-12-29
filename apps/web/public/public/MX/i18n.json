@@ -348,7 +348,12 @@
             "showExport": "Mostrar botón de exportación:",
             "showConfigurationChanges": "Mostrar cambios en archivos de configuración:",
             "showVersionChanges": "Mostrar cambios entre versiones de datos:",
-            "openEntriesInNewTab": "Abrir entradas en una pestaña nueva:",
+            "entryOpenMode": "Cómo abrir entradas:",
+            "entryTabs": {
+                "never": "Nunca abrir en una pestaña nueva",
+                "crossModule": "Abrir en una pestaña nueva solo al cambiar de módulo",
+                "always": "Abrir siempre en una pestaña nueva"
+            },
             "keepUrlSync": "Actualizar la URL al navegar:",
             "reset": "Restablecer todos los ajustes",
             "comparisonBaseline": "Versión de referencia",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Precargar datos de Favoritos",
+                "startAll": "Precargar todos los datos",
                 "stop": "Detener carga",
                 "retry": "Volver a cargar",
-                "idle": "Solo se cargarán las páginas de Favoritos y sus datos de TableCfg. No se incluyen archivos Json, Prefab ni imágenes. Esto puede consumir muchos datos y memoria.",
-                "preparing": "Preparando módulos favoritos y tablas de texto…",
+                "idle": "Carga las páginas y los datos de TableCfg de Favoritos o de todos los módulos disponibles. La carga completa incluye los índices compartidos y puede consumir muchos datos y memoria. No incluye Json, Prefab ni imágenes.",
+                "preparing": "Preparando módulos y tablas de texto…",
                 "running": "Procesados {done} de {total}. Errores: {failed}",
                 "complete": "Páginas cargadas: {pages}. Tablas de datos cargadas: {tables}.",
                 "partial": "Errores de carga: {failed}. Puedes usar los datos que sí se cargaron.",
                 "stopped": "Carga detenida. Procesados {done} de {total}.",
                 "empty": "No hay páginas para cargar en Favoritos.",
+                "emptyAll": "No hay módulos disponibles para cargar.",
                 "error": "No se pudo preparar la carga. Vuelve a intentarlo más tarde."
             },
             "cache": {

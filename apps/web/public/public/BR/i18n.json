@@ -348,7 +348,12 @@
             "showExport": "Mostrar botão de exportação:",
             "showConfigurationChanges": "Mostrar alterações nos arquivos de configuração:",
             "showVersionChanges": "Mostrar alterações entre versões dos dados:",
-            "openEntriesInNewTab": "Abrir itens em nova aba:",
+            "entryOpenMode": "Como abrir itens:",
+            "entryTabs": {
+                "never": "Nunca abrir em uma nova aba",
+                "crossModule": "Abrir em nova aba só ao mudar de módulo",
+                "always": "Sempre abrir em uma nova aba"
+            },
             "keepUrlSync": "Atualizar a URL ao navegar:",
             "reset": "Restaurar todas as configurações padrão",
             "comparisonBaseline": "Versão de referência",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Pré-carregar dados dos favoritos",
+                "startAll": "Pré-carregar todos os dados",
                 "stop": "Parar carregamento",
                 "retry": "Recarregar",
-                "idle": "Carrega apenas as páginas dos favoritos e seus dados de TableCfg. Não inclui arquivos Json, Prefab nem imagens. Pode consumir muitos dados e memória.",
-                "preparing": "Preparando módulos favoritos e tabelas de texto…",
+                "idle": "Carrega páginas e dados TableCfg dos favoritos ou de todos os módulos disponíveis. A carga completa inclui índices compartilhados e pode consumir muitos dados e memória. Não inclui Json, Prefab nem imagens.",
+                "preparing": "Preparando módulos e tabelas de texto…",
                 "running": "Processados {done} de {total}. Falhas: {failed}",
                 "complete": "Páginas carregadas: {pages}. Tabelas de dados carregadas: {tables}.",
                 "partial": "Falhas ao carregar: {failed}. Os dados carregados continuam disponíveis.",
                 "stopped": "Carregamento interrompido. Processados {done} de {total}.",
                 "empty": "Não há páginas para carregar nos favoritos.",
+                "emptyAll": "Nenhum módulo disponível para carregar.",
                 "error": "Não foi possível preparar o carregamento. Tente novamente mais tarde."
             },
             "cache": {

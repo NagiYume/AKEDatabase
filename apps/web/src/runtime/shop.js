@@ -1041,6 +1041,14 @@ export default function initialize() {
         return true;
     }
 
+    function selectInitialGroup() {
+        state.query = search.value = '';
+        if (selectGroup('shop_pay_weapon', false)) return;
+        const first = state.groups.filter(groupMatches).sort(compareGroups)[0];
+        if (first) selectGroup(first.shopGroupId, false);
+        else renderGroupLists();
+    }
+
     function selectEntry(id) {
         const product = state.arsenalEntries.get(id);
         if (!product) return selectGroup(id, false);
@@ -1107,7 +1115,6 @@ export default function initialize() {
 
     async function load() {
         try {
-            if (window.configLoaded) await window.configLoaded;
             const names = [
                 'ShopGroupTable', 'ShopTable', 'ShopGoodsTable', 'RewardTable', 'ItemTable',
                 'ShopGoodsTagTable', 'ShopGoodsTagCommonTable', 'ShopGroupDomainTable', 'ShopChannelDevelopmentTable',
@@ -1116,30 +1123,35 @@ export default function initialize() {
                 'CashShopHideInGameTable', 'CashShopRechargeTable', 'CashShopHintTextTable', 'CashShopRecommendTable',
                 'ShopMonthlyPassRewardTable', 'GachaWeaponPoolTable', 'GachaWeaponPoolContentTable', 'WeaponBasicTable'
             ];
-            const loadTables = version => Promise.all(names.map(name => window.AKEV3.table(name, version)));
-            const loaded = await loadTables();
-            const raw = Object.fromEntries(names.map((name, index) => [name, loaded[index]]));
-            state.tables = remapShopTables(raw);
+            const loadTables = async version => {
+                const loaded = await Promise.all(names.map(name => window.AKEV3.table(name, version)));
+                return remapShopTables(Object.fromEntries(names.map((name, index) => [name, loaded[index]])));
+            };
+            const comparison = window.akeDataSource?.getState?.()?.comparison;
+            const compare = comparison?.baseline &&
+                (comparison.showAdded !== false || window.akeData?.getConfig?.().showVersionChanges === true);
+            const [tables, baseline] = await Promise.all([
+                loadTables(),
+                compare ? loadTables(comparison.baseline).catch(error => {
+                    console.warn('Failed to load baseline shop data for version diff', error);
+                    return null;
+                }) : null,
+                window.configLoaded
+            ]);
+            state.tables = tables;
             state.arsenalEntries = arsenalShopIndex(state.tables.shopGroups, state.tables.shops, state.tables.goods).byEntry;
             prepareWeeklyRotations();
             prepareChannelUnlocks();
             state.groups = Object.values(state.tables.shopGroups);
-            const comparison = window.akeDataSource?.getState?.()?.comparison;
-            if (comparison?.baseline) {
+            if (baseline) {
                 state.comparisonVersion = comparison.baseline.id;
-                try {
-                    const baselineLoaded = await loadTables(comparison.baseline);
-                    const baselineRaw = Object.fromEntries(names.map((name, index) => [name, baselineLoaded[index]]));
-                    state.baseline = remapShopTables(baselineRaw);
-                } catch (baselineError) {
-                    console.warn('Failed to load baseline shop data for version diff', baselineError);
-                }
+                state.baseline = baseline;
                 prepareVersionChanges();
             }
             const deepId = pendingRouteId;
             pendingRouteId = null;
             if (deepId && !selectEntry(deepId)) window.__akeRouter?.onDeepLinkNotFound?.(deepId, false);
-            if (!state.activeGroupId) selectGroup('shop_pay_weapon', false);
+            if (!state.activeGroupId) selectInitialGroup();
             scheduleSaleRefresh();
         } catch (error) {
             console.error('Failed to load shop data', error);
@@ -1203,5 +1215,7 @@ export default function initialize() {
             stopCountdown();
         }
     };
-    window.__akeRouter?.registerEntrySelector(MODULE_ID, selectEntry, load());
+    const ready = load();
+    window.AKEModuleOverview.registerHome(selectInitialGroup, ready);
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, selectEntry, ready);
 }

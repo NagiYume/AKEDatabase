@@ -39,4 +39,8 @@ weaponManifest / weaponDetail 合并常规武器和 ForesightWeaponTable 的前�
 
 详情稀有度、武器类型和基质词条通过对应目录按钮筛选。基质标签按武器清单已有的三个词条维度关联。
 
+前瞻武器由 `weaponManifest` 按顺序合并 `ForesightWeaponGemwishlistTable` 与 `ForesightWeaponTable` 的 `gemTagIds`，按 ID 去重。详情与筛选共用清单的 `weaponTags` 和 `weaponTagMeta`。已登记的标签读取 `GemTable` 的 `tagName/termType/sortOrder`。未登记时按原数组下标暂定维度（当前已知槽位与 termType 一致），显示「新词条」，仅开启隐藏模块时附加 ID。维护者的收录检查在 `pendingGemTags` 列出缺失关联。完整技能名仍取 `skNames`，不从词条 ID 推测名称或效果。
+
+用户指定的临时例外仅用于简繁中文。烛光的 `consume` 缺少基质定义时，词条与筛选显示「不息」。`weaponManifest` 按 `skIds` 核对 `sk_wpn_sword_0028`，两张前瞻表的同技能名称都缺失或为「未知」时才在 `previewSkillNames` 使用「不息」。不关联同名照片的文本。正式数据补齐后可移除 `consumeName` 相关回退。
+
 [模块索引](../index.md) · [项目记忆](../../memory.md)

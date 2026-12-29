@@ -109,7 +109,7 @@ export default function initialize() {
             'common.firstLoadTextTableHint', null, '首次加载需要加载文本映射表，可能速度较慢'
         ));
         const load = language => loadJson(versionTableUrl(`I18nTextTable_${language}`, version), {
-            priority: 'prefetch', hydrate: false, reportMissing, akeProgress
+            priority: akeProgress === false ? 'prefetch' : 'foreground', hydrate: false, reportMissing, akeProgress
         }).catch(error => {
             if (error?.name === 'AbortError') throw error;
             return null;
@@ -322,18 +322,26 @@ export default function initialize() {
         const added = comparison?.showAdded !== false;
         const enabled = comparison?.baseline && (modified || added);
         const list = (version, extended) => module === 'dungeon' ? build(version) : build(version, extended);
+        const currentRequest = list(undefined, enabled && modified);
+        // Start the baseline after queuing current tables. Observe its failure even
+        // when the current snapshot fails first or turns out to be incomplete.
+        const baselineRequest = enabled
+            ? list(comparison.baseline, modified).then(rows => ({ rows }), error => ({ error }))
+            : null;
         let current;
         try {
-            current = await list(undefined, enabled && modified);
+            current = await currentRequest;
         } catch (error) {
             if (!enabled || !modified) throw error;
             console.warn('Extended comparison data unavailable', module, error);
             return { rows: (await list()).map(publicManifestRow), failed: true };
         }
         const fallback = () => ({ rows: current.map(publicManifestRow), entries: new Map() });
-        if (!enabled || window.akeMissingData?.hasMissing()) return fallback();
+        if (!baselineRequest || window.akeMissingData?.hasMissing()) return fallback();
         try {
-            const previous = await list(comparison.baseline, modified);
+            const baseline = await baselineRequest;
+            if (baseline.error) throw baseline.error;
+            const previous = baseline.rows;
             if (window.akeMissingData?.hasMissing() || (!previous.length && current.length)) throw new Error('Incomplete comparison');
             const byId = new Map(previous.map(row => [manifestId(module, row), row]));
             const grouped = module === 'equip' || module === 'achievement';
@@ -412,8 +420,9 @@ export default function initialize() {
         if (!showModifiedVersionChanges() || (!entry?.changes.length && !entry?.configuration)) {
             return attachAddedEntityIds(await buildDetail(id));
         }
+        const currentRequest = buildDetail(id);
         try {
-            const [current, baseline] = await Promise.all([buildDetail(id), buildDetail(id, comparison.baseline)]);
+            const [current, baseline] = await Promise.all([currentRequest, buildDetail(id, comparison.baseline)]);
             if (window.akeMissingData?.hasMissing()) return current;
             const configuration = configurationEnabled() && entry.configuration;
             current.__versionDiff = { baseVersion: comparison.baseline.id, baseline, changes: entry.changes.length ? entry.changes : [{ kind: 'configuration' }], previous: entry.previous,
@@ -422,7 +431,7 @@ export default function initialize() {
         } catch (error) {
             console.warn(`无法计算 ${module}/${id} 的字段差异`, error);
             window.showToast?.(window.akeI18n.t('versionDiff.failed'), 'warning');
-            return attachAddedEntityIds(await buildDetail(id));
+            return attachAddedEntityIds(await currentRequest.catch(() => buildDetail(id)));
         }
     }
 
@@ -688,7 +697,7 @@ export default function initialize() {
             comparisonTables(extended, version, ['SkillPatchTable', 'WeaponBreakThroughTemplateTable', 'WeaponUpgradeTemplateTable'])
         ]);
         const weaponTagMeta = Object.values(gems || {}).reduce((map, gem) => {
-            if (gem?.tagId) map[gem.tagId] = { label: text(gem.tagName, gem.tagId), dimension: Number(gem.termType), sort: Number(gem.sortOrder || 0) };
+            if (gem?.tagId) map[gem.tagId] = { label: text(gem.tagName) || window.akeI18n.t('modules.weapon.unknown'), dimension: Number(gem.termType), sort: Number(gem.sortOrder || 0) };
             return map;
         }, {});
         const rows = Object.entries(weapons).map(([weaponId, row], index) => {
@@ -702,20 +711,41 @@ export default function initialize() {
                 __snapshot: extended && weaponView(row, item, tagsFor(weaponTags, weaponTagMeta), patches,
                     breaks[row.breakthroughTemplateId], upgrades[row.levelTemplateId]) };
         });
+        // Temporary user-confirmed Chinese name until the preview tables supply it.
+        const consumeName = ['CN', 'TC'].includes(window.akeI18n.getLanguageInfo().table) ? '不息' : '';
         const foresightRows = Object.entries(foresightWeapons).filter(([weaponId]) => !weapons[weaponId]).map(([weaponId, row], index) => {
             const item = items[weaponId] || {};
             const wishlist = foresightWishlists[weaponId] || {};
-            const weaponTags = wishlist.gemTagIds || row.gemTagIds || [];
+            const weaponTags = [...new Set([...(wishlist.gemTagIds || []), ...(row.gemTagIds || [])].filter(Boolean))];
+            const previewMeta = { ...weaponTagMeta };
+            // Preview slots follow termType order even before GemTable lists the new tag.
+            weaponTags.forEach(tagId => {
+                if (Object.hasOwn(previewMeta, tagId)) return;
+                const slots = row.gemTagIds?.includes(tagId) ? row.gemTagIds : wishlist.gemTagIds;
+                previewMeta[tagId] = {
+                    label: (tagId === 'consume' && consumeName) || window.akeI18n.t('modules.weapon.foresight.newTag'),
+                    dimension: slots.indexOf(tagId), sort: Number.MAX_SAFE_INTEGER, pending: true
+                };
+            });
+            const wishlistNames = wishlist.skNames || wishlist.skillNames || [];
+            const skillSource = row.skNames?.length ? row : wishlist;
+            const previewSkillNames = (skillSource.skNames || wishlistNames).map((ref, slot) => {
+                const name = text(ref);
+                const skillId = skillSource.skIds?.[slot];
+                if (!consumeName || skillId !== 'sk_wpn_sword_0028' || (name && name !== '未知')) return name;
+                const alternate = text(wishlistNames[wishlist.skIds?.indexOf(skillId)]);
+                return alternate && alternate !== '未知' ? alternate : consumeName;
+            });
             return {
                 weaponId, name: text(item.name, text(row.name, window.akeI18n.t('modules.weapon.foresight.unnamed', null, '未命名武器'))),
                 rarity: row.rarity, weaponType: row.wpnType,
-                weaponTags, weaponTagMeta,
+                weaponTags, weaponTagMeta: previewMeta, previewSkillNames,
                 icon: icon('weapon', weaponId, item.iconId || row.iconId), sourceOrder: rows.length + index,
                 hidden: false, isForesight: true,
                 __config: () => ({ ForesightWeaponTable: row, ForesightWeaponGemwishlistTable: wishlist, ItemTable: item }),
                 __snapshot: extended && { name: text(item.name, text(row.name)), rarity: row.rarity, type: row.wpnType,
-                    icon: item.iconId || row.iconId, tags: tagsFor(weaponTags, weaponTagMeta),
-                    skills: (row.skNames || wishlist.skNames || wishlist.skillNames || []).map(name => text(name)),
+                    icon: item.iconId || row.iconId, tags: tagsFor(weaponTags, previewMeta),
+                    skills: previewSkillNames,
                     materials: previewMaterials(row) }
             };
         });
@@ -724,11 +754,11 @@ export default function initialize() {
 
     async function weaponDetail(id, version) {
         const [weapons, items, skills, breakthrough, upgrade, upgradeSum, talents, foresightWeapons,
-            foresightWishlists, foresightStages, gems, weaponExpItems, goods, rewards, weaponPools, times] = await Promise.all([
+            foresightWishlists, foresightStages, weaponExpItems, goods, rewards, weaponPools, times] = await Promise.all([
             table('WeaponBasicTable', version), table('ItemTable', version), table('SkillPatchTable', version), table('WeaponBreakThroughTemplateTable', version),
             table('WeaponUpgradeTemplateTable', version), table('WeaponUpgradeTemplateSumTable', version), table('WeaponTalentTemplateTable', version),
             optionalForesightTable('ForesightWeaponTable', version), optionalForesightTable('ForesightWeaponGemwishlistTable', version),
-            optionalForesightTable('ForesightGrowthStageTable', version), optionalForesightTable('GemTable', version),
+            optionalForesightTable('ForesightGrowthStageTable', version),
             table('WeaponExpItemTable', version), table('ShopGoodsTable', version), table('RewardTable', version),
             table('GachaWeaponPoolTable', version), table('TimeRangeTable', version)
         ]);
@@ -741,7 +771,6 @@ export default function initialize() {
         const trainingMaterials = buildWeaponTrainingMaterials(weapon, breakthrough, upgradeSum, weaponExpItems, foresightWeaponData, foresightStages);
         trainingMaterials.forEach(stage => stage.items.forEach(item => materialIds.push(item.id)));
         const wishlist = foresightWishlists[id] || {};
-        const gemIds = new Set([...(foresightWeapon?.gemTagIds || []), ...(wishlist.gemTagIds || [])]);
         const exchangePeriods = Object.values(goods).filter(row =>
             (rewards[row.rewardId]?.itemBundles || []).some(bundle => bundle.id === id && bundle.count > 0)
         ).map(row => ({ kind: 'exchange', ...cnRange(times, weeklyShopTimeId(row)) }));
@@ -755,8 +784,7 @@ export default function initialize() {
             weapontalenttemplatetable: pick(talents, [weapon.talentTemplateId]),
             foresightweapontable: foresightWeapon,
             foresightweaponwishlisttable: foresightWeapon ? wishlist : {},
-            foresightgrowthstagetable: foresightStages,
-            foresightgemtable: Object.fromEntries(Object.entries(gems || {}).filter(([, gem]) => gemIds.has(gem.tagId))) };
+            foresightgrowthstagetable: foresightStages };
     }
 
     async function enemyFactionIndex(version) {
@@ -1790,6 +1818,12 @@ export default function initialize() {
                 const missing = expected.filter(id => !included.has(id) && !excludedIds.has(id));
                 const extra = [...included].filter(id => !expected.includes(id));
                 const result = { source: sources[module], sourceCount: expected.length, includedCount: included.size, excluded, missing, extra };
+                if (module === 'weapon') {
+                    result.pendingGemTags = rows.filter(row => row.isForesight).flatMap(row =>
+                        row.weaponTags.filter(id => row.weaponTagMeta[id]?.pending).map(tagId => ({
+                            weaponId: row.weaponId, tagId, dimension: row.weaponTagMeta[tagId].dimension, reason: 'Missing GemTable tagId'
+                        })));
+                }
                 if (module === 'enemy') {
                     const factionIndex = await enemyFactionIndex();
                     result.factions = factionIndex ? {

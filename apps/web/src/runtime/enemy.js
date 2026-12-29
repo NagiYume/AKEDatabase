@@ -106,8 +106,11 @@ export default function initialize() {
 
         async function loadEnemyBuffData(rawData) {
             const ids = new Set();
-            Object.values(rawData.enemytable || {}).forEach(enemy => (enemy.bornBuffs || []).forEach(id => ids.add(id)));
-            Object.values(rawData.enemyattributetemplatetable || {}).forEach(attr => (attr.poiseKnotBuffList || []).forEach(id => ids.add(id)));
+            for (const snapshot of [rawData, rawData.__versionDiff?.baseline]) {
+                if (!snapshot) continue;
+                Object.values(snapshot.enemytable || {}).forEach(enemy => (enemy.bornBuffs || []).forEach(id => ids.add(id)));
+                Object.values(snapshot.enemyattributetemplatetable || {}).forEach(attr => (attr.poiseKnotBuffList || []).forEach(id => ids.add(id)));
+            }
             await Promise.all(Array.from(ids).map(async id => {
                 if (Object.prototype.hasOwnProperty.call(buffCache, id)) return;
                 try {
@@ -525,10 +528,6 @@ export default function initialize() {
             window.AKEModuleOverview.render(container, {
                 title: t('overview.title'), description: t('overview.description'),
                 group: item => ({ id: String(item.displayType ?? 'unknown'), name: getEnemyTypeName(item), order: -(item.rarity || 1) }),
-                onReset: () => {
-                    activeEnemyId = null;
-                    detailRequestGeneration++;
-                },
                 onSelect: item => { activeEnemyId = item.templateId; renderEnemyList(); },
                 sidebarSelector: item => `.ake-ui-directory__item[data-enemy-id="${CSS.escape(item.templateId)}"]`,
                 items: items.slice().sort((a, b) => (b.rarity || 1) - (a.rarity || 1) || (a.priority || 999) - (b.priority || 999)).map(item => ({ ...item, id: item.templateId, image: item.icon, fallback: t('overview.fallback'),
@@ -614,9 +613,8 @@ export default function initialize() {
             container.innerHTML = `<div class="ake-ui-state" data-state="loading">${t('loading')}</div>`;
             try {
                 const rawData = await window.AKEV3.detail('enemy', enemy.templateId);
-                await loadEnemyBuffData(rawData);
                 if (!isCurrent()) return;
-                if (rawData.__versionDiff?.baseline) await loadEnemyBuffData(rawData.__versionDiff.baseline);
+                await loadEnemyBuffData(rawData);
                 if (!isCurrent()) return;
                 const data = normalizeV2ToLegacy(enemy, rawData);
                 const baselineData = rawData.__versionDiff?.baseline
@@ -822,7 +820,7 @@ export default function initialize() {
             const isCurrent = () => generation === manifestRequestGeneration && list.isConnected;
             let enemies;
             try {
-                enemies = await window.AKEV3.manifest('enemy');
+                [enemies] = await Promise.all([window.AKEV3.manifest('enemy'), mapsReady, window.configLoaded]);
             } catch (error) {
                 if (!isCurrent()) return;
                 rawAllEnemies = allEnemies = [];
@@ -841,7 +839,6 @@ export default function initialize() {
         }
 
         async function initModule() {
-            await Promise.all([window.configLoaded, loadMaps()]);
             if (listeners.signal.aborted) return;
             const listenerOptions = { signal: listeners.signal };
 
@@ -867,6 +864,13 @@ export default function initialize() {
             await refreshModule();
         }
 
+        const mapsReady = loadMaps();
+        const ready = initModule();
+        window.AKEModuleOverview.registerHome(() => {
+            ++detailRequestGeneration;
+            activeEnemyId = null;
+            renderEnemyList();
+        }, ready);
         window.__akeRouter?.registerDirectoryEntrySelector('v3_enemy', id => allEnemies.find(entry => entry.templateId === id), entry => {
             if (!matchesDirectoryFilters(entry)) {
                 resetDirectoryFilters();
@@ -875,7 +879,7 @@ export default function initialize() {
             activeEnemyId = entry.templateId;
             closeDirectoryDrawer(document.getElementById('v2enemyList'));
             renderEnemyList();
-        }, initModule());
+        }, ready);
         return () => listeners.abort();
     }
 

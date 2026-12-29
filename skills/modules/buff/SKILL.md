@@ -9,6 +9,8 @@ description: 维护 AKEDatabase 的Buff模块（v3_buff）。目录按资产索�
 
 目录按资产索引的 BuffData 文件组织，角色与敌人相关表补充归属。选中条目后，buff-data.js 的 analyzeBuff 解析事件、参数、动作和条件，buff.js 组织详情。
 
+首次进入从 `__deepLinkParams` 取来源，复用页面时由 `registerEntrySelector` 的第二个回调参数传入目标链接参数。同一个 Buff 也可能对应不同来源，须重新调用 `selectBuff`。关闭 URL 同步仍解析来源。返回起始页清除搜索和来源，复用当前目录选择首项。
+
 ## 从哪里开始
 
 - 注册入口 `/?plugin=v3_buff`，普通入口。页面在[BuffPage.vue](../../../apps/web/src/pages/BuffPage.vue)。
@@ -21,7 +23,7 @@ description: 维护 AKEDatabase 的Buff模块（v3_buff）。目录按资产索�
 | 资源列表 | [buff.js](../../../apps/web/src/runtime/buff.js) · `loadManifest` |
 | 归属目录 | [buff.js](../../../apps/web/src/runtime/buff.js) · `buildDirectory` |
 | 解析单个 Buff | [buff-data.js](../../../apps/web/src/runtime/buff-data.js) · `analyzeBuff` |
-| 功能标题与生效方式 | [buff-title.js](../../../apps/web/src/runtime/buff-title.js) · `getBuffTitle`，[combact-buffs.js](../../../apps/web/src/runtime/combact-buffs.js) · `overviewRows` |
+| 条目标题与生效方式 | [buff.js](../../../apps/web/src/runtime/buff.js) · `renderDirectoryNode`、`renderDetail`，[combact-buffs.js](../../../apps/web/src/runtime/combact-buffs.js) · `overviewRows` |
 | 施加技能与等级 | [combat-sources.js](../../../apps/web/src/runtime/combat-sources.js) · `getBuffSource`、`findBuffSources` |
 
 ## 修改与排查
@@ -30,9 +32,9 @@ description: 维护 AKEDatabase 的Buff模块（v3_buff）。目录按资产索�
 
 静态事件树保留条件与动作顺序。基础配置、携带者注入的黑板和最终战斗触发条件可能不同；缺少来源时保留未解析值。
 
-功能标题根据属性、事件与效果归纳，不作为游戏内正式名称。生效方式与战斗概览共用 [combat-effects.js](../../../apps/web/src/runtime/combat-effects.js) 的条件解释。未启用的父级会使子动作一起失效。独立配置初值保留在技术信息，来自施加技能的参数仅覆盖当次分析。
+目录、详情标题和可跳转的关联条目始终显示完整 ID，保留角色前缀。目录不为生成标题加载 BuffData。状态名可用于搜索和条件说明，效果摘要只用于正文。生效方式与战斗概览共用 [combat-effects.js](../../../apps/web/src/runtime/combat-effects.js) 的条件解释。未启用的父级会使子动作一起失效。独立配置初值保留在技术信息，来自施加技能的参数仅覆盖当次分析。
 
-状态生效、事件、来源技能共用 `conditionSequence` 和 `compactConditions`。同一序列的前置判断与上级条件合并去重，只有备选项才用“或”。来源技能的组名按 skillIdList 关联，动作缺少独立名称时显示去掉角色前缀的动作 ID，跳转保留完整 ID。状态名按天赋与潜能效果直接附加的 Buff 查找，同一编号存在多种名称时不猜测。
+状态生效、事件、来源技能共用 `conditionSequence` 和 `compactConditions`。同一序列的前置判断与上级条件合并去重，只有备选项才用“或”。来源反查按 skillIdList 关联，候选结果与当前来源链接直接显示完整 `skillId`。状态名按天赋与潜能效果直接附加的 Buff 查找，同一编号存在多种名称时不猜测。
 
 目标用 [combat-targets.js](../../../apps/web/src/runtime/combat-targets.js) 追溯。区分受影响的对象和给出状态的角色，只有来源可验证时才沿用 Skill 页的对象。持续时间与叠加等参数若只有静态正值可用，在概览中明确标为默认值。属性展示按本地化 maps.json 中的属性和计算项编号匹配 AttributeShowConfigTable。缺少显示规则时可列明 Addition 的加算参数，减免、未知公式和战斗中会改变的输入不直接转成加减百分比。来源技能的倍率与潜能解析见 [Skill](../skill/SKILL.md)。
 

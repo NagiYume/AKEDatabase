@@ -59,8 +59,6 @@ export default function initialize() {
         manifest: [],
         missionEntries: new Map(),
         metaEntries: new Map(),
-        missionCache: new Map(),
-        metaCache: new Map(),
         stats: { missionCount: 0, metaCount: 0, questCount: 0, objectiveCount: 0 },
         typeInfo: {},
         textTable: {},
@@ -75,15 +73,12 @@ export default function initialize() {
         showHidden: false,
         closedParts: new Set(),
         overviewTop: 0,
-        auxiliary: new Map(),
-        dialogue: new Map(),
+        tableSets: new Map(),
         avatarCache: new Map(),
         dialogueChoices: new Map(),
         levelScriptScenes: new Map(),
         gameplayTables: new Map(),
         missionOwnedScripts: new Map(),
-        levelDataScenes: new Map(),
-        spawnerConfigs: new Map(),
         renderToken: 0
     };
 
@@ -200,13 +195,6 @@ export default function initialize() {
         if (!state.story.ordered.length) state.mode = 'all';
     }
 
-    async function fetchJson(url, { optional404 = false, revalidate = false } = {}) {
-        const response = await window.akeFetch(url, { headers: { Accept: 'application/json' }, akeMissingOptional404: optional404, akeRevalidate: revalidate });
-        if (optional404 && response.status === 404) return null;
-        if (!response.ok) throw Object.assign(new Error(`无法加载 ${url} (HTTP ${response.status})`), { status: response.status });
-        return response.json();
-    }
-
     function collectLevelScriptSceneIds(row) {
         const sceneIds = new Set();
         const inspect = value => {
@@ -225,7 +213,8 @@ export default function initialize() {
             const manifest = await window.akeAssetIndex.listJsonFiles(`LevelScriptData/${sceneId}`);
             const scripts = await Promise.all(manifest.map(async entry => {
                 try {
-                    const script = await window.akeDataLoader.loadJson(entry.contentFile, { priority: 'dependency' });
+                    // A scene can contain hundreds of scripts. Keep the next mission and its text ahead of them.
+                    const script = await window.akeDataLoader.loadJson(entry.contentFile, { priority: 'prefetch' });
                     if (String(script.scriptId) !== String(entry.id)) throw new Error('Level script ID mismatch');
                     return { sceneId, scriptId: String(entry.id), script };
                 } catch (error) {
@@ -237,9 +226,18 @@ export default function initialize() {
         }, undefined, result => result.incomplete);
     }
 
-    async function ensureMissionLevelScripts(row, locations) {
+    async function ensureMissionLevelScripts(row, sceneIds) {
+        const loadScene = async sceneId => {
+            try {
+                return await loadLevelScriptScene(sceneId);
+            } catch (error) {
+                console.warn(`任务 ${row.id} 的 LevelScriptData 场景 ${sceneId} 加载失败。`, error);
+                return { scripts: [], incomplete: true };
+            }
+        };
+        const groups = sceneIds.map(loadScene);
         const tables = {};
-        await Promise.all(['FocusModeInstanceTable', 'SubGameInstanceDataTable'].map(async name => {
+        await Promise.all(['LevelBasicInfoTable', 'FocusModeInstanceTable', 'SubGameInstanceDataTable'].map(async name => {
             try {
                 tables[name] = await loadGameplayTable(name, state.gameplayTables);
             } catch (error) {
@@ -247,48 +245,36 @@ export default function initialize() {
                 console.warn('Mission instance data unavailable', name, error);
             }
         }));
-        const { LevelBasicInfoTable } = await locations;
-        const instances = missionInstances(row.id, { LevelBasicInfoTable, ...tables });
-        const scenes = new Set([...collectLevelScriptSceneIds(row), ...instances.map(item => item.sceneId)]);
-        const groups = await Promise.all([...scenes].map(async sceneId => {
-            try {
-                return await loadLevelScriptScene(sceneId);
-            } catch (error) {
-                console.warn(`任务 ${row.id} 的 LevelScriptData 场景 ${sceneId} 加载失败。`, error);
-                return { scripts: [], incomplete: true };
-            }
-        }));
-        return { scripts: groups.flatMap(group => group.scripts), instances, incomplete: tables.incomplete || groups.some(group => group.incomplete) };
+        const instances = missionInstances(row.id, tables);
+        for (const sceneId of new Set(instances.map(item => item.sceneId))) {
+            if (!sceneIds.includes(sceneId)) groups.push(loadScene(sceneId));
+        }
+        const results = await Promise.all(groups);
+        return { scripts: results.flatMap(group => group.scripts), instances, incomplete: tables.incomplete || results.some(group => group.incomplete) };
     }
 
-    async function missionOwnedScriptIds(row) {
-        if (!state.missionOwnedScripts.has(row.id)) {
-            const request = Promise.all(collectLevelScriptSceneIds(row).map(async sceneId => {
+    function missionOwnedScriptIds(row, sceneIds) {
+        return sharedLoad(state.missionOwnedScripts, JSON.stringify([row.id, sceneIds]), async () => {
+            const groups = await Promise.all(sceneIds.map(async sceneId => {
                 const scene = encodeURIComponent(sceneId);
                 const path = `/public/Json/LevelData/${scene}/${scene}_lv_data_sub_${encodeURIComponent(row.id)}.json`;
-                const data = await fetchJson(path, { optional404: true, revalidate: true });
+                const data = await window.akeDataLoader.loadJson(path, { optional404: true, revalidate: true }).catch(error => {
+                    if (error.status === 404) return null;
+                    throw error;
+                });
                 return Object.keys(data?.levelScriptBriefDataDict || {});
-            })).then(groups => new Set(groups.flat())).catch(error => {
-                state.missionOwnedScripts.delete(row.id);
-                throw error;
-            });
-            state.missionOwnedScripts.set(row.id, request);
-        }
-        return state.missionOwnedScripts.get(row.id);
+            }));
+            return new Set(groups.flat());
+        });
     }
 
     function loadLevelDataEntry(entry) {
-        if (!state.levelDataScenes.has(entry.path)) {
-            state.levelDataScenes.set(entry.path, fetchJson(entry.contentFile).catch(error => {
-                state.levelDataScenes.delete(entry.path);
-                throw error;
-            }));
-        }
-        return state.levelDataScenes.get(entry.path);
+        return window.akeDataLoader.loadJson(entry.contentFile, { priority: 'prefetch' });
     }
 
-    async function levelDataForScript(sceneId, missionId, scriptId) {
-        const entries = await window.akeAssetIndex.listJsonFiles(`LevelData/${sceneId}`);
+    async function levelDataForScript(sceneId, missionId, scriptId, sceneFiles) {
+        const entries = await sharedLoad(sceneFiles, sceneId,
+            () => window.akeAssetIndex.listJsonFiles(`LevelData/${sceneId}`));
         const group = Number(String(scriptId).slice(2, 6));
         const candidateIds = new Set([
             `${sceneId}_lv_data`, `${sceneId}_lv_data_sub_${missionId}`,
@@ -297,57 +283,66 @@ export default function initialize() {
         const matches = data => Boolean(data.levelScriptBriefDataDict?.[scriptId]) ||
             (data.spawners || []).some(spawner => String(spawner.belongLevelScriptId) === scriptId);
         const preferred = entries.filter(entry => candidateIds.has(entry.id));
-        const loaded = await Promise.all(preferred.map(loadLevelDataEntry));
+        const loaded = await Promise.all(preferred.map(entry =>
+            entry.id === `${sceneId}_lv_data_sub_${missionId}`
+                ? window.akeDataLoader.loadJson(entry.contentFile, { revalidate: true, priority: 'prefetch' })
+                : loadLevelDataEntry(entry)));
         const found = loaded.filter(matches);
         if (found.length) return found;
-        for (const entry of entries.filter(item => !candidateIds.has(item.id))) {
-            const data = await loadLevelDataEntry(entry);
-            if (matches(data)) return [data];
+        // Probe a small window, retaining the first match in manifest order.
+        const remaining = entries.filter(item => !candidateIds.has(item.id));
+        const batchSize = 4;
+        for (let i = 0; i < remaining.length; i += batchSize) {
+            const batch = await Promise.allSettled(remaining.slice(i, i + batchSize).map(loadLevelDataEntry));
+            for (const result of batch) {
+                if (result.status === 'rejected') throw result.reason;
+                if (matches(result.value)) return [result.value];
+            }
         }
         return [];
     }
 
     async function loadSpawnerConfig(sceneId, configId) {
-        const key = `${sceneId}/${configId}`;
-        if (!state.spawnerConfigs.has(key)) {
-            const path = `/public/Json/SpawnerConfig/${encodeURIComponent(sceneId)}/${encodeURIComponent(configId)}.json`;
-            const request = fetchJson(path, { revalidate: true }).catch(error => {
-                state.spawnerConfigs.delete(key);
-                if (error.status === 404) return null;
-                throw error;
-            });
-            state.spawnerConfigs.set(key, request);
-        }
-        return state.spawnerConfigs.get(key);
+        const path = `/public/Json/SpawnerConfig/${encodeURIComponent(sceneId)}/${encodeURIComponent(configId)}.json`;
+        return window.akeDataLoader.loadJson(path, { revalidate: true, priority: 'prefetch' }).catch(error => {
+            if (error.status === 404) return null;
+            throw error;
+        });
     }
 
-    async function stepEnemies(row, scripts) {
+    async function stepEnemies(row, scripts, sceneFiles) {
         const fixed = new Map();
         const waves = [];
-        for (const entry of scripts) {
-            const levelFiles = await levelDataForScript(entry.sceneId, row.id, entry.scriptId);
+        const entries = [...scripts];
+        const levels = await Promise.all(entries.map(entry => levelDataForScript(entry.sceneId, row.id, entry.scriptId, sceneFiles)));
+        const spawners = [];
+        for (const [index, entry] of entries.entries()) {
+            const levelFiles = levels[index];
             for (const level of levelFiles) {
                 const worldIds = new Set((level.levelScriptBriefDataDict?.[entry.scriptId]?.refWorldEntityIdList || []).map(String));
                 (level.enemies || []).filter(enemy => worldIds.has(String(enemy.levelLogicId))).forEach(enemy =>
                     fixed.set(String(enemy.levelLogicId), enemy)
                 );
                 for (const spawner of (level.spawners || []).filter(item => String(item.belongLevelScriptId) === entry.scriptId)) {
-                    const config = await loadSpawnerConfig(entry.sceneId, spawner.configId);
-                    const library = new Map((config?.enemyLibrary || []).map(enemy => [enemy.key, enemy]));
-                    Object.values(config?.waveMap || {}).forEach(wave => Object.values(wave.groupMap || {}).forEach(group =>
-                        Object.values(group.actionMap || {}).forEach(action => {
-                            const enemy = library.get(action.libraryKey);
-                            if (enemy?.enemyId && Number(action.spawnCount) > 0) waves.push({
-                                wave: wave.waveId, id: enemy.enemyId, level: enemy.enemyLevel,
-                                count: Number(action.spawnCount), configId: spawner.configId
-                            });
-                        })
-                    ));
+                    spawners.push({ sceneId: entry.sceneId, configId: spawner.configId });
                 }
             }
             Object.entries(entry.script?.enemies || {}).forEach(([slot, enemy]) =>
                 fixed.set(`${entry.scriptId}:${slot}`, enemy)
             );
+        }
+        const configs = await Promise.all(spawners.map(({ sceneId, configId }) => loadSpawnerConfig(sceneId, configId)));
+        for (const [index, config] of configs.entries()) {
+            const library = new Map((config?.enemyLibrary || []).map(enemy => [enemy.key, enemy]));
+            Object.values(config?.waveMap || {}).forEach(wave => Object.values(wave.groupMap || {}).forEach(group =>
+                Object.values(group.actionMap || {}).forEach(action => {
+                    const enemy = library.get(action.libraryKey);
+                    if (enemy?.enemyId && Number(action.spawnCount) > 0) waves.push({
+                        wave: wave.waveId, id: enemy.enemyId, level: enemy.enemyLevel,
+                        count: Number(action.spawnCount), configId: spawners[index].configId
+                    });
+                })
+            ));
         }
         return { fixed: [...fixed.values()], waves };
     }
@@ -388,13 +383,7 @@ export default function initialize() {
 
     async function loadMission(row) {
         if (row.mission) return row.mission;
-        if (!state.missionCache.has(row.id)) {
-            state.missionCache.set(row.id, fetchJson(row.entry.contentFile).catch(error => {
-                state.missionCache.delete(row.id);
-                throw error;
-            }));
-        }
-        row.mission = await state.missionCache.get(row.id);
+        row.mission = await window.akeDataLoader.loadJson(row.entry.contentFile, { priority: 'foreground' });
         const descriptionKey = row.mission?.missionDescription?.key;
         row.description = state.textTable[descriptionKey]?.text || '';
         return row.mission;
@@ -402,52 +391,21 @@ export default function initialize() {
 
     async function loadMeta(row) {
         if (row.meta || !state.metaEntries.has(row.id)) return row.meta;
-        if (!state.metaCache.has(row.id)) {
-            state.metaCache.set(row.id, fetchJson(state.metaEntries.get(row.id).contentFile).catch(error => {
-                state.metaCache.delete(row.id);
-                throw error;
-            }));
-        }
-        row.meta = await state.metaCache.get(row.id);
+        row.meta = await window.akeDataLoader.loadJson(state.metaEntries.get(row.id).contentFile, { priority: 'foreground' });
         return row.meta;
     }
 
-    function versionKey(version) {
-        return version?.id || 'current';
-    }
-
-    async function loadTableSet(names, version, cache, optional = false) {
-        const key = versionKey(version);
-        if (!cache.has(key)) {
-            cache.set(key, Promise.all(names.map(name => window.AKEV3.table(name, version).catch(error => {
-                if (!optional) throw error;
-                console.warn(`可选 TableCfg ${name} 加载失败，按空表处理。`, error);
-                return {};
-            }))).then(values =>
-                Object.fromEntries(names.map((name, index) => [name, values[index]]))
-            ).catch(error => {
-                cache.delete(key);
-                throw error;
-            }));
-        }
-        return cache.get(key);
-    }
-
-    function ensureAuxiliary(version) {
-        return loadTableSet(TABLE_NAMES.auxiliary, version, state.auxiliary, true);
-    }
-
-    function ensureDialogue(version) {
-        return sharedLoad(state.dialogue, versionKey(version), async () => {
+    function loadTableSet(group) {
+        return sharedLoad(state.tableSets, group, async () => {
             const tables = {};
-            await Promise.all(TABLE_NAMES.dialogue.map(async name => {
+            await Promise.all(TABLE_NAMES[group].map(async name => {
                 try {
-                    const table = await window.AKEV3.table(name, version, { strict: true });
+                    const table = await window.AKEV3.table(name, undefined, { strict: true });
                     tables[name] = table;
                     if (table.__akeIncompleteText) tables.incomplete = true;
                 } catch (error) {
                     tables.incomplete = true;
-                    console.warn('Mission dialogue table unavailable', name, error);
+                    console.warn('Mission table unavailable', name, error);
                 }
             }));
             return tables;
@@ -635,30 +593,33 @@ export default function initialize() {
         const group = item?.closest('details');
         if (group) group.open = true;
         window.AKEUI.setDirectoryItemActive(elements.list, item);
-        requestAnimationFrame(() => item?.scrollIntoView({ block: 'nearest' }));
+        requestAnimationFrame(() => {
+            if (!disposed && state.selectedId === id) item?.scrollIntoView({ block: 'nearest' });
+        });
         elements.detail.scrollTop = 0;
         closeDirectoryDrawer(root);
         window.__akeRouter?.updateUrl('v3_mission', id);
-        replaceDetail('<div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div>');
+        replaceDetail(`<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}
+            <div class="ake-ui-state" data-state="loading"><p>正在读取任务详情…</p></div></article>`);
+        const loading = elements.detail.querySelector('article > [data-state="loading"]');
+        const auxiliary = loadTableSet('auxiliary');
+        row.metaFailed = false;
         try {
-            await loadMission(row);
+            await Promise.all([loadMission(row), loadMeta(row).catch(error => {
+                row.metaFailed = true;
+                console.warn(`任务 ${id} 的 Meta 加载失败。`, error);
+            })]);
         } catch (error) {
             if (token === state.renderToken) {
                 console.warn('Mission load failed', error);
-                elements.detail.innerHTML = `<div class="ake-ui-state" data-state="error">
+                loading.outerHTML = `<div class="ake-ui-state" data-state="error">
                     <span>${t('failed')}</span>
                     <button type="button" class="ake-ui-button" data-story-select="${escapeHtml(id)}">${t('retry')}</button>
                 </div>`;
             }
             return;
         }
-        if (disposed || token !== state.renderToken) return;
-        row.metaFailed = false;
-        await loadMeta(row).catch(error => {
-            row.metaFailed = true;
-            console.warn(`任务 ${id} 的 Meta 加载失败。`, error);
-        });
-        if (!disposed && token === state.renderToken) renderSelectedMission(row);
+        if (!disposed && token === state.renderToken) renderSelectedMission(row, loading, auxiliary);
     }
 
     function renderHero(row) {
@@ -678,9 +639,11 @@ export default function initialize() {
         return header?.outerHTML || '';
     }
 
-    function renderSelectedMission(row) {
-        replaceDetail(`<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}${renderHero(row)}<section id="missionPanel"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section></article>`);
-        renderActivePanel(row);
+    function renderSelectedMission(row, loading, auxiliary = loadTableSet('auxiliary')) {
+        const body = `${renderHero(row)}<section id="missionPanel" aria-busy="true"><div class="ake-ui-state" data-state="loading"><p>正在加载任务内容…</p></div></section>`;
+        if (loading) loading.outerHTML = body;
+        else replaceDetail(`<article class="ake-ui-detail" data-detail-kind="mission">${story.navigation(row)}${body}</article>`);
+        renderQuestPanel(row, elements.detail.querySelector('#missionPanel'), ++state.renderToken, auxiliary);
     }
 
     function renderInfoGrid(row, auxiliary) {
@@ -772,6 +735,8 @@ export default function initialize() {
     }
 
     function bindStepEnemies(panel, scripts, row, steps, token, auxiliary) {
+        // Several steps in this panel can reference the same scene's LevelData directory.
+        const sceneFiles = new Map();
         const byQuest = new Map();
         for (const entry of scripts) {
             for (const header of entry.script.actionMap?.dataMap?.headerList || []) {
@@ -794,8 +759,8 @@ export default function initialize() {
                 marker.textContent = '正在读取敌人配置…';
                 target.append(marker);
                 try {
-                    const enemies = await stepEnemies(row, related);
-                    if (token === state.renderToken && details.isConnected) {
+                    const enemies = await stepEnemies(row, related, sceneFiles);
+                    if (token === state.renderToken && panel.contains(details)) {
                         const html = renderStepEnemies(enemies, auxiliary);
                         if (html) marker.innerHTML = html;
                         else marker.remove();
@@ -803,7 +768,7 @@ export default function initialize() {
                     details.dataset.enemyLoaded = 'done';
                 } catch (error) {
                     details.dataset.enemyLoaded = '';
-                    if (details.isConnected) marker.textContent = '敌人配置暂不可用';
+                    if (token === state.renderToken && panel.contains(details)) marker.textContent = '敌人配置暂不可用';
                     console.warn(`任务 ${row.id} 的敌人配置加载失败。`, error);
                 }
             };
@@ -812,16 +777,22 @@ export default function initialize() {
         });
     }
 
-    async function renderQuestPanel(row, panel, token) {
+    async function renderQuestPanel(row, panel, token, auxiliaryRequest) {
         const locations = loadMissionLocations(row, state.gameplayTables).catch(error => {
             console.warn('Mission locations unavailable', error);
             return {};
         });
+        const dialogue = loadTableSet('dialogue');
+        const sceneIds = collectLevelScriptSceneIds(row);
+        const sceneRequest = Promise.all([ensureMissionLevelScripts(row, sceneIds), locations, missionOwnedScriptIds(row, sceneIds).catch(error => {
+            console.warn('Mission subscene unavailable', row.id, error);
+            return null;
+        })]).catch(error => ({ error }));
         // Read only the small dialogue proxy when a recorded branch can
         // depend on it. Loading area geometry must not block reading.
         const hasBranches = row.questCount > (row.mission.mainPathQuests?.length || 0);
         const [auxiliary, npcs] = await Promise.all([
-            ensureAuxiliary().catch(() => ({})),
+            auxiliaryRequest,
             state.mode === 'story' && hasBranches && tracksNpc(row.mission)
                 ? loadGameplayTable('NpcProxyExDataTable', state.gameplayTables).catch(() => null) : null
         ]);
@@ -833,7 +804,8 @@ export default function initialize() {
             return window.AKEUI.entryLinkHtml({ plugin: 'v3_item', id: itemId, label: name, contentHtml: escapeHtml(name) });
         }).join('、');
         const view = missionDetails({ row, flow, state, auxiliary, t: flowText, storyText: t, escapeHtml, missionPeriod });
-        const current = () => token === state.renderToken && state.selectedId === row.id && panel.isConnected;
+        // KeepAlive temporarily detaches the entire module. Its own panel is still valid.
+        const current = () => token === state.renderToken && state.selectedId === row.id && elements.detail.contains(panel);
         panel.innerHTML = `<details class="ake-ui-details mission-facts"><summary>${t('technical')}</summary>
                 <div class="ake-ui-details__body">${renderInfoGrid(row, auxiliary)}</div></details>${state.mode === 'all' ? `<p class="mission-order-note">${t('configOrder')}</p>` : ''}
             <div class="mission-voice-tools"></div>${view.acceptance()}${renderRelatedEvents(row, auxiliary)}
@@ -890,7 +862,6 @@ export default function initialize() {
         });
         // Text can be resolved from mission assets and tables before any scene scripts arrive.
         const status = panel.querySelector('[data-mission-dialogue-status]');
-        const dialogue = ensureDialogue();
         let scene = null;
         let tables = null;
         let data = null;
@@ -921,11 +892,10 @@ export default function initialize() {
 
         const checks = panel.querySelector('[data-mission-checks]');
         try {
-            const [{ scripts, instances, incomplete }, areaData, owned] = await Promise.all([ensureMissionLevelScripts(row, locations), locations, missionOwnedScriptIds(row).catch(error => {
-                console.warn('Mission subscene unavailable', row.id, error);
-                return null;
-            })]);
+            const result = await sceneRequest;
             if (!current()) return;
+            if (result.error) throw result.error;
+            const [{ scripts, instances, incomplete }, areaData, owned] = result;
             const ownedScriptIds = new Set(owned || []);
             // A shared focus area alone does not establish ownership.
             const exclusive = instances.filter(instance => instance.exclusive);
@@ -936,9 +906,7 @@ export default function initialize() {
             const warning = incomplete || !owned ? `<div class="mission-objective__meta">${flowText('missingScripts')}</div>` : '';
             checks.innerHTML = warning + view.scriptChecks(scripts, ownedScriptIds);
             if (checks.querySelector('[data-mission-area]')) {
-                const data = await locations;
-                if (!current()) return;
-                const areas = data.MissionAreaTable ? data : await loadMissionLocations(row, state.gameplayTables, true);
+                const areas = areaData.MissionAreaTable ? areaData : await loadMissionLocations(row, state.gameplayTables, true);
                 if (current()) view.fillLocations(panel, areas);
             }
         } catch (error) {
@@ -1102,43 +1070,62 @@ export default function initialize() {
         return path;
     }
 
-    function standardDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission)) {
+    // Initial text, the script pass and the timeline share the same table snapshot.
+    // Keep display-dependent names and avatars out of the index.
+    const dialogueIndexes = new WeakMap();
+    function dialogueIndex(tables) {
+        if (dialogueIndexes.has(tables)) return dialogueIndexes.get(tables);
         const linesById = new Map();
+        const optionsById = new Map();
+        const summariesById = new Map();
+        const snsByMission = new Map();
+        const append = (map, key, value) => {
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push(value);
+        };
         for (const key of [...Object.keys(tables.DialogTextTable || {}), ...Object.keys(tables.Dialog2DTextTable || {})]) {
             const match = key.match(/^(dlg_.+)_(\d+)$/);
-            if (!match) continue;
-            const id = match[1];
-            if (missionId && id.startsWith(`dlg_${missionId}_`)) refs.dialog.add(id);
-            if (!refs.dialog.has(id)) continue;
-            if (!linesById.has(id)) linesById.set(id, []);
-            linesById.get(id).push(key);
+            if (match) append(linesById, match[1], key);
         }
-        const optionsById = new Map();
         for (const [id, option] of Object.entries(tables.DialogOptionTable || {})) {
             const match = id.match(/^option_(.+)_(\d+)_(\d+)$/);
-            if (!match || !refs.dialog.has(match[1])) continue;
-            if (!optionsById.has(match[1])) optionsById.set(match[1], []);
-            optionsById.get(match[1]).push({ id, text: option.optionText?.text || '', iconType: option.iconType || '',
+            if (match) append(optionsById, match[1], { id, text: option.optionText?.text || '', iconType: option.iconType || '',
                 group: Number(match[2]), index: Number(match[3]) });
         }
+        for (const [id, summary] of Object.entries(tables.DialogSummaryTable || {})) {
+            const match = id.match(/^summary_(.+)_\d+$/);
+            if (match) append(summariesById, match[1], { id, text: summary.text || '' });
+        }
+        for (const [id, dialog] of Object.entries(tables.SNSDialogTable || {})) {
+            const owners = new Set(Object.values(dialog.dialogContentData || {}).map(node => node.linkMissionId));
+            for (const owner of owners) if (owner) append(snsByMission, owner, id);
+        }
+        const index = { linesById, optionsById, summariesById, snsByMission };
+        dialogueIndexes.set(tables, index);
+        return index;
+    }
+
+    function standardDialogGroups(missionId, mission, tables, refs = collectRuntimeDialogueRefs(mission)) {
+        const { linesById, optionsById, summariesById } = dialogueIndex(tables);
+        if (missionId) for (const id of linesById.keys()) {
+            if (id.startsWith(`dlg_${missionId}_`)) refs.dialog.add(id);
+        }
         return Array.from(refs.dialog).sort(naturalCompare).map(dialogId => {
-            const lines = (linesById.get(dialogId) || []).sort(naturalCompare).map(id => {
+            const lines = [...(linesById.get(dialogId) || [])].sort(naturalCompare).map(id => {
                 const book = tables.Dialog2DTextTable?.[id];
                 if (book) return { id, speaker: book.dialog2dTitle?.text || t('panel'), text: book.dialog2dText?.text || '', panel: true };
                 const line = tables.DialogTextTable[id];
                 return { id, speaker: speakerName(line.actorName?.text) || (state.showHidden && line.actorNameId) || t('narration'),
                     avatar: dialogueAvatar(line.actorNameId, tables), text: line.dialogText?.text || '', hint: line.hint?.text || '', audio: line.audioOverride || '' };
             });
-            const options = optionsById.get(dialogId) || [];
+            const options = [...(optionsById.get(dialogId) || [])];
             options.sort((a, b) => a.group - b.group || a.index - b.index);
             const optionGroups = Array.from(new Set(options.map(option => option.group))).map(group => ({
                 group, options: options.filter(option => option.group === group)
             }));
             if (!missionId) return { id: dialogId, lines, optionGroups };
-            const summaryPrefix = `summary_${dialogId.replace(/^dlg_/, '')}_`;
-            const summaries = Object.entries(tables.DialogSummaryTable || {})
-                .filter(([key]) => key.startsWith(summaryPrefix) && /^\d+$/.test(key.slice(summaryPrefix.length)))
-                .sort(([a], [b]) => naturalCompare(a, b)).map(([id, summary]) => ({ id, text: summary.text || '' }));
+            const summaries = [...(summariesById.get(dialogId.replace(/^dlg_/, '')) || [])]
+                .sort((a, b) => naturalCompare(a.id, b.id));
             return { kind: 'dialog', id: dialogId, lines, options, optionGroups, summaries };
         });
     }
@@ -1200,11 +1187,9 @@ export default function initialize() {
             acquisition.add(id);
             (id.startsWith('sns_') ? refs.sns : refs.dialog).add(id);
         }
-        for (const [id, dialog] of Object.entries(tables.SNSDialogTable || {})) {
-            if (Object.values(dialog.dialogContentData || {}).some(node => node.linkMissionId === row.id)) {
-                refs.sns.add(id);
-                acquisition.add(id);
-            }
+        for (const id of dialogueIndex(tables).snsByMission.get(row.id) || []) {
+            refs.sns.add(id);
+            acquisition.add(id);
         }
 
         const scriptFlow = levelScriptDialogFlow(scriptEntries);
@@ -1523,18 +1508,10 @@ export default function initialize() {
         }));
     }
 
-    function renderActivePanel(row) {
-        const panel = document.getElementById('missionPanel');
-        if (!panel) return;
-        const token = ++state.renderToken;
-        panel.setAttribute('aria-busy', 'true');
-        panel.innerHTML = '<div class="ake-ui-state" data-state="loading"><p>正在加载数据…</p></div>';
-        renderQuestPanel(row, panel, token);
-    }
-
     async function enrichDialogueSearch() {
         try {
-            const tables = await ensureDialogue();
+            const tables = await loadTableSet('dialogue');
+            if (disposed) return;
             const standardByMission = new Map();
             const currentRows = state.rows;
             const rowById = state.rowsById;
@@ -1614,8 +1591,8 @@ export default function initialize() {
         target.dataset.timeline = '';
         heading.parentElement.append(target);
         try {
-            const tables = await ensureDialogue();
-            if (!target.isConnected || disposed) return;
+            const tables = await loadTableSet('dialogue');
+            if (!elements.detail.contains(target) || disposed) return;
             const refs = dialogueRefs(part.runs);
             const groups = [...standardDialogGroups(null, null, tables, refs), ...messageGroups(refs, tables),
                 ...snsDialogGroups(null, tables, refs), ...documentGroups(refs, tables, state.textTable, t)];
@@ -1659,6 +1636,13 @@ export default function initialize() {
             }
         }, true);
         root.addEventListener('click', event => {
+            const segment = event.target.closest('a.mission-segment[data-ake-entry-id]');
+            if (segment) {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (segment.dataset.akeEntryId !== state.selectedId) selectMission(segment.dataset.akeEntryId);
+                return;
+            }
             const button = event.target.closest('button');
             if (!button) return;
             const { missionMode, videoCues, storyJump, storySelect, storyHome } = button.dataset;
@@ -1722,7 +1706,6 @@ export default function initialize() {
             const deepId = pendingRouteId;
             pendingRouteId = null;
             if (deepId) {
-                renderList();
                 const row = state.rowsById.get(deepId);
                 if (row) await selectMission(row.id);
                 else {
@@ -1738,7 +1721,12 @@ export default function initialize() {
         }
     }
 
-    window.__akeMission = { state, dialogueData, questEntries, collectRuntimeDialogueRefs, levelScriptDialogFlow, snsTimeline, selectSnsOption };
+    window.__akeMission = {
+        state, dialogueData, questEntries, collectRuntimeDialogueRefs, levelScriptDialogFlow, snsTimeline, selectSnsOption,
+        showOverview() {
+            if (!disposed && state.selectedId) renderOverview(true);
+        }
+    };
     window.__akeRouter?.registerEntrySelector('v3_mission',
         id => state.rowsById?.has(id) ? selectMission(id) : false, initialize());
     return () => {

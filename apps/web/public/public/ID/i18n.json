@@ -348,7 +348,12 @@
             "showExport": "Tampilkan tombol ekspor:",
             "showConfigurationChanges": "Tampilkan perubahan file konfigurasi:",
             "showVersionChanges": "Tampilkan perubahan antarversi data:",
-            "openEntriesInNewTab": "Buka entri di tab baru:",
+            "entryOpenMode": "Cara membuka entri:",
+            "entryTabs": {
+                "never": "Jangan pernah buka di tab baru",
+                "crossModule": "Buka di tab baru hanya saat berpindah modul",
+                "always": "Selalu buka di tab baru"
+            },
             "keepUrlSync": "Perbarui URL saat bernavigasi:",
             "reset": "Pulihkan semua pengaturan bawaan",
             "comparisonBaseline": "Versi pembanding",
@@ -375,15 +380,17 @@
             },
             "preload": {
                 "start": "Pramuat data Favorit",
+                "startAll": "Pramuat semua data",
                 "stop": "Hentikan pemuatan",
                 "retry": "Muat ulang",
-                "idle": "Hanya memuat halaman di Favorit dan data TableCfg terkait. File Json, Prefab, dan gambar tidak disertakan. Proses ini dapat menghabiskan banyak kuota dan memori.",
-                "preparing": "Menyiapkan modul favorit dan tabel teks…",
+                "idle": "Muat halaman dan data TableCfg dari Favorit atau semua modul yang tersedia. Memuat semua data juga mencakup indeks bersama dan dapat menghabiskan banyak kuota dan memori. Json, Prefab, dan gambar tidak disertakan.",
+                "preparing": "Menyiapkan modul dan tabel teks…",
                 "running": "Diproses {done} dari {total}. Gagal: {failed}",
                 "complete": "Berhasil memuat {pages} halaman dan {tables} tabel data.",
                 "partial": "Gagal memuat {failed} item. Data yang sudah dimuat tetap dapat digunakan.",
                 "stopped": "Pemuatan dihentikan. Diproses {done} dari {total} item.",
                 "empty": "Tidak ada halaman yang dapat dimuat di Favorit.",
+                "emptyAll": "Tidak ada modul yang dapat dimuat.",
                 "error": "Gagal menyiapkan data. Coba lagi nanti."
             },
             "cache": {

@@ -1,11 +1,10 @@
 import { closeDirectoryDrawer } from './directory-drawer.js'
 import { gamePlainText } from './game-text.js'
 import { combatOverview, combatEffectList } from './combat-overview.js'
-import { actionCaption, skillActionName, skillIdLabel } from './combat-groups.js'
 import { bindings, collectCombatEffects, compactConditions, conditionNames, conditionSequence,
     definiteDamage, poiseAmount, isCombatCallback, labels as conditionWords } from './combat-effects.js'
 import { buffUrl, visibleCombatSkill, visibleCombatBuff } from './combat-sources.js'
-import { getBuffTitle, prepareBuffAttributes } from './buff-title.js'
+import { prepareBuffAttributes } from './buff-title.js'
 import { captureFormulas } from './combact-data.js'
 import { inspectorGuide } from './combact-model.js'
 import { createBuffReader } from './combat-links.js'
@@ -35,10 +34,8 @@ export default function initialize(mountGuide) {
     };
     if (!elements.list || !elements.detail) return;
 
-    const initialParams = new URLSearchParams(window.__deepLinkParams || window.location.search);
+    const pendingDeepLink = parseDeepLink(window.__deepLinkId || '', window.__deepLinkParams);
     window.__deepLinkParams = null;
-    const initialLevel = Number(initialParams.get('level')) || null;
-    const pendingDeepLink = parseDeepLink(window.__deepLinkId || '');
     window.__deepLinkId = null;
     root.dataset.moduleId = MODULE_ID;
     root.dataset.moduleTitle = MODULE_TITLE();
@@ -54,7 +51,7 @@ export default function initialize(mountGuide) {
         query: '',
         activeSkillId: '',
         activeOwner: null,
-        level: pendingDeepLink.level || initialLevel,
+        level: pendingDeepLink.level,
         currentItem: null,
         currentData: null,
         currentPatch: null,
@@ -744,10 +741,10 @@ export default function initialize(mountGuide) {
         return undefined;
     }
 
-    function parseDeepLink(value) {
+    function parseDeepLink(value, params) {
         const text = String(value || '');
         const match = text.match(/^(.*?)(?:@|~L)(\d+)$/i);
-        return match ? { id: match[1], level: Number(match[2]) } : { id: text, level: null };
+        return match ? { id: match[1], level: Number(match[2]) } : { id: text, level: Number(params?.get('level')) || null };
     }
 
     function showHidden() {
@@ -775,7 +772,7 @@ export default function initialize(mountGuide) {
     }
 
     function itemSearchText(item, character, group) {
-        return [item.id, item.name, item.displayName, character.name, character.engName,
+        return [item.id, item.name, character.name, character.engName,
             group.displayName, group.skillGroupId].filter(Boolean).join(' ').toLowerCase();
     }
 
@@ -918,14 +915,10 @@ export default function initialize(mountGuide) {
                 const roots = new Map((group.skillIdList || []).map((id, index) => [id, index]));
                 group.skills.sort((a, b) => (roots.get(a.id) ?? Infinity) - (roots.get(b.id) ?? Infinity)
                     || Number(a.priority ?? 999999) - Number(b.priority ?? 999999) || a.id.localeCompare(b.id));
-                group.skills = group.skills.map(item => ({
-                    ...item, idLabel: skillIdLabel(item.id),
-                    displayName: actionCaption(group, item.id, skillActionName(item.id, patchesFor(item.id)))
-                }));
+                group.skills = group.skills.map(item => ({ ...item, searchText: itemSearchText(item, character, group) }));
                 const descriptions = Object.entries(group).filter(([key]) => /^(desc|conditionPostDesc\d+)$/.test(key))
                     .map(([, ref]) => gamePlainText(gameText(ref, '')));
                 group.searchText = [group.displayName, group.skillGroupId, ...descriptions].join(' ').toLowerCase();
-                group.skills.forEach(item => { item.searchText = itemSearchText(item, character, group); });
             });
             character.searchText = `${character.id} ${character.name} ${character.engName}`.toLowerCase();
         });
@@ -981,9 +974,8 @@ export default function initialize(mountGuide) {
                     data-combatv3-action="select-skill" data-skill-id="${escapeHtml(item.id)}"
                     data-ake-shortcut-id="${escapeHtml(item.id)}"
                     data-character-id="${escapeHtml(character.id)}" data-group-id="${escapeHtml(group.id)}"
-                    aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(showHidden() ? item.idLabel : item.displayName)}">
-                    <span class="ake-ui-tree__item-title">${escapeHtml(item.displayName)}</span>
-                    ${showHidden() && item.displayName !== item.idLabel ? `<span class="ake-ui-tree__item-subtitle">${escapeHtml(item.idLabel)}</span>` : ''}
+                    aria-current="${item.id === state.activeSkillId ? 'true' : 'false'}" title="${escapeHtml(item.id)}">
+                    <span class="ake-ui-tree__item-title">${escapeHtml(item.id)}</span>
                 </a>`).join('');
             const groups = characterOpen ? (character.entityKind === 'enemy'
                 ? character.groups.map(renderSkillItems).join('')
@@ -1195,7 +1187,7 @@ export default function initialize(mountGuide) {
         state.currentPatch = selectedPatch(skillId, state.level);
         renderDirectories();
         closeDirectoryDrawer(root);
-        elements.detail.innerHTML = loadingHtml(owner.item.displayName,
+        elements.detail.innerHTML = loadingHtml(owner.item.id,
             t('loading.analyzing', null, '正在分析战斗数据'));
         resetOverview();
         const token = ++state.detailToken;
@@ -1217,6 +1209,7 @@ export default function initialize(mountGuide) {
 
     function updateDeepLink() {
         window.__akeRouter?.updateUrl?.(MODULE_ID, state.activeSkillId);
+        if (window.akeData?.getConfig().keepUrlSync === false || !root.isConnected) return;
         const url = new URL(window.location.href);
         if (url.searchParams.get('plugin') !== MODULE_ID) return;
         url.searchParams.set('level', String(state.level));
@@ -1602,8 +1595,7 @@ export default function initialize(mountGuide) {
         if (isPresent(named)) return named;
         const skillId = source.skillId ?? fact?.skillId;
         if (isPresent(skillId) && skillId !== state.activeSkillId) {
-            const displayId = skillIdLabel(skillId);
-            return t('spatial.sources.childSkill', { skillId: displayId }, `子技能：${displayId}`);
+            return t('spatial.sources.childSkill', { skillId }, `子技能：${skillId}`);
         }
         if (typeof fact?.source !== 'string') return '';
         const rawSource = fact.source;
@@ -1762,10 +1754,9 @@ export default function initialize(mountGuide) {
         if (text.startsWith('event:')) return t('spatial.sources.skillEvent', null, '技能事件');
         if (text.startsWith('skill:')) {
             const skillId = text.slice('skill:'.length);
-            const displayId = skillIdLabel(skillId);
             return skillId === state.activeSkillId
                 ? t('spatial.sources.currentSkill', null, '当前技能')
-                : t('spatial.sources.childSkill', { skillId: displayId }, `子技能：${displayId}`);
+                : t('spatial.sources.childSkill', { skillId }, `子技能：${skillId}`);
         }
         return formatValue(id);
     }
@@ -1848,7 +1839,7 @@ export default function initialize(mountGuide) {
             const owner = rootSource ? state.activeOwner : ownerFor(source.fact.skillId);
             const sourceLabel = rootSource ? st('currentSkill')
                 : st('childSkill', { number: ++childNumber });
-            const sourceName = owner?.item?.displayName;
+            const sourceName = owner?.item?.id;
             const title = [sourceLabel, sourceName].filter(Boolean).join(' · ');
             const sourceLink = !rootSource && owner ? window.AKEUI.entryLinkHtml({
                 plugin: MODULE_ID, id: source.fact.skillId, label: st('openSkill'), content: st('openSkill')
@@ -1980,10 +1971,6 @@ export default function initialize(mountGuide) {
                 : t('directory.entityKinds.category', null, '归类'));
         const isEnemy = owner.character.entityKind === 'enemy';
         const primary = owner.group.skillIdList?.includes(owner.item.id);
-        const actionName = skillActionName(owner.item.id, [patch], raw);
-        const groupHeading = primary && owner.group.skillIdList.length === 1 && actionName === skillIdLabel(owner.item.id)
-            && owner.group.displayName && !showHidden();
-        const title = groupHeading ? owner.group.displayName : actionCaption(owner.group, owner.item.id, actionName);
         const groupTitle = [...new Set([localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]),
             owner.group.displayName].filter(Boolean))].join(' · ');
         const levels = [...new Set(patchesFor(owner.item.id).map(item => Number(item.level)))].sort((a, b) => a - b);
@@ -1994,11 +1981,6 @@ export default function initialize(mountGuide) {
             raw.skillSpecification !== 'Default' && enumValueLabel('skillSpecifications', raw.skillSpecification),
             (showHidden() || raw.castType === 'Passive') && enumValueLabel('passiveSkillTypes', raw.passiveSkillType)
         ].filter(Boolean);
-        const displayId = skillIdLabel(raw.skillId || owner.item.id);
-        const fileLabel = owner.item.idLabel;
-        const code = showHidden() && displayId !== fileLabel && title !== fileLabel
-            ? window.AKEUI.element('code', 'ake-ui-detail-id', fileLabel) : null;
-        if (code) code.title = fileLabel;
         const ownerPlugin = owner.character.entityKind === 'character' ? 'v3_character'
             : (owner.character.entityKind === 'enemy' ? 'v3_enemy' : '');
         const ownerLink = ownerPlugin
@@ -2007,11 +1989,8 @@ export default function initialize(mountGuide) {
         const detailHeader = window.AKEUI.detailHeader({
             icon: icon ? { src: icon } : null,
             beforeTitle: ownerLink,
-            eyebrow: groupHeading ? localizedEntry(GROUP_TYPE_LABELS[owner.group.skillGroupType]) : primary ? groupTitle
-                : isEnemy ? entityLabel : owner.group.displayName,
-            title,
-            subtitle: showHidden() && title !== displayId ? displayId : '',
-            after: null
+            eyebrow: primary ? groupTitle : isEnemy ? entityLabel : owner.group.displayName,
+            title: owner.item.id
         });
         const contextBar = `<div class="combatv3-context-bar"><div class="combatv3-context-row">
             ${levels.length > 1 ? `<div class="combatv3-context-item combatv3-level-field">
@@ -2039,10 +2018,7 @@ export default function initialize(mountGuide) {
         if (!detailHeader) return contextBar;
         detailHeader.classList.add('combatv3-identity-header');
         const copy = detailHeader.querySelector('.ake-ui-detail-copy');
-        if (copy) {
-            if (code) copy.appendChild(code);
-            copy.insertAdjacentHTML('afterend', contextBar);
-        }
+        if (copy) copy.insertAdjacentHTML('afterend', contextBar);
         else detailHeader.insertAdjacentHTML('beforeend', contextBar);
         return detailHeader.outerHTML;
     }
@@ -2562,36 +2538,17 @@ export default function initialize(mountGuide) {
                 failed();
             }
             panel.setAttribute('aria-busy', 'false');
-            // Reuse the file but resolve each application separately. Only
-            // identical parameters and target can share a preview.
-            const previews = new Map();
+            // Keep the ID in the heading and append only the values for this application.
             for (const node of panel.querySelectorAll('[data-buff-preview]')) {
-                const id = node.dataset.buffPreview;
-                if (!previews.has(id)) previews.set(id, []);
-                previews.get(id).push(node);
+                const model = guide?.instances.get(filtered.effects[node.dataset.effect]);
+                if (!model) continue;
+                const first = model.highlights?.length === 1 && model.highlights[0];
+                const detail = first?.measurable && !first.conditions?.length
+                    ? [first.trigger, first.line].filter(Boolean).join(t('prose.comma')) : '';
+                const timing = model.briefTiming;
+                const parts = [detail, timing && !detail.includes(timing) && timing, model.example].filter(Boolean);
+                if (parts.length) node.textContent = ' · ' + parts.join(' · ');
             }
-            const ids = [...previews.keys()];
-            let cursor = 0;
-            async function preview() {
-                while (isCurrent() && cursor < ids.length) {
-                    const id = ids[cursor++];
-                    try {
-                        const raw = await loadBuff(id);
-                        if (!isCurrent()) return;
-                        for (const node of previews.get(id)) {
-                            const effect = filtered.effects[node.dataset.effect];
-                            const model = guide?.instances.get(effect);
-                            const first = model?.highlights?.length === 1 && model.highlights[0];
-                            const detail = first?.measurable && !first.conditions?.length
-                                ? [first.trigger, first.line].filter(Boolean).join(t('prose.comma')) : model?.title || getBuffTitle(raw);
-                            const timing = model?.briefTiming;
-                            const parts = [detail, timing && !detail.includes(timing) && timing, model?.example];
-                            node.textContent = ' · ' + parts.filter(Boolean).join(' · ');
-                        }
-                    } catch { /* A numbered entry remains available for inspection. */ }
-                }
-            }
-            await Promise.all(Array.from({ length: Math.min(3, ids.length) }, preview));
         } catch {
             if (!isCurrent()) return;
             panel.setAttribute('aria-busy', 'false');
@@ -2705,7 +2662,7 @@ export default function initialize(mountGuide) {
             url.searchParams.delete('level');
             return { href: window.__akeRouter?.entryUrl?.(plugin, reference.id) || `${url.pathname}${url.search}`,
                 plugin, id: reference.id,
-                label: showHidden() && owner ? owner.item.displayName : (window.akeI18n?.t('actionGraph.openResource') || '查看资源') };
+                label: reference.id };
         },
         locateTimeline(eventIndex) {
             const item = state.analysis.events.find(event => event.index === eventIndex);
@@ -2872,7 +2829,7 @@ export default function initialize(mountGuide) {
         updateDeepLink();
         resetOverview();
         const token = ++state.detailToken;
-        elements.detail.innerHTML = loadingHtml(state.currentItem?.displayName || state.activeSkillId,
+        elements.detail.innerHTML = loadingHtml(state.activeSkillId,
             t('loading.switchingLevel', null, '正在切换技能等级'));
         await analyzeCurrent(token);
         if (token === state.detailToken && document.activeElement === document.body) {
@@ -2960,6 +2917,12 @@ export default function initialize(mountGuide) {
         }
     }
 
+    function firstSkill() {
+        const group = state.directory.find(character => character.groups.some(group => group.skillIdList?.length))
+            ?.groups.find(group => group.skillIdList?.length) || state.directory[0]?.groups[0];
+        return group?.skills[0];
+    }
+
     async function load(options) {
         graphView?.unmount();
         resetOverview();
@@ -2969,7 +2932,6 @@ export default function initialize(mountGuide) {
         if (!preserve) elements.detail.innerHTML = loadingHtml(MODULE_TITLE(),
             t('loading.buildingDirectory', null, '正在建立角色与技能目录'), true);
         try {
-            if (window.configLoaded) await window.configLoaded;
             const [manifest, characters, growth, patches, enemyDisplay, enemies, potentialTalents, unlocks, buffs] = await Promise.all([
                 fetchManifest(),
                 window.AKEV3.table('CharacterTable'),
@@ -2979,7 +2941,8 @@ export default function initialize(mountGuide) {
                 window.AKEV3.table('EnemyTable'),
                 optionalTable('PotentialTalentEffectTable'),
                 optionalTable('CharacterPotentialTable'),
-                window.akeAssetIndex.listJsonFiles('BuffData', { hidden: showHidden() }).catch(() => [])
+                window.akeAssetIndex.listJsonFiles('BuffData', { hidden: showHidden() }).catch(() => []),
+                window.configLoaded
             ]);
             if (token !== state.loadToken) return;
             const previousId = preserve ? state.activeSkillId : '';
@@ -3007,9 +2970,7 @@ export default function initialize(mountGuide) {
                 const existsButHidden = state.rawManifest.some(item => item.id === deepId);
                 window.__akeRouter?.onDeepLinkNotFound?.(deepId, existsButHidden);
             }
-            const firstGroup = state.directory.find(character => character.groups.some(group => group.skillIdList?.length))
-                ?.groups.find(group => group.skillIdList?.length) || state.directory[0]?.groups[0];
-            const firstOwner = firstGroup?.skills[0];
+            const firstOwner = firstSkill();
             if (firstOwner) await selectSkill(firstOwner.id, { level: state.level, updateUrl: true });
             else elements.detail.innerHTML = errorHtml(
                 t('errors.emptyTitle', null, '没有可展示的数据'),
@@ -3080,5 +3041,18 @@ export default function initialize(mountGuide) {
         destroy
     };
     window.AKEV3Skill = window.__akeV3SkillController;
-    window.__akeRouter?.registerEntrySelector(MODULE_ID, id => selectSkill(id, { updateUrl: false }), load());
+    const ready = load();
+    window.AKEModuleOverview.registerHome(() => {
+        const first = firstSkill();
+        if (!first) return;
+        state.activeSection = 'overview';
+        state.query = elements.search.value = '';
+        state.expandedCharacters.clear();
+        state.expandedGroups.clear();
+        selectSkill(first.id);
+    }, ready);
+    window.__akeRouter?.registerEntrySelector(MODULE_ID, (id, params) => {
+        const target = parseDeepLink(id, params);
+        return selectSkill(target.id, { level: target.level, updateUrl: false });
+    }, ready);
 }

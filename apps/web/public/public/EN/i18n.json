@@ -38,7 +38,7 @@
             "export": "Use Export long image to save or share the current page’s content as one image.",
             "settings": "Open Global settings to see more ways to customize your browsing experience.",
             "hidden": "Show hidden modules to see additional game parameters that can help you understand game mechanics.",
-            "newTab": "Open entries in a new tab to compare them side by side. This can quickly fill up your browser with tabs!",
+            "newTab": "By default, entries open in a new tab only when you switch modules. You can also choose Never or Always.",
             "version": "Choose an older version of the game data here.",
             "levels": "Choose which levels appear by default. For example, enter 80,89 in the operator levels field to compare stats at those two levels. Separate levels with commas.",
             "enemies": "Want to choose which enemy attributes appear by default? Turn on the setting to select the attributes you want. You can also skip this step and keep your current settings.",
@@ -442,8 +442,8 @@
             "categories": {
                 "combat": "Combat & Challenges",
                 "industry": "Industry & Construction",
-                "play": "Gameplay & Missions",
-                "archive": "Archives & Lore",
+                "play": "Gameplay & Events",
+                "archive": "Missions & Archives",
                 "tools": "Resources & Tools",
                 "more": "More"
             },
@@ -474,7 +474,12 @@
             "showExport": "Show export button:",
             "showConfigurationChanges": "Show configuration file changes:",
             "showVersionChanges": "Show changes between data versions:",
-            "openEntriesInNewTab": "Open entries in a new tab:",
+            "entryOpenMode": "How to open entries:",
+            "entryTabs": {
+                "never": "Never open in a new tab",
+                "crossModule": "Open in a new tab only when switching modules",
+                "always": "Always open in a new tab"
+            },
             "keepUrlSync": "Keep URL synchronized with navigation:",
             "reset": "Restore all defaults",
             "comparisonBaseline": "Baseline version for comparison",
@@ -501,15 +506,17 @@
             },
             "preload": {
                 "start": "Preload favorites",
+                "startAll": "Preload all data",
                 "stop": "Stop loading",
                 "retry": "Retry",
-                "idle": "Pages in Favorites and their TableCfg data only. Excludes Json, Prefab and images. May use significant bandwidth and memory.",
-                "preparing": "Preparing favorite modules and text tables…",
+                "idle": "Load pages and TableCfg data for favorites or all available modules. Loading all also includes shared indexes and may use significant bandwidth and memory. Excludes Json, Prefab and images.",
+                "preparing": "Preparing modules and text tables…",
                 "running": "Processed {done} of {total}. Failed: {failed}",
                 "complete": "Loaded {pages} pages and {tables} data tables.",
                 "partial": "{failed} items failed. Loaded data is still available.",
                 "stopped": "Stopped. Processed {done} of {total}.",
                 "empty": "No pages to load in Favorites.",
+                "emptyAll": "No modules available to load.",
                 "error": "Could not prepare the data. Please try again later."
             },
             "cache": {
@@ -4423,6 +4430,7 @@
                     "stage": "Stage {stage}",
                     "targetLevel": "Target Level",
                     "gemTags": "Weapon Attributes",
+                    "newTag": "New attribute",
                     "skillNames": "Skill Names",
                     "unknownMaterial": "No known way to obtain this material"
                 }
