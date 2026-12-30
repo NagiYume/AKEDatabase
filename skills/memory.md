@@ -1,5 +1,9 @@
 # 正式站与测试站
 
+- **AKE Metrics 独立访客统计（1.5.6 本地发版准备，2026-12-30，`beta` 未提交）**　主站 apps/web/src/runtime/visitor-analytics.js 与 index-app.js 对接首页、模块、条目、前台心跳和外链，App.vue、pages/SettingsPage.vue、navigation.js 及 14 份 i18n 增加退出开关，见[全局设置](modules/settings/SKILL.md)。保留 HomeDataStatus.vue 的现有轮询。相邻 AKE-Metrics 的 `main` 有未提交的 metrics/visitors.py、visitor_server.py、server.py、frontend 访客页与 Worker、deploy 和 tests，使用独立进程与 analytics.sqlite3，原四来源和同步任务不变。server-status 专项日志单独汇总，不推算历史 PV。授权离线验证通过 14 项 Python 测试、8 项 Node 测试（含 apps/web/tests/visitor-analytics.test.mjs）和 14 种语言字段核对。
+  - 2026-12-30 13:42 起仅部署 Metrics 服务端、访客页和状态专项日志。analytics.akedata.wiki 直连 Nginx，独立证书及续期定时器，回环 8793、专用用户、独立库和虚拟环境，使用服务器现有 2019 年 GeoLite2 Country 库。Nginx 的 map 和 HTTPS 站点分开部署以保留原默认站点。Metrics Worker 版本 `674d030a-1e3b-4392-bf79-54c817515213`。已核对公网认证、访客页资源、未登录拒绝、四来源查询、正式与测试站报表及真实 summary 增量入库，未注入测试访客。自动续期尚未到执行日期。
+  - 主站按用户要求只将本地版本改为 1.5.6，未改隐私策略、README、公告或时间轴，未构建、打开浏览器、提交、推送或部署主站。主站发布前只有状态请求统计，访客事件待用户手动发布后验证。
+
 - **终末地 2.0 更新前排查准备（2026-12-29，`main` 未提交）**　以 `f902254c` 与本机前瞻数据为依据，新增[首轮维护文档](akedatabase-development/references/endfield-2.0-maintenance.md)。记录装扮与前瞻转正式、装备多来源、白垩洲工业、周常和通行证等风险及四个新入口的边界。只读汇总 799 份 TableCfg，摘要 `analysis/endfield-2.0/tablecfg-before.json` 仅保存在本机，不随 Git 分发。尚无 2.0 正式全量数据，嵌套变化与玩法外键待复查。仅更新文档、记忆和 `version.json` 时间，网站仍为 1.5.5。未运行项目测试、构建或浏览器。
 
 - **AKEData 1.5.5 本地发版准备（2026-12-29，`main` 未提交）**　以 1.5.4（`658fb917`）为基线，汇总工作区 1.5.4-pre1 至 pre5 的条目跳转、预加载、任务分类与场景切换、Skill 和 Buff 标识及前瞻武器词条。更新 `version.json`、`README.md`、CH 与 EN 的 `tip.md` 和 `apps/web/src/about/history.json`，时间轴使用「烛光」的 `itemiconbig/wpn_sword_0028.png`。保留两份特别说明和数据预告。仅核对源码、文案、配图及 Git 差异。按用户要求仅更新本地发版文件，未运行测试、构建或浏览器，未提交、推送、打标签或部署。

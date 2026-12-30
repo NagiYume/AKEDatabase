@@ -36,6 +36,10 @@ onActivated(() => {
         <input class="ake-ui-switch" type="checkbox" id="showHomeMascot" v-model="navigation.showHomeMascot">
     </div>
     <div class="ake-ui-form-row">
+        <label for="visitorAnalytics" data-i18n="settings.visitorAnalytics">允许匿名访问统计：</label>
+        <input class="ake-ui-switch" type="checkbox" id="visitorAnalytics" :disabled="navigation.analyticsLocked" v-model="navigation.visitorAnalytics">
+    </div>
+    <div class="ake-ui-form-row">
         <label for="showHiddenCheck" data-i18n="settings.showHidden">显示隐藏模块：</label>
         <input class="ake-ui-switch" type="checkbox" id="showHiddenCheck" v-model="showHidden" @change="windowApi.toggleShowHidden(showHidden)">
     </div>

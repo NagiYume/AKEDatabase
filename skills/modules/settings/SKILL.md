@@ -52,6 +52,8 @@ index-app.js 按当前挂载模块判断跨模块，与地址栏同步开关无�
 
 「显示隐藏模块」切换后立即生效，配置保存到 `akedata-showHidden`，并通过 `globalConfigChanged` 通知模块。
 
+「允许匿名访问统计」在 App.vue 与 SettingsPage.vue 共用 navigation.visitorAnalytics。runtime/visitor-analytics.js 监听 `akedata-visitorAnalytics`，关闭时清空待发队列、停止心跳、删除 `akedata-visitor-id` 并同步其他标签。普通设置重置保留退出选择。浏览器 GPC 或 DNT 强制关闭。仅正式站和测试站 HTTPS 启用，首页状态检查不受此开关影响。runtime/index-app.js 在首页与模块成功进入、条目标题可识别、外链模块跳转时通知统计，排除口令模块及搜索词。采集地址、站点来源和字段变更须同步相邻 AKE-Metrics 的 metrics/visitors.py、deploy/analytics.nginx.conf 及 deploy/VISITORS.md。
+
 全局设置弹窗底部的「重读新手教程」由 App.vue 提供，index-app.js 走既有设置保存流程后返回首页并启动 onboarding.js。根 `version.json` 的 `tutorial` 布尔值控制教程，false 时隐藏重读入口并阻止教程启动。首次完成或跳过状态记录在 `akedata-tutorial-v1`。教程中设置项仍使用现有控件、保存及数据版本切换流程，临时展示隐藏的长图导出入口使用独立的界面标记。
 
 属性列表首次展开时由 `loadEnemyAttrOptions` 创建，临时收起时保留勾选，加载失败时可再次展开重试。关闭设置时只从加载完成的列表读取勾选编号，避免空列表覆盖已保存的选择。单项和全局重置共用 `resetLevelSettings` 与 `resetEnemyAttrSettings`。属性重置先更新配置，再回填控件，确保稍后完成的加载也使用默认值。属性勾选异常时核对 modalEnemyAttrEnabled 和下游怪物渲染。页面共用的抽屉外壳在 MobileDrawer.vue，设置表单在 App.vue。
