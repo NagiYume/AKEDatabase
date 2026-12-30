@@ -218,6 +218,10 @@ const contentDropHint = computed(() => {
                         <input class="ake-ui-switch" type="checkbox" id="modalShowHomeMascot" v-model="navigation.showHomeMascot">
                     </div>
                     <div class="app-field app-field--toggle">
+                        <label class="app-field-label" for="modalVisitorAnalytics" data-i18n="settings.visitorAnalytics">允许匿名访问统计：</label>
+                        <input class="ake-ui-switch" type="checkbox" id="modalVisitorAnalytics" :disabled="navigation.analyticsLocked" v-model="navigation.visitorAnalytics">
+                    </div>
+                    <div class="app-field app-field--toggle">
                         <label class="app-field-label" for="modalShowHiddenCheck" data-i18n="settings.showHidden">显示隐藏模块：</label>
                         <input class="ake-ui-switch" type="checkbox" id="modalShowHiddenCheck">
                     </div>

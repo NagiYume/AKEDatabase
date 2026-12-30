@@ -12,6 +12,7 @@ import { createOnboarding } from './onboarding.js'
 import { loadLibrary } from '../libraries.js'
 import initModuleSearch from './ake-module-search.js'
 import { recordVisit } from './home-data.js'
+import { createVisitorAnalytics } from './visitor-analytics.js'
 import NotFound from '../NotFound.vue'
 import PageStatus from '../PageStatus.vue'
 import bilingualLight from '../../brand/B-Vector/Light/bilingual.svg'
@@ -29,6 +30,7 @@ export default function initialize() {
             try { localStorage.removeItem(key); return true; } catch { return false; }
         }
     };
+    const analytics = createVisitorAnalytics(storage, navigation, watch);
     const visitedPages = new Map();
     const entrySelectors = new Map();
     const menuPreferences = createModuleMenuPreferences(storage);
@@ -182,6 +184,7 @@ export default function initialize() {
         onboarding.interrupt();
         closeMobileMenu();
         const generation = ++moduleLoadGeneration;
+        if (!navigation.homeActions) analytics.show(null);
         stashMountedModule();
         requestedModule = null;
         activateModuleScope(null);
@@ -193,6 +196,7 @@ export default function initialize() {
             const { default: Home } = await (homeModule || import('../Home.vue'));
             if (generation !== moduleLoadGeneration) return;
             showPage(contentArea, Home);
+            analytics.show('home', '首页');
         } catch (error) {
             if (generation !== moduleLoadGeneration) return;
             showPage(contentArea, PageStatus, {
@@ -224,6 +228,7 @@ export default function initialize() {
     }
 
     function show404Page(isHidden) {
+        analytics.show(null);
         stashMountedModule();
         moduleLoadGeneration++;
         requestedModule = null;
@@ -307,6 +312,15 @@ export default function initialize() {
     };
 
     let allModules = [];
+    function trackExternal(event) {
+        if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+        const href = event.target.closest?.('a[href]')?.href;
+        if (!href) return;
+        const module = allModules.find(item => item.externalUrl === href && !item.token);
+        if (module) analytics.external(module.id, moduleTitle(module.id));
+    }
+    document.addEventListener('click', trackExternal);
+    document.addEventListener('auxclick', trackExternal);
     let modulesReady = false;
     let currentTitleRoute = { plugin: '', id: '' };
     let titleRefreshFrame = 0;
@@ -380,14 +394,19 @@ export default function initialize() {
             return;
         }
         const label = currentTitleRoute.id ? entryTitleFromView(currentTitleRoute.id) : moduleTitle(plugin);
+        let entryName = label;
         if (currentTitleRoute.target && navigation.active === plugin) revealHomeTarget(currentTitleRoute);
         if (currentTitleRoute.id && !currentTitleRoute.recorded && navigation.active === plugin) {
             const row = contentArea.querySelector(`[data-ake-shortcut-id="${CSS.escape(currentTitleRoute.id)}"]`);
             const name = row?.dataset.akeShortcutLabel || row?.querySelector('.ake-ui-directory__item-title, .ake-ui-tree__item-title')?.textContent.trim();
+            entryName = name || label;
             if (name && navigation.configurable.some(item => item.id === plugin && !item.token)) {
                 currentTitleRoute.recorded = true;
                 recordVisit(plugin, currentTitleRoute.id, name, row.querySelector('img')?.getAttribute('src'));
             }
+        }
+        if (mountedModuleId === plugin && navigation.active === plugin && (!currentTitleRoute.id || entryName)) {
+            analytics.entry(plugin, currentTitleRoute.id, entryName);
         }
         document.title = `${label || moduleTitle(plugin) || 'AKEData'} · AKEData`;
     }
@@ -773,6 +792,7 @@ export default function initialize() {
             return { generation, reused: true, restored: Boolean(activeController), routeId: currentModuleRouteId(module.id) };
         }
 
+        analytics.show(null);
         stashMountedModule();
         navigation.active = null;
         if (visited?.component && (!visited.createController || visited.controller)) {
@@ -1064,6 +1084,10 @@ export default function initialize() {
             window.__akeRouter.updateUrl(module.id, directEntry, { combatParams });
         } else {
             syncModuleNavigation(module.id, loaded, combatParams);
+        }
+        if (!module.token && loaded.generation === moduleLoadGeneration && mountedModuleId === module.id) {
+            analytics.show(module.id, moduleTitle(module.id));
+            scheduleDocumentTitleRefresh();
         }
         onOpen?.();
         watchModuleUpdate(module, loaded.generation);
@@ -2453,6 +2477,7 @@ export default function initialize() {
                 if (hiddenOverviewBlocked || (module.token && !isModuleUnlocked(module))) {
                     show404Page(false);
                 } else if (module.externalUrl) {
+                    if (!module.token) analytics.external(module.id, moduleTitle(module.id));
                     window.location.replace(module.externalUrl);
                     return;
                 } else {
